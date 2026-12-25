@@ -85,6 +85,15 @@ export function CandidateCard({
           <p className="mt-1 line-clamp-3 text-sm leading-6 text-[#3d4c63]">
             {item.body}
           </p>
+          {item.folded && item.folded.length > 1 && (
+            <div
+              data-testid="folded-sources"
+              className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#eef4fe] px-2.5 py-1 text-xs text-yj-blue"
+            >
+              同源合并 {item.folded.length} 条 ·{' '}
+              {[...new Set(item.folded.map((f) => f.source))].join('、')}
+            </div>
+          )}
           {aboutId && (
             <button
               type="button"

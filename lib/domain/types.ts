@@ -116,6 +116,15 @@ export interface TreeEntry {
   fullPath?: string;
 }
 
+export interface FoldedCandidateSummary {
+  id: string;
+  source: string;
+  date: string;
+  task: string;
+  title: string;
+  body: string;
+}
+
 export interface CandidateItem {
   id: string;
   status: 'pending' | 'accepted' | 'dismissed';
@@ -131,6 +140,7 @@ export interface CandidateItem {
   url: string;
   body: string;
   about?: string;
+  folded?: FoldedCandidateSummary[];
 }
 
 export interface StatusSets {

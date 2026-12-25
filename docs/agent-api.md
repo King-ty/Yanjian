@@ -63,6 +63,7 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 `GET /api/agent/v1/inbox?date=YYYY-MM-DD&status=<all|pending|accepted|dismissed>&task=<task>&source=<slug>&q=<词>&limit=<1..50，默认 20>&cursor=<...>` -> `{sha, items, nextCursor, totalFiles, skipped, scanned, date}`（`totalFiles` 是该日期范围内匹配的报告文件数，不是条目数；条目分页请用 `nextCursor` 翻页到 `null`）
 
 - `date`：可选 `YYYY-MM-DD`；省略时返回 UTC 当天的单日白板（严格限制单日扫描，保证一次请求远低于 Cloudflare Workers 的 50 子请求上限，适合高频轮询）。本地时区跨午夜时段（如北京时间 00:00–08:00）建议显式传本地日期 `&date=<本地今天 YYYY-MM-DD>`。
+- **与网页待审数量的关系**：`/inbox` 返回的是**逐条未折叠**的候选白板（每条候选一个元素，`status` 为该候选当前去重感知状态）。网页/插件给人看的收件箱会把「未审 + 无 `about` + 同一强 `dedupKey`」的多条普通候选折叠成一张主卡展示，因此人看到的「待确认」卡片数可能小于 `/inbox?status=pending` 的候选条数——多出的部分是该主卡折叠组里的同源重复投递，不是漏数据。
 - `scope=all`：可选；传入 `scope=all` 时忽略 `date` 过滤并返回**跨天白板**（`date` 字段为 `""`），按报告文件名倒序跨文件分页（单次请求扫描预算有界以控制子请求数，返回 `nextCursor` 非空时原样传回继续翻页即可遍历全部历史日期）。
 
 每条 `item` 包含：

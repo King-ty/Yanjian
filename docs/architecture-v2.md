@@ -72,7 +72,7 @@ scripts/
   verify.mjs         Single gate: privacy -> arch:check -> lint -> format:check -> check -> test:coverage -> build -> smoke -> plugin -> gateway dry-run
 tests/
   helpers/fake-github.mjs  Unified GitHub simulator (blobs/trees/commits/refs, GraphQL CAS + REST writes, fault hooks)
-  unit/                    Pure Node unit, contract, concurrency/fuzz, facade, plugin & maintenance-script tests (41 files, 178 tests)
+  unit/                    Pure Node unit, contract, concurrency/fuzz, facade, plugin & maintenance-script tests (41 files, 179 tests)
   component/               jsdom + React act component/hook tests via tsx-hooks.mjs loader & mock-controller.mjs (8 files, 28 tests)
 ```
 
@@ -130,7 +130,7 @@ Security:
 Routes:
 - `GET /auth/config` → `{ clientId }` (public).
 - `POST /auth/oauth/exchange` → OAuth token exchange (CORS allowlist + redirect_uri allowlist + PKCE + owner ID check).
-- `GET /api/agent/v1/inbox` (scoped `agt:` token; `date` defaults to today UTC, bounded to that date's `inbox/<date>-*` files, max 30/day, never fetches `desk.json`, total GitHub calls per poll < 30).
+- `GET /api/agent/v1/inbox` (scoped `agt:` token; `date` defaults to today UTC, bounded to that date's `inbox/<date>-*` files, max 30/day, never fetches `desk.json`, total GitHub calls per poll < 30). Returns un-folded per-candidate whiteboard items for agents; human triage feed (`projectFeed` in web/plugin) folds pending non-`about` strong-key duplicates into one card via `foldPendingDuplicates` so badge counts reflect folded cards.
 - `POST /api/agent/v1/submissions` (`buildSubmission` with `forcedSource` = token's `agent`; writes ONLY `inbox/<date>-agent-<slug>[-<batch>].json` via `createImmutableInboxFile` with CAS retry and content-level idempotency; returns 201 `created` / 200 `unchanged` / 409 on content conflict — legacy-compatible response contract).
 - `POST /api/agent/v1/check` scans formal records, negative feedback, and the latest `CHECK_INBOX_REPORT_LIMIT` (12) inbox report files across days (~23 GitHub subrequests, safely below Workers' 50 cap), independent of server UTC date.
 - `GET /api/agent/v1/interests`, `GET /api/agent/v1/feedback`, `GET /api/agent/v1/records`, `GET /api/agent/v1/records/:id` — compatible routes, bounded reads.
@@ -167,7 +167,7 @@ All commands below require **owner approval**. Rehearse on a temporary test data
 ```bash
 npm ci
 npm run verify          # privacy, arch:check, lint, format, 5-target tsc, coverage-gated tests, build, smoke, plugin, gateway dry-run
-npm test                # 206 unit + jsdom component tests (node:test, no Vitest)
+npm test                # 208 unit + jsdom component tests (node:test, no Vitest)
 npm run test:coverage    # V8 coverage gate: >=99.5% lines, >=96% functions (scripts/coverage-gate.mjs)
 npm run test:e2e        # 12 Playwright suites incl offline SW, concurrency, scale, a11y & layout (E2E_ONLY filter supported)
 ```
