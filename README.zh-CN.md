@@ -41,7 +41,7 @@
 ```bash
 npm run dev             # 本地 Vite 开发服务器
 npm run verify          # 总闸：隐私扫描、架构门禁、lint、格式、5 套隔离 tsc、覆盖率门禁测试、构建冒烟、双 Worker dry-run
-npm test                # 233 个测试（139 纯逻辑单测 + 22 jsdom 组件测试 + 72 旧 Worker 测试，node:test，无需 Vitest）
+npm test                # 236 个测试（142 纯逻辑单测 + 22 jsdom 组件测试 + 72 旧 Worker 测试，node:test，无需 Vitest）
 npm run test:component  # jsdom + React act 组件与 hook 交互测试（esbuild 处理 tsx）
 npm run test:coverage   # 全量测试 V8 覆盖率汇总，强制行覆盖 >=96%、函数覆盖 >=96%
 npm run test:e2e        # 12 套 Playwright：Chromium/WebKit 筛选收录、OAuth、Agent 口令、编辑与冲突裁决、Zotero/Obsidian 直连、深链分页与 320px 溢出、SW 离线、双标签并发、2000 条大库窗口渲染、无障碍与键盘、布局不变量（可用 E2E_ONLY 单跑或多选）

@@ -19,6 +19,15 @@ const realClock: Clock = {
 
 function isBlockingError(e: { kind?: string; status?: number }): boolean {
   if (e.kind === 'blocked' || e.kind === 'unauthorized') return true;
+  // Transient sync kinds (rate limits incl. HTTP 403, branch races, network, locks) never block permanently.
+  if (
+    e.kind === 'retry' ||
+    e.kind === 'busy' ||
+    e.kind === 'head-moved' ||
+    e.kind === 'ambiguous'
+  ) {
+    return false;
+  }
   return !!(
     e.status &&
     e.status >= 400 &&
