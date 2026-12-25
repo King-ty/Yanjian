@@ -71,6 +71,8 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 
 `0.5.1` is a dedup/triage hardening patch on the same data contracts: arXiv `/html/` canonicalization with legacy feedback-key bridging, `about` cross-review items kept visible in triage without polluting URL-level feedback, strong-key reuse on `accept` to avoid duplicate formal records, and bounded cross-day `/check` inbox scanning.
 
+`0.5.2` adds triage ergonomics on the same data contracts: pending non-`about` candidates for the same canonical source fold into one card in the web/plugin inbox (per-source rationales preserved and settled together on accept/dismiss), a local-only **Statistics** page (`#stats`, fifth bottom-nav tab) computing per-source decided accept rates, dismissal reason distributions, dismissal latency and positive signals without network or LLM, plus aligned MCP/CLI `feedback`/`check` tool descriptions matching `key: ""` and `about` semantics.
+
 Deferred to post-`0.5.0` (explicit owner decisions):
 
 - **Native mobile App (mobile-only packaging)**: wrap the V2 local-first core for push notifications and OS share-sheet link capture (mobile web is fully functional today).

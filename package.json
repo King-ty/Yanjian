@@ -1,6 +1,6 @@
 {
   "name": "yanjian",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "Self-hosted, agent-native research inbox and triage layer between AI agents and your Obsidian or Zotero library",
   "type": "module",
