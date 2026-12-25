@@ -1,0 +1,34 @@
+{
+  // Slim compatibility Worker (OAuth exchange + scoped Agent HTTP API).
+  //
+  // SAFETY: committed default name is a PREVIEW name ("yanjian-gateway-preview") so
+  // running `wrangler deploy --config wrangler.gateway.jsonc` cannot accidentally
+  // overwrite the live v0.4.0 `research-desk` Worker. Only at the owner-authorized
+  // cutover step pass `--name research-desk` (or override in wrangler.gateway.local.jsonc,
+  // which is gitignored) after rehearsing against a test data repo and testing KV.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yanjian-gateway-preview",
+  "main": "gateway/worker.ts",
+  "compatibility_date": "2026-01-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "kv_namespaces": [
+    {
+      "binding": "AGT_KV",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "vars": {
+    "OWNER_ID": "11111",
+    "DATA_REPO": "example-owner/research-desk",
+    "DATA_BRANCH": "main",
+    "ALLOWED_ORIGINS": "https://king-ty.github.io"
+  }
+  // Secrets are NEVER stored here. Set via `wrangler secret put ... --config wrangler.gateway.jsonc`:
+  //   GITHUB_CLIENT_ID (or non-secret var)
+  //   GITHUB_CLIENT_SECRET
+  //   GITHUB_VAULT_TOKEN (Fine-grained PAT scoped ONLY to the private data repo, Contents: Read and write)
+}

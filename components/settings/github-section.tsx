@@ -1,0 +1,223 @@
+import { useState } from 'react';
+import { KeyRound, RefreshCw, LogOut } from 'lucide-react';
+import { toErrorMessage } from '@/lib/utils/error.ts';
+import { useController, useControllerState } from '@/hooks/controller-context.tsx';
+import { Button } from '../ui/button.tsx';
+import { Input, Field } from '../ui/input.tsx';
+import { SectionCard } from '../ui/section-card.tsx';
+import { GitHubSetupGuide } from '../github-setup-guide.tsx';
+
+export function GitHubSection() {
+  const state = useControllerState();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const key =
+    state.connection.ownerRepo +
+    '|' +
+    state.connection.branch +
+    '|' +
+    (state.connection.expectedRepoId || '');
+  return (
+    <GitHubForm key={key} busy={busy} setBusy={setBusy} msg={msg} setMsg={setMsg} />
+  );
+}
+
+function GitHubForm({
+  busy,
+  setBusy,
+  msg,
+  setMsg,
+}: {
+  busy: boolean;
+  setBusy: (b: boolean) => void;
+  msg: { ok: boolean; text: string } | null;
+  setMsg: (m: { ok: boolean; text: string } | null) => void;
+}) {
+  const controller = useController();
+  const state = useControllerState();
+  const [ownerRepo, setOwnerRepo] = useState(state.connection.ownerRepo);
+  const [branch, setBranch] = useState(state.connection.branch || 'main');
+  const [gatewayUrl, setGatewayUrl] = useState(state.gatewayUrl);
+  const [pat, setPat] = useState('');
+  const [rememberPat, setRememberPat] = useState(true);
+  const [rememberOAuth, setRememberOAuth] = useState(true);
+
+  const savePat = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      controller.setGatewayUrl(gatewayUrl);
+      await controller.connectWithPat({
+        ownerRepo,
+        branch,
+        token: pat,
+        remembered: rememberPat,
+      });
+      setPat('');
+      setMsg({ ok: true, text: '已验证仓库权限并连接成功！' });
+    } catch (e) {
+      setMsg({ ok: false, text: toErrorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SectionCard
+      title="GitHub 数据仓库连接"
+      badge={
+        <span
+          className={
+            'rounded-full px-2.5 py-1 text-xs font-medium ' +
+            (state.githubConnected
+              ? 'bg-[#e4f6f1] text-[#197260]'
+              : 'bg-[#f3f5f8] text-yj-muted')
+          }
+        >
+          {state.githubConnected ? '已配置 Token' : '未连接（当前为本机模式）'}
+        </span>
+      }
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <div className="sm:col-span-3">
+          <Field label="私有数据仓库（owner/repo）">
+            <Input
+              value={ownerRepo}
+              onChange={(e) => setOwnerRepo(e.target.value)}
+              placeholder="your-name/research-desk"
+              autoCapitalize="off"
+              autoCorrect="off"
+            />
+          </Field>
+        </div>
+        <Field label="分支">
+          <Input
+            value={branch}
+            onChange={(e) => setBranch(e.target.value)}
+            placeholder="main"
+          />
+        </Field>
+      </div>
+
+      <div className="rounded-xl border border-yj-line p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-semibold">方式一：GitHub 一键授权登录</div>
+          <label className="flex items-center gap-1.5 text-xs text-yj-muted">
+            <input
+              type="checkbox"
+              checked={rememberOAuth}
+              onChange={(e) => setRememberOAuth(e.target.checked)}
+            />
+            在此浏览器记住令牌
+          </label>
+        </div>
+        <p className="mt-1 text-xs leading-5 text-yj-muted">
+          通过研笺的极小兼容层完成 OAuth 换码（兼容层不保存你的
+          token）。需要填写兼容网关地址。
+        </p>
+        <Field label="兼容网关地址（OAuth 换码与 Agent 投递口）">
+          <Input
+            value={gatewayUrl}
+            onChange={(e) => {
+              setGatewayUrl(e.target.value);
+              controller.setGatewayUrl(e.target.value);
+            }}
+            placeholder="https://research-desk.yanjian-lab.workers.dev"
+          />
+        </Field>
+        <Button
+          variant="primary"
+          className="mt-3 w-full sm:w-auto"
+          disabled={busy || !gatewayUrl.trim()}
+          onClick={async () => {
+            setBusy(true);
+            setMsg(null);
+            try {
+              await controller.startOAuth(rememberOAuth);
+            } catch (e) {
+              setMsg({ ok: false, text: toErrorMessage(e) });
+              setBusy(false);
+            }
+          }}
+        >
+          使用 GitHub 一键登录
+        </Button>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-yj-line p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-semibold">方式二：粘贴 Fine-grained Token</div>
+          <label className="flex items-center gap-1.5 text-xs text-yj-muted">
+            <input
+              type="checkbox"
+              checked={rememberPat}
+              onChange={(e) => setRememberPat(e.target.checked)}
+            />
+            记住令牌（不勾则仅本次标签页会话保留）
+          </label>
+        </div>
+        <GitHubSetupGuide />
+        <Field label="访问令牌">
+          <Input
+            type="password"
+            value={pat}
+            onChange={(e) => setPat(e.target.value)}
+            placeholder="github_pat_…"
+            autoComplete="off"
+          />
+        </Field>
+        <Button variant="secondary" disabled={busy || !pat.trim()} onClick={savePat}>
+          <KeyRound className="h-4 w-4" /> {busy ? '验证中…' : '验证并保存连接'}
+        </Button>
+      </div>
+
+      {msg && (
+        <p
+          className={
+            'rounded-lg p-2.5 text-sm ' +
+            (msg.ok ? 'bg-[#e4f6f1] text-[#197260]' : 'bg-yj-warn-bg text-yj-warn')
+          }
+        >
+          {msg.text}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-yj-line pt-3">
+        <div className="text-xs text-yj-muted">
+          {state.lastSyncedAt
+            ? '最近同步：' + new Date(state.lastSyncedAt).toLocaleString()
+            : '尚未同步'}
+          {state.syncMessage && ` · ${state.syncMessage}`}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {state.githubConnected && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void controller.syncNow()}
+              >
+                <RefreshCw
+                  className={'h-4 w-4 ' + (state.syncing ? 'animate-spin' : '')}
+                />{' '}
+                立即同步
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => controller.disconnectGitHub()}
+              >
+                <LogOut className="h-4 w-4" /> 断开并清除本机 Token
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+      {state.lastError && (
+        <p className="rounded-lg bg-yj-warn-bg p-2.5 text-sm text-yj-warn">
+          {state.lastError}
+        </p>
+      )}
+    </SectionCard>
+  );
+}

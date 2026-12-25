@@ -1,0 +1,9 @@
+{
+  "id": "yanjian-inbox",
+  "name": "Yanjian Inbox 研笺收件箱",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Browse today's Yanjian agent candidate inbox in the sidebar, triage (accept/dismiss), open accepted notes, or send the current note back to Yanjian. Works on desktop and mobile Obsidian.",
+  "author": "King-ty",
+  "isDesktopOnly": false
+}

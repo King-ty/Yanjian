@@ -1,0 +1,393 @@
+import { listTreeDir } from '../domain/git-trees.ts';
+import { reportPath } from '../domain/reports.ts';
+import {
+  recordFileRe,
+  decisionsPathRe,
+  jsonEquivalent,
+  type FileChange,
+} from '../domain/workspace.ts';
+import { SyncError, HeadMovedError, AmbiguousCommitError } from './errors.ts';
+import { textToBase64 } from '../utils/encoding.ts';
+import {
+  createHttpClient,
+  encPath,
+  assertSafeRelativePath,
+  SHA40,
+} from './http-client.ts';
+
+export interface RepoMeta {
+  id: number;
+  private: boolean;
+  full_name: string;
+  default_branch?: string;
+  archived?: boolean;
+}
+
+export interface GitHubTransport {
+  readonly ownerRepo: string;
+  getRepoMeta(): Promise<RepoMeta>;
+  getBranchHead(branch: string): Promise<string>;
+  listTrackedPaths(ref: string): Promise<Map<string, string>>;
+  readFilesAt(ref: string, paths: string[]): Promise<Map<string, string | null>>;
+  commitFiles(opts: {
+    branch: string;
+    expectedHeadOid: string;
+    headline: string;
+    opId: string;
+    changes: FileChange[];
+  }): Promise<{ commitSha: string }>;
+  findCommitByOpId(
+    branch: string,
+    opId: string,
+    limit?: number,
+  ): Promise<string | null>;
+  createImmutableInboxFile(opts: {
+    branch: string;
+    path: string;
+    text: string;
+    sourceSlug?: string;
+    opId: string;
+  }): Promise<'created' | 'unchanged'>;
+}
+
+export const TRACKED_DATA_FILES = new Set([
+  'data/state.json',
+  'data/feedback.json',
+  'data/tombstones.json',
+  'data/aliases.json',
+  'data/integrations.json',
+]);
+
+export function isTrackedSyncPath(p: string): boolean {
+  if (p === 'data/desk.json') return true; // tracked by sha so we know when to emit, never fetched for parse
+  if (TRACKED_DATA_FILES.has(p)) return true;
+  if (decisionsPathRe.test(p)) return true;
+  if (recordFileRe.test(p)) return true;
+  if (p === 'interests.md') return true;
+  return reportPath.test(p);
+}
+
+export function createGitHubTransport(opts: {
+  ownerRepo: string;
+  token: string | (() => string);
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  concurrency?: number;
+  apiBase?: string;
+  graphqlUrl?: string;
+}): GitHubTransport {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(opts.ownerRepo)) {
+    throw new Error('Invalid owner/repo');
+  }
+  const ownerRepo = opts.ownerRepo;
+  const apiBase = opts.apiBase || 'https://api.github.com/repos/' + ownerRepo;
+  const graphqlUrl = opts.graphqlUrl || 'https://api.github.com/graphql';
+  const fetchImpl = opts.fetchImpl || ((input, init) => fetch(input, init));
+  const request = createHttpClient({
+    token: opts.token,
+    fetchImpl,
+    timeoutMs: opts.timeoutMs ?? 25000,
+    concurrency: opts.concurrency ?? 6,
+  });
+
+  async function getJson<T>(path: string): Promise<T> {
+    const res = await request(apiBase + path);
+    return (await res.json()) as T;
+  }
+
+  const getTree = async (refOrSha: string) =>
+    getJson<unknown>('/git/trees/' + encodeURIComponent(refOrSha));
+
+  const CREATE_COMMIT_MUTATION = `
+mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
+  createCommitOnBranch(input: $input) {
+    commit { oid }
+  }
+}`;
+
+  return {
+    ownerRepo,
+
+    async getRepoMeta() {
+      return getJson<RepoMeta>('');
+    },
+
+    async getBranchHead(branch: string) {
+      if (!/^[\w.-]{1,200}$/.test(branch) || branch.includes('..')) {
+        throw new SyncError('blocked', 'Invalid branch name', { status: 400 });
+      }
+      const ref = await getJson<{ object?: { sha?: string } }>(
+        '/git/ref/heads/' + encodeURIComponent(branch),
+      );
+      const sha = ref?.object?.sha || '';
+      if (!SHA40.test(sha)) throw new SyncError('retry', 'GitHub 分支 SHA 返回异常');
+      return sha;
+    },
+
+    async listTrackedPaths(ref: string) {
+      if (!SHA40.test(ref)) throw new Error('Expected 40-char commit SHA');
+      const commit = await getJson<{ tree?: { sha?: string } }>(
+        '/git/commits/' + encodeURIComponent(ref),
+      );
+      const rootSha = commit?.tree?.sha || '';
+      if (!SHA40.test(rootSha))
+        throw new SyncError('retry', 'GitHub commit tree 返回异常');
+
+      const out = new Map<string, string>();
+      const rootRows = await listTreeDir(getTree, rootSha, '');
+      const findTree = (name: string) =>
+        rootRows.find(
+          (e) => e.path === name && e.type === 'tree' && e.mode === '040000',
+        );
+
+      const interests = rootRows.find(
+        (e) => e.fullPath === 'interests.md' && e.type === 'blob',
+      );
+      if (interests) out.set('interests.md', interests.sha);
+
+      if (findTree('inbox')) {
+        const inboxRows = await listTreeDir(getTree, rootSha, 'inbox');
+        for (const e of inboxRows) {
+          if (e.type === 'blob' && e.fullPath && isTrackedSyncPath(e.fullPath)) {
+            out.set(e.fullPath, e.sha);
+          }
+        }
+      }
+
+      if (findTree('data')) {
+        const dataRows = await listTreeDir(getTree, rootSha, 'data');
+        for (const e of dataRows) {
+          if (e.type === 'blob' && e.fullPath && isTrackedSyncPath(e.fullPath)) {
+            out.set(e.fullPath, e.sha);
+          }
+        }
+        if (dataRows.some((e) => e.path === 'decisions' && e.type === 'tree')) {
+          const decRows = await listTreeDir(getTree, rootSha, 'data/decisions');
+          for (const e of decRows) {
+            if (e.type === 'blob' && e.fullPath && decisionsPathRe.test(e.fullPath)) {
+              out.set(e.fullPath, e.sha);
+            }
+          }
+        }
+      }
+
+      if (findTree('records')) {
+        const recordsRoot = await listTreeDir(getTree, rootSha, 'records');
+        const kinds = recordsRoot
+          .filter(
+            (e) =>
+              e.type === 'tree' &&
+              ['paper', 'question', 'note', 'idea'].includes(e.path),
+          )
+          .map((e) => e.path)
+          .sort();
+        for (const kind of kinds) {
+          const rows = await listTreeDir(getTree, rootSha, 'records/' + kind);
+          for (const e of rows) {
+            if (e.type === 'blob' && e.fullPath && recordFileRe.test(e.fullPath)) {
+              out.set(e.fullPath, e.sha);
+            }
+          }
+        }
+      }
+
+      return out;
+    },
+
+    async readFilesAt(ref: string, paths: string[]) {
+      if (!SHA40.test(ref)) throw new Error('Expected 40-char commit SHA');
+      const unique = [...new Set(paths)].sort();
+      const result = new Map<string, string | null>();
+      await Promise.all(
+        unique.map(async (p) => {
+          assertSafeRelativePath(p);
+          // request() itself acquires the shared limiter; never nest limiter.run here.
+          const res = await request(
+            apiBase + '/contents/' + encPath(p) + '?ref=' + encodeURIComponent(ref),
+            { method: 'GET', raw: true },
+            true,
+          );
+          if (res.status === 404) {
+            result.set(p, null);
+            return;
+          }
+          const buf = await res.arrayBuffer();
+          if (buf.byteLength > 5 * 1024 * 1024) {
+            throw new SyncError('blocked', '仓库文件过大，已停止读取', { status: 413 });
+          }
+          const text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+          result.set(p, text);
+        }),
+      );
+      return result;
+    },
+
+    async commitFiles({ branch, expectedHeadOid, headline, opId, changes }) {
+      if (!SHA40.test(expectedHeadOid)) throw new Error('Invalid expectedHeadOid');
+      if (!changes.length) throw new Error('Refusing empty commit');
+      const seen = new Set<string>();
+      for (const c of changes) {
+        assertSafeRelativePath(c.path);
+        if (seen.has(c.path))
+          throw new SyncError('blocked', 'Duplicate path in batch commit');
+        seen.add(c.path);
+      }
+
+      // Never silently issue >100 fileChanges in one mutation; chunk by 50 sequentially.
+      const CHUNK = 50;
+      let cursorHead = expectedHeadOid;
+      let lastCommitSha = '';
+      for (let offset = 0; offset < changes.length; offset += CHUNK) {
+        const slice = changes.slice(offset, offset + CHUNK);
+        const additions = slice
+          .filter((c) => c.content !== null)
+          .map((c) => ({ path: c.path, contents: textToBase64(c.content as string) }));
+        const deletions = slice
+          .filter((c) => c.content === null)
+          .map((c) => ({ path: c.path }));
+        const partSuffix = changes.length > CHUNK ? '-' + (offset / CHUNK + 1) : '';
+        const chunkOpId = opId + partSuffix;
+        const input = {
+          branch: { repositoryNameWithOwner: ownerRepo, branchName: branch },
+          expectedHeadOid: cursorHead,
+          message: {
+            headline: headline.slice(0, 200),
+            body: 'Yanjian-Op-ID: ' + chunkOpId,
+          },
+          fileChanges: { additions, deletions },
+          clientMutationId: chunkOpId,
+        };
+
+        let res: Response;
+        try {
+          res = await request(graphqlUrl, {
+            method: 'POST',
+            body: JSON.stringify({
+              operationName: 'CreateCommitOnBranch',
+              query: CREATE_COMMIT_MUTATION,
+              variables: { input },
+            }),
+          });
+        } catch (err) {
+          if (err instanceof SyncError && err.kind !== 'retry') throw err;
+          // Network failure or 5xx during write: result is uncertain; verify before retrying.
+          throw new AmbiguousCommitError(
+            chunkOpId,
+            cursorHead,
+            (err as Error)?.message,
+          );
+        }
+
+        let payload: {
+          data?: { createCommitOnBranch?: { commit?: { oid?: string } | null } | null };
+          errors?: Array<{
+            message?: string;
+            type?: string;
+            extensions?: { type?: string; code?: string };
+          }>;
+        };
+        try {
+          payload = (await res.json()) as typeof payload;
+        } catch {
+          throw new AmbiguousCommitError(
+            chunkOpId,
+            cursorHead,
+            'Unreadable GraphQL response',
+          );
+        }
+
+        if (payload.errors && payload.errors.length) {
+          const first = payload.errors[0];
+          const msg = String(first.message || '').slice(0, 240);
+          const type =
+            first.type || first.extensions?.type || first.extensions?.code || '';
+          if (
+            type === 'STALE_OBJECT' ||
+            /expected branch to point|expectedHeadOid|expected.*oid.*mismatch|does not match the expected/i.test(
+              msg,
+            )
+          ) {
+            throw new HeadMovedError('分支在提交期间被更新（CAS 冲突），将合并后重试');
+          }
+          throw new SyncError('blocked', 'GitHub 拒绝了提交：' + msg, { status: 422 });
+        }
+
+        const oid = payload.data?.createCommitOnBranch?.commit?.oid || '';
+        if (!SHA40.test(oid)) {
+          throw new AmbiguousCommitError(
+            chunkOpId,
+            cursorHead,
+            'Missing commit oid in response',
+          );
+        }
+        cursorHead = oid;
+        lastCommitSha = oid;
+      }
+      return { commitSha: lastCommitSha };
+    },
+
+    async findCommitByOpId(branch: string, opId: string, limit = 30) {
+      const commits = await getJson<
+        Array<{ sha?: string; commit?: { message?: string } }>
+      >(
+        '/commits?sha=' +
+          encodeURIComponent(branch) +
+          '&per_page=' +
+          Math.min(100, Math.max(1, limit)),
+      );
+      if (!Array.isArray(commits)) return null;
+      const needle = 'Yanjian-Op-ID: ' + opId;
+      for (const c of commits) {
+        const msg = c?.commit?.message || '';
+        if (msg.includes(needle) && c.sha && SHA40.test(c.sha)) return c.sha;
+      }
+      return null;
+    },
+
+    async createImmutableInboxFile({ branch, path, text, opId }) {
+      assertSafeRelativePath(path);
+      if (!path.startsWith('inbox/') || !reportPath.test(path)) {
+        throw new SyncError(
+          'blocked',
+          'Inbox file path must be a valid immutable inbox report',
+        );
+      }
+      const op = opId || crypto.randomUUID();
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const head = await this.getBranchHead(branch);
+        const existing = (await this.readFilesAt(head, [path])).get(path) ?? null;
+        if (existing !== null) {
+          if (jsonEquivalent(existing, text)) return 'unchanged';
+          throw new SyncError(
+            'blocked',
+            '同名候选文件已存在但内容不同，禁止覆盖不可变文件',
+            { status: 409 },
+          );
+        }
+        try {
+          await this.commitFiles({
+            branch,
+            expectedHeadOid: head,
+            headline: 'yanjian: submit ' + path.slice('inbox/'.length),
+            opId: op + '-r' + attempt,
+            changes: [{ path, content: text }],
+          });
+          return 'created';
+        } catch (err) {
+          if (err instanceof HeadMovedError) continue;
+          if (err instanceof AmbiguousCommitError) {
+            // Check whether commit already landed before retrying.
+            const latest = await this.getBranchHead(branch);
+            const landed = (await this.readFilesAt(latest, [path])).get(path) ?? null;
+            if (landed !== null && jsonEquivalent(landed, text)) {
+              return 'created';
+            }
+            throw err;
+          }
+          throw err;
+        }
+      }
+      throw new SyncError('retry', '分支持续被并发更新，投递稍后重试');
+    },
+  };
+}

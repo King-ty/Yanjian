@@ -58,7 +58,7 @@ if (['-h','--help','help'].includes(cmd)) {
     '  get <record-id> | interests',
     '  validate < candidate.json | submit < candidate.json',
     '  submit supports optional batch, source on report and about on each item',
-    'Set YANJIAN_DIR or see agents/README.md for GitHub configuration.',
+    'Set YANJIAN_DIR, or GitHub direct vars, or YANJIAN_GATEWAY_URL + YANJIAN_AGENT_TOKEN for the HTTP gateway (inbox defaults to today).',
     'Read only by default. Submit requires YANJIAN_ALLOW_SUBMIT=1.'
   ].join('\n'));
 } else {

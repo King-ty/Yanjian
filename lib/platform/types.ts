@@ -1,0 +1,76 @@
+import type { WorkspaceState, StoredBase } from '../domain/workspace.ts';
+import type {
+  Conflict,
+  RecordEntry,
+  Decision,
+  Tombstone,
+  IntegrationsData,
+  Report,
+} from '../domain/types.ts';
+
+export interface SyncMeta {
+  dirtySince: number | null;
+  unverifiedOps: string[];
+  notBefore: number;
+  autoBlocked: string | null;
+}
+
+export interface LocalSnapshot {
+  state: WorkspaceState;
+  base: StoredBase;
+  meta: SyncMeta;
+  conflicts: Conflict[];
+  revision: number;
+}
+
+export interface BackupInfo {
+  id: string;
+  at: number;
+  reason: string;
+}
+
+export interface WorkspaceTx {
+  readonly state: WorkspaceState;
+  putRecord(r: RecordEntry): void;
+  deleteRecord(id: string): void;
+  putDecision(cid: string, d: Decision): void;
+  deleteDecision(cid: string): void;
+  putTombstone(t: Tombstone): void;
+  deleteTombstone(id: string): void;
+  addReport(path: string, report: Report): void;
+  setAliases(aliases: Record<string, string>): void;
+  setIntegrations(integrations: IntegrationsData): void;
+  setInterests(text: string): void;
+  setBase(base: StoredBase): void;
+  setConflicts(conflicts: Conflict[]): void;
+  updateMeta(patch: Partial<SyncMeta>): void;
+  applyWorkspace(next: WorkspaceState): void;
+}
+
+export interface LocalStore {
+  open(): Promise<void>;
+  getSnapshot(): LocalSnapshot;
+  subscribe(listener: (snapshot: LocalSnapshot) => void): () => void;
+  transact(
+    mutator: (tx: WorkspaceTx) => void,
+    opts?: { forceBackup?: boolean; reason?: string },
+  ): Promise<void>;
+  reload(): Promise<void>;
+  listBackups(): Promise<BackupInfo[]>;
+  readBackup(id: string): Promise<WorkspaceState | null>;
+  close(): void;
+}
+
+import type { CredentialPort } from './credentials.ts';
+import type { SyncLock } from './locks.ts';
+
+export interface Platform {
+  kind: 'web' | 'node';
+  workspace: LocalStore;
+  credentials: CredentialPort;
+  fetch: typeof fetch;
+  openExternal(url: string): void;
+  downloadFile(name: string, contents: string, type?: string): void;
+  syncLock: SyncLock;
+  now(): number;
+}

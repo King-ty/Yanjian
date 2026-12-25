@@ -1,0 +1,179 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AutoSyncQueue } from '../../lib/sync/auto-sync.ts';
+
+function fakeClock() {
+  let t = 1000;
+  let seq = 1;
+  const timers = new Map();
+  return {
+    now: () => t,
+    setTimeout: (fn, ms) => {
+      const id = seq++;
+      timers.set(id, { at: t + ms, fn });
+      return id;
+    },
+    clearTimeout: (id) => timers.delete(id),
+    advance(ms) {
+      const target = t + ms;
+      while (true) {
+        let bestId = null;
+        let best = null;
+        for (const [id, item] of timers) {
+          if (item.at <= target && (!best || item.at < best.at)) {
+            best = item;
+            bestId = id;
+          }
+        }
+        if (!best) break;
+        timers.delete(bestId);
+        t = best.at;
+        best.fn();
+      }
+      t = target;
+    },
+    pendingCount: () => timers.size,
+  };
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 5));
+
+test('debounce coalesces bursts with automatic=true and never self-triggers; maxDelay caps delay', async () => {
+  const clock = fakeClock();
+  const runs = [];
+  const q = new AutoSyncQueue(
+    async (automatic) => { runs.push({ automatic, at: clock.now() }); return true; },
+    () => true,
+    () => {},
+    clock,
+    { debounceMs: 1000, maxDelayMs: 10000 },
+  );
+
+  q.request();
+  clock.advance(300);
+  q.request();
+  clock.advance(300);
+  q.request();
+  assert.equal(runs.length, 0);
+  clock.advance(1000); // t=2600 fires last debounce (1600+1000)
+  await tick();
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].automatic, true);
+  clock.advance(50000);
+  await tick();
+  assert.equal(runs.length, 1, 'no self-trigger loop');
+  assert.equal(clock.pendingCount(), 0);
+
+  // Continuous requests capped at maxDelayMs = 10s.
+  q.request(); // t ~ 51200
+  for (let i = 0; i < 9; i++) {
+    clock.advance(800);
+    q.request();
+  }
+  assert.equal(runs.length, 1, 'debounce keeps deferring');
+  clock.advance(3000); // exceeds firstPending + 10s
+  await tick();
+  assert.equal(runs.length, 2);
+  assert.equal(runs[1].automatic, true);
+  q.dispose();
+});
+
+test('clicks arriving MID-RUN are not swallowed by completion snapshot', async () => {
+  let releaseFirst;
+  const runs = [];
+  const q = new AutoSyncQueue(
+    async (automatic) => {
+      runs.push(automatic);
+      if (runs.length === 1) await new Promise((r) => { releaseFirst = r; });
+      return true;
+    },
+    () => true,
+    () => {},
+    undefined,
+    { debounceMs: 10, maxDelayMs: 100 },
+  );
+
+  q.request();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(runs.length, 1, 'first run started');
+  // Click arrives while first run is still in-flight.
+  q.request();
+  releaseFirst();
+  await tick();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(runs.length >= 2, 'click during in-flight run must trigger a follow-up run');
+  q.dispose();
+});
+
+test('manual flushNow runs immediately even when autoSync disallowed or caught up, with automatic=false, serialized', async () => {
+  const flags = [];
+  let active = 0;
+  let maxConcurrent = 0;
+  let allow = false;
+  const q = new AutoSyncQueue(
+    async (automatic) => {
+      flags.push(automatic);
+      active++;
+      maxConcurrent = Math.max(maxConcurrent, active);
+      await new Promise((r) => setTimeout(r, 20));
+      active--;
+      return true;
+    },
+    () => allow,
+    () => {},
+  );
+
+  // Nothing queued -> flushNow still runs.
+  const ok = await q.flushNow();
+  assert.equal(ok, true);
+  assert.deepEqual(flags, [false], 'manual flush passes automatic=false');
+
+  // Concurrent flushNow while a run is active never overlaps.
+  q.request();
+  allow = true;
+  const p1 = q.flushNow();
+  const p2 = q.flushNow();
+  await Promise.all([p1, p2]);
+  assert.equal(maxConcurrent, 1, 'runs strictly serialized');
+  assert.ok(flags.every((f) => f === false), 'manual flushes all automatic=false');
+  q.dispose();
+});
+
+test('blocked on 401 stops automatic work until reset, manual flush can retry recovery', async () => {
+  const clock = fakeClock();
+  const phases = [];
+  let calls = 0;
+  let fail = true;
+  const q = new AutoSyncQueue(
+    async () => {
+      calls++;
+      if (fail) {
+        const e = new Error('bad token');
+        e.status = 401;
+        e.kind = 'unauthorized';
+        throw e;
+      }
+      return true;
+    },
+    () => true,
+    (s) => phases.push(s.phase),
+    clock,
+  );
+
+  q.request();
+  clock.advance(2000);
+  await tick();
+  assert.equal(calls, 1);
+  assert.equal(phases.at(-1), 'blocked');
+
+  q.request();
+  clock.advance(5000);
+  await tick();
+  assert.equal(calls, 1, 'automatic work stays blocked');
+
+  fail = false;
+  // Manual flush explicitly retries even from blocked state.
+  await q.flushNow();
+  assert.equal(calls, 2);
+  q.dispose();
+});

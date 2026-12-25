@@ -26,6 +26,33 @@
 | --- | --- |
 | ![手机端收件箱（虚构数据）](docs/assets/mobile-inbox.png) | ![桌面端文献库（虚构数据）](docs/assets/desktop-library.png) |
 
+## 新一代 Local-first 架构（V2，代码已包含在仓库中，尚未切换线上）
+
+在下方介绍的传统 Cloudflare Worker 版本之外，仓库现已包含一套 **完全跑在 GitHub Pages 上的 Local-first 网页端**，外加一个**极简兼容网关**（只负责 OAuth 换码和受限 Agent HTTP 接口）：
+
+- **本机优先（IndexedDB），私有 GitHub 仓库做唯一持久事实源**：点击瞬间生效、离线可用；后台把多次操作合并成少量批量 Git commit（GraphQL `createCommitOnBranch` + `expectedHeadOid` 原子 CAS，绝不强推）。外部 ChatGPT 定时任务继续按原格式写不可变 `inbox/*.json`，现有 Markdown 记录格式与 `library.mjs verify` 完全兼容。
+- **三方合并与冲突审阅**：多设备无冲突改动自动合并（字段级与集合并集）；真冲突（删改冲突、正文并发冲突、收录与忽略冲突）进入持久「冲突」列表供你裁决，未裁决前绝不静默覆盖或推上远端。删除用墓碑（`data/tombstones.json`）防旧缓存复活已删记录。
+- **登录方式并列二选一**：「设置」里同时提供 **GitHub 一键 OAuth 授权**（走极小兼容层 `/auth/oauth/exchange`，PKCE + 校验仅仓库 Owner 可取 token，`refresh_token` 不下发给浏览器）和 **自行粘贴 Fine-grained PAT**（内置图文教程；勾选记住才进 `localStorage`，不勾只在 `sessionStorage`/内存）。生产页面带严格 meta CSP（`script-src 'self'`，联网仅限 GitHub、Zotero 与指定网关域名）。
+- **浏览器直连 Zotero 与 Obsidian**：Zotero API 的 CORS 允许网页直连（带 `Zotero-API-Key` 与幂等 `Zotero-Write-Token`）；Obsidian 推送走非强推提交、只覆盖含匹配 `yanjian_id` 的文件，并提供 `obsidian://` 一键拉起链接。Zotero Key 和 vault PAT 只存在你自己的浏览器里，不进 DO 也不进 Git。
+- **Agent HTTP 兼容口**：`gateway/worker.ts` 保留 `/api/agent/v1/*` 受限 `agt:` Token（哈希存 Workers KV，**KV 里不再保存 GitHub 钥匙副本**），强制 `source` 绑定署名、只写不可变 `inbox/agent-*.json` 文件；白板默认只读当天报告（不拉全量 `desk.json`、不扫历史报告，单次轮询 GitHub 请求数远低于 50 子请求上限）。本地用 `node scripts/agt-token.mjs` 管理签发/吊销 Token。
+
+常用命令：
+
+```bash
+npm run dev         # 本地 Vite 开发服务器
+npm run verify      # 隐私扫描 + oxlint + oxfmt 检查 + tsc + 全部单测/fuzz + 构建 + 冒烟 + Worker dry-run 总闸
+npm run test:e2e    # 真 Chromium + WebKit 手机视口（390x844）E2E 与 OAuth 回调全链路测试（严格 CSP 下运行）
+```
+
+
+V2 基础上的最新补齐：
+- **网页自助管理 Agent 口令**：设置页可直接生成/查看/吊销 `agt:` 口令（走网关 Owner 身份鉴权的 `/auth/agent-tokens` 接口，KV 只存哈希不存 GitHub 钥匙副本），并一键「复制完整接入说明发给 AI」（内含先读今日多 Agent 白板→查重→投递的完整规范与防注入红线）。
+- **Zotero / Obsidian 体验追平并加固**：Zotero 收藏夹下拉选择、收录后自动推送（`autoPush`）真正生效、推送前查重提示与 `zotero://` 跳转；Obsidian 推送前强制核验私有仓库与数字 `repoId`。
+- **内置 Obsidian 轻量插件**：`obsidian-plugin/`（支持桌面与手机版 Obsidian，已附带构建好的 `main.js` 可直接手动安装）在侧边栏刷收件箱、收录/忽略/恢复、打开本地笔记、把当前笔记投回研笺，与网页共用 `lib/` 核心代码。见 [`obsidian-plugin/README.md`](obsidian-plugin/README.md)。
+- **持久化双保险与单一源码**：未同步改动双写一份到 `localStorage` 日志（即使 Safari 清掉 IndexedDB 也能找回）+ 申请持久化存储 + 离线 Service Worker 外壳与手动更新提示；旧 `legacy/src/` 纯模块已改为 `lib/domain` 的薄壳 re-export，规则只维护一份。
+
+完整技术说明与**需所有者明确授权的部署/切换手册**（KV 命名空间、Secret、GitHub App 回调地址、Pages 工作流 `pages.yml`、`wrangler rollback` 回滚）见 [`docs/architecture-v2.md`](docs/architecture-v2.md)。**仅入库代码不会改变线上运行版本**，在执行手册中的切换步骤前，线上仍运行原有 Worker。许可证保持 **MITNC-1.1**。
+
 ## 当前版本（`v0.4.0`）已实现
 
 研笺是 **「Agent 收集信息 ↔ 人工快速筛选 ↔ 进入 Obsidian / Zotero 主力科研平台」的中间层**。以下全部是已经落地并测试通过的功能（未完成部分见下方「剩余路线图」）：
@@ -59,7 +86,7 @@
   - **Zotero**：在「外部库集成」填入数字 User ID 和 API Key（先经 Zotero API 验证有效才保存；API Key 加密存 DO，绝不写入 Git 或经接口返回，调用时只放在 `Zotero-API-Key` 请求头）。可一键拉取收藏夹下拉列表选择目标 collection。在收录确认面板可勾选「收录后同步到 Zotero」（默认勾选状态取自 `autoPush` 配置），或在正式记录详情页点「推到 Zotero」。**推送前会先按 DOI/规范化 URL 查你 Zotero 库里是否已有这篇文献**——已有则直接关联已有条目而不重复创建。打开收录面板时若检测到该 URL 已在 Zotero 中会显示提示。推送成功后详情页有 `zotero://` 一键跳转链接。
   - **Obsidian Git 私库直写**：支持你用 Obsidian Git 同步到 GitHub 私有仓库的 vault。配置时填写 vault 私库名、仓库数字 ID、分支、目录、Obsidian 库名，以及**一个只授权这一个 vault 仓库 `Contents` 读写的细粒度 GitHub PAT**（加密存 DO，与工作台 GitHub App 只装在数据仓库的权限范围完全分开，不会污染工作台 App 的安装范围）。保存前服务端会用该 PAT 核实仓库确实为私有且数字 ID 匹配。写入的 Markdown 是**干净的 YAML frontmatter + 正文 + `[[研究问题]]` 双链**（含 `zotero_key` 若已同步 Zotero），使用非强推 Git 提交；**只覆盖带有相同 `yanjian_id` 的研笺笔记**——若撞上你自己手写的同名笔记会自动换文件名，绝不动你的原文。推送后有 `obsidian://` 一键跳转链接。
   - 非密钥配置和推送映射存放在数据仓库的 `data/integrations.json`（自动被 `backup.mjs` 备份覆盖）。外部推送失败绝不会回滚你在研笺已保存的记录。
-- **正式库、轻量写入与底层稳定性**：四类记录（文献/研究问题/笔记/想法）支持星标、主题、关联问题与反链、跨类搜索和分页；星标/编辑走单条 `PUT /api/v1/records`，遇到外部任务并发写入导致的 409 自动刷新并无感重试一次，失败保留草稿。GitHub 只读非递归目录树（从不全仓 `recursive=1`），读写共用同一份 `src/candidates.mjs` / `src/dedup.mjs` 逻辑与非强推提交管线。接口细节见 [`docs/api-v1.md`](docs/api-v1.md)。
+- **正式库、轻量写入与底层稳定性**：四类记录（文献/研究问题/笔记/想法）支持星标、主题、关联问题与反链、跨类搜索和分页；星标/编辑走单条 `PUT /api/v1/records`，遇到外部任务并发写入导致的 409 自动刷新并无感重试一次，失败保留草稿。GitHub 只读非递归目录树（从不全仓 `recursive=1`），读写共用同一份 `lib/domain/candidates.ts` / `lib/domain/dedup.ts` 逻辑与非强推提交管线。接口细节见 [`docs/api-v1.md`](docs/api-v1.md)。
 
 ## 剩余路线图（`0.4.0` 之后）
 
@@ -82,8 +109,8 @@
  GitHub Git / Contents API                         HTTPS + GitHub OAuth（仅所有者）
  或本地 CLI / MCP stdio                                       |
            |                                                  v
-           v                                 Cloudflare Worker（src/entry.mjs、worker.mjs）
- 私有 GitHub 数据仓库 <--- 非强推 Git commit 写入 ---  |-- 静态资源（public/）
+           v                                 Cloudflare Worker（legacy/src/entry.mjs、worker.mjs）
+ 私有 GitHub 数据仓库 <--- 非强推 Git commit 写入 ---  |-- 静态资源（legacy/public/）
  （独立于代码库的仓库）                               |-- /api/desk、/api/records/:id、
    inbox/*.json（不可变候选原件）                     |   /api/inbox、/schedule.js
    records/*.md（正式 Markdown 记录）                 \-- Durable Object DeskVault：
@@ -94,9 +121,9 @@
 
 | 位置 | 责任 |
 | --- | --- |
-| 代码库 `public/` | 零构建原生 ES modules 前端（`app.js` + `js/*.js`）：基于 `/api/v1` 的收件箱筛选/审核/反馈标签、单条记录星标编辑、收录与 Zotero 同步面板、外部库与 Token 管理弹窗 |
-| 代码库 `src/` | 登录与 Token 鉴权（`auth.mjs`）、人用 `/api/v1`（`v1.mjs`）与受限 Agent `/api/agent/v1`（`agent-api.mjs`）、Zotero/Obsidian 集成（`integrations-*.mjs`、`zotero.mjs`、`obsidian.mjs`）、Git 非强推提交（`storage.mjs`）、共享候选/去重/投递/负反馈校验逻辑，入口 `src/entry.mjs` |
-| 代码库 `bin/` 和 `agents/` | 本地数据维护、备份恢复、CLI 和 MCP stdio 适配器（与 Worker 共用 `src/` 校验规则） |
+| 冻结旧前端 `legacy/public/`（切槽前线上仍在用） | 零构建原生 ES modules 前端（`app.js` + `js/*.js`）：基于 `/api/v1` 的收件箱筛选/审核/反馈标签、单条记录星标编辑、收录与 Zotero 同步面板、外部库与 Token 管理弹窗 |
+| 冻结旧 Worker `legacy/src/`（切槽前线上仍在用） | 登录与 Token 鉴权（`auth.mjs`）、人用 `/api/v1`（`v1.mjs`）与受限 Agent `/api/agent/v1`（`agent-api.mjs`）、Zotero/Obsidian 集成（`integrations-*.mjs`、`zotero.mjs`、`obsidian.mjs`）、Git 非强推提交（`storage.mjs`）、共享候选/去重/投递/负反馈校验逻辑，入口 `legacy/src/entry.mjs` |
+| 目录 `scripts/`、`agents/` 和 `lib/domain/` | 本地维护与备份（`scripts/library.mjs`、`scripts/backup.mjs`）、CLI/MCP（直接复用 `lib/domain/*.ts`）。新架构主代码在 `lib/`、`gateway/`、`web/`、`components/`（详见 README.md Architecture 与 `docs/architecture-v2.md`） |
 
 网页收件箱直接调用 `/api/v1/inbox`（按条目分页、服务端跨页筛选），审核动作和星标分别调用 `/api/v1/inbox/decisions` 与 `/api/v1/records`（每次只提交单条变更）。正式库索引在浏览器本地筛选，长文打开详情或编辑时按当前版本读取全文。所有写入仍以读取时的 Git commit SHA 乐观锁走非强推提交：若外部任务并发推进了分支导致 409，前端会自动重新拉取最新索引并无感重试一次（最多一次），仍失败则保留弹窗中的草稿供复制重试。旧的 `PUT /api/desk` 整库提交接口仍保留兼容，供旧客户端使用。
 
@@ -105,11 +132,11 @@
 Node.js `^22.22.2` 或 `^24.15.0`（推荐 24）。在项目根目录运行，数据目录须为尚不存在的新路径。**离线可用，无需安装依赖、注册服务或部署**：
 
 ```sh
-node bin/library.mjs init ../demo-desk
+node scripts/library.mjs init ../demo-desk
 export YANJIAN_DIR="$PWD/../demo-desk"
 node agents/cli.mjs validate < agents/example.json
 YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
-node bin/library.mjs verify "$YANJIAN_DIR"
+node scripts/library.mjs verify "$YANJIAN_DIR"
 ```
 
 打开 `../demo-desk/inbox/` 可看到生成的候选文件。重复原样投递会返回 `unchanged`。支持 MCP 的客户端可把 `node agents/mcp.mjs` 配进 `mcpServers`（环境变量设 `YANJIAN_DIR`），也可直接用 CLI 读兴趣、搜索、取全文、校验候选。只在可信进程里按需开启写入。详见 [Agent 接入指南](agents/README.md)。
@@ -119,7 +146,7 @@ node bin/library.mjs verify "$YANJIAN_DIR"
 1. **建私有数据仓库**。用一个全新空目录初始化，提交到你本人 GitHub 账号下的新建**私有**仓库：
 
    ```sh
-   node bin/library.mjs init ../my-research-data
+   node scripts/library.mjs init ../my-research-data
    cd ../my-research-data
    git init -b main && git add . && git commit -m "Initialize Yanjian data"
    # 在 GitHub 建私有仓库并把 main 推上去
@@ -164,11 +191,11 @@ node bin/library.mjs verify "$YANJIAN_DIR"
 先在独立检出目录备份（见[备份与恢复指南](docs/backup.md)），保留原提交号。已有 v1 数据执行：
 
 ```sh
-node bin/library.mjs migrate ../my-data
-node bin/library.mjs verify ../my-data
+node scripts/library.mjs migrate ../my-data
+node scripts/library.mjs verify ../my-data
 # 手工修改了 Markdown 或需要重建索引时
-node bin/library.mjs rebuild ../my-data
-node bin/library.mjs verify ../my-data
+node scripts/library.mjs rebuild ../my-data
+node scripts/library.mjs verify ../my-data
 ```
 
 迁移会保留旧编号（写入 `data/aliases.json`），按内容生成稳定候选标识；重复执行已完成的迁移只做校验。不要混用只写旧索引的网页版本和新数据格式。切换或恢复前先比对新提交，保留其间新增的笔记和候选，避免用强制推送覆盖线上数据。

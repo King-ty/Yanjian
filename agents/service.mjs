@@ -1,14 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
-import { categories, reportLimit as REPORT_LIMIT, validURL } from '../src/reports.mjs';
-import { parseRecord, recordPath, readIndex, preview, sameEntry, searchIndexEntries } from '../src/records.mjs';
+import { categories, reportLimit as REPORT_LIMIT, validURL } from '../lib/domain/reports.ts';
+import { parseRecord, recordPath, readIndex, preview, sameEntry, searchIndexEntries } from '../lib/domain/records.ts';
 import {
   reportCandidateIds, toCandidateItems, statusSets, paginateCandidates,
   validIsoDate, TASK_RE, plainObject, QueryError,
-} from '../src/candidates.mjs';
-import { parseFeedback, FEEDBACK_PATH } from '../src/feedback.mjs';
-import { checkCandidatesAgainst } from '../src/dedup.mjs';
-import { buildSubmission, submissionIds, SubmitError } from '../src/submissions.mjs';
+} from '../lib/domain/candidates.ts';
+import { parseFeedback, FEEDBACK_PATH } from '../lib/domain/feedback.ts';
+import { checkCandidatesAgainst } from '../lib/domain/dedup.ts';
+import { buildSubmission, submissionIds, SubmitError } from '../lib/domain/submissions.ts';
 import { check, openStore } from './store.mjs';
+import { gatewayConfigFromEnv, invokeGateway } from './gateway-client.mjs';
 
 const object = (properties, required = Object.keys(properties)) => ({
   type:'object', additionalProperties:false, required, properties
@@ -104,10 +105,22 @@ function readLedgerText(text) {
 }
 export async function invoke(command,input={},env=process.env,fetcher=fetch) {
   check(Object.hasOwn(specs,command) && validKeySet(input,specs[command][1]),'Unknown command or invalid arguments.');
-  if(command==='validate'||command==='submit'){
+  if(command==='validate'){
     const built=makeBuilt(input);
     const ids=await makeIds(built);
-    if(command==='validate') return {valid:true,path:built.path,bytes:built.byteLength,ids};
+    return {valid:true,path:built.path,bytes:built.byteLength,ids};
+  }
+  const gwCfg=gatewayConfigFromEnv(env);
+  if(gwCfg){
+    if(command==='submit'){
+      check(env.YANJIAN_ALLOW_SUBMIT==='1','Submissions are disabled.');
+      makeBuilt(input); // offline schema/size check before HTTP
+    }
+    return invokeGateway(command,input,gwCfg,fetcher);
+  }
+  if(command==='submit'){
+    const built=makeBuilt(input);
+    const ids=await makeIds(built);
     check(env.YANJIAN_ALLOW_SUBMIT==='1','Submissions are disabled.');
     return {...await submit(built,await openStore(env,fetcher)),ids};
   }

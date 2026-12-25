@@ -5,5 +5,11 @@ node_modules/
 .DS_Store
 
 wrangler.local*.json*
+wrangler*.local*.json*
 *.backup.json
 *.log
+
+dist-web/
+playwright-report/
+test-results/
+dist-obsidian/

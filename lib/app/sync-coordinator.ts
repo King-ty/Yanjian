@@ -1,0 +1,157 @@
+import type { LocalStore } from '../platform/types.ts';
+import type { SyncLock } from '../platform/locks.ts';
+import type { GitHubTransport } from '../sync/github-transport.ts';
+import { SyncEngine } from '../sync/engine.ts';
+import { AutoSyncQueue, type SyncPhase } from '../sync/auto-sync.ts';
+import type { LifecyclePort, SyncCoordinatorSnapshot } from './types.ts';
+
+export function createSyncCoordinator(deps: {
+  store: LocalStore;
+  getTransport: () => GitHubTransport | null;
+  lock: SyncLock;
+  getBranch: () => string;
+  getExpectedRepoId?: () => number | undefined;
+  canAutoSync: () => boolean;
+  now: () => number;
+  lifecycle?: LifecyclePort;
+  onChange: () => void;
+  onAfterCommit?: (info: {
+    commitSha: string;
+    recordsChanged: boolean;
+  }) => Promise<void>;
+}) {
+  const snap: SyncCoordinatorSnapshot = {
+    phase: 'idle',
+    progress: null,
+    message: '',
+    lastSyncedAt: null,
+    lastError: null,
+    syncing: false,
+  };
+  const notify = () => deps.onChange();
+
+  const engine = new SyncEngine({
+    store: deps.store,
+    getTransport: deps.getTransport,
+    lock: deps.lock,
+    branch: deps.getBranch,
+    expectedRepoId: () => deps.getExpectedRepoId?.(),
+    now: deps.now,
+    deviceId: 'app-facade',
+    onProgress: (p) => {
+      if (p.phase === 'done') snap.progress = null;
+      else {
+        snap.progress = {
+          label:
+            p.phase === 'listing'
+              ? '正在检查远端目录'
+              : p.phase === 'downloading'
+                ? '正在拉取变更文件'
+                : p.phase === 'merging'
+                  ? '正在合并多设备改动'
+                  : '正在提交到 GitHub',
+          ...(p.done !== undefined ? { done: p.done } : {}),
+          ...(p.total !== undefined ? { total: p.total } : {}),
+        };
+      }
+      notify();
+    },
+    ...(deps.onAfterCommit ? { onAfterCommit: deps.onAfterCommit } : {}),
+  });
+
+  async function runOnce(): Promise<boolean> {
+    const out = await engine.sync();
+    snap.lastSyncedAt = new Date(deps.now()).toISOString();
+    snap.lastError = null;
+    snap.message = out.pushedFiles ? `已同步 ${out.pushedFiles} 个文件` : '已是最新';
+    return true;
+  }
+
+  const queue = new AutoSyncQueue(
+    async () => runOnce(),
+    () => deps.canAutoSync(),
+    (s: SyncPhase) => {
+      snap.phase = s.phase;
+      snap.syncing = s.phase === 'running';
+      if (s.phase === 'running') snap.message = '正在同步…';
+      else if (s.phase === 'retry') {
+        snap.lastError = s.message || '网络暂不可用';
+        snap.message = s.message || '稍后自动重试';
+      } else if (s.phase === 'blocked') {
+        snap.lastError = s.message || '同步需要处理';
+        snap.message = '需要处理';
+      }
+      notify();
+    },
+  );
+
+  let cleanups: Array<() => void> = [];
+  let stopped = false;
+
+  return {
+    getSnapshot(): SyncCoordinatorSnapshot {
+      return { ...snap, progress: snap.progress ? { ...snap.progress } : null };
+    },
+
+    start(initialSyncEnabled: boolean): Promise<void> {
+      if (deps.lifecycle) {
+        cleanups.push(
+          deps.lifecycle.onForeground(() => {
+            if (deps.canAutoSync()) queue.request();
+          }),
+          deps.lifecycle.onHidden(() => {
+            if (
+              deps.canAutoSync() &&
+              deps.store.getSnapshot().meta.dirtySince !== null
+            ) {
+              void queue.flushNow().catch(() => {});
+            }
+          }),
+        );
+      }
+      if (initialSyncEnabled) return queue.flushNow().then(() => undefined);
+      return Promise.resolve();
+    },
+
+    notifyLocalEdit() {
+      queue.request();
+    },
+
+    resetConnectionState() {
+      queue.reset();
+      snap.lastError = null;
+      snap.message = '';
+      snap.progress = null;
+      notify();
+    },
+
+    stop(): void {
+      if (stopped) return;
+      stopped = true;
+      for (const fn of cleanups) fn();
+      cleanups = [];
+      queue.dispose();
+    },
+
+    setAutoSyncEnabled(enabled: boolean) {
+      if (!enabled) queue.pause();
+      else if (deps.canAutoSync()) queue.request();
+    },
+
+    async syncNow(): Promise<void> {
+      // Single path through queue (never bypasses counters or serial chain).
+      snap.lastError = null;
+      snap.message = '正在同步…';
+      notify();
+      try {
+        await queue.flushNow();
+      } catch (e) {
+        snap.lastError = e instanceof Error ? e.message : String(e);
+        snap.message = '同步未完成';
+      } finally {
+        snap.progress = null;
+        notify();
+      }
+    },
+  };
+}

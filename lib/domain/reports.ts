@@ -1,0 +1,128 @@
+import type { Report } from './types.ts';
+
+const base =
+  '([0-9]{4}-[0-9]{2}-[0-9]{2})-(daily|weekly|start|agent-[a-z0-9][a-z0-9-]{0,23})';
+export const reportPath = new RegExp('^inbox/' + base + '[.]json$');
+export const marker = new RegExp('^AUTO-' + base + '-(?:[1-9][0-9]?|[a-f0-9]{16})$');
+export const reportLimit = 24576;
+export const categories = ['论文', '开源', '研究', '新闻', '兴趣', '博客'] as const;
+
+export const keys = (
+  v: unknown,
+  expected: readonly string[],
+): v is Record<string, unknown> =>
+  !!v &&
+  typeof v === 'object' &&
+  !Array.isArray(v) &&
+  Object.keys(v).length === expected.length &&
+  expected.every((k) => Object.hasOwn(v, k));
+
+const subset = (
+  v: unknown,
+  allowed: readonly string[],
+  required: readonly string[],
+): v is Record<string, unknown> =>
+  !!v &&
+  typeof v === 'object' &&
+  !Array.isArray(v) &&
+  Object.keys(v).every((k) => allowed.includes(k)) &&
+  required.every((k) => Object.hasOwn(v, k));
+
+const str = (s: unknown, n: number): s is string =>
+  typeof s === 'string' && s.length <= n;
+const sourceRe = /^[a-z0-9][a-z0-9-]{0,23}$/;
+const aboutRe = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function validURL(s: unknown): s is string {
+  if (s === '') return true;
+  if (!str(s, 2048) || !s.startsWith('https://')) return false;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
+const label = (x: unknown, n: number): x is string =>
+  str(x, n) && (x as string).trim().length > 0;
+
+export function validIsoDate(s: unknown): s is string {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s);
+  return Number.isFinite(+d) && d.toISOString().slice(0, 10) === s;
+}
+
+export function validateReport(r: unknown, path: unknown): r is Report {
+  const m = typeof path === 'string' && reportPath.exec(path);
+  if (!m || !r || typeof r !== 'object' || Array.isArray(r)) return false;
+  const obj = r as Record<string, unknown>;
+  if (obj.date !== m[1] || obj.task !== m[2]) return false;
+  const topKeys = ['task', 'date', 'items'];
+  if (typeof obj.task === 'string' && obj.task.startsWith('agent-')) {
+    if (!subset(obj, [...topKeys, 'source'], topKeys)) return false;
+    if (
+      obj.source !== undefined &&
+      (typeof obj.source !== 'string' || !sourceRe.test(obj.source))
+    )
+      return false;
+  } else if (!keys(obj, topKeys)) return false;
+  if (!validIsoDate(obj.date)) return false;
+  if (!Array.isArray(obj.items) || obj.items.length > 8) return false;
+  for (const x of obj.items) {
+    if (
+      !subset(
+        x,
+        ['title', 'category', 'url', 'topic', 'body', 'about'],
+        ['title', 'category', 'url', 'topic', 'body'],
+      )
+    )
+      return false;
+    if (
+      x.about !== undefined &&
+      (typeof x.about !== 'string' || !aboutRe.test(x.about))
+    )
+      return false;
+    if (!(
+      categories.includes(x.category as (typeof categories)[number]) &&
+      label(x.title, 240) &&
+      label(x.topic, 80) &&
+      label(x.body, 12000) &&
+      validURL(x.url)
+    ))
+      return false;
+  }
+  return new TextEncoder().encode(JSON.stringify(r)).length <= reportLimit;
+}
+
+export async function candidateId(
+  r: { date: string; task: string },
+  x: {
+    category: string;
+    url: string;
+    title: string;
+    topic: string;
+    body: string;
+    about?: string;
+  },
+): Promise<string> {
+  // Legacy tuple kept byte-identical for existing items so aliases.json mappings never break.
+  const tuple =
+    x.about !== undefined
+      ? [r.date, r.task, x.category, x.url, x.title, x.topic, x.body, x.about]
+      : [r.date, r.task, x.category, x.url, x.title, x.topic, x.body];
+  const raw = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(tuple)),
+  );
+  return (
+    'AUTO-' +
+    r.date +
+    '-' +
+    r.task +
+    '-' +
+    Array.from(new Uint8Array(raw, 0, 8), (v) => v.toString(16).padStart(2, '0')).join(
+      '',
+    )
+  );
+}

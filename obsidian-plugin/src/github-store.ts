@@ -1,0 +1,229 @@
+// Obsidian data layer: thin adapter that reuses the shared SyncEngine + createActions
+// + memory LocalStore + GitHubTransport (zero duplicated sync/merge/domain logic).
+// Pure TypeScript (no `obsidian` imports) so it runs in Node unit tests unchanged.
+
+import {
+  createGitHubTransport,
+  type GitHubTransport,
+} from '../../lib/sync/github-transport.ts';
+import { createMemoryLocalStore } from '../../lib/platform/memory-store.ts';
+import { SyncEngine } from '../../lib/sync/engine.ts';
+import { createActions } from '../../lib/usecases.ts';
+import { projectFeed, type ProjectedFeed } from '../../lib/domain/projection.ts';
+import { buildSubmission } from '../../lib/domain/submissions.ts';
+import type { CandidateItem, RecordKind } from '../../lib/domain/types.ts';
+
+export interface RequestFnOptions {
+  url: string;
+  method: string;
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+export interface RequestFnResult {
+  status: number;
+  text: string;
+  headers?: Record<string, string>;
+}
+
+export type RequestFn = (opts: RequestFnOptions) => Promise<RequestFnResult>;
+
+export interface ObsidianStoreConfig {
+  ownerRepo: string;
+  branch: string;
+  token: string;
+}
+
+export function localDateString(now: Date = new Date()): string {
+  const localMs = now.getTime() - now.getTimezoneOffset() * 60000;
+  return new Date(localMs).toISOString().slice(0, 10);
+}
+
+function randomBatch(): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  let s = 'b';
+  for (const b of bytes) s += chars[b % chars.length];
+  return s; // 7 chars starting with 'b' -> matches /^[a-z0-9][a-z0-9-]{0,7}$/
+}
+
+export function createObsidianStore(
+  initial: ObsidianStoreConfig,
+  requestFn: RequestFn,
+) {
+  let cfg = { ...initial };
+  let transport: GitHubTransport | null = null;
+  let transportKey = '';
+  // Per-instance local store so separate tests/configs never share mutable state.
+  const store = createMemoryLocalStore();
+
+  const engine = new SyncEngine({
+    store,
+    getTransport,
+    lock: { run: (work) => work() },
+    branch: () => cfg.branch || 'main',
+    sleep: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 200))),
+  });
+  const actions = createActions({
+    store,
+    deviceId: 'obsidian-plugin',
+  });
+  function getTransport(): GitHubTransport {
+    if (!cfg.token.trim() || !cfg.ownerRepo.trim()) {
+      throw new Error('请先在插件设置中填写数据仓库 owner/repo 和 GitHub Token');
+    }
+    const key = cfg.ownerRepo + '|' + cfg.token + '|' + cfg.branch;
+    if (!transport || transportKey !== key) {
+      const fetchImpl = (async (
+        input: unknown,
+        init?: RequestInit,
+      ): Promise<Response> => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : (input as { url: string }).url;
+        const headers: Record<string, string> = {};
+        if (init?.headers) {
+          new Headers(init.headers).forEach((v, k) => {
+            headers[k] = v;
+          });
+        }
+        const body =
+          typeof init?.body === 'string'
+            ? init.body
+            : init?.body !== undefined && init.body !== null
+              ? String(init.body)
+              : undefined;
+        const res = await requestFn({
+          url,
+          method: init?.method || 'GET',
+          headers,
+          ...(body !== undefined ? { body } : {}),
+        });
+        const status =
+          res.status >= 200 && res.status <= 599 ? res.status : 502;
+        const nullBody = status === 204 || status === 304;
+        return new Response(nullBody ? null : res.text, {
+          status,
+          headers: res.headers || {
+            'content-type': 'application/json',
+          },
+        });
+      }) as typeof fetch;
+      transport = createGitHubTransport({
+        ownerRepo: cfg.ownerRepo.trim(),
+        token: cfg.token.trim(),
+        fetchImpl,
+        timeoutMs: 25000,
+      });
+      transportKey = key;
+    }
+    return transport;
+  }
+
+  return {
+    get config() {
+      return { ...cfg };
+    },
+
+    updateConfig(next: Partial<ObsidianStoreConfig>) {
+      cfg = { ...cfg, ...next };
+    },
+
+    async verifyConnection(): Promise<{ fullName: string }> {
+      const t = getTransport();
+      const meta = await t.getRepoMeta();
+      if (meta.private !== true || meta.archived) {
+        throw new Error('数据仓库必须是 Private 私有且未归档的仓库');
+      }
+      await t.getBranchHead(cfg.branch || 'main');
+      return { fullName: meta.full_name };
+    },
+
+    async refresh(): Promise<ProjectedFeed> {
+      try {
+        await engine.sync();
+      } catch (e) {
+        // Offline graceful fallback: show already-cached local data if we synced before.
+        const err = e as { kind?: string };
+        if (err?.kind === 'retry' && store.getSnapshot().base.headOid) {
+          return projectFeed(store.getSnapshot().state);
+        }
+        throw e;
+      }
+      return projectFeed(store.getSnapshot().state);
+    },
+
+    async triage(
+      action: 'dismiss' | 'restore' | 'accept',
+      item: CandidateItem,
+      opts: { kind?: RecordKind; reason?: string } = {},
+    ): Promise<{ status: 'committed' | 'unchanged'; commitSha: string }> {
+      // 1. Apply locally on the memory store (shared usecases rules).
+      if (action === 'dismiss') {
+        await actions.dismiss(item.id, opts.reason || '');
+      } else if (action === 'restore') {
+        await actions.restore(item.id);
+      } else {
+        await actions.accept(item, opts.kind ? { kind: opts.kind } : {});
+      }
+
+      // 2. Push via the shared SyncEngine (3-way merge + atomic CAS + retry).
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const out = await engine.sync();
+          return {
+            status: out.pushedFiles > 0 ? 'committed' : 'unchanged',
+            commitSha: out.commitSha || out.remoteHead,
+          };
+        } catch (e) {
+          lastError = e;
+          if ((e as { kind?: string }).kind !== 'retry') throw e;
+          await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+        }
+      }
+      throw lastError instanceof Error
+        ? lastError
+        : new Error('同步失败，请稍后重试');
+    },
+
+    async submitNote(input: {
+      title: string;
+      body: string;
+      url?: string;
+      topic?: string;
+      category?: '论文' | '开源' | '研究' | '新闻' | '兴趣' | '博客';
+      date?: string;
+      batch?: string;
+    }): Promise<{ path: string; status: 'created' | 'unchanged' }> {
+      const date = input.date || localDateString();
+      const title = (input.title || '').trim().slice(0, 240) || 'Untitled note';
+      const cleanBody = (input.body || '').trim().slice(0, 3000) || title;
+      const built = buildSubmission({
+        date,
+        task: 'agent-obsidian',
+        batch: input.batch || randomBatch(),
+        source: 'obsidian',
+        items: [
+          {
+            title,
+            category: input.category || '研究',
+            url: input.url || '',
+            topic: (input.topic || 'Obsidian').slice(0, 80),
+            body: cleanBody,
+          },
+        ],
+      });
+      const status = await getTransport().createImmutableInboxFile({
+        branch: cfg.branch || 'main',
+        path: built.path,
+        text: built.text,
+        opId: crypto.randomUUID(),
+      });
+      return { path: built.path, status };
+    },
+  };
+}
+
+export type ObsidianStore = ReturnType<typeof createObsidianStore>;
