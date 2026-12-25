@@ -42,7 +42,7 @@ Commands:
 ```bash
 npm run dev             # local Vite dev server
 npm run verify          # full gate: privacy, arch:check, lint, format, 5-target tsc, coverage-gated tests, build, smoke, Worker dry-runs
-npm test                # 233 unit + jsdom component + legacy tests via node:test (no Vitest needed)
+npm test                # 236 unit + jsdom component + legacy tests via node:test (no Vitest needed)
 npm run test:component  # jsdom + React act component & hook tests (tsx loader via esbuild)
 npm run test:coverage   # V8 coverage across all test suites, enforcing >=96% lines and >=96% functions
 npm run test:e2e        # 12 Playwright suites: Chromium/WebKit triage, OAuth, agent tokens, edit/conflict, Zotero/Obsidian push, deep-link/pagination/320px, offline SW, two-tab concurrency, 2k-record windowing, a11y/keyboard, layout invariants (E2E_ONLY=offline or comma-separated keys)

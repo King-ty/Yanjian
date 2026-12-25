@@ -206,20 +206,25 @@ export class SyncEngine {
         baseFileTexts = asm.fileTexts;
       }
 
-      const effectiveBaseState = snap.base.headOid ? snap.base.state : emptyLikeBase();
+      // Read local snapshot AFTER network awaits: concurrent local edits saved during pull
+      // must be merged, never overwritten by a pre-download snapshot via applyWorkspace diff.
+      const localSnap = this.store.getSnapshot();
+      const effectiveBaseState = localSnap.base.headOid
+        ? localSnap.base.state
+        : emptyLikeBase();
 
       this.onProgress?.({ phase: 'merging' });
-      const merged = mergeWorkspaces(effectiveBaseState, snap.state, remoteState);
+      const merged = mergeWorkspaces(effectiveBaseState, localSnap.state, remoteState);
 
       // Sticky unresolved conflicts: carry forward prior unresolved conflicts not yet resolved by user.
       const conflictMap = new Map<string, Conflict>();
-      for (const c of snap.conflicts) conflictMap.set(c.id, c);
+      for (const c of localSnap.conflicts) conflictMap.set(c.id, c);
       for (const c of merged.conflicts) conflictMap.set(c.id, c);
       const conflicts = [...conflictMap.values()];
 
       const remoteChanged =
-        snap.base.headOid !== remoteHead && snap.base.headOid !== '';
-      const localHadEdits = hasUnsyncedLocalEdits(effectiveBaseState, snap.state);
+        localSnap.base.headOid !== remoteHead && localSnap.base.headOid !== '';
+      const localHadEdits = hasUnsyncedLocalEdits(effectiveBaseState, localSnap.state);
 
       // Apply merged working state + conflicts + protection backup in one local transaction.
       await this.store.transact(
