@@ -108,10 +108,22 @@ async function finishLogin(req,code,flow,vault,github,config){
   await vault.createSession(await digest(sid),token,Date.now()+ttl*1000);
   return redirect('/',[cookie(SID,sid,ttl),clearFlow]);
 }
+export {digest as digestToken};
+
 export async function handleAuth(req,vault,github,config){
   const {origin:ORIGIN,repo}=config;
   const url=new URL(req.url),path=url.pathname;
   if(url.origin!==ORIGIN)return response(null,403);
+  const authz=req.headers.get('authorization');
+  if(authz!==null&&!path.startsWith('/auth/')){
+    const m=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(authz);
+    if(!m)return response(JSON.stringify({error:'Invalid Authorization header'}),401,{'Content-Type':'application/json'});
+    const id=await digest(m[1]);
+    const meta=await vault.readApiToken(id);
+    if(!meta||typeof meta.githubToken!=='string'||!meta.githubToken)
+      return response(JSON.stringify({error:'Invalid or expired API token'}),401,{'Content-Type':'application/json'});
+    return {bearer:true,bearerId:id,token:meta.githubToken};
+  }
   const sid=readCookie(req,SID);
   if(path==='/auth/logout'){
     if(req.method!=='POST'||req.headers.get('Origin')!==ORIGIN)return response(null,403);

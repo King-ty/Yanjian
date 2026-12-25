@@ -4,7 +4,9 @@ import {settings} from './config.mjs'
 import {repository,StorageError,shaOK,maxIndex} from './storage.mjs'
 import {validDesk,idOK} from './records.mjs'
 import {keys} from './reports.mjs'
-const td = new TextDecoder('utf-8', { fatal: true })
+import {boundedText} from './http-body.mjs'
+import {handleV1} from './v1.mjs'
+
 const security = {
   'cache-control': 'private, no-store, max-age=0',
   'content-security-policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:",
@@ -15,20 +17,6 @@ const security = {
 };
 const send = (status, obj) => Response.json(obj, { status, headers: security });
 const fail = (status, error) => send(status, {error});
-async function boundedText(request, limit) {
-  if (Number(request.headers.get('Content-Length')) > limit) throw new RangeError();
-  if (!request.body) throw new SyntaxError();
-  const reader = request.body.getReader(), bytes = [];
-  let count = 0;
-  for (;;) {
-    const {value,done} = await reader.read();
-    if(done) break;
-    count += value.byteLength;
-    if(count > limit) { await reader.cancel(); throw new RangeError(); }
-    bytes.push(value);
-  }
-  return td.decode(await new Blob(bytes).arrayBuffer());
-}
 export function makeWorker(fetchGitHub=fetch) {
   return {
     async fetch(request,env) {
@@ -36,7 +24,8 @@ export function makeWorker(fetchGitHub=fetch) {
       let config
       try { config=settings(env) } catch { return fail(503,'Invalid configuration') }
       try {
-        const auth=await handleAuth(request,env.VAULT.getByName(config.vaultName),fetchGitHub,config)
+        const vault=env.VAULT.getByName(config.vaultName)
+        const auth=await handleAuth(request,vault,fetchGitHub,config)
         if (auth instanceof Response) return auth
         if (!auth?.token) return fail(401,'Sign in required')
         const url=new URL(request.url)
@@ -48,6 +37,9 @@ export function makeWorker(fetchGitHub=fetch) {
           'Cache-Control':'no-cache'
         }
         const storage=repository(fetchGitHub,headers,config)
+        if (path.startsWith('/api/v1/')) {
+          return await handleV1({request,url,path,auth,config,vault,storage,fetchGitHub,headers,send,fail})
+        }
         if (path==='/api/inbox') {
           if (request.method!=='GET') return fail(405,'Read only')
           return await listInbox(fetchGitHub,headers,config,url,send,fail)

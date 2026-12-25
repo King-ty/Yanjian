@@ -8,7 +8,7 @@
 
 Agents gather candidates. You quickly triage them. Accepted knowledge lives as Markdown in your own private Git repository, ready to flow into mature tools like **Obsidian** and **Zotero**.
 
-[中文说明](README.zh-CN.md) · [Agent guide](agents/README.md) · [Backup & restore](docs/backup.md) · [Contributing](CONTRIBUTING.md)
+[中文说明](README.zh-CN.md) · [Agent guide](agents/README.md) · [`/api/v1` API](docs/api-v1.md) · [Backup & restore](docs/backup.md) · [Contributing](CONTRIBUTING.md)
 
 > License notice: Yanjian is source-available under the **MIT + No Capture License (`MITNC-1.1`)** — MIT-style permissions for everyone except Excluded Parties defined in [`LICENSE`](LICENSE). See [License](#license).
 
@@ -27,30 +27,40 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 | --- | --- |
 | ![Mobile inbox with synthetic demo candidates](docs/assets/mobile-inbox.png) | ![Desktop library with synthetic demo records](docs/assets/desktop-library.png) |
 
-## What works today (`v0.1.0`)
+## What works today (`v0.2.0`)
 
-- **Review inbox**: view candidate reports, filter by pending / accepted / dismissed (within the current page of reports), search historical reports, accept (as `paper` or `note`), dismiss, or restore.
+- **Review inbox UI**: view candidate reports, filter by pending / accepted / dismissed (within the current page of reports), search historical reports, accept (as `paper` or `note`), dismiss, or restore. *(The bundled web UI still uses the legacy `/api/desk` and `/api/inbox` endpoints in `0.2.0`; switching the UI to `/api/v1` is next.)*
 - **Lightweight built-in library**: four record types — papers (`paper`), research questions (`question`), notes (`note`), ideas (`idea`) — plus stars, topics, links to research questions, cross-category substring search, sorting, and 20/50/100 pagination. Long bodies (>512 UTF-16 units) are stored in full in Markdown while the index carries a preview; opening details or editing fetches the full record.
-- **Three ways for agents to connect**:
-  - **Local CLI / MCP stdio** against a local data checkout (`YANJIAN_DIR`), read-only by default. MCP tools: `yanjian_interests`, `yanjian_list`, `yanjian_search`, `yanjian_get`, `yanjian_validate`, and (when enabled) `yanjian_submit`.
+- **Shared candidate projection & non-recursive Git reads**: `src/candidates.mjs` is shared by the web API and the CLI/MCP agent tools. GitHub reads list only immediate directory trees (never full-repo `recursive=1` listings), so large `records/` directories cannot trigger tree truncation on inbox reads or saves. All web and `/api/v1` writes share one non-force Git commit pipeline with commit-SHA optimistic locking.
+- **`/api/v1` JSON API for human clients** (see [`docs/api-v1.md`](docs/api-v1.md)):
+  - `GET /api/v1/inbox`: item-level candidate feed with server-side filtering across pages (`status`, `date`, `task`, `q`), cursor pagination without empty trailing pages, and computed `status` per item pinned to one commit `sha`.
+  - `POST /api/v1/inbox/decisions`: single-action `accept` (optional `kind` across all four types, `links` to existing questions, field overrides), `dismiss`, or `restore`. The server re-resolves the candidate from its immutable inbox file by ID rather than trusting client-supplied text; repeated decisions are idempotent (`unchanged: true`, no extra commits).
+  - `PUT /api/v1/records`: single-record upsert without uploading the whole library index (rejects `kind` changes and stale SHAs).
+  - Bearer API tokens (`/api/v1/tokens`) alongside cookie sessions for owner-operated human clients (such as a future mobile app). Tokens can only be minted, listed or revoked from a browser session — bearer tokens can never mint or revoke other tokens — and are stored AES-GCM encrypted in the Durable Object with TTL alarms.
+- **Three ways for agents to connect, plus a read-only shared inbox whiteboard**:
+  - **Local CLI / MCP stdio** against a local data checkout (`YANJIAN_DIR`), read-only by default. MCP tools: `yanjian_interests`, `yanjian_list`, `yanjian_search`, `yanjian_get`, `yanjian_inbox`, `yanjian_validate`, and (when enabled) `yanjian_submit`.
   - **Remote GitHub mode** for CLI/scripts (`YANJIAN_REPO`, `YANJIAN_REPO_ID`, `YANJIAN_GITHUB_TOKEN`) without cloning the repository.
   - **Scheduled jobs with repository write access** (e.g. scheduled tasks that commit JSON directly to `inbox/` in your data repo).
+  - **Whiteboard read (`inbox` CLI / `yanjian_inbox` MCP)**: agents can read candidate items across all sources (`daily`, `weekly`, `start`, and `agent-*` reports) — e.g. everything submitted today — together with each item's current review status (`pending` / `accepted` / `dismissed`), with date, task, status and query filters and item cursor pagination. A later agent can therefore see what other agents already recommended today and what you have already accepted or dismissed before proposing more.
   - Write access is off unless `YANJIAN_ALLOW_SUBMIT=1`. Agent submissions can only **create new** `inbox/YYYY-MM-DD-agent-<slug>.json` files (1–8 items, ≤24 KiB). Existing files, `daily`, `weekly`, and formal records cannot be overwritten.
-- **Owner-only authentication**: GitHub OAuth with PKCE and state/nonce verification; private GitHub App created via GitHub's manifest flow, scoped by you to one repository; numeric owner ID, repository ID, and private visibility verified on login and before saves. Session and App secrets are encrypted with AES-GCM in a Durable Object (`__Host-`, HttpOnly, Secure, SameSite=Lax cookies; strict CSP and Origin checks).
+- **Owner-only authentication**: GitHub OAuth with PKCE and state/nonce verification; private GitHub App created via GitHub's manifest flow, scoped by you to one repository; numeric owner ID, repository ID, and private visibility verified on login and before saves. Sessions, API tokens and App secrets are encrypted with AES-GCM in a Durable Object (`__Host-`, HttpOnly, Secure, SameSite=Lax cookies; strict CSP and Origin checks for cookie requests).
 - **Offline maintenance tools**: `bin/library.mjs` (`init`, `migrate`, `rebuild`, `verify`) and checksummed, offline `bin/backup.mjs` (`create`, `verify`, `restore`).
 
-## Roadmap (not yet implemented in `v0.1.0`)
+## Roadmap (not yet implemented in `v0.2.0`)
 
-The product direction is a **fast human-filtering layer between multi-agent information gathering and your main research stack (Zotero / Obsidian)** — not a full research platform:
+Product direction: a **fast human-filtering layer between multi-agent information gathering and your main research stack (Zotero / Obsidian)** — in the agreed build order below:
 
-- **Multi-agent shared inbox board**: later agents can read today's candidates submitted by other agents *together with current review status* (pending / accepted / dismissed). Source identity (`agent`) and submission batch (`batch`) are separated so the same agent can submit multiple times a day without collisions, while existing inbox files remain immutable and v1 formats stay readable.
-- **Cross-day, cross-agent deduplication**: identify the same source by canonical URL / DOI (or normalized title when URL is absent), collapsing already-accepted or already-dismissed sources in the UI, preventing duplicate formal records, and offering pre-submission checks to agents.
-- **Readable negative feedback for agents**: an additional `data/feedback.json` ledger recording dismissed items' titles, URLs, topics, source agent, timestamp, and optional reason tags — exposed via a read-only agent tool so agents learn from what you reject, not only from `interests.md`. The existing `dismissed` ID array remains unchanged for compatibility.
-- **Versioned item-oriented API for web and future mobile app**: `/api/v1/...` endpoints returning paginated candidate *items* (filtered server-side across pages) and accepting single-action decisions (no multi-megabyte whole-library upload), with Bearer token auth alongside cookie sessions.
-- **UX tailored to screen size**: mobile web (and a future mobile app with push notifications and OS share-sheet capture) focused on one-hand fast triage; desktop web focused on organizing, batch actions, comparing multiple agents' rationales, and linking items to research questions.
-- **Downstream handoff to Zotero and Obsidian**:
-  - *Zotero*: push accepted papers to a chosen collection via the Zotero API (credentials encrypted in the Durable Object), dedupe against items already in your Zotero library, and open items via `zotero://` links.
-  - *Obsidian*: clean YAML frontmatter and `[[wikilinks]]` (moving beyond the current JSON-per-line frontmatter encoding), `obsidian://` deep links, and optional direct writes to a Git-backed Obsidian vault.
+1. **Mobile-first inbox UX on `/api/v1` (next stage)**:
+   - Migrate the web UI to native ES modules and clean routing on `/api/v1`.
+   - Mobile web: inbox as default landing view (rename `定时任务` to Inbox, collapsible schedule cards, source filter), cross-page pending queue (`status=pending` across all reports), one-tap lightweight accept/dismiss without whole-library upload, choosing target kind (all 4 types) and linking a searchable research question at accept time, sticky modal header/footer actions, backdrop-tap close, and no auto-keyboard popup on mobile.
+   - Desktop web: organize/merge layout (side-by-side details, batch actions, comparing multiple agents' rationales, linking research questions).
+   - Later a native mobile app on the same `/api/v1` + Bearer tokens, adding push notifications and OS share-sheet capture.
+2. **Zotero integration (right after mobile UX)**: push accepted papers to a chosen collection via the Zotero API (credentials encrypted in the Durable Object), dedupe against items already in your Zotero library, and open items via `zotero://` deep links.
+3. **Multi-batch agent protocol, source deduplication and negative feedback**:
+   - **Source/batch separation**: split source identity (`agent`) from batch ID (`batch`) so the same agent can submit multiple times a day without filename collisions, while keeping all existing `inbox/` files immutable and v1 paths readable. *(In `0.2.0`, one `date + task` key still maps to one immutable file: identical retries return `unchanged`; different content on the same key is refused.)*
+   - **Canonical URL / DOI deduplication**: strong dedup on normalized URL / DOI across days and agents (UI collapse/badges for already-accepted/dismissed sources, prevention of duplicate formal records, pre-submission checks for agents). Similar titles with different URLs only get a hint, never an automatic merge; URL-less items are only hinted.
+   - **`data/feedback.json` negative feedback ledger**: record dismissed items' title, URL, topic, source agent, timestamp and optional reason tags (dismissing on mobile stays one tap; reason tags like `不相关` / `已读过` / `太浅` are strictly optional), exposed via a read-only agent tool. The `dismissed` ID array stays for compatibility.
+4. **Obsidian integration (after protocol & feedback, via Obsidian Git)**: for vaults synced to a private GitHub repository via **Obsidian Git**, write accepted notes as clean Markdown directly into a configured vault repository directory (clean YAML frontmatter + `[[wikilinks]]` on export, plus `obsidian://` deep links), while preserving internal `records/` v1 compatibility.
 
 ## Non-goals
 

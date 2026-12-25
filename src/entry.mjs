@@ -48,6 +48,28 @@ export class DeskVault extends DurableObject {
     return this.unseal(k,this.sql.exec("SELECT v,expires FROM store WHERE k=?",k).toArray()[0]);
   }
   async dropSession(id) {this.sql.exec("DELETE FROM store WHERE k=?",'session:'+id)}
+  async createApiToken(id,meta,expires) {await this.saveExpiring('api:'+id,meta,expires)}
+  async readApiToken(id) {
+    const k='api:'+id;
+    return this.unseal(k,this.sql.exec("SELECT v,expires FROM store WHERE k=?",k).toArray()[0]);
+  }
+  async dropApiToken(id) {this.sql.exec("DELETE FROM store WHERE k=?",'api:'+id)}
+  async listApiTokens() {
+    const now=Date.now(), out=[];
+    const rows=this.sql.exec("SELECT k,v,expires FROM store WHERE k LIKE 'api:%' AND (expires=0 OR expires>?)",now).toArray();
+    for(const row of rows){
+      try{
+        const meta=await this.unseal(row.k,row);
+        if(meta&&typeof meta==='object')out.push({
+          id:row.k.slice(4),
+          label:typeof meta.label==='string'?meta.label:'',
+          createdAt:Number.isSafeInteger(meta.createdAt)?meta.createdAt:0,
+          expires:row.expires||0
+        });
+      }catch{}
+    }
+    return out.sort((a,b)=>b.createdAt-a.createdAt);
+  }
   async alarm() {
     this.sql.exec("DELETE FROM store WHERE expires>0 AND expires<=?",Date.now());
     const next=this.sql.exec('SELECT MIN(expires) AS t FROM store WHERE expires>0').one().t;

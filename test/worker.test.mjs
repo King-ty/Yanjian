@@ -30,6 +30,35 @@ function repository({desk=data,files={},conflict=false,truncated=false}={}){
     ...Object.fromEntries(desk.entries.map(e=>[recordPath(e),formatRecord(e)])),
     ...files
   }
+  // Non-recursive directory trees keyed by directory SHA (root uses treeSha).
+  const dirs=new Set([''])
+  for(const full of Object.keys(storage)){
+    const parts=full.split('/')
+    for(let i=1;i<parts.length;i++)dirs.add(parts.slice(0,i).join('/'))
+  }
+  const sortedDirs=[...dirs].sort()
+  const shaOfDir=new Map(sortedDirs.map((d,i)=>[d,i===0?treeSha:String(1000+i).padStart(40,'0')]))
+  const treeBodies=new Map()
+  for(const dir of sortedDirs){
+    const s=shaOfDir.get(dir)
+    const childEntries=[]
+    for(const other of sortedDirs){
+      if(!other||other===dir)continue
+      const parent=other.includes('/')?other.slice(0,other.lastIndexOf('/')):''
+      if(parent===dir){
+        const name=other.includes('/')?other.slice(other.lastIndexOf('/')+1):other
+        childEntries.push({path:name,type:'tree',mode:'040000',sha:shaOfDir.get(other)})
+      }
+    }
+    for(const [full,body] of Object.entries(storage)){
+      const parent=full.includes('/')?full.slice(0,full.lastIndexOf('/')):''
+      if(parent===dir){
+        const name=full.slice(full.lastIndexOf('/')+1)
+        childEntries.push({path:name,type:'blob',mode:'100644',sha:staged,size:body.length})
+      }
+    }
+    treeBodies.set(s,{sha:s,truncated,tree:childEntries})
+  }
   return req=>{
     const route=req.url.slice(api.length)
     if(req.url===api&&req.method==='GET')return Response.json({id:fixtureConfig.repoId,private:true,full_name:fixtureConfig.repo})
@@ -37,9 +66,10 @@ function repository({desk=data,files={},conflict=false,truncated=false}={}){
     if(req.method==='GET'){
       if(route===ref)return Response.json({object:{sha}})
       if(route==='/git/commits/'+sha)return Response.json({sha,tree:{sha:treeSha}})
-      if(route==='/git/trees/'+treeSha+'?recursive=1')return Response.json({
-        sha:treeSha,truncated,tree:Object.keys(storage).map(path=>({path,type:'blob',mode:'100644',sha:staged}))
-      })
+      if(route.startsWith('/git/trees/')&&!route.includes('?')){
+        const body=treeBodies.get(route.slice('/git/trees/'.length))
+        if(body)return Response.json(body)
+      }
       for(const [path,body] of Object.entries(storage)){
         const revision=path==='config/tasks.json'?branch:sha
         if(route==='/contents/'+path+'?ref='+revision)return new Response(body)

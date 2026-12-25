@@ -20,7 +20,7 @@ Never run `wrangler deploy` without `--dry-run` unless you explicitly intend to 
 ## Hard invariants (do not break in refactors)
 
 1. **Code and data stay separate.** This repository must never contain real research records, personal interests, private repository names, tokens, or chat links. Use synthetic fixtures only.
-2. **Shared validation.** Web Worker and agent CLI/MCP must keep using the same validation rules in `src/records.mjs` and `src/reports.mjs` (plus `src/storage.mjs` for write coordination). Do not fork validation rules between web and agent paths.
+2. **Shared validation and projection.** Web Worker and agent CLI/MCP must keep using the same validation rules in `src/records.mjs` and `src/reports.mjs` (plus `src/storage.mjs` for write coordination), and the same candidate view/pagination logic in `src/candidates.mjs` for both web inbox queries and agent inbox reads. Never call full-repo recursive Git trees (`recursive=1`); list immediate directories via `src/git-trees.mjs` so large `records/` cannot truncate reads. Worker Bearer API tokens are only for owner browser/mobile human clients (minted and revoked only from a browser session); never give them to agents and never allow tokens to mint tokens.
 3. **Format compatibility.** Preserve:
    - the `version: 1` index (`data/desk.json`) and its `partial` preview convention;
    - `data/aliases.json` legacy candidate ID mappings and `data/state.json` order/dismissal state;

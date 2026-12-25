@@ -5,7 +5,10 @@ import { makeWorker } from '../src/worker.mjs'
 
 import { candidateId } from '../src/reports.mjs'
 const {origin,api,branch}=fixtureConfig
-const treeURL = api + '/git/trees/'+branch+'?recursive=1'
+const branchTreeURL = api + '/git/trees/' + branch
+const inboxTreeSha = 'e'.repeat(40), dataTreeSha = 'f'.repeat(40)
+const inboxTreeURL = api + '/git/trees/' + inboxTreeSha
+const dataTreeURL = api + '/git/trees/' + dataTreeSha
 const blobs = api + '/git/blobs/'
 const marker = 'test-only-inbox-marker'
 const cookie = '__Host-yanjian=' + 'X'.repeat(43)
@@ -24,8 +27,7 @@ const row = (path = 'inbox/2026-12-24-daily.json', extra = {}) => ({
   path, sha, mode: '100644', type: 'blob', size: 500, ...extra
 })
 const weeklyRow = row('inbox/2026-12-25-weekly.json', { sha: weeklySHA })
-const tree = (rows, truncated = false) => Response.json({ tree: rows, truncated, sha: revision })
-function blob(report, id = sha) {
+const blob = (report, id = sha) => {
   const bytes = Buffer.from(typeof report === 'string' ? report : JSON.stringify(report))
   return Response.json({
     sha: id, size: bytes.length, encoding: 'base64',
@@ -33,8 +35,38 @@ function blob(report, id = sha) {
   })
 }
 
-// Every storage operation is intercepted by a local test double.
-function harness(reply = () => tree([])) {
+// Simulates GitHub's non-recursive GET /git/trees/<refOrSha> responses. Only the
+// root tree and immediate inbox/ or data/ directory trees are ever served.
+function treePages(rows, truncated = false) {
+  const directChildren = (prefix, strip) => rows
+    .filter(r => r.path.startsWith(prefix) && !r.path.slice(prefix.length).includes('/'))
+    .map(r => ({ ...r, path: r.path.slice(strip) }))
+  const inboxChildren = directChildren('inbox/', 6)
+  const dataChildren = directChildren('data/', 5)
+  const rootChildren = []
+  if (inboxChildren.length || rows.some(r => r.path.startsWith('inbox/'))) {
+    rootChildren.push({ path: 'inbox', type: 'tree', mode: '040000', sha: inboxTreeSha })
+  }
+  if (dataChildren.length) {
+    rootChildren.push({ path: 'data', type: 'tree', mode: '040000', sha: dataTreeSha })
+  }
+  const pages = new Map([
+    [branchTreeURL, { sha: revision, truncated, tree: rootChildren }],
+    [inboxTreeURL, { sha: inboxTreeSha, truncated, tree: inboxChildren }],
+    [dataTreeURL, { sha: dataTreeSha, truncated, tree: dataChildren }],
+  ])
+  return pages
+}
+
+function withTrees(rows, fallback = () => { throw new Error('Unexpected GitHub endpoint') }, truncated = false) {
+  return req => {
+    const pages = treePages(rows, truncated)
+    if (pages.has(req.url)) return Response.json(pages.get(req.url))
+    return fallback(req)
+  }
+}
+
+function harness(reply = withTrees([])) {
   const requests = []
   const vault = { readApp: async () => null, readSession: async () => marker }
   const env = {...fixtureVars, VAULT: { getByName: () => vault } }
@@ -59,7 +91,7 @@ function save(dismissed) {
   }
 }
 
-test('inbox reads only exact report paths and pins blob IDs to the authenticated main tree', async () => {
+test('inbox reads only non-recursive inbox directory and pins blob IDs to the authenticated main tree', async () => {
   const rows = [
     row(undefined, { url: 'https://example.org/unused' }),
     weeklyRow,
@@ -72,17 +104,18 @@ test('inbox reads only exact report paths and pins blob IDs to the authenticated
     row('inbox/2026-12-22-other.json'),
     row('inbox/2026-12-23-daily.json.bak')
   ]
-  const h = harness(req => {
-    if (req.url === treeURL) return tree(rows)
+  const h = harness(withTrees(rows, req => {
     if (req.url === blobs + sha) return blob(daily)
     if (req.url === blobs + weeklySHA) return blob(weekly, weeklySHA)
     throw new Error('Unexpected GitHub endpoint')
-  })
+  }))
   const response = await h.send()
   assert.equal(response.status, 200)
   assert.match(response.headers.get('Cache-Control'), /no-store/)
-  assert.equal(h.requests[0].url, treeURL)
-  assert.deepEqual(h.requests.slice(1).map(r => r.url).sort(), [blobs + sha, blobs + weeklySHA])
+  assert.ok(h.requests.every(r => r.url.startsWith(api + '/git/') && !r.url.includes('recursive=')))
+  assert.deepEqual(h.requests.slice(0, 2).map(r => r.url), [branchTreeURL, inboxTreeURL])
+  const blobReqs = h.requests.slice(2).map(r => r.url)
+  assert.deepEqual(blobReqs.sort(), [blobs + sha, blobs + weeklySHA])
   for (const r of h.requests) {
     assert.equal(r.method, 'GET')
     assert.equal(r.headers.get('Authorization'), 'Bearer ' + marker)
@@ -112,22 +145,22 @@ test('inbox is read-only even for valid same-origin desk updates', async () => {
   assert.equal(h.requests.length, 0)
 })
 
-test('an empty, complete tree yields an empty inbox', async () => {
+test('an empty, complete tree yields an empty inbox with one non-recursive root read', async () => {
   const h = harness()
   const response = await h.send()
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { reports: [], skipped: 0, total:0, nextCursor:null })
-  assert.deepEqual(h.requests.map(r => r.url), [treeURL])
+  assert.deepEqual(h.requests.map(r => r.url), [branchTreeURL])
 })
 
 test('truncated trees, repository errors and throttling are never presented as an empty inbox', async () => {
   for (const reply of [
-    () => tree([],true),
-    () => Response.json({ truncated: false }),
+    withTrees([], () => Response.json({}), true),
+    req => req.url === branchTreeURL ? Response.json({ truncated: false }) : Response.json({}),
     () => { throw new Error(marker) },
     ...[401,403,429,503].flatMap(status => [
       () => Response.json({ message: marker },{ status }),
-      req => req.url === treeURL ? tree([row()]) : Response.json({ message: marker },{ status })
+      withTrees([row()], () => Response.json({ message: marker },{ status }))
     ])
   ]) {
     const h = harness(reply)
@@ -144,10 +177,8 @@ test('malformed reports and unsafe URLs are skipped without losing valid sibling
     { ...daily, items: [{ ...item, url: 'http://example.org/' }] },
     { ...daily, items: [{ ...item, category: '未定义' }] }
   ]) {
-    const h = harness(req => {
-      if (req.url === treeURL) return tree([row(),weeklyRow])
-      return req.url === blobs + sha ? blob(bad) : blob(weekly, weeklySHA)
-    })
+    const h = harness(withTrees([row(),weeklyRow], req =>
+      req.url === blobs + sha ? blob(bad) : blob(weekly, weeklySHA)))
     const response = await h.send()
     assert.equal(response.status,200)
     assert.deepEqual(await response.json(), {reports: [weekly], skipped: 1, total:2, nextCursor:null})
@@ -159,7 +190,7 @@ test('historical aliases survive reordering and unrelated items keep content-bas
   const id=await candidateId(source,item)
   const alias='AUTO-'+source.date+'-start-1'
   const rows=[row('inbox/'+source.date+'-start.json'),row('data/aliases.json',{sha:weeklySHA})]
-  const h=harness(req=>req.url===treeURL?tree(rows):req.url===blobs+sha?blob(source):blob({[id]:alias},weeklySHA))
+  const h=harness(withTrees(rows, req=>req.url===blobs+sha?blob(source):blob({[id]:alias},weeklySHA)))
   const result=await (await h.send()).json()
   assert.equal(result.total,1)
   assert.equal(result.skipped,0)
@@ -174,11 +205,11 @@ test('historical aliases survive reordering and unrelated items keep content-bas
 test('an out-of-scope alias cannot dismiss an item in a different report',async()=>{
   const id=await candidateId(daily,item)
   const rows=[row(),row('data/aliases.json',{sha:weeklySHA})]
-  const h=harness(req=>req.url===treeURL?tree(rows):req.url===blobs+sha?blob(daily):blob({[id]:'AUTO-2026-12-25-weekly-1'},weeklySHA))
+  const h=harness(withTrees(rows, req=>req.url===blobs+sha?blob(daily):blob({[id]:'AUTO-2026-12-25-weekly-1'},weeklySHA)))
   assert.deepEqual(await (await h.send()).json(),{total:1,skipped:1,reports:[],nextCursor:null})
 })
 
-test('cursor paging reaches all 35 older reports even if a new report arrives',async()=>{
+test('cursor paging reaches all 35 older reports even if a new report arrives, without recursive trees',async()=>{
   const rows=[], reports=new Map()
   function add(n) {
     const date=new Date(Date.UTC(2026,0,n)).toISOString().slice(0,10)
@@ -187,7 +218,7 @@ test('cursor paging reaches all 35 older reports even if a new report arrives',a
     reports.set(blobs+id,{date,task:'agent-demo',items:[{...item,topic:n===1?'oldest':'group'}]})
   }
   for(let i=1;i<=35;i++)add(i)
-  const h=harness(req=>req.url===treeURL?tree(rows):blob(reports.get(req.url),req.url.slice(-40)))
+  const h=harness(withTrees(rows, req=>blob(reports.get(req.url),req.url.slice(-40))))
   const dates=[...reports.values()].map(r=>r.date).reverse()
   async function scan(filter,expected){
     const seen=[]
@@ -198,7 +229,7 @@ test('cursor paging reaches all 35 older reports even if a new report arrives',a
       const response=await h.send({},'/api/inbox?'+query)
       assert.equal(response.status,200)
       const batch=await response.json()
-      assert.ok(h.requests.length-before<=9)
+      assert.ok(h.requests.length-before<=12)
       assert.equal(batch.total,rows.length)
       assert.equal(batch.skipped,0)
       seen.push(...batch.reports.map(r=>r.date))
@@ -208,6 +239,7 @@ test('cursor paging reaches all 35 older reports even if a new report arrives',a
       else assert.match(cursor,/^inbox[/].+-agent-demo[.]json$/)
     }
     assert.deepEqual(seen,expected)
+    assert.ok(h.requests.every(r => !r.url.includes('recursive=')))
   }
   await scan('',dates)
   await scan('OLDEST',[dates.at(-1)])
