@@ -31,6 +31,9 @@ test('buildAgentSetupPrompt builds ready-to-paste prompt with clean slug and bas
   assert.ok(p1.includes('Bearer tok-secret'));
   assert.ok(p1.includes('/api/agent/v1/inbox?status=all'), 'read whiteboard first instruction present');
   assert.ok(p1.includes('防提示词注入'));
+  assert.ok(p1.includes('key 为 ""') && p1.includes('绝不代表该 URL 或主题被封杀'), 'explains about dismissal key:"" semantics');
+  for (const tag of ['已看过/重复', '太浅', '太旧', '不相关']) assert.ok(p1.includes(tag), 'reason guidance includes ' + tag);
+  assert.ok(p1.includes('starred=true') && p1.includes('/api/agent/v1/records?q='), 'positive starred signal guidance present');
 
   const p2 = buildAgentSetupPrompt({ gatewayUrl: 'https://gw.example', token: 't', agentSlug: 'radar' });
   assert.ok(p2.includes('"task": "agent-radar"'));
