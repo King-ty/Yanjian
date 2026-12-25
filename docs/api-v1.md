@@ -1,6 +1,8 @@
-# `/api/v1` JSON API (`v0.4.0`)
+# `/api/v1` JSON API (`v0.4.0`, frozen legacy Worker)
 
-`/api/v1` powers the bundled web UI (inbox item feed, single-action decisions, single-record upserts) and is designed for owner-operated human clients such as a future mobile app. Scoped **Agent HTTP Tokens** use a separate namespace (`/api/agent/v1`), documented in [`docs/agent-api.md`](agent-api.md). It shares candidate projection logic with the agent `inbox` / `yanjian_inbox` tools (`lib/domain/candidates.ts`), and all writes go through the same non-force Git commit pipeline with commit-SHA optimistic locking (`changeSet` in `legacy/src/records.mjs`).
+> **Where this API runs today**: `/api/v1` (and `api:` human bearer tokens) is served **only by the frozen legacy Cloudflare Worker** (`legacy/src/entry.mjs`, backed by `DeskVault` Durable Object and `ASSETS`). Since the 2026-12-25 production cutover, the live `research-desk` Worker slot runs the **slim gateway** (`/auth/*` + `/api/agent/v1/*` only; `/api/v1/*` returns `404`) and the live web UI is hosted on **GitHub Pages** using **browser-direct GitHub sync** (OAuth user token or fine-grained PAT stored in `CredentialPort`), never calling `/api/v1`. This document is kept as the reference for the legacy API, legacy deployments, and the rollback version.
+
+`/api/v1` powered the legacy bundled web UI (inbox item feed, single-action decisions, single-record upserts) and is designed for owner-operated human clients such as a future mobile app on that topology. Scoped **Agent HTTP Tokens** use a separate namespace (`/api/agent/v1`), documented in [`docs/agent-api.md`](agent-api.md). It shares candidate projection logic with the agent `inbox` / `yanjian_inbox` tools (`lib/domain/candidates.ts`), and all writes go through the same non-force Git commit pipeline with commit-SHA optimistic locking (`changeSet` in `legacy/src/records.mjs`).
 
 ## Authentication
 

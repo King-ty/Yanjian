@@ -7,7 +7,7 @@
 
 外部 Agent（ChatGPT 定时任务、Claude Code、Codex、Kimi、自建脚本等）负责搜集信息、写推荐理由并投递候选；人负责在手机上快速过目或在电脑上整理；审过的内容以 Markdown 保存在你自己的私有 GitHub 仓库里，并规划与 **Obsidian、Zotero** 打通——筛完即进入你真正使用的科研平台做深加工。
 
-[English README](README.md) · [Agent 接入指南](agents/README.md) · [`/api/v1` API 文档](docs/api-v1.md) · [Agent HTTP API](docs/agent-api.md) · [外部库集成说明](docs/integrations.md) · [备份与恢复](docs/backup.md) · [维护约定](AGENTS.md)
+[English README](README.md) · [Agent 接入指南](agents/README.md) · [旧版 `/api/v1` API 文档](docs/api-v1.md) · [Agent HTTP API](docs/agent-api.md) · [外部库集成说明](docs/integrations.md) · [备份与恢复](docs/backup.md) · [维护约定](AGENTS.md)
 
 > 许可证说明：研笺使用 **`MIT + No Capture License`（`MITNC-1.1`）**，属于 source-available 许可证（非 OSI 标准开源许可）。它给除「排除对象（Excluded Parties）」以外的所有人 MIT 风格的自由使用、修改、分发与商用权利；排除对象与豁免条件以 [`LICENSE`](LICENSE) 原文为准。GitHub 显示 `Other` 属预期。
 
@@ -59,9 +59,10 @@ V2 基础上的最新补齐：
 
 ## 当前版本（`v0.4.0`）已实现
 
-研笺是 **「Agent 收集信息 ↔ 人工快速筛选 ↔ 进入 Obsidian / Zotero 主力科研平台」的中间层**。以下全部是已经落地并测试通过的功能（未完成部分见下方「剩余路线图」）：
+研笺是 **「Agent 收集信息 ↔ 人工快速筛选 ↔ 进入 Obsidian / Zotero 主力科研平台」的中间层**。以下全部是已经落地并测试通过的功能（未完成部分见下方「剩余路线图」）。领域规则在 `lib/domain/` 跨端共用：下文中出现 `/api/v1` 端点或 Durable Object（`DO`）加密存储的条目属于冻结的旧 Worker 形态；当前线上 V2 网页在浏览器内用 IndexedDB 本地优先执行同一套领域逻辑，再通过浏览器直连 GitHub 非强推 CAS 提交同步。
 
-- **手机优先的收件箱界面（默认首页，基于 `/api/v1`）**：
+- **手机优先的收件箱界面（V2 与旧版默认首页均为收件箱；V2 走本地 IndexedDB，旧版走 `/api/v1`）**：
+  - V2 筛选直接在本地 IndexedDB 上即时完成（离线可用），改动批量合并提交到 GitHub；旧版 `/api/v1/inbox` 由服务端跨页筛选。
   - 打开默认进入「收件箱」Tab，定时任务卡片默认折叠在抽屉里；候选在首屏直接可见（320–430px 宽度无横向溢出）。
   - 「待确认 / 已收录 / 已忽略 / 全部」在服务端跨全部报告筛选；支持按任务、干净 Agent 来源、关键词筛选和「加载更多」条目游标分页。
   - 一键「忽略 / 恢复」立即消卡连续审；点「收录」在确认面板里可选 **4 种落点**（文献/研究问题/笔记/想法）、修改标题正文并在**可搜索列表**里勾选关联研究问题。
@@ -81,20 +82,20 @@ V2 基础上的最新补齐：
   - **交叉评议与冲突提醒（`about` 字段）**：候选条目可带可选 `about`（关联一条已有正式记录或候选的 ID），由外部 Agent 用来投递「补充证据」「交叉审阅」或「跨论文结论冲突提醒」（研笺自身不调 LLM，保持零模型成本）。`about` 会在卡片上渲染成关联按钮，点击直接打开对应的正式记录。没有 `about` 的旧条目候选哈希公式逐字不变，有 `about` 时才追加进哈希，兼容 `aliases.json`。
 - **Agent 接入方式齐全（本地 MCP/CLI、GitHub 直连、新增受限 HTTP Agent API）**：
   - 本地 MCP stdio / CLI（`agents/mcp.mjs`、`agents/cli.mjs`）与直连 GitHub 模式（`YANJIAN_REPO` + Token）继续可用，MCP 工具包括 `interests`、`list`、`search`、`get`、`inbox`、`feedback`、`check`、`validate` 和开启提交后的 `submit`。
-  - **新增 `/api/agent/v1` 专用 HTTP API 与 Agent Token**（详见 [`docs/agent-api.md`](docs/agent-api.md)）：在网页「客户端 Token」弹窗下半部分可直接生成绑定某个 Agent 标识的 Token（支持吊销、自动过期、DO 内 AES-GCM 加密存储）。安全边界由服务端强制保证：
-    - Agent Token **只能访问 `/api/agent/v1/*`**（访问任何 `/api/v1`、网页静态资源、集成配置一律 `403`）；
+  - **专用 `/api/agent/v1` HTTP API 与 Agent Token**（详见 [`docs/agent-api.md`](docs/agent-api.md)）：当前 V2 下在「设置」页的「Agent 接入与口令管理」卡片自助生成/查看/吊销（走网关 `/auth/agent-tokens`，每次调用都用你的 GitHub Token 实时核验 Owner 身份与私库写权限；也可本地用 `node scripts/agt-token.mjs`）。V2 网关的 `AGT_KV` 里**只存 `SHA-256` 哈希键与 `{agent, createdAt, expiresAt}` 元数据，不存明文也不存 GitHub Token 副本**（旧版冻结 Worker 才是 DO 内 AES-GCM 存储）。安全边界由网关强制保证：
+    - Agent Token **只能访问网关 `/api/agent/v1/*`**（网关不提供 `/api/v1` 路由，访问 `/api/v1` 返回 `404`；拿 `agt:` 去调 `/auth/agent-tokens` 会因过不了 GitHub `/user` 或 Origin 检查被 `401`/`403` 拒绝）；
     - **只能读上下文/记录/白板/负反馈、查重和投递 `agent-` 候选**，没有任何写正式库或写 `daily`/`weekly` 的端点；
     - HTTP 投递时 `source` **强制绑定为 Token 的 Agent 标识**，不能伪造其他 Agent 来源；不能用来签发或吊销任何 Token。
-  - **人用 Bearer Token 与 Agent Token 分开存储**：人用的 `api:` 和人 App 接口 `/api/v1`、Agent 用的 `agt:` 和 `/api/agent/v1` 互不混用。两种 Token 都只能由浏览器登录会话签发和管理。网页弹窗支持分别管理两种 Token。
+  - **人用登录凭据与 Agent Token 分开**：V2 网页用你自己的 GitHub OAuth 用户 Token（经网关 PKCE 换码获得）或 Fine-grained PAT，存于浏览器 `CredentialPort`（不勾记住只在 `sessionStorage`/内存，绝不写 `localStorage`），浏览器直连 GitHub 同步。旧版人用 `api:` Bearer Token（加密存 legacy DO、配 `/api/v1` 使用）只存在于冻结旧 Worker。
 - **Zotero 与 Obsidian Git 插件/集成**（详见 [`docs/integrations.md`](docs/integrations.md)）：
-  - **Zotero**：在「外部库集成」填入数字 User ID 和 API Key（先经 Zotero API 验证有效才保存；API Key 加密存 DO，绝不写入 Git 或经接口返回，调用时只放在 `Zotero-API-Key` 请求头）。可一键拉取收藏夹下拉列表选择目标 collection。在收录确认面板可勾选「收录后同步到 Zotero」（默认勾选状态取自 `autoPush` 配置），或在正式记录详情页点「推到 Zotero」。**推送前会先按 DOI/规范化 URL 查你 Zotero 库里是否已有这篇文献**——已有则直接关联已有条目而不重复创建。打开收录面板时若检测到该 URL 已在 Zotero 中会显示提示。推送成功后详情页有 `zotero://` 一键跳转链接。
-  - **Obsidian Git 私库直写**：支持你用 Obsidian Git 同步到 GitHub 私有仓库的 vault。配置时填写 vault 私库名、仓库数字 ID、分支、目录、Obsidian 库名，以及**一个只授权这一个 vault 仓库 `Contents` 读写的细粒度 GitHub PAT**（加密存 DO，与工作台 GitHub App 只装在数据仓库的权限范围完全分开，不会污染工作台 App 的安装范围）。保存前服务端会用该 PAT 核实仓库确实为私有且数字 ID 匹配。写入的 Markdown 是**干净的 YAML frontmatter + 正文 + `[[研究问题]]` 双链**（含 `zotero_key` 若已同步 Zotero），使用非强推 Git 提交；**只覆盖带有相同 `yanjian_id` 的研笺笔记**——若撞上你自己手写的同名笔记会自动换文件名，绝不动你的原文。推送后有 `obsidian://` 一键跳转链接。
+  - **Zotero**：在「设置」页 Zotero 区块填入数字 User ID 和 API Key（先经 Zotero API 验证有效才保存；V2 下 Key 留在浏览器 `CredentialPort`，绝不写入 Git 也不发给研笺网关，调用时只放在发往 `api.zotero.org` 的 `Zotero-API-Key` 请求头；旧版 Worker 则是加密存 DO）。收藏夹下拉**自动翻页拉取全部收藏夹**。在收录确认面板可勾选「收录后同步到 Zotero」（默认勾选状态取自 `autoPush` 配置），或在正式记录推送入口触发。**推送前会做标题短语召回 + 客户端精确 DOI / `Yanjian-ID` / URL 匹配查重**（云端 `q` 不搜 DOI 字段，因此先按标题召回再严格匹配）——已有则直接 `linked` 关联已有条目而不重复创建；更新带 `If-Unmodified-Since-Version`，每次写入带 `Zotero-Write-Token` 防重放。打开收录面板时若检测到该来源已在 Zotero 中会显示提示。推送成功后有 `zotero://` 一键跳转链接。
+  - **Obsidian Git 私库直写**：支持你用 Obsidian Git 同步到 GitHub 私有仓库的 vault。配置时填写 vault 私库名、仓库数字 ID、分支、目录、Obsidian 库名，以及**一个只授权这一个 vault 仓库 `Contents` 读写的细粒度 GitHub PAT**（V2 存 `CredentialPort`，与工作台 GitHub App 只装在数据仓库的权限范围完全分开）。写入前浏览器直接核实仓库确实为私有（`private === true`）、未归档、数字 `repoId` 与 `full_name` 匹配。写入的 Markdown 是**干净的 YAML frontmatter + 正文 + `[[研究问题]]` 双链**，使用 GraphQL `createCommitOnBranch` 带 `expectedHeadOid` 的**非强推 CAS 提交**；**只覆盖带有相同 `yanjian_id` 的研笺笔记**——若撞上你自己手写的同名笔记会自动换文件名，绝不动你的原文。推送后有 `obsidian://` 一键跳转链接。
   - 非密钥配置和推送映射存放在数据仓库的 `data/integrations.json`（自动被 `backup.mjs` 备份覆盖）。外部推送失败绝不会回滚你在研笺已保存的记录。
 - **正式库、轻量写入与底层稳定性**：四类记录（文献/研究问题/笔记/想法）支持星标、主题、关联问题与反链、跨类搜索和分页；星标/编辑走单条 `PUT /api/v1/records`，遇到外部任务并发写入导致的 409 自动刷新并无感重试一次，失败保留草稿。GitHub 只读非递归目录树（从不全仓 `recursive=1`），读写共用同一份 `lib/domain/candidates.ts` / `lib/domain/dedup.ts` 逻辑与非强推提交管线。接口细节见 [`docs/api-v1.md`](docs/api-v1.md)。
 
 ## 剩余路线图（`0.4.0` 之后）
 
-- **原生手机 App（只做手机版）的封装与打包**：底层接口 `/api/v1` 和人用 Bearer Token 已经就绪，后续 App 重点补推送通知、系统分享菜单收链接等原生能力（iOS/Android 工程与签名上架流程不在 `0.4.0` 内；现阶段移动 Web 体验已完整可用）。
+- **原生手机 App（只做手机版）的封装与打包**：可直接复用 V2 网页核心（IndexedDB 本地优先 + OAuth/PAT 浏览器直连 GitHub CAS 同步）；若搭配旧 Worker 部署，`/api/v1` 与人用 `api:` Bearer Token 也可选。后续 App 重点补推送通知、系统分享菜单收链接等原生能力（iOS/Android 工程与签名上架流程不在 `0.4.0` 内；现阶段移动 Web 体验已完整可用）。
 - **桌面重度整理打磨**：并排对照多个 Agent 推荐理由、批量整理操作（涉及一次改多条记录的问题拆分/合并需另做受控批量动作，不破坏单次单条安全约束）。
 - **开放问题：能否扩展为更广泛的推荐机制**（例如超出当前兴趣画像 + 显式/隐式反馈的其他发现渠道）——作为产品设计问题持续讨论，不在 `0.4.0` 强加固定行为。
 
