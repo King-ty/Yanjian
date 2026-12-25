@@ -27,9 +27,9 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 | --- | --- |
 | ![Mobile inbox with synthetic demo candidates](docs/assets/mobile-inbox.png) | ![Desktop library with synthetic demo records](docs/assets/desktop-library.png) |
 
-## Local-first architecture (V2, in repo — pre-cutover)
+## Local-first architecture (V2 — live on GitHub Pages + slim gateway)
 
-Alongside the classic Cloudflare Worker described below, this repository now includes a **Local-first web client** that runs entirely from **GitHub Pages** (no business backend for browsing or triage) plus a **slim compatibility gateway** for OAuth code exchange and scoped Agent HTTP access:
+The deployed Yanjian web app is now a **Local-first web client running on GitHub Pages** (`https://king-ty.github.io/Yanjian/`, no business backend for browsing or triage) backed by a **slim compatibility gateway** on Cloudflare Workers (`research-desk` Worker slot, running `gateway/cutover-entry.ts`) for OAuth code exchange and scoped Agent HTTP access. The frozen legacy Worker and static client remain in `legacy/` for rollback only.
 
 - **Local-first on IndexedDB, private GitHub repo as source of truth**: taps respond instantly offline; edits queue locally and merge into batched Git commits via GraphQL `createCommitOnBranch` (`expectedHeadOid` atomic CAS, non-force). External cron tasks keep writing immutable `inbox/*.json` files unchanged, and existing Markdown records and `library.mjs verify` stay compatible.
 - **Three-way merge + conflict review**: multi-device edits merge automatically at field/set level; real conflicts (delete vs edit, concurrent body edits, dismiss vs restore) are kept in a persistent「冲突」review list and never silently overwrite or leak to GitHub while unresolved. Deletions use tombstones (`data/tombstones.json`) to prevent stale caches from resurrecting deleted records.
@@ -42,7 +42,7 @@ Commands:
 ```bash
 npm run dev             # local Vite dev server
 npm run verify          # full gate: privacy, arch:check, lint, format, 5-target tsc, coverage-gated tests, build, smoke, Worker dry-runs
-npm test                # 236 unit + jsdom component + legacy tests via node:test (no Vitest needed)
+npm test                # 237 unit + jsdom component + legacy tests via node:test (no Vitest needed)
 npm run test:component  # jsdom + React act component & hook tests (tsx loader via esbuild)
 npm run test:coverage   # V8 coverage across all test suites, enforcing >=96% lines and >=96% functions
 npm run test:e2e        # 12 Playwright suites: Chromium/WebKit triage, OAuth, agent tokens, edit/conflict, Zotero/Obsidian push, deep-link/pagination/320px, offline SW, two-tab concurrency, 2k-record windowing, a11y/keyboard, layout invariants (E2E_ONLY=offline or comma-separated keys)
@@ -56,7 +56,7 @@ Update on top of the V2 baseline:
 - **Obsidian plugin included**: `obsidian-plugin/` (desktop & mobile Obsidian; `npm run build:obsidian` outputs ready-to-install `dist-obsidian/main.js` + `manifest.json`) puts the inbox in your sidebar with accept/dismiss/open-note and current-note submission, sharing `lib/` domain/sync code. See [`obsidian-plugin/README.md`](obsidian-plugin/README.md).
 - **Durability & single source**: unsynced edits are mirrored in a `localStorage` journal (recovers even if Safari wipes IndexedDB) + `storage.persist()` + Service Worker offline shell with manual update prompt; legacy `legacy/src/` pure modules are thin shells re-exporting `lib/domain` (one source of truth).
 
-Full technical notes and the **owner-authorized deployment / cutover runbook** (KV namespace, secrets, GitHub App callback URL, Pages workflow `pages.yml`, rollback via `wrangler rollback`) are in [`docs/architecture-v2.md`](docs/architecture-v2.md). **Production cutover has not been performed by code alone**; live deployment remains unchanged until the owner executes the runbook. License remains **MITNC-1.1**.
+Full technical notes and the **owner-authorized deployment / cutover runbook** (KV namespace, secrets, GitHub App callback URL, Pages workflow `pages.yml`, rollback via `wrangler rollback`) are in [`docs/architecture-v2.md`](docs/architecture-v2.md). Production cutover was executed by the owner on 2026-12-25. **Deploy note**: committed `wrangler.jsonc` still targets `legacy/src/entry.mjs` (worker name `yanjian`) for safe dry-runs — always pass the gitignored cutover config (`--config wrangler.cutover-prod.local.jsonc`) when deploying `research-desk`. License remains **MITNC-1.1**.
 
 ## What works today (`v0.4.0`)
 
@@ -107,7 +107,7 @@ Yanjian is the **AI-native middle layer between agents that gather information a
 
 ## Architecture
 
-Yanjian is transitioning to a **local-first web app on GitHub Pages + slim compatibility gateway** (implemented and tested in code; production cutover is an explicit owner step documented in [`docs/architecture-v2.md`](docs/architecture-v2.md)):
+Yanjian runs as a **local-first web app on GitHub Pages + slim compatibility gateway** (live in production since 2026-12-25; architecture and rollback runbook in [`docs/architecture-v2.md`](docs/architecture-v2.md)):
 
 ```text
  External agents (CLI/MCP or HTTP)                You (phone or desktop browser)
@@ -130,10 +130,10 @@ Yanjian is transitioning to a **local-first web app on GitHub Pages + slim compa
 - **`gateway/`**: slim Cloudflare Worker compatibility layer (`worker.ts` router, `routes/`, KV-hashed Agent Tokens, OAuth exchange, repo reads via `lib/domain`).
 - **`obsidian-plugin/`**: Obsidian plugin sharing `lib/` sync/domain code (built into `dist-obsidian/`).
 - **`agents/` and `scripts/`**: agent CLI / MCP stdio adapters importing `lib/domain` directly; maintenance (`scripts/library.mjs`), backup (`scripts/backup.mjs`) and verification scripts in `scripts/`.
-- **`legacy/` (frozen until owner cutover)**: `legacy/src/` legacy Cloudflare Worker (entry `legacy/src/entry.mjs`, OAuth, human `/api/v1`, `/api/agent/v1`, DO `DeskVault`) and `legacy/public/` legacy static client. `wrangler.jsonc` still targets `legacy/src/entry.mjs` + `./legacy/public` until cutover; see the legacy topology below for reference.
+- **`legacy/` (frozen, rollback reference only)**: `legacy/src/` legacy Cloudflare Worker (entry `legacy/src/entry.mjs`, OAuth, human `/api/v1`, `/api/agent/v1`, DO `DeskVault`) and `legacy/public/` legacy static client. Committed `wrangler.jsonc` intentionally still targets `legacy/src/entry.mjs` + `./legacy/public` (name `yanjian`) for dry-run safety; live `research-desk` cutover deploys use `gateway/cutover-entry.ts` via gitignored local config.
 
 <details>
-<summary>Legacy Worker topology (still what the live Worker runs until cutover)</summary>
+<summary>Legacy Worker topology (historical reference — superseded on production by Pages + slim gateway)</summary>
 
 ```text
  External agents & scheduled tasks                    You (phone or desktop browser)
@@ -167,6 +167,32 @@ node scripts/library.mjs verify "$YANJIAN_DIR"
 Open `../demo-desk/inbox/` to see the candidate report file. Re-running `submit` with identical content returns `unchanged` (idempotent retry). To connect an MCP client, point it at `node agents/mcp.mjs` with `YANJIAN_DIR` set (see [agents/README.md](agents/README.md)). Writes are only enabled inside trusted processes.
 
 ## Deploy your own instance
+
+The recommended topology is **V2: GitHub Pages static web app + slim Cloudflare gateway** (the same topology running in production here). Full runbook, GitHub App Manifest setup and rollback steps are in [`docs/architecture-v2.md`](docs/architecture-v2.md) (§6).
+
+### V2 self-host (GitHub Pages + slim gateway)
+
+1. **Create and push a private data repository** (`scripts/library.mjs init` below, or follow step 1 in the legacy steps to push it). Keep it **private** on your personal GitHub account; record your numeric user ID, canonical `owner/repo` name and numeric repo ID.
+2. **Create a Workers KV namespace** for Agent Token hashes and bind it as `AGT_KV` in a **gitignored** local config copied from `wrangler.gateway.jsonc`:
+   ```sh
+   npx wrangler kv namespace create AGT_KV
+   cp wrangler.gateway.jsonc wrangler.gateway.local.jsonc
+   ```
+   Edit `wrangler.gateway.local.jsonc`: fill `kv_namespaces[0].id`, and in `vars` set `OWNER_ID`, `DATA_REPO` (`owner/private-data`), `DATA_BRANCH` (`main`), `ALLOWED_ORIGINS` (`https://<your-login>.github.io`), and `GITHUB_CLIENT_ID`. Leave `ALLOW_LOCAL_HTTP` unset. For a **brand-new** Worker name that never hosted Durable Objects, `main: "gateway/worker.ts"` works as-is (omit `durable_objects` and `migrations`). If deploying onto a slot that **already hosts legacy `DeskVault` DOs**, set `main: "gateway/cutover-entry.ts"`, keep the existing `VAULT` DO binding and omit `assets`/`migrations` (never use `deleted_classes`) — see §6 Step D of `docs/architecture-v2.md`.
+3. **Create a private GitHub App** (Manifest flow; permissions: `Contents: Read and write`, webhooks disabled) with callback URL `https://<your-login>.github.io/<your-yanjian-fork>/auth/callback` (include trailing-slash variant too if you like; gateway allowlists exact callback URLs) and `homepage_url` pointing to your Pages URL. **Install** it on *Only select repositories* → only your private data repo. Pipe the generated `client_secret` and a fine-grained PAT (`Contents: Read and write` on only that data repo) straight into Worker secrets without saving them to disk:
+   ```sh
+   npx wrangler secret put GITHUB_CLIENT_SECRET --config wrangler.gateway.local.jsonc --name <your-worker-name>
+   npx wrangler secret put GITHUB_VAULT_TOKEN --config wrangler.gateway.local.jsonc --name <your-worker-name>
+   ```
+4. **Deploy the gateway and Pages**:
+   - Deploy gateway: `npx wrangler deploy --config wrangler.gateway.local.jsonc` (first test with the default `yanjian-gateway-preview` name before pointing your Pages build at it).
+   - In your fork on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**. Update `VITE_GATEWAY_URL` in `.github/workflows/pages.yml` to your gateway origin (e.g. `https://<your-worker>.<subdomain>.workers.dev`) and optionally `VITE_DEFAULT_REPO` to `owner/private-data` (or leave blank so users enter it in Settings). Run **Actions → "Deploy static web app to GitHub Pages"**.
+   - Open your Pages URL → Settings → enter gateway URL → **使用 GitHub 一键登录** (or paste a fine-grained PAT). Landing after login goes straight to **收件箱** (`#inbox`).
+
+### Legacy self-host topology (frozen `legacy/` Worker — historical reference)
+
+<details>
+<summary>Expand legacy self-host steps (only if you intentionally want the frozen v0.4.0 Worker topology)</summary>
 
 1. **Create your private data repository.** Pick a fresh directory, initialize and push it to a new **private** GitHub repository on your own user account:
 
@@ -203,6 +229,8 @@ Open `../demo-desk/inbox/` to see the candidate report file. Re-running `submit`
    Anonymous requests to private assets, `/api/desk`, `/api/records/*`, `/api/inbox`, and `/schedule.js` return `401`. Before writes, the server re-verifies repository ID, name, and private visibility against GitHub.
 
 5. **Optional task cards.** In the data repository, edit `config/tasks.json`: optional `period` string and `daily` / `weekly` objects, each with `label`, `title`, `summary`, and `url`. `url` may be any valid `https://` URL without embedded username/password (non-HTTPS or credentialed URLs are omitted). Real scheduling is managed by your external platform; cards only display a snapshot.
+
+</details>
 
 ## Data layout and format notes
 

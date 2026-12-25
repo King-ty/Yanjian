@@ -8,7 +8,7 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero `qmode` 查重语义回归、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送 | 37 个文件，142 个用例 |
+| 纯逻辑单元测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取回归、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送 | 37 个文件，143 个用例 |
 | 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单校验与错误提示、冲突裁决按钮错误显示、弹窗字段/多选/二段删除、标签筛选与撤销、分页窗口、路由 hash 同步、整壳导航与通知栏 | 7 个文件，22 个用例 |
 | 冻结旧 Worker 测试 | `tests/legacy-worker/*.test.mjs`（`npm run test:legacy`） | Node（部分 jsdom 测旧前端） | 旧 `/api/v1`、登录、Token、旧 UI 工厂函数、CLI/MCP、备份与离线维护工具 | 9 个文件，72 个用例（切槽后随 `legacy/` 退役） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
@@ -166,23 +166,24 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（236/236）、`npm run test:coverage`（97.57% 行 / 96.83% 函数）、`npm run verify` 和 `npm run test:e2e`（12 套全量合跑）当前全绿。下面区分「还剩哪些纯代码分支没测满」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（237/237）、`npm run test:coverage`（97.57% 行：9403/9637，96.83% 函数：916/946）、`npm run verify` 和 `npm run test:e2e`（12 套全量合跑）当前全绿。下面区分「还剩哪些纯代码分支没测满」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于最新 `coverage/summary.json` 的真实剩余）
 
-整体未覆盖的 233 行和 30 个函数高度集中在以下几类（行覆盖 <95% 的文件已全部列出）：
+整体未覆盖的 234 行和 30 个函数高度集中在以下几类（主要未覆盖文件列出如下）：
 
 | 位置 / 范围 | 最新实测与未覆盖行 | 缺口性质与原因 |
 | --- | --- | --- |
+| `gateway/cutover-entry.ts`（行 0%） | `11,13` | 仅供已有 `DeskVault` DO 槽位切槽的薄包装（默认导出 `worker.ts` 路由 + inert `DeskVault` 空桩类），共 2 个可执行行需在 workerd 环境实例化 DO 基类，已在真 Cloudflare staging 与正式槽位实测运行（见 5.3.H），Node 单测不加载 DO 运行时 |
 | `lib/platform/web-updates.ts`（行 86.67%） | `13,15,16,34-36,38-39` | 非浏览器环境守卫与「`apply` 后 2.5 秒仍未收到 `controllerchange`」的超时兜底 `location.reload()` 分支。测试里 `controllerchange` 立即触发，刻意不等 2.5 秒真定时器 |
-| `gateway/routes/agent-write.ts`（行 87.37%） | `27-28,50-51,55-56,60,70-71,87-89` | 防御性入参校验分支：`built.path` 非预期正则（构造器本身已限制路径）、`/api/agent/v1/check` 的 `urls` 简写 body 与 `items` 条数非 1–20、单条 `url` 非法或 >2048 / `title` >240 / 两者皆空、分页游标解析兜底。已覆盖主路径合法/401/403 拒绝，坏 body 组合未逐一枚举 |
+| `gateway/routes/agent-write.ts`（行 88.42%） | `27-28,50-51,55,60,70-71,87-89` | 防御性入参校验分支：`built.path` 非预期正则（构造器本身已限制路径）、`/api/agent/v1/check` 的 `urls` 简写 body 与 `items` 条数非 1–20、单条 `url` 非法或 >2048 / `title` >240 / 两者皆空、分页游标解析兜底。已覆盖主路径合法/401/403 拒绝，坏 body 组合未逐一枚举 |
 | `lib/domain/workspace.ts`（行 88.00%） | `107,135-137,140-141,151,153-154,167-168,171-172,188-189,197-198,208-214,217-218,228-236,249-250,253-254` | 仓库损坏/脏文件容错恢复分支：`records/` 路径与 frontmatter ID 不符（`Misplaced record path ignored`）、坏 Markdown 跳过、坏 `feedback.json`/`state.json`/`aliases.json`/`tombstones.json` 解析失败推 `warnings`、旧 `state.json` 中 `dismissed` 映射为 `legacy-state` 决定等。核心投影已测，腐坏文件的逐文件告警矩阵未穷举 |
 | `lib/platform/index.ts`（行 88.71%） | `15,42,48-52` | 浏览器专属默认端口适配：`window.open(url, '_blank', 'noopener,noreferrer')` 打开外链与 `Blob` + `URL.createObjectURL` + `<a download>` 触发文件下载（还有 `URL.revokeObjectURL` 延时回收）。Node 单测环境 `typeof document === 'undefined'` 直接走守卫返回；真实浏览器下载行为由 E2E 点击间接触达但不计入 Node 分母 |
 | `lib/domain/candidates.ts`（行 90.10%） | `62-63,72-77,125-133,211,214-215,264,268,270,298-302,325-327` | 坏 base64 blob / 超大 blob 拒绝、`statusOf` 三态部分入参组合、分页游标 `pos.p` 落在全部文件之后（`startIdx === -1`）或偏移匹配数越界的极端游标回退 |
 | `lib/platform/events.ts`（行 90.48%） | `26-28,32-34` | `BroadcastChannel` 不可用/构造失败回退到无广播实现的分支（Node 24 与浏览器都原生有 `BroadcastChannel`） |
-| `lib/platform/web-store.ts`（行 93.31%） | `151-156,219,235-237,266-274,297-298` | IndexedDB 存储的 `base` 字段部分损坏回退（`headOid`/`state`/`fileShas`/`fileTexts` 缺失回退）、`auxChanged`/`baseChanged` 部分标志位组合写入、`transact` 提交已完成后 `catch` 中 `tx.abort()` 的兜底。主原子事务、重开持久化、journal 恢复、`session.auxChanged` 主路径已测 |
+| `lib/platform/web-store.ts`（行 96.3%）与 `lib/domain/submissions.ts`（行 94.78%） | `web-store` `152-157,220,236-238,304-305`；`submissions` `47,79-83` | IndexedDB 存储的 `base` 字段部分损坏回退、个别 `auxChanged`/`baseChanged` 组合与 `transact` 完成后 `catch` 中 `tx.abort()` 兜底；投递校验的部分布尔子条件组合。主原子事务、重开持久化、journal 恢复、投递主路径已测 |
 | `lib/app/sync-coordinator.ts`（行 93.80%） | `78-79,98,110-111,113,149-150` | 前后台切换/网络事件节流窗口内重复触发合并与个别状态回调守卫分支；跨午夜与 6h/8h 恢复主路径已在 `cross-midnight-time.test.mjs` 覆盖 |
-| `lib/platform/unsynced-journal.ts`（行 93.91%）与 `locks.ts`（行 95.35%） | journal `65-67,142,144-146`；locks `28-29` | 日志损坏 JSON 容错与序列化异常边界；Web Locks API 不可用回退或锁超时分支 |
+| `lib/platform/unsynced-journal.ts`（行 93.91%）与 `locks.ts`（行 95.3%） | journal `65-67,142,144-146`；locks `28-29` | 日志损坏 JSON 容错与序列化异常边界；Web Locks API 不可用回退或锁超时分支 |
 | 其余 95%–100% 文件（共 20 余个文件合计约 70 行） | 例如 `merge.ts` `222-231,242-244,248,250,392`、`integrations.ts` `33,68,90,105,116,133-134,232`、`submissions.ts` `47,79-83`、`app-facade.ts` `101-104,165,167-168,255,328-331` | 大多是纯校验函数的某个布尔子条件单独为 false 的组合（如 `collectionKey` 非 8 位大写字母数字、`integrations` JSON 语法错误 vs schema 不符两种报错）、合并中极少触发的删除/时间戳平局分支，以及少数组件回调内的空值兜底（`inbox-workspace.tsx` 仅 243–244 两行未覆盖，`conflicts-workspace.tsx` 已 100% 行/函数） |
 | `scripts/` 元工具自身 | `verify.mjs`、`typecheck.mjs`、`check-architecture.mjs`、`coverage-gate.mjs`、`smoke-web.mjs` 没有「测它们自己的单测」 | 每次 `npm run verify` 直接自举执行即验证；它们不在运行时产品代码与覆盖率分母内 |
 
@@ -192,11 +193,11 @@ test('example', async (t) => {
 
 - **`web/main.tsx`（浏览器组合根）**：
   - 顶层读编译期 `import.meta.env`（`VITE_DEFAULT_REPO`、`VITE_GATEWAY_URL`、`BASE_URL`），因此不纳入 Node `test:coverage` 分母。
-  - 默认空 env 的启动路径已被全部 12 套 E2E 在真实打包产物（`YANJIAN_WEB_BASE=/Yanjian/`）中执行；**构建时传入非空 `VITE_DEFAULT_REPO` / `VITE_GATEWAY_URL` 环境变量的组合**没有单跑一套构建冒烟（其值只是透传成 `configDefaults`，底层合并逻辑在 `app-facade`/`connection-config` 单测已覆盖）。
+  - 默认空 env 的启动路径已被全部 12 套 E2E 在真实打包产物（`YANJIAN_WEB_BASE=/Yanjian/`）中执行；**非空 `VITE_GATEWAY_URL` 构建产物**已在 preview OAuth 实测与 GitHub Pages 正式部署中实际运行验证（Pages 线上 bundle 已核验含 `configDefaults` 非空 `gatewayUrl`，且 `/auth/config` 从网关动态返回 `clientId`）。未单独跑一套「非空 `VITE_DEFAULT_REPO`」的 Pages 线上构建冒烟（该值只透传成 `configDefaults.ownerRepo`，底层合并逻辑在 `app-facade`/`connection-config` 单测已覆盖）。
 
 ### 5.3 已完成的真实环境 / 真宿主验证（非 mock，已跑通）
 
-以下项目**不再是模拟**，已在真网络、真云端或真桌面宿主执行过；测试全程未修改线上 `https://research-desk.yanjian-lab.workers.dev`（测后验证 HTTP 200）、未修改私库 `research-desk`（`git status` 干净）：
+以下项目**不再是模拟**，已在真网络、真云端或真桌面宿主执行过。其中 **A–G** 为隔离验证，全程未修改线上 `https://research-desk.yanjian-lab.workers.dev`、未修改 owner 正式私库；**H**（正式切槽）经 owner 明确授权修改了线上 `research-desk` Worker（保留 DO 数据、备份回滚版本），**I**（Zotero 云端写入）经 owner 提供临时 Key 在真实云端库执行测试并做了前后全量 key 集合严格比对还原：
 
 #### A. 真实 Cloudflare 临时 Worker + 真实远端 KV + 真边缘出网 GitHub（已测完并彻底清理）
 
@@ -211,7 +212,7 @@ test('example', async (t) => {
 - **真环境抓到并修掉的两个上线阻断 bug（本地 Node 与内存模拟 100% 漏掉）**：
   1. **Workers 无默认 `User-Agent` 导致 GitHub 403**：未修前边缘所有 GitHub transport 请求被 GitHub 以 403 `Request forbidden by administrative rules. Please make sure your request has a User-Agent header` 拒绝。修 `http-client.ts` 加 `User-Agent: Yanjian-App` 后，带无效 token 立即拿到 GitHub 真 401。
   2. **裸 `fetch` 被当对象方法调用触发 workerd `Illegal invocation`**：修 UA 后边缘仍返回 502 `'GitHub busy or rate limited, retry later'`。用临时诊断 Worker 定位到根因：`ctx.fetchImpl` 传的是裸 `fetch`，`http-client.ts` 里 `opts.fetchImpl(url, ...)` 与 `gateway` 里的 `ctx.fetchImpl(...)` 把 `this` 绑成普通对象，workerd 抛 `TypeError: Illegal invocation: function called with incorrect 'this' reference`，随后被 `http-client` 的 `catch` 吞成 `SyncError('retry', '网络连接中断或超时', status: 0)` 再被网关映射成 502「限流」。修复方式：`http-client.ts` 用局部变量 `fetchImpl` 调用；`gateway/worker.ts` 在 `ctx` 中以箭头函数 `(input, init) => fetchImpl(input, init)` 包装并令默认导出调用 `handleGateway(request, env)`。已加 `tests/unit/worker-fetch-receiver.test.mjs` 回归并在真边缘验证通过。
-  - 注：这两个问题只影响新的 slim `gateway/`（未上线切槽）；当前线上跑的是 `legacy/src/entry.mjs`，未受影响。
+  - 注：这两个问题当时只影响尚未切槽的 slim `gateway/`；两处修复均已上线，线上 `research-desk` 自 2026-12-25 起已切到 slim gateway 并实测真读私库成功（见 5.3.H）。
 
 #### B. 真实 Zotero API 与真实 GitHub API（真 Chromium / 内置浏览器无 mock CORS）
 
@@ -281,22 +282,59 @@ test('example', async (t) => {
   - 边缘 `GET /auth/config` 200 并返回真实 `clientId`；`wrangler tail` 实时确认 **`OPTIONS /auth/oauth/exchange` 204、真 `POST /auth/oauth/exchange` 200**（GitHub 授权页回跳带真 code 到本地静态回调页 → 调 preview 网关换码 → 网关用真 secret 请求 GitHub 换 token、查 `/user` 校验 owner ID 通过并返回 `{ access_token, ownerRepo }`）。
   - 换码后 `GET /auth/agent-tokens`（含 CORS 预检 204）返回 **200**：网关用该 OAuth token 真请求 `api.github.com/user` 与目标仓库权限检查（私有且 `permissions.push !== false`）通过，并成功列出远端 KV 中的口令——证明 OAuth token 在网关侧同样通过人用户鉴权。
   - **OAuth token 对私有测试库真实写权限**：前端首次自动同步向临时私有测试库推送了一个 GraphQL CAS 提交（实测为 5 个 `data/` 元数据文件变更/初始化，`inbox/` 报告文件未被改动，符合硬不变量），克隆到全新临时目录后通过 `scripts/library.mjs verify` 离线数据契约校验。
-  - **候选真实渲染**：回调后按 `returnHash` 回到 `#settings` 设置页（页面上显示已连接、已配置 Token、`已是最新`）；切到「收件箱」`#inbox` 后页面真实渲染出两条测试候选（待确认 2），内容与临时库 `inbox/` 报告一致。
+  - **候选真实渲染**：回调后按当时 `returnHash` 回到 `#settings` 设置页（页面上显示已连接、已配置 Token、`已是最新`）；切到「收件箱」`#inbox` 后页面真实渲染出两条测试候选（待确认 2），内容与临时库 `inbox/` 报告一致。**（后续改进：`web/main.tsx` 的 `returnHash` 已改为固定返回 `'#inbox'`，OAuth 登录成功直接落回收件箱。）**
 - **排查经验与产品 UX 小观察**：
-  1. 首次登录从设置页发起时 `flow.returnHash` 记录为 `'#settings'`，登录成功后回调页把用户送回 `#settings` 而非收件箱——新用户若只在设置页找候选会以为没同步出来（需点一下「收件箱」）。属于可优化的小 UX 细节，不影响数据正确性。
+  1. 首次登录从设置页发起时旧 `flow.returnHash` 记录为 `'#settings'`，登录成功后回到 `#settings` 而非收件箱，容易让用户在设置页误以为没有候选——已改为固定回 `#inbox` 修复。
   2. 若同一 origin 开过多个标签页，各自持有旧构建或旧 `localStorage` 仓库地址会互相干扰判断；联调时应只留一个标签并在 `/reset` 页清掉 localStorage/IndexedDB/SW/Cache 后再测。单测/E2E 覆盖不到这种多标签旧状态串扰。
   3. `client_secret` 管道写 secret 方案配合一次性回环 `dataRepo` 既不需要人工复制密钥，也完全不暴露用户现有 App 或私库凭据。
 - **清理验证**：测试完成后本地存储 token 已清理，本地 HTTP 服务与 `wrangler tail` 全部停止；临时 Worker 已删（原 URL 返回 404）、临时 KV namespace 已删（账号 KV 列表恢复为 `[]` 共 0 个）、临时私有测试库已删（GitHub API 返回 404）、本地临时 `wrangler.*.local.jsonc` 已删（保留 owner 原有 `wrangler.local.jsonc` 不动）。Manifest 创建的测试 GitHub App **本体定义**仍留在 owner 的 GitHub App 设置页（测试库删除后其仓库安装数为 0，且本地与云端 Worker 已不持有其 secret；API 删除 App 需保留私钥 PEM，而本方案刻意未保存私钥），由 owner 在 App 设置的 Advanced 页面底部点一次 Delete 即可彻底移除。
 
+#### H. 正式生产切槽（线上 `research-desk` → slim gateway）与 GitHub Pages 正式上线（经 owner 授权）
+
+- **切槽前准备与演练**：
+  - 独立 staging Worker 上完成真实预演：legacy+DO+assets → `gateway/cutover-entry.ts`（`/auth/config` 200）→ `wrangler rollback <preCutoverVersionId> --name <slot> -y` **约 12 秒恢复 legacy 登录页与 DO 解密**，预演后 staging Worker 与 KV 全部删除（结果 JSON 存 gitignored `test-results/cutover/rehearsal-result.json`）。
+  - 正式切槽前发现线上版本号已被后续 `wrangler secret put` 推进（`1b875088` → `c0d1817e`），版本号护栏正确拦下并中止；更新回滚目标为含全部 4 个 secret 的健康 legacy 版本 **`c0d1817e-fc21-4d27-b05c-77092d29f49a`** 后切槽成功。另验证 CLI 细节：`wrangler deploy` 支持 `--message` 不支持 `-m`（第一次带 `-m` 在参数解析阶段即被拒绝，未发布任何代码，自动回滚确认 legacy 健康）。
+  - **OAuth App 与 secret**：由于旧 App 设置页未渲染 `Client secrets` 入口，改用官方 GitHub App Manifest 流程新建 Pages 专用私有 OAuth App（slug `yanjian-pages-oauth-8df0`，`client_id` `Iv23liNEw0kwOZizFDEn`，权限仅 `contents: write`，回调地址含 `https://king-ty.github.io/Yanjian/auth/callback` 与带尾斜杠形式）。其 `client_secret` 在脚本内存里直接管道传给 `wrangler secret put GITHUB_CLIENT_SECRET` stdin，**从未打印、落盘或进入聊天**；旧 GitHub App、DO 内旧 `app` 记录、`SESSION_KEY`、`OWNER_EMAIL` 均未改动。
+  - **Vault token 来源透明说明**：`GITHUB_VAULT_TOKEN` 由脚本在内存中直接读取本机已登录 `gh` CLI 令牌（`King-ty`，`repo` scope），先经 GitHub API 验证对私库 `King-ty/research-desk`（数字 ID `1508831249` 匹配）有读写权限后，管道传给 `wrangler secret put` stdin（不打印、不落盘）。权限范围比单库 fine-grained PAT 宽，owner 日后可随时用一条 `npx wrangler secret put GITHUB_VAULT_TOKEN --config wrangler.cutover-prod.local.jsonc` 替换为单库 PAT。
+  - **旧 Agent 口令迁移**：先在 owner 未登录旧后台时验证 `GET /api/v1/agent-tokens` 返回 `401 {"error":"Sign in required"}`（解释了用户直接打开链接只看到 error 的原因）；owner 登录旧后台粘贴真实导出 JSON 后，`convertLegacyAgentTokens` 解析出 **`count: 0`、`skippedExpired: 0`**（旧 DO 中无在用的 `agt:` 口令，非勾跳过框），故 0 条写入正式 KV。正式 `AGT_KV` namespace ID `b27961b7c0a2442aa67923b4844f8185`；账号 KV 列表核对只剩这一个正式 KV（无测试临时 KV 残留）。切槽 helper 本地服务（43826）在完成后已 `TaskStop` 关闭以释放内存。
+  - **本机配置防误回滚**：`wrangler.local.jsonc` 已同步为线上切槽配置（与 `wrangler.cutover-prod.local.jsonc` 字节一致，`cmp` 通过），原 legacy 版 `wrangler.local.jsonc` 字节备份在 gitignored `test-results/cutover/backup/wrangler.local.jsonc.bak` 并校验 sha256；两者均 gitignored 不进 git。仓库提交的 `wrangler.jsonc` 仍保留 legacy 安全默认值（name `yanjian`），文档已在 README 与 `architecture-v2.md` 明确警告不得用默认 `wrangler.jsonc` 部署 `research-desk`。
+- **切槽后生产边缘实测（全部真实线上请求，非 mock）**：
+  - `GET https://research-desk.yanjian-lab.workers.dev/auth/config` → **200**，返回 `{"clientId":"Iv23liNEw0kwOZizFDEn"}`。
+  - CORS：Pages origin `https://king-ty.github.io` 对 `POST /auth/oauth/exchange` 预检 **204** 且 `access-control-allow-origin` 精确等于该 origin；恶意 Origin 预检 **403**；`/api/agent/v1/interests` 无 token **401**。
+  - **真 KV 鉴权 + 真读私库 + 吊销时效**：临时生成一把随机 `agt:` token，将其哈希经远端 KV 写入正式 `AGT_KV`（默认 `wrangler kv key ...` 是 `--local` 的坑已规避，全部显式 `--remote` / 远端 `bulk put`）。持该 token 请求 `GET /api/agent/v1/interests` → **200**，网关用 `GITHUB_VAULT_TOKEN` 真读到 owner 私库 `interests.md`（878 字符，内容 sha 前缀 `7c71cf808f`，只记录长度与哈希前缀，不把私库内容写日志/聊天）；随即吊销该临时 key 并删除远端 KV 键，**1.97 秒**内边缘重新返回 **401**。
+  - **Pages 正式站点冒烟**：`https://king-ty.github.io/Yanjian/` HTTP **200**，`sw.js` **200**，`/auth/callback`（无尾斜杠）**301** 到 `/auth/callback/` 且**保留 `code` 与 `state` 查询串**，`/auth/callback/` 200；严格 meta CSP `connect-src` 含 `'self'`、`https://api.github.com`、`https://api.zotero.org`、`https://research-desk.yanjian-lab.workers.dev`；线上主 bundle 已核验内嵌非空 `configDefaults.gatewayUrl`（`https://research-desk.yanjian-lab.workers.dev`）。Pages 由 `pages.yml` 从提交 `0184adb` 构建部署（该提交 CI run `51801665672` 三 job 全绿）。
+  - **回滚路径代码级复核**：legacy 登录 `legacy/src/auth.mjs` 读 DO `app` 记录的 `clientId`/`clientSecret`（不读 Worker `GITHUB_CLIENT_SECRET`），所以回滚到 `c0d1817e` 后旧 App 与 `SESSION_KEY` 仍可原样完成旧版登录。一键回滚命令：`npx wrangler rollback c0d1817e-fc21-4d27-b05c-77092d29f49a --name research-desk -y`。
+  - **Pages 正式环境真人 OAuth 登录与首次私库同步闭环（2026-12-25T15:21Z，生产 `wrangler tail` 实测 + 远端提交元信息核验）**：
+    - owner 在桌面 Chrome 打开 `https://king-ty.github.io/Yanjian/`，点「使用 GitHub 一键登录」完成 GitHub 授权后，生产边缘 tail 依次记录：`GET /auth/config` **200**（Origin `https://king-ty.github.io`）→ `OPTIONS /auth/oauth/exchange` **204** → `POST /auth/oauth/exchange` **200**（`outcome: "ok"`、`exceptions: []`、wallTime 1587ms / cpuTime 6ms）。证明新 App `client_secret` 换码、`/user` owner 身份校验和浏览器跨域回跳换 token 全链路在正式环境真实通过。
+    - 换码后 **16 秒内**浏览器用拿到的 token 直连 GitHub 向正式私库 `King-ty/research-desk` 推送真实 GraphQL CAS 提交 **`64d5328b17`**（首行 `yanjian: sync (4 files)`，提交时间 `2026-12-25T15:21:22Z`）。只读核对该提交改动的文件路径仅为 `data/desk.json`、`data/feedback.json`、`data/integrations.json`、`data/tombstones.json` 4 个 `data/` 元数据文件——**`inbox/` 与 `records/` 零改动**，正式数据硬不变量在线上真人登录中成立。验收完成后生产 `wrangler tail` 与本地监听器均已停止。
+
+#### I. Zotero 云端 `api.zotero.org` 真实个人库写入、查重与无痕恢复（已测完并 100% 还原）
+
+- **Key 安全与测试方法**：本机 `127.0.0.1:43825` 临时测试页用密码输入框接收 owner 粘贴的 Zotero API Key，POST 只进入本机 Node 测试进程内存（不写文件、不回显、不打印、不进聊天），`finally` 中 `apiKey = null` 立即清空，测完关闭 43825 进程。先调 `/keys/current` 核验返回数字 `userID` 且 `access.user.library === true`、`access.user.write === true`。测试脚本 `lib/external-push.ts` 的 `pushRecordToZotero` / `listZoteroCollections` / `findExistingZoteroItem` **原封不动真跑**，直接打真实 `https://api.zotero.org`。
+- **测试前基准快照（`format=versions` 全量拉取不受分页上限影响）**：个人库 **151 个收藏夹、5413 个条目（含回收站）、回收站 6 条**。交叉验证无痕性：此前 21:15 的探索性运行在建 QA 对象前也记录了完全相同的基准数（151 / 5413 / 6），那轮因查重失败进了 `finally` 删除流程、只是本地脚本漏了 `state.cleanup = cleanup` 赋值导致界面 `cleanup` 显示为 `null`；本轮 `beforeSnapshot` 仍为 **151 / 5413 / 6**，证明**早先那轮的删除清理同样已把库完全恢复、零残留**。
+- **真云端查重根因的直接实证（`cloudQuerySemanticsProbe`，修 bug #11 的关键证据）**：新建 DOI 测试文献后**立即**发起两组只读 `q` 查询：
+  - `q=<完整 DOI>`：HTTP **200**，响应头 `total-results: "0"`，返回数组长度 **0**——**云端 Web API 的 `q` 根本不索引 DOI 字段**（加不加 `qmode=everything` 都不搜 DOI/`extra`/`url`，与官方文档一致）；
+  - `q=<标题前 4 个词>`：HTTP **200**，`total-results: "1"`，`qByTitleFoundNewItemKey: true`——**标题短语查询立即可见刚建的条目**！随后正式查重轮询第 **1 次**就命中（`pollsUsed: 1`）。这证明早先 `cloudSearchIndexVisible: false`（15 秒搜不到）的根因是「拿 DOI 去 `q` 里搜」这一查询语义错误，**而不是云端全文索引延迟**。本地 Zotero API 的 `qmode=everything` 行为与云端 Web API 不同，不能拿本地结果推断云端。
+- **全部功能断言通过（`ok: true`, `error: null`）**：
+  - 临时 QA 收藏夹创建成功（`Zotero-Write-Token` 幂等头）；`listZoteroCollections` 返回中包含该 QA 收藏夹。
+  - 首次推送 DOI 文献 → `status: 'created'`、`itemType: 'journalArticle'`、DOI、collection 归属、`extra` 中 `Yanjian-ID` 均核对一致。
+  - **同记录换新 writeToken 重推** → `status: 'linked'` 复用同一 item key，全库条目总数不变（防重复有效）。
+  - **非 DOI 网页笔记**（`webpage`，仅靠 URL + `extra` `Yanjian-ID` 区分）→ 第二次推送也正确 `linked` 同一 key。
+  - **版本号更新**：`existingKey` 路径 `GET` + `PUT`（`If-Unmodified-Since-Version`）返回 `status: 'updated'`，云端版本号递增（实测 `3589 → 3591`）。
+  - **真云端 412 冲突**：PUT 发出前插入一次真实 `PATCH` 推进版本 → 真实云端返回 **HTTP 412** → `zFetch` 映射为 `ExternalPushError` status **409**（「版本冲突」），且并发修改的标题未被旧写覆盖（`concurrentPreserved: true`）。
+  - **Write-Token 重放拒绝**：同一 `Zotero-Write-Token` 连发两次 `POST` → 第一次 **200**、第二次云端 **HTTP 412**，未产生第二条重复条目。
+- **清理与全量集合严格相等核验（`allSetsIdenticalToBefore: true`）**：共跟踪并删除 **3 个**创建过的条目（每条带 `If-Unmodified-Since-Version` DELETE 后逐个 `GET` 确认返回 **404**，硬删除、不进回收站）+ 删除 QA 收藏夹。清理后 `cleanupErrors: []`，以下 **7 个差异数组全部为空**：`survivingCreatedKeys`、`leftoverItemKeys`、`missingOriginalItemKeys`、`leftoverCollectionKeys`、`missingOriginalCollectionKeys`、`trashAddedKeys`、`trashRemovedOriginalKeys`；清理后计数回到 **151 / 5413 / 6** 与测试前完全一致。全程**未调用清空回收站接口**，未触碰用户任何原有收藏夹或条目。
+- **云端实测顺带发现并修复的真实产品 bug（#15）**：测试前用户真实库有 151 个收藏夹，而 `listZoteroCollections` 只请求 `?limit=100` 单页（实测 `totalCollectionsSeen: 100`，下拉框漏掉第 101–151 个收藏夹）。已修复为按 `total-results` 自动翻页拉全（兼容无 `total-results` 头时按满页/空页判断终止，加 20 页上限防空页死循环），补多页单测后 `npm test` 237/237、`npm run verify`、12 套 Playwright E2E 全过。
+
 ### 5.4 仍然真实未测的边界与原因
 
-1. **正式上线切槽（owner 显式决策步骤）与 `agt-token.mjs` 无 `--dry-run` CLI 子进程调用**：
-   - OAuth 换码、token 读写私有测试库、Agent 口令管理接口均已在独立 preview 环境真测通过（见 5.3.G），但把线上 `research-desk` Worker 切到 slim `gateway` 属于正式生产切换，须按 runbook 单独审批演练，本轮刻意未做。
-   - `scripts/agt-token.mjs` 不带 `--dry-run` 时内部 `spawnSync('npx', ['wrangler', ...])` 的子进程调用未在单测打桩；其底层远端 KV 操作已在 5.3.A 与 5.3.G 实测通过。
-2. **向 Zotero 云端 `api.zotero.org` 真实个人账号库写入条目**：本地真 Zotero 10 服务 + SQLite 已完整验证创建/查重/更新/412 冲突/write-token 防重（见 5.3.D），云端 API 的真实 CORS 与 403/429 映射也已用浏览器无 mock 验证（见 5.3.B）。未在 owner 真实云端账号写入的原因：Zotero API 的 `DELETE` 默认只把条目移入**回收站**而非彻底销毁，清空回收站接口（`/items/trash`）会连坐清空用户原有回收站内容，无法在不污染真实账号的前提下无痕自清。若需测云端写入，建议用专用测试 Zotero 账号。另注意当前 `external-push.ts` 只面向云端 `api.zotero.org`，不原生支持 Zotero Local API 的 `userID=0` / `Zotero-Server-ID` 规则（直连 Local API 需产品另行决定是否加适配器）。
-3. **`zotero://` 桌面协议实点拉起弹窗与 Zotero 内连接器交互**：macOS 浏览器对自定义 scheme 首次拉起有系统确认框，未自动点击。补充更正：本轮已在严格禁更新配置（`app.update.auto=false`、`app.update.url` 指回环、`app.update.enabled=false`）下多次启动并正常退出 Zotero 10.0.5 二进制，全程 **未启动 `org.mozilla.updater`**，`/Applications/Zotero.app` 二进制与 `Info.plist` mtime 保持 `Oct 1 18:02` 不变——证明 Zotero 隔离启动本身是安全的，之前「启动即触发更新器」是因为未禁更新参数。
-4. **物理手机真机 OS 边界（iOS 真机 Safari、物理 Android Chrome 硬件）**：本轮已覆盖 Android 16 真系统模拟器 WebView（含 5 点触控能力）与 HarmonyOS 7 ArkWeb 模拟器的真触摸、杀进程持久化与离线冷启动；但物理真机上的 OS 存储压力驱逐 IndexedDB、PWA「添加到主屏幕」独立容器、iOS 自定义 scheme 系统弹窗与权限确认仍未测（owner 插着的物理 Android 手机未被触碰，保持零打扰）。
-5. **鸿蒙 / Android 模拟器上的真实 GitHub OAuth 登录**：两端移动内核测试均针对本地静态构建与本地服务完成 UI/触摸/持久化/离线验证，未在 ArkWeb 浏览器内完成真实 GitHub 账号 OAuth 授权页登录。
+（已完成项不再列入：正式上线切槽、旧口令迁移核验、生产 KV Agent 鉴权与读私库、Pages 部署、Zotero 云端真实写入与无痕恢复均已在 5.3.H / 5.3.I 真测通过。）
+
+1. **`scripts/agt-token.mjs` 无 `--dry-run` 的 CLI 子进程分支未打桩**：其内部 `spawnSync('npx', ['wrangler', ...])` 非 dry-run 调用未在单测打桩执行；但其底层远端 KV 写/删与鉴权语义已在 5.3.A、5.3.G、5.3.H 用真实 `wrangler` 命令与网关请求实测通过，网页自助口令管理 `/auth/agent-tokens` 也已在 G 与 E2E 真测通过。
+2. **`zotero://` 桌面协议实点拉起弹窗与 Zotero 内连接器交互**：macOS 浏览器对自定义 scheme 首次拉起有系统确认框，未自动点击（LaunchServices 关联已确认指向 `/Applications/Zotero.app`）。补充更正：本轮已在严格禁更新配置（`app.update.auto=false`、`app.update.url` 指回环、`app.update.enabled=false`）下多次启动并正常退出 Zotero 10.0.5 二进制，全程 **未启动 `org.mozilla.updater`**，`/Applications/Zotero.app` 二进制与 `Info.plist` mtime 保持 `Oct 1 18:02` 不变——证明 Zotero 隔离启动本身是安全的，之前「启动即触发更新器」是因为未禁更新参数。另注意 `external-push.ts` 面向云端 `api.zotero.org`，直连 Zotero 本地 Local API（`userID=0` / `Zotero-Server-ID` 规则）需产品另行决定是否加适配器（5.3.D 测试时通过注入桥接 `fetchImpl` 完成适配）。
+3. **物理手机真机 OS 边界（iOS 真机 Safari、物理 Android Chrome 硬件）**：本轮已覆盖 Android 16 真系统模拟器 WebView 与 HarmonyOS 7 ArkWeb 模拟器的真触摸、杀进程持久化与离线冷启动；但物理真机上的 OS 存储压力驱逐 IndexedDB、PWA「添加到主屏幕」独立容器、iOS 自定义 scheme 系统弹窗与权限确认仍未测（owner 插着的物理 Android 手机未被触碰，保持零打扰）。
+4. **鸿蒙 / Android 模拟器浏览器内的真实 GitHub OAuth 登录**：两端移动内核测试针对本地静态构建与本地服务完成 UI/触摸/持久化/离线验证，未在 ArkWeb / Android WebView 内走真实 GitHub 授权页登录（真实 GitHub OAuth 换码已在桌面 Chromium 回环 preview 环境与桌面 Chrome 的 GitHub Pages 生产环境验证，见 5.3.G 与 5.3.H）。
+5. **Obsidian 插件在真 Obsidian 界面里向真实 GitHub vault 私库推送**：插件本体已在真 Obsidian 1.16.2 加载、渲染并点按筛选（见 5.3.C，当时对端为本机假 GitHub server）；浏览器端 `pushRecordToObsidian` 对私库门禁、归属校验与非强推 CAS 也有 E2E 与单测覆盖，但「真 Obsidian 视图 → 真实 GitHub vault 仓库」端到端推送未单独执行（需要 vault 私库 PAT，避免触碰 owner 真实 vault）。
 6. **跨 OS 像素级截图 diff 基线**：**刻意不纳入门禁**。改用确定性布局不变量断言（触控目标尺寸、无遮挡按钮重叠、几何关系、对比度、无横向溢出）加各平台真环境截图人工抽检。
 7. **分支覆盖率未纳入 `test:coverage` 门禁，残余防御分支未 100% 穷举**：门禁锁行/函数 ≥96%（实测 97.57% / 96.83%），`.ts` 分支约 93.45%，5.1 表列出了剩余行的具体性质。
 
@@ -304,8 +342,8 @@ test('example', async (t) => {
 
 1. **补仓库脏数据容错矩阵（`workspace.ts` 的 `warnings` 分支）与 `/api/agent/v1/check` 入参校验矩阵（`agent-write.ts`）**：纯 Node 构造坏文件/坏 body 即可覆盖，性价比最高。
 2. **补少量定向单测**：`web-updates.ts` 假时钟推进 2.5 秒验证超时兜底 reload；`web-store.ts` 缺字段 `base` 快照与 `subscribe` reload；`candidates.ts` 越界 `cursor`。
-3. **补一套非空构建变量冒烟**：`VITE_DEFAULT_REPO` / `VITE_GATEWAY_URL` 非空时 `smoke-web` + Playwright 设置页预填检查（OAuth preview 测试已实际用非空变量构建并在严格 CSP 下跑通构建，可固化成 smoke 断言）。
-4. **可选专项联调**：专用测试 Zotero 账号做云端无痕写入验收；物理 iPhone / 物理 Android 做一次 Safari/Chrome 真机手测验收（PWA 主屏安装、手势）。
+3. **补一套非空 `VITE_DEFAULT_REPO` 构建冒烟**：`VITE_DEFAULT_REPO` / `VITE_GATEWAY_URL` 非空时 `smoke-web` + Playwright 设置页预填断言（非空 `VITE_GATEWAY_URL` 已在 Pages 正式部署与 preview OAuth 实测中验证）。
+4. **可选专项联调**：一次性隔离 vault 仓库的 fine-grained PAT 做「真 Obsidian 视图 → 真 GitHub vault」推送验收；物理 iPhone / 物理 Android 做一次 Safari/Chrome 真机手测验收（PWA 主屏安装、手势）。
 
 ## 6. 本轮测试抓出并已修复的真实缺陷记录（防回归背景）
 
@@ -325,8 +363,9 @@ test('example', async (t) => {
 | 10 | `lib/sync/http-client.ts` + `gateway/worker.ts` | 裸 `fetch` 作为 `opts.fetchImpl(...)` / `ctx.fetchImpl(...)` 方法调用在 workerd 抛 `Illegal invocation`，被 catch 吞成 `status: 0` 假网络重试，网关回误导性的 502 `GitHub busy`；改为局部变量/箭头包装调用 | **真 Cloudflare 边缘测试 + 诊断 Worker 定位** |
 | 11 | `lib/external-push.ts` `findExistingZoteroItem` / `pushRecordToZotero` | 查重 `q` 请求未传 `qmode`，Zotero 默认 `titleCreatorYear` 只搜标题/作者/年份，DOI、`extra` 里的 `Yanjian-ID` 标记和 `url` 全部搜不到（真 Zotero 10 实测三种查询默认全返回 `[]`）→ 查重预检形同虚设，重复推送必建重复条目；原单测 mock 不看 `qmode` 所以一直假绿。最终改为「短标题前缀短语召回（前 4 词 / 无空格 CJK 24 字）+ 客户端精确 DOI / URL / Yanjian-ID 匹配」（因云端 `q` 连 `qmode=everything` 也只搜标题/作者+全文，不搜 DOI/extra/url 字段；本地 API 的 `qmode=everything` 行为与云端不同），客户端绝不按标题模糊链接 | **真 Zotero 10 写入实测** |
 | 12 | `lib/sync/engine.ts` `runLoop` | 拉取下载开始前取 `snap = getSnapshot()`，等网络下载结束后用旧 `snap.state` 算 `merged` 并 `applyWorkspace` 写回 → 下载途中用户在任一标签保存的新编辑被旧合并结果回滚覆盖（本地与 IndexedDB 同被覆盖）。改为下载完成后重新读取最新本地快照再合并（利用同一事件循环同步段保证合并与事务基于同一快照） | CI 双标签并发 E2E 失败驱动排查 + 定向并发单测 |
-| 13 | `lib/platform/web-store.ts` `reload`/`transact` | `reload()` 在 `await loadFromDb()` 后无条件覆盖内存 `snapshot`，并发 `transact` 未串行化 → 迟到 reload 把内存快照回退到旧状态（内存与 IndexedDB 不一致） | 新增 store 操作串行 Promise 队列（`storeQueue`），失败不阻断后续队列，调用方仍收到各自结果/异常 | 定向并发单测 |
-| 14 | `lib/sync/auto-sync.ts` `isBlockingError` | GitHub 403 限流在 `http-client` 里映射为 `kind: 'retry'` 且 `status: 403`，通用非 408/429 4xx 规则把它误判为永久 `blocked` → 限流后自动同步永久停摆直到手动 reset | `kind` 为 `retry`/`busy`/`head-moved`/`ambiguous` 一律不判永久阻塞 | 定向队列回归单测 |
+| 13 | `lib/platform/web-store.ts` `reload`/`transact` | `reload()` 在 `await loadFromDb()` 后无条件覆盖内存 `snapshot`，并发 `transact` 未串行化 → 迟到 reload 把内存快照回退到旧状态（内存与 IndexedDB 不一致）。修复：新增 store 操作串行 Promise 队列（`storeQueue`），失败不阻断后续队列，调用方仍收到各自结果/异常 | 定向并发单测 |
+| 14 | `lib/sync/auto-sync.ts` `isBlockingError` | GitHub 403 限流在 `http-client` 里映射为 `kind: 'retry'` 且 `status: 403`，通用非 408/429 4xx 规则把它误判为永久 `blocked` → 限流后自动同步永久停摆直到手动 reset。修复：`kind` 为 `retry`/`busy`/`head-moved`/`ambiguous` 一律不判永久阻塞 | 定向队列回归单测 |
+| 15 | `lib/external-push.ts` `listZoteroCollections` | 只请求单页 `?limit=100`，收藏夹超过 100 个的个人库（实测云端账号 151 个）在设置页下拉框中只能看到前 100 个、漏掉第 101–151 个。修复：按 `total-results` 头自动翻页拉全（兼容无该头时按满页/空页终止 + 20 页上限防空页死循环），补多页单测 | **真 Zotero 云端账号写入测试** |
 | 附 | `lib/agent-prompt.ts` | 北京时区 00:00–08:00 期间网关默认 `date` 按 UTC 日期取「今天」而非用户本地今天；prompt 第 2 步改为指引 Agent 显式传 `&date=<本地今天 YYYY-MM-DD>` 规避跨日取错白板 | 跨午夜时区单测 |
 
 另有 `scripts/e2e-web.mjs` 远端提交轮询窗口统一设为 ≥20 秒（覆盖一次 10 秒网络退避，消除偶发 flake）。
