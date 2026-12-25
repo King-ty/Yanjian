@@ -1,0 +1,39 @@
+{
+  "name": "yanjian",
+  "main": "src/entry.mjs",
+  "compatibility_date": "2026-01-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "VAULT",
+        "class_name": "DeskVault"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "desk-auth-v1",
+      "new_sqlite_classes": [
+        "DeskVault"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "DESK_ORIGIN": "https://desk.example.org",
+    "OWNER_ID": "11111",
+    "DATA_REPO": "example-owner/notebook",
+    "DATA_REPO_ID": "22222",
+    "DATA_BRANCH": "main",
+    "VAULT_NAME": "yanjian-v1"
+  }
+}

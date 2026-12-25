@@ -1,0 +1,19 @@
+{
+  "name": "yanjian",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check:worker": "wrangler deploy --dry-run",
+    "agent": "node agents/cli.mjs",
+    "mcp": "node agents/mcp.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "31.3.0",
+    "wrangler": "4.177.0"
+  }
+}

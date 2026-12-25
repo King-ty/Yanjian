@@ -1,0 +1,9 @@
+.dev.vars*
+.env*
+.wrangler/
+node_modules/
+.DS_Store
+
+wrangler.local*.json*
+*.backup.json
+*.log
