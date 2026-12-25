@@ -132,11 +132,17 @@ export function statusOf(
       : 'pending';
 }
 
-function evaluateCandidate(id: string, url: string, title: string, sets: StatusSets) {
+function evaluateCandidate(
+  id: string,
+  url: string,
+  title: string,
+  sets: StatusSets,
+  about?: string,
+) {
   const { key, strong } = canonicalKeyFor({ url, title });
   if (sets.accepted.has(id))
     return { status: 'accepted' as const, recordId: id, reason: '', key };
-  if (strong && sets.recordKeys && sets.recordKeys.has(key)) {
+  if (strong && !about && sets.recordKeys && sets.recordKeys.has(key)) {
     return {
       status: 'accepted' as const,
       recordId: sets.recordKeys.get(key)!,
@@ -152,7 +158,7 @@ function evaluateCandidate(id: string, url: string, title: string, sets: StatusS
       key,
     };
   }
-  if (strong && sets.feedbackByKey && sets.feedbackByKey.has(key)) {
+  if (strong && !about && sets.feedbackByKey && sets.feedbackByKey.has(key)) {
     return {
       status: 'dismissed' as const,
       recordId: id,
@@ -169,7 +175,9 @@ export function toCandidateItems(
   sets: StatusSets,
 ): CandidateItem[] {
   return itemsWithId.map((x) => {
-    const ev = evaluateCandidate(x.id, x.url as string, x.title as string, sets);
+    const about =
+      typeof x.about === 'string' && x.about ? (x.about as string) : undefined;
+    const ev = evaluateCandidate(x.id, x.url as string, x.title as string, sets, about);
     return {
       id: x.id,
       status: ev.status,

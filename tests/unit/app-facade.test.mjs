@@ -201,6 +201,25 @@ test('AppFacade runs end-to-end in pure Node: PAT connect, local-first dismiss +
     assert.ok(postCall, 'Zotero POST fired by autoPush');
     assert.ok(postCall.headers['zotero-write-token'], 'idempotent Zotero-Write-Token header present');
 
+    // Duplicate-source accept reuses existing record ID and skips redundant autoPush.
+    const postCountBefore = zoteroCalls.filter((c) => c.method === 'POST').length;
+    const dupAcceptedId = await facade.actions.accept({
+      id: 'DUP_CAND_PDF',
+      category: '论文',
+      title: 'Paper Two PDF mirror',
+      topic: 'LLM',
+      url: 'https://arxiv.org/pdf/2601.54321.pdf',
+      body: 'duplicate source',
+    });
+    assert.equal(dupAcceptedId, pending2.id);
+    assert.equal(facade.getState().feed.records.some((r) => r.id === 'DUP_CAND_PDF'), false);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(
+      zoteroCalls.filter((c) => c.method === 'POST').length,
+      postCountBefore,
+      'autoPush skipped when accept reuses an existing formal record',
+    );
+
     facade.exportLocalBackup();
     assert.equal(downloads.length, 1);
     assert.equal(JSON.parse(downloads[0].content).note, '本导出不含任何 GitHub/Zotero Token');

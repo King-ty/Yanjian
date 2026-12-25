@@ -1,4 +1,5 @@
 import { marker, validURL, categories, validIsoDate } from './reports.ts';
+import { canonicalKeyFor } from './dedup.ts';
 import type { FeedbackItem, FeedbackLedger } from './types.ts';
 
 const plainObject = (v: unknown): v is Record<string, unknown> =>
@@ -98,7 +99,10 @@ export function filterFeedback(
 export function feedbackKeyMap(ledger: FeedbackLedger): Map<string, FeedbackItem> {
   const map = new Map<string, FeedbackItem>();
   for (const it of ledger.items) {
-    if (it.key && !map.has(it.key)) map.set(it.key, it);
+    if (!it.key) continue;
+    if (!map.has(it.key)) map.set(it.key, it);
+    const ck = canonicalKeyFor({ url: it.url, title: it.title });
+    if (ck.strong && !map.has(ck.key)) map.set(ck.key, it);
   }
   return map;
 }

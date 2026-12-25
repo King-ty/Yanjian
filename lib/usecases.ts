@@ -12,6 +12,7 @@ import type {
   Tombstone,
 } from './domain/types.ts';
 import { projectFeed, type ProjectedFeed } from './domain/projection.ts';
+import { buildRecordKeyIndex, canonicalKeyFor } from './domain/dedup.ts';
 
 export interface ActionDeps {
   store: LocalStore;
@@ -89,7 +90,7 @@ export function createActions(deps: ActionDeps) {
       const rawLinks =
         overrides.links !== undefined
           ? overrides.links
-          : item.about
+          : item.about && snap.records[item.about]?.kind === 'question'
             ? [item.about]
             : [];
       const links = validLinksFor(snap, rawLinks, item.id);
@@ -106,6 +107,24 @@ export function createActions(deps: ActionDeps) {
       };
       if (!validRecord(record))
         throw new Error('收录字段不合法，请检查标题、URL 和正文长度');
+
+      if (!item.about) {
+        const { key, strong } = canonicalKeyFor({
+          url: record.url,
+          title: record.title,
+        });
+        const existingId = strong
+          ? buildRecordKeyIndex(Object.values(snap.records)).get(key)
+          : undefined;
+        if (existingId && existingId !== item.id) {
+          const existing = snap.records[existingId];
+          if (!overrides.kind || overrides.kind === existing?.kind) {
+            await deps.store.transact((tx) => tx.deleteDecision(item.id));
+            notify();
+            return existingId;
+          }
+        }
+      }
 
       await deps.store.transact((tx) => {
         tx.deleteTombstone(record.id);

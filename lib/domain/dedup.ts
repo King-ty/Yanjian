@@ -40,7 +40,7 @@ function arxivCanonical(hostname: string, pathname: string): string {
   const h = hostname.replace(/^(?:www|export)\./, '');
   if (h !== 'arxiv.org') return '';
   const m =
-    /^\/(?:abs|pdf)\/((?:\d{4}\.\d{4,5})|(?:[a-z-]+(?:\.[a-z]{2})?\/\d{7}))(?:v\d+)?(?:\.pdf)?$/i.exec(
+    /^\/(?:abs|pdf|html)\/((?:\d{4}\.\d{4,5})|(?:[a-z-]+(?:\.[a-z]{2})?\/\d{7}))(?:v\d+)?(?:\.pdf)?\/?$/i.exec(
       pathname,
     );
   return m ? 'https://arxiv.org/abs/' + m[1].toLowerCase() : '';
@@ -109,7 +109,13 @@ export function buildRecordKeyIndex(
 
 export interface DedupContext {
   entries?: Array<{ id: string; url?: string; title?: string }>;
-  feedbackItems?: Array<{ key?: string; id: string; reason?: string }>;
+  feedbackItems?: Array<{
+    key?: string;
+    id: string;
+    reason?: string;
+    url?: string;
+    title?: string;
+  }>;
   inboxItems?: Array<{
     id?: string;
     dedupKey?: string;
@@ -123,8 +129,12 @@ export function checkCandidatesAgainst(
 ) {
   const recordKeys = buildRecordKeyIndex(entries);
   const fbByKey = new Map<string, NonNullable<DedupContext['feedbackItems']>[number]>();
-  for (const f of feedbackItems)
-    if (f.key && !fbByKey.has(f.key)) fbByKey.set(f.key, f);
+  for (const f of feedbackItems) {
+    if (!f || !f.key) continue;
+    if (!fbByKey.has(f.key)) fbByKey.set(f.key, f);
+    const ck = canonicalKeyFor({ url: f.url || '', title: f.title || '' });
+    if (ck.strong && !fbByKey.has(ck.key)) fbByKey.set(ck.key, f);
+  }
   const inboxByKey = new Map<string, NonNullable<DedupContext['inboxItems']>[number]>();
   for (const it of inboxItems) {
     if (!it || !it.dedupKey) continue;

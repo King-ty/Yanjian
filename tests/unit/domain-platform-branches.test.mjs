@@ -138,7 +138,10 @@ test('feedback ledger validation, text, upsert replace/limit, filter, key map br
   assert.equal(filtered.items.length, 1);
 
   const map = feedbackKeyMap(base);
-  assert.equal(map.size, 1, 'duplicate feedback keys keep first entry');
+  assert.equal(map.get('dup-key'), base.items[0], 'duplicate feedback keys keep first entry');
+  assert.equal(map.get(canonicalKeyFor({ url: base.items[0].url }).key), base.items[0]);
+  assert.equal(map.get(canonicalKeyFor({ url: base.items[1].url }).key), base.items[1]);
+  assert.equal(map.size, 3, 'stored key plus recomputed URL key per item indexed');
   const mapEmptyKey = feedbackKeyMap({ version: 1, items: [mkItem('AUTO-2026-12-25-daily-3', 'r', '')] });
   assert.equal(mapEmptyKey.size, 0);
 

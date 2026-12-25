@@ -32,9 +32,10 @@
   - 320–430px 宽度零横向溢出，任务卡片折叠抽屉，一键忽略/撤销、已忽略卡片可选理由标签（`不相关`、`已看过`、`太浅`、`太旧`、`重复`），收录面板支持 **4 种落点**（文献/研究问题/笔记/想法）、可搜索勾选关联研究问题。
   - 本地跨报告筛选「待确认 / 已收录 / 已忽略 / 全部」、任务筛选、干净的「Agent · 来源」筛选与关键词搜索；列表按 **50 条窗口渲染**（「加载更多」），手机上千条数据也不卡 DOM。
 - **跨天跨 Agent 的 URL / DOI 强去重**：
-  - 规范化去除 `utm_*` 跟踪参数、统一 `www`/尾斜杠、统一 arXiv `abs`/`pdf` 与版本链接、DOI 小写与 `doi:`/`doi.org` 形式归一。
-  - **去重感知的审核状态**：已收录来源换链接再推来会显示为「已收录」并指向已有正式记录；曾忽略的来源再推会自动显示「已忽略」并带上理由。只对强 URL/DOI 去重——不同 URL 标题相似也不自动合并。Agent 投递前可用 `check` 工具或 `POST /api/agent/v1/check` 自查。
-- **负反馈账本**：忽略写入 `data/feedback.json`（含理由、标题、规范化 key 等），恢复候选同步移除负反馈。Agent 可通过 `feedback`（CLI）/ `yanjian_feedback`（MCP）或 `GET /api/agent/v1/feedback` 读取，避免反复推荐你不喜欢的内容。
+  - 规范化去除 `utm_*` 跟踪参数、统一 `www`/尾斜杠、统一 arXiv `abs`/`pdf`/`html` 与版本链接到 `/abs/<id>`、DOI 小写与 `doi:`/`doi.org` 形式归一。
+  - **去重感知的审核状态**：已收录来源换链接再推来会显示为「已收录」并指向已有正式记录；曾忽略的来源再推会自动显示「已忽略」并带上理由（历史旧格式的反馈 `key` 也会按当前规范化 key 双键兼容）。只对强 URL/DOI 去重——不同 URL 标题相似也不自动合并。收录无 `about` 候选时若同强键记录已在正式库，直接复用原记录不再建第二条（显式选择不同类型 `kind` 除外）。
+  - **交叉评议不被吞**：带 `about` 的候选不因 URL 已被收录/忽略而自动消失，始终按自身候选 ID 等人审；忽略它也不写 URL 级负反馈 key（`key: ""`），不会误伤原论文。Agent 投递前可用 `check` 工具或 `POST /api/agent/v1/check` 自查（扫描正式库、负反馈和**最近 12 个收件箱报告文件**的跨天候选，不按服务器 UTC 当天截断，也不只查前 50 条）。
+- **负反馈账本**：普通候选忽略写入 `data/feedback.json`（含理由、标题、规范化 key 等），恢复候选同步移除负反馈。Agent 可通过 `feedback`（CLI）/ `yanjian_feedback`（MCP）或 `GET /api/agent/v1/feedback` 读取，避免反复推荐你不喜欢的内容。
 - **多 Agent 共享白板与协作**：
   - 后来的 Agent 可读今天（或 `scope=all` 跨天）所有来源的候选及实时审核状态。
   - 支持 `batch`（1–8 位）一天多次投递（文件名 `inbox/<date>-agent-<slug>[-<batch>].json`，不可变；同内容重试返回 `unchanged`，同路径不同内容拒绝覆盖）。`source` 在 HTTP 口令模式下强制绑定为 Token 署名。
@@ -59,6 +60,8 @@
 ## 当前版本 `0.5.0` 范围与后续路线
 
 `0.5.0` 是 **1.0 前的 minor 版本**：GitHub Pages local-first 网页 + 极简兼容网关拓扑已正式上线并通过真环境验证，旧单体 Worker 代码已从仓库退役（v1 数据格式保持兼容）。数据契约（`records/*.md` 8 键格式、不可变 `inbox/*.json`、`library.mjs verify`）保持稳定；正式 1.0 的稳定接口承诺留在这套拓扑经过一段真实使用之后再做。
+
+`0.5.1` 是同一数据契约上的去重/分拣加固补丁：arXiv `/html/` 链接归一与历史反馈 key 兼容、带 `about` 的交叉评议保留在待审且不污染 URL 负反馈、`accept` 按强键复用已有正式记录防重复、`/check` 跨天有界扫描收件箱。
 
 以下项目按 owner 拍板**放到 `0.5.0` 之后（暂缓）**：
 
@@ -172,7 +175,7 @@ node scripts/library.mjs verify ../my-data
 
 ```sh
 npm ci
-npm test              # 201 个 node:test + jsdom 测试（无 Vitest）
+npm test              # 206 个 node:test + jsdom 测试（无 Vitest）
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）
