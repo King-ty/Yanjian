@@ -75,7 +75,7 @@ tests/
   unit/                    Active unit, contract, concurrency/fuzz, facade, plugin & unified-mock tests (36 files, 139 tests)
   component/               jsdom + React act component/hook tests via tsx-hooks.mjs loader & mock-controller.mjs (7 files, 22 tests)
   legacy-worker/           Frozen legacy Worker + legacy UI jsdom tests (9 files, 72 tests; retire with legacy/ after cutover)
-legacy/              Frozen legacy Worker (legacy/src/) and legacy static client (legacy/public/) until cutover
+legacy/              Frozen legacy Worker (legacy/src/) and legacy static client (legacy/public/), retained for rollback reference after cutover
 ```
 
 ## 2. Data format compatibility (private repo `research-desk`)
@@ -204,7 +204,7 @@ You can rehearse the real GitHub OAuth round-trip on `http://127.0.0.1:<port>` w
 
 ### Step C. Configure GitHub App callback URLs and GitHub Pages
 1. Open the existing private GitHub App settings page (`https://github.com/settings/apps/<slug>`) → add Callback URL:
-   `https://king-ty.github.io/Yanjian/auth/callback` (GitHub Apps allow multiple `callback_urls`; keep existing Worker callback if old Worker still runs in parallel).
+   `https://king-ty.github.io/Yanjian/auth/callback` (GitHub Apps allow multiple `callback_urls`; keep a Worker callback URL only if you intentionally run a legacy Worker in parallel — note the production cutover used a separate dedicated Pages OAuth App so the legacy App was not modified).
 2. In GitHub repo `King-ty/Yanjian`: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. Optionally add repository **variable** `VITE_GATEWAY_URL` (or rely on `pages.yml` env) and `VITE_DEFAULT_REPO` (`King-ty/research-desk` or leave blank so users enter their own repo) for Pages build.
 4. Trigger **Actions → "Deploy static web app to GitHub Pages" → Run workflow** (manual dispatch only). Verify `https://king-ty.github.io/Yanjian/` loads, and `https://king-ty.github.io/Yanjian/auth/callback` returns the static callback page (not 404).
