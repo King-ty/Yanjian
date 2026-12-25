@@ -1,13 +1,25 @@
 import {changeSet,indexText,readIndex,recordPath,parseRecord,preview,sameEntry,stateText} from './records.mjs'
-import {keys,validURL} from './reports.mjs'
+import {keys,validURL,reportPath} from './reports.mjs'
 import {listTreeDir} from './git-trees.mjs'
+import {FEEDBACK_PATH,validFeedback} from './feedback.mjs'
+import {INTEGRATIONS_PATH,validIntegrationsData} from './integrations.mjs'
 
 export class StorageError extends Error {
  constructor(status){super('Storage request failed');this.status=status}
 }
 export const shaOK=x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x)
 export const maxIndex=4*1024*1024
+const agentCreatePath=/^inbox\/\d{4}-\d{2}-\d{2}-agent-[a-z0-9][a-z0-9-]{0,23}\.json$/
+const readAllowed=p=>p===FEEDBACK_PATH||p===INTEGRATIONS_PATH||p==='interests.md'
 const conflict=()=>{throw new StorageError(409)}
+
+function toBase64Utf8(text){
+ const bytes=new TextEncoder().encode(text)
+ let bin=''
+ for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000))
+ return btoa(bin)
+}
+
 export function repository(github,headers,config){
  const {api,branch}=config
  async function call(path,body,method=body?'POST':'GET',raw=false){
@@ -30,6 +42,20 @@ export function repository(github,headers,config){
  function raw(path,ref){
   return call('/contents/'+path+'?ref='+ref,undefined,'GET',true)
  }
+ // Reads optional metadata files; returns null when the file does not exist (404).
+ // Fails closed on other HTTP errors, invalid UTF-8, or oversize content.
+ async function readRawAt(path,ref,limit=1024*1024){
+  if(!readAllowed(path)||!shaOK(ref))throw new StorageError(400)
+  const r=await github(api+'/contents/'+path+'?ref='+ref,{
+   method:'GET',redirect:'manual',cache:'no-store',
+   headers:{...headers,Accept:'application/vnd.github.raw+json'},
+  })
+  if(r.status===404)return null
+  if(!r.ok)throw new StorageError(r.status===401?401:502)
+  const bytes=await r.arrayBuffer()
+  if(bytes.byteLength>limit)throw new StorageError(413)
+  return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+ }
  async function snapshot(rev){
   const sha=rev||await head()
   if(!shaOK(sha))throw new StorageError(400)
@@ -48,10 +74,25 @@ export function repository(github,headers,config){
   if(!summary)throw new StorageError(404)
   return {entry:await original(summary,rev)}
  }
- async function commitChange(parent,current,next,changedId){
+ function validateExtraFiles(extraFiles){
+  const clean={}
+  for(const [path,text] of Object.entries(extraFiles||{})){
+   if(path!==FEEDBACK_PATH&&path!==INTEGRATIONS_PATH)throw new StorageError(400)
+   if(typeof text!=='string'||new TextEncoder().encode(text).length>1024*1024)throw new StorageError(413)
+   let parsed
+   try{parsed=JSON.parse(text)}catch{throw new StorageError(400)}
+   if(path===FEEDBACK_PATH&&!validFeedback(parsed))throw new StorageError(400)
+   if(path===INTEGRATIONS_PATH&&!validIntegrationsData(parsed))throw new StorageError(400)
+   clean[path]=text
+  }
+  return clean
+ }
+ async function commitChange(parent,current,next,changedId,extraFiles={}){
+  const extra=validateExtraFiles(extraFiles)
   let change
   try{change=changeSet(current,next,changedId)}catch{throw new StorageError(400)}
-  const {files,view,record}=change
+  const {view,record}=change
+  const files={...change.files,...extra}
   if(new TextEncoder().encode(indexText(view)).length>maxIndex)throw new StorageError(413)
   const meta=await call('')
   if(meta.private!==true||meta.id!==config.repoId||meta.full_name!==config.repo||meta.archived)throw new StorageError(403)
@@ -71,6 +112,10 @@ export function repository(github,headers,config){
   const isRegular=e=>!!e&&e.type==='blob'&&e.mode==='100644'&&shaOK(e.sha)
   const hasDataFile=name=>isRegular(dataEntries.find(x=>x.fullPath==='data/'+name))
   if(!hasDataFile('state.json')||!hasDataFile('desk.json'))conflict()
+  for(const path of Object.keys(extra)){
+   const existing=dataEntries.find(x=>x.fullPath===path)
+   if(existing&&!isRegular(existing))conflict()
+  }
   const state=JSON.parse(await raw('data/state.json',parent))
   if(!keys(state,Object.keys(JSON.parse(stateText(current.data))))||
     JSON.stringify(state.order)!==JSON.stringify(current.data.entries.map(e=>e.id))||
@@ -95,8 +140,6 @@ export function repository(github,headers,config){
   return {sha:commit.sha,...view}
  }
  async function save(input){
-  // The snapshot revision is the commit, never a mutable ref. A later change
-  // can only abort the non-force ref update, never overwrite a scheduled job.
   const parent=await head()
   if(input.sha!==parent)conflict()
   const current=await snapshot(parent)
@@ -107,9 +150,35 @@ export function repository(github,headers,config){
   if(input.sha!==parent)conflict()
   const current=await snapshot(parent)
   const plan=await input.build(current)
-  if(!plan)return {sha:current.sha,...current,unchanged:true}
-  const saved=await commitChange(parent,current,plan.next,plan.changedId??null)
-  return {...saved,unchanged:false}
+  if(!plan||plan.unchanged)return {sha:current.sha,...current,unchanged:true,meta:plan?.meta||null}
+  const saved=await commitChange(parent,current,plan.next,plan.changedId??null,plan.extraFiles||{})
+  return {...saved,unchanged:false,meta:plan.meta||null}
+ }
+ // Create-only atomic candidate report creation for HTTP agent submissions.
+ // Mirrors CLI githubStore: PUT /contents without sha refuses overwrites (422 -> false).
+ async function createInboxFile(path,contentText){
+  if(typeof path!=='string'||!agentCreatePath.test(path)||!reportPath.test(path))throw new StorageError(400)
+  const meta=await call('')
+  if(meta.private!==true||meta.id!==config.repoId||meta.full_name!==config.repo||meta.archived)throw new StorageError(403)
+  try{
+   await call('/contents/'+path,{message:'Submit Yanjian candidate '+path,branch,content:toBase64Utf8(contentText)},'PUT')
+   return true
+  }catch(e){
+   if(e instanceof StorageError&&e.status===409)return false
+   throw e
+  }
+ }
+ // Read-back a file at branch HEAD via contents raw for verification.
+ async function readBranchFile(path,limit=1024*1024){
+  const sha=await head()
+  const r=await github(api+'/contents/'+path+'?ref='+sha,{
+   method:'GET',redirect:'manual',cache:'no-store',headers:{...headers,Accept:'application/vnd.github.raw+json'},
+  })
+  if(r.status===404)return null
+  if(!r.ok)throw new StorageError(502)
+  const buf=await r.arrayBuffer()
+  if(buf.byteLength>limit)throw new StorageError(413)
+  return new TextDecoder('utf-8',{fatal:true}).decode(buf)
  }
  async function schedule(){
   const result=JSON.parse(await raw('config/tasks.json',branch)), safe={}
@@ -124,5 +193,5 @@ export function repository(github,headers,config){
   }
   return safe
  }
- return {snapshot,detail,save,schedule,applyChange,head}
+ return {snapshot,detail,save,schedule,applyChange,head,readRawAt,createInboxFile,readBranchFile}
 }

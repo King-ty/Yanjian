@@ -57,13 +57,14 @@ async function localStore(dir) {
       } catch (e) { if (e.code === 'ENOENT') return []; throw e; }
     },
     async create(path, bytes) {
+      const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
       const inbox = join(root, 'inbox');
       try { await mkdir(inbox, {mode:0o700}); }
       catch (e) { if (e.code !== 'EEXIST') throw e; }
       await folder(inbox);
       const tmp = join(inbox, '.pending-' + randomUUID());
       // Publish completed bytes atomically. link(2) never replaces the target.
-      await writeFile(tmp, bytes, {flag:'wx', mode:0o600});
+      await writeFile(tmp, buf, {flag:'wx', mode:0o600});
       try { await link(tmp, join(root, path)); return true; }
       catch (e) { if (e.code !== 'EEXIST') throw e; return false; }
       finally { await unlink(tmp); }
@@ -142,9 +143,10 @@ async function githubStore(env, fetcher) {
         .map(v => ({ path: relDir + '/' + v.path, size: v.size }));
     },
     async create(path, bytes) {
+      const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
       // No sha means create-only, including when another writer wins the race.
       const created = await call('/contents/' + path, {
-        message:'Submit Yanjian candidate ' + path, branch, content:bytes.toString('base64')
+        message:'Submit Yanjian candidate ' + path, branch, content:buf.toString('base64')
       });
       trees.clear();
       return created;
@@ -160,7 +162,7 @@ export async function openStore(env, fetcher) {
   return {
     read(path, max) {
       check(reportPath.test(path) || path === 'interests.md' || path === 'data/desk.json' ||
-        path === 'data/aliases.json' ||
+        path === 'data/aliases.json' || path === 'data/feedback.json' ||
         /^records\/(paper|question|note|idea)\/[\w-]{1,64}\.md$/.test(path), 'Unexpected read path.');
       return store.read(path, max);
     },

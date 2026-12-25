@@ -343,7 +343,7 @@ test('POST /api/v1/inbox/decisions performs verified single-record non-force com
     [{sha: repo.head(), id: 'AUTO-2026-12-25-daily-999', action: 'dismiss'}, 400],
     [{sha: repo.head(), id: idB, action: 'accept', links: ['NO-SUCH-Q']}, 400],
     [{sha: '0'.repeat(40), id: idB, action: 'dismiss'}, 409],
-    [{sha: repo.head(), id: idB, action: 'dismiss', reason: 'not-in-v1'}, 400],
+    [{sha: repo.head(), id: idB, action: 'dismiss', reason: 'x'.repeat(41)}, 400],
   ]) {
     const rBad = await send({
       method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'}, body: JSON.stringify(body),

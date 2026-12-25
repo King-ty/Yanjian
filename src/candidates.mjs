@@ -1,8 +1,13 @@
-// Shared candidate projection used by both the Worker's web APIs and the
-// CLI / MCP agent tools. Report files themselves stay immutable; review status
-// is computed dynamically from the accepted library and dismissed ID list.
-import {candidateId, reportPath, reportLimit, marker, validateReport} from './reports.mjs';
+// Shared candidate projection used by Worker's web APIs and the CLI / MCP agent tools.
+// Report files stay immutable; review status is computed dynamically from the
+// accepted library, dismissed IDs and (for source-level feedback) feedback.json,
+// including canonical URL/DOI deduplication across days and agents.
+import {candidateId, reportPath, reportLimit, marker, validateReport, validIsoDate} from './reports.mjs';
 import {treeShaOK} from './git-trees.mjs';
+import {canonicalKeyFor, buildRecordKeyIndex} from './dedup.mjs';
+import {feedbackKeyMap} from './feedback.mjs';
+
+export {validIsoDate};
 
 const utf8Decoder = new TextDecoder('utf-8', {fatal: true});
 const utf8Encoder = new TextEncoder();
@@ -21,17 +26,10 @@ export function regularBlob(f) {
   return !!f && f.type === 'blob' && f.mode === '100644' && treeShaOK(f.sha);
 }
 
-export function validIsoDate(s) {
-  if (typeof s !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s)) return false;
-  const d = new Date(s);
-  return Number.isFinite(+d) && d.toISOString().slice(0, 10) === s;
-}
-
 export function plainObject(v) {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
-// Decode a GitHub blob response for a specific tree entry, verifying SHA/size.
 export function decodeGitBlob(file, blob, max = reportLimit) {
   if (!blob || blob.sha !== file.sha || blob.encoding !== 'base64' ||
       typeof blob.content !== 'string' || blob.content.length > max * 1.6 || blob.size > max) {
@@ -44,7 +42,6 @@ export function decodeGitBlob(file, blob, max = reportLimit) {
   return JSON.parse(utf8Decoder.decode(bytes));
 }
 
-// Parse UTF-8 text report content safely; returns parsed object or null.
 export function parseReportText(text) {
   try {
     return typeof text === 'string' ? JSON.parse(text) : null;
@@ -53,8 +50,6 @@ export function parseReportText(text) {
   }
 }
 
-// Validate a report and compute stable candidate IDs via aliases.json.
-// Returns [{...itemFields, id}] or null if any item fails scope/shape checks.
 export async function reportCandidateIds(report, path, aliases = {}) {
   if (!validateReport(report, path)) return null;
   const out = [];
@@ -70,12 +65,18 @@ export async function reportCandidateIds(report, path, aliases = {}) {
   return out;
 }
 
-export function statusSets(deskData) {
+export function statusSets(deskData, feedbackLedger = {items: []}) {
   const entries = Array.isArray(deskData?.entries) ? deskData.entries : [];
   const dismissed = Array.isArray(deskData?.dismissed) ? deskData.dismissed : [];
+  const fItems = Array.isArray(feedbackLedger?.items) ? feedbackLedger.items : [];
+  const feedbackById = new Map();
+  for (const f of fItems) feedbackById.set(f.id, f);
   return {
     accepted: new Set(entries.map(e => e.id)),
     dismissed: new Set(dismissed),
+    recordKeys: buildRecordKeyIndex(entries),
+    feedbackById,
+    feedbackByKey: feedbackKeyMap({version: 1, items: fItems}),
   };
 }
 
@@ -83,18 +84,41 @@ export function statusOf(id, sets) {
   return sets.accepted.has(id) ? 'accepted' : sets.dismissed.has(id) ? 'dismissed' : 'pending';
 }
 
+function evaluateCandidate(id, url, title, sets) {
+  const {key, strong} = canonicalKeyFor({url, title});
+  if (sets.accepted.has(id)) return {status: 'accepted', recordId: id, reason: '', key};
+  if (strong && sets.recordKeys && sets.recordKeys.has(key)) {
+    return {status: 'accepted', recordId: sets.recordKeys.get(key), reason: '', key};
+  }
+  if (sets.dismissed.has(id)) {
+    return {status: 'dismissed', recordId: id, reason: sets.feedbackById?.get(id)?.reason || '', key};
+  }
+  if (strong && sets.feedbackByKey && sets.feedbackByKey.has(key)) {
+    return {status: 'dismissed', recordId: id, reason: sets.feedbackByKey.get(key).reason || '', key};
+  }
+  return {status: 'pending', recordId: id, reason: '', key};
+}
+
 export function toCandidateItems(report, itemsWithId, sets) {
-  return itemsWithId.map(x => ({
-    id: x.id,
-    status: statusOf(x.id, sets),
-    date: report.date,
-    task: report.task,
-    category: x.category,
-    topic: x.topic,
-    title: x.title,
-    url: x.url,
-    body: x.body,
-  }));
+  return itemsWithId.map(x => {
+    const ev = evaluateCandidate(x.id, x.url, x.title, sets);
+    return {
+      id: x.id,
+      status: ev.status,
+      recordId: ev.recordId,
+      reason: ev.reason,
+      dedupKey: ev.key,
+      source: report.task.startsWith('agent-') ? (report.source || report.task.slice(6)) : '',
+      date: report.date,
+      task: report.task,
+      category: x.category,
+      topic: x.topic,
+      title: x.title,
+      url: x.url,
+      body: x.body,
+      ...(x.about !== undefined ? {about: x.about} : {}),
+    };
+  });
 }
 
 export function encodeCursor(pos) {
@@ -128,16 +152,13 @@ export function matchesQuery(item, needle) {
     .join(' ').toLowerCase().includes(needle);
 }
 
-// Paginate *items* (not report files) across immutable reports in descending
-// filename order. Cursor remembers (lastReportPath, matchingItemsConsumed) so
-// cross-page status filters never skip items and never emit empty trailing pages.
-// files: [{path, size, ...}] (any order). loadItems(file) -> Promise<{items, skip?}>.
 export async function paginateCandidates(files, loadItems, options = {}) {
   const status = options.status ?? 'all';
   const limit = options.limit ?? 20;
   const q = options.q ?? '';
   const date = options.date ?? '';
   const task = options.task ?? '';
+  const source = options.source ?? '';
   const maxScan = options.maxScan ?? 60;
 
   if (!STATUSES.includes(status)) throw new QueryError('Invalid status');
@@ -145,6 +166,7 @@ export async function paginateCandidates(files, loadItems, options = {}) {
   if (typeof q !== 'string' || q.length > 80) throw new QueryError('Invalid query string');
   if (date && !validIsoDate(date)) throw new QueryError('Invalid date');
   if (task && !TASK_RE.test(task)) throw new QueryError('Invalid task');
+  if (source && (typeof source !== 'string' || !/^[a-z0-9][a-z0-9-]{0,23}$/.test(source))) throw new QueryError('Invalid source');
   if (!Number.isInteger(maxScan) || maxScan < 1 || maxScan > 500) throw new QueryError('Invalid scan budget');
   const pos = decodeCursor(options.cursor ?? '');
   if (!pos) throw new QueryError('Invalid cursor');
@@ -203,7 +225,9 @@ export async function paginateCandidates(files, loadItems, options = {}) {
         continue;
       }
       const matches = res.items.filter(it =>
-        (status === 'all' || it.status === status) && matchesQuery(it, needle));
+        (status === 'all' || it.status === status) &&
+        (!source || (it.source || '') === source) &&
+        matchesQuery(it, needle));
       const startO = fileIdx === startIdx && pos.p === batchFiles[b].path ? Math.min(skipMatches, matches.length) : 0;
       const remaining = matches.slice(startO);
       const take = remaining.slice(0, Math.max(0, limit - out.length));

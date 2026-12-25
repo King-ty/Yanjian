@@ -119,10 +119,18 @@ export async function handleAuth(req,vault,github,config){
     const m=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(authz);
     if(!m)return response(JSON.stringify({error:'Invalid Authorization header'}),401,{'Content-Type':'application/json'});
     const id=await digest(m[1]);
+    if(typeof vault.readAgentToken==='function'){
+      const ag=await vault.readAgentToken(id);
+      if(ag){
+        if(typeof ag.githubToken!=='string'||!ag.githubToken||typeof ag.agent!=='string'||!/^[a-z0-9][a-z0-9-]{0,23}$/.test(ag.agent))
+          return response(JSON.stringify({error:'Invalid or expired Agent token'}),401,{'Content-Type':'application/json'});
+        return {bearer:true,agent:true,agentName:ag.agent,bearerId:id,token:ag.githubToken};
+      }
+    }
     const meta=await vault.readApiToken(id);
     if(!meta||typeof meta.githubToken!=='string'||!meta.githubToken)
       return response(JSON.stringify({error:'Invalid or expired API token'}),401,{'Content-Type':'application/json'});
-    return {bearer:true,bearerId:id,token:meta.githubToken};
+    return {bearer:true,agent:false,bearerId:id,token:meta.githubToken};
   }
   const sid=readCookie(req,SID);
   if(path==='/auth/logout'){

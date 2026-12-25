@@ -118,7 +118,7 @@ export async function listInbox(github, headers, config, url, send, fail) {
         }
         const items = res.items
           .filter(it => !q || matchesQuery(it, q))
-          .map(({status, date, task, ...x}) => x);
+          .map(it => ({id: it.id, category: it.category, topic: it.topic, title: it.title, url: it.url, body: it.body}));
         if (q && !items.length) continue;
         reports.push({date: res.date, task: res.task, items});
       }

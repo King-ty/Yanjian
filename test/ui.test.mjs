@@ -22,11 +22,14 @@ async function drain(ms = 0) {
   await settle();
 }
 
-function makeFetchDouble({entries = [], partial = [], items = [], conflictOnce = 0, tokens = []} = {}) {
+function makeFetchDouble({entries = [], partial = [], items = [], conflictOnce = 0, tokens = [], integrations} = {}) {
   let head = shaN(1);
   const records = new Map(entries.map(e => [e.id, {...e}]));
   let partialIds = [...partial];
   const statusMap = new Map(items.map(it => [it.id, it.status || 'pending']));
+  const reasonMap = new Map(items.map(it => [it.id, it.reason || '']));
+  let agentTokens = [];
+  const integ = integrations ? structuredClone(integrations) : {zotero: {configured: false}, obsidian: {configured: false}, links: {}};
   const calls = [];
   let nextTok = 1;
 
@@ -68,7 +71,7 @@ function makeFetchDouble({entries = [], partial = [], items = [], conflictOnce =
       const q = (u.searchParams.get('q') || '').toLowerCase();
       const limit = Number(u.searchParams.get('limit') || 20);
       const offset = u.searchParams.get('cursor') ? Number(u.searchParams.get('cursor')) : 0;
-      const enriched = items.map(it => ({...it, status: computeStatus(it.id)}));
+      const enriched = items.map(it => ({...it, status: computeStatus(it.id), reason: reasonMap.get(it.id) || '', recordId: it.recordId || (computeStatus(it.id) === 'accepted' && records.has(it.id) ? it.id : (it.recordId || it.id))}));
       const filtered = enriched.filter(it =>
         (status === 'all' || it.status === status) &&
         (!task || it.task === task) &&
@@ -81,7 +84,10 @@ function makeFetchDouble({entries = [], partial = [], items = [], conflictOnce =
       if (body.sha !== head) return Response.json({error: 'stale'}, {status: 409});
       const item = items.find(x => x.id === body.id);
       if (!item) return Response.json({error: 'missing'}, {status: 404});
-      if (body.action === 'dismiss') statusMap.set(body.id, 'dismissed');
+      if (body.action === 'dismiss') {
+        statusMap.set(body.id, 'dismissed');
+        if (body.reason !== undefined) reasonMap.set(body.id, body.reason);
+      }
       else if (body.action === 'restore') statusMap.set(body.id, records.has(body.id) ? 'accepted' : 'pending');
       else if (body.action === 'accept') {
         if (!records.has(body.id)) {
@@ -101,7 +107,8 @@ function makeFetchDouble({entries = [], partial = [], items = [], conflictOnce =
         statusMap.set(body.id, 'accepted');
       }
       bump();
-      return Response.json({sha: head, id: body.id, status: statusMap.get(body.id), unchanged: false, data: deskData(), partial: partialIds});
+      const recId = body.action === 'accept' && body.kind ? body.id : (records.has(body.id) ? body.id : (items.find(x=>x.id===body.id)?.recordId || body.id));
+      return Response.json({sha: head, id: body.id, status: statusMap.get(body.id), recordId: recId, unchanged: false, data: deskData(), partial: partialIds});
     }
     if (u.pathname === '/api/v1/records' && method === 'PUT') {
       if (body.sha !== head) return Response.json({error: 'stale'}, {status: 409});
@@ -121,6 +128,36 @@ function makeFetchDouble({entries = [], partial = [], items = [], conflictOnce =
         if (idx >= 0) tokens.splice(idx, 1);
         return Response.json({ok: true, id: body.id});
       }
+    }
+    if (u.pathname === '/api/v1/agent-tokens') {
+      if (method === 'GET') return Response.json({tokens: agentTokens});
+      if (method === 'POST') {
+        const t = {id: 'G'.repeat(43), token: 'GT' + String(agentTokens.length + 1).padStart(41, '0'), agent: body.agent, expiresAt: '2026-03-25T00:00:00Z'};
+        agentTokens.push({id: t.id, agent: t.agent, createdAt: Date.now(), expiresAt: t.expiresAt});
+        return Response.json(t, {status: 201});
+      }
+      if (method === 'DELETE') {
+        agentTokens = agentTokens.filter(x => x.id !== body.id);
+        return Response.json({ok: true, id: body.id});
+      }
+    }
+    if (u.pathname === '/api/v1/integrations/status' && method === 'GET') {
+      return Response.json(integ);
+    }
+    if (u.pathname === '/api/v1/integrations/zotero/check' && method === 'POST') {
+      return Response.json({configured: true, results: body.urls.map(u => ({url: u, inZotero: u.includes('in-zotero'), key: u.includes('in-zotero') ? 'ZK111111' : ''}))});
+    }
+    if (u.pathname === '/api/v1/integrations/zotero/push' && method === 'POST') {
+      integ.links[body.recordId] = {...(integ.links[body.recordId] || {}), zotero: {key: 'NEWKEY01'}};
+      return Response.json({recordId: body.recordId, status: 'created', key: 'NEWKEY01', link: 'zotero://select/library/items/NEWKEY01'});
+    }
+    if (u.pathname === '/api/v1/integrations/obsidian/push' && method === 'POST') {
+      integ.links[body.recordId] = {...(integ.links[body.recordId] || {}), obsidian: {path: 'Yanjian/note.md', vault: 'MyVault'}};
+      return Response.json({status: 'created', path: 'Yanjian/note.md', vault: 'MyVault', commitSha: shaN(9), deepLink: 'obsidian://open?vault=MyVault&file=Yanjian%2Fnote'});
+    }
+    if (u.pathname === '/api/v1/integrations/zotero/config' && method === 'POST') {
+      integ.zotero = {configured: true, userId: body.userId, collectionKey: body.collectionKey || '', autoPush: !!body.autoPush};
+      return Response.json({ok: true, zotero: integ.zotero});
     }
     throw new Error('Unexpected fetch ' + method + ' ' + u.pathname);
   };
@@ -300,7 +337,7 @@ test('409 conflict triggers one silent refresh-and-retry while preserving single
   assert.equal(posts.length, 2, 'First stale POST plus exactly one retry');
   assert.notEqual(posts[0].body.sha, posts[1].body.sha);
   assert.equal(posts[1].body.action, 'dismiss');
-  assert.equal(doc.getElementById('message').textContent, '已忽略');
+  assert.ok(doc.getElementById('message').textContent.startsWith('已忽略'));
   assert.equal(doc.querySelectorAll('#inbox-list .candidate').length, 0);
 });
 
@@ -337,4 +374,102 @@ test('token dialog creates token into readonly input and revokes with two-click 
   await drain();
   assert.equal(doc.querySelectorAll('#tokens-list .token-item').length, 0);
   assert.ok(calls.some(c => c.method === 'DELETE'));
+});
+
+test('reason tag chips tag dismissed items without removing card, and dedup-accepted opens recordId', async t => {
+  const rec = {id: 'REC-1', kind: 'paper', title: '正式记录一', topic: '推理', body: '全文', url: 'https://example.org/r', starred: false, links: [], updatedAt: '2026-12-24T01:00:00Z'};
+  const {doc} = await setup(t, {
+    entries: [rec],
+    items: [
+      candidateItem('D1', 'dismissed', {reason: ''}),
+      candidateItem('CAND-DUP', 'accepted', {recordId: 'REC-1'}),
+    ],
+  });
+
+  doc.querySelector('#inbox-filters button[data-state="dismissed"]').click();
+  await drain();
+  assert.equal(doc.querySelectorAll('#inbox-list .candidate').length, 1);
+  const chip = doc.querySelector('button.chip[data-reason="不相关"]');
+  chip.click();
+  await drain();
+  assert.equal(doc.querySelectorAll('#inbox-list .candidate').length, 1, 'Tagging reason must not remove card');
+  assert.ok(doc.querySelector('button.chip[data-reason="不相关"]').classList.contains('active'));
+
+  doc.querySelector('#inbox-filters button[data-state="accepted"]').click();
+  await drain();
+  buttonByAction(doc, 'view', 0).click();
+  await drain();
+  assert.equal(doc.getElementById('detail').open, true);
+  assert.equal(doc.getElementById('detail-id').textContent, 'REC-1', 'Opens the linked formal record by recordId');
+});
+
+test('about chip jumps to linked formal record and agent source filter select appears', async t => {
+  const q = {id: 'Q-9', kind: 'question', title: '关联目标问题九', topic: '推理', body: 'b', url: '', starred: false, links: [], updatedAt: '2026-12-24T01:00:00Z'};
+  const {doc} = await setup(t, {
+    entries: [q],
+    items: [candidateItem('REV-1', 'pending', {task: 'agent-kimi-b1', source: 'kimi', about: 'Q-9'})],
+  });
+  const chip = doc.querySelector('.related-chip');
+  assert.ok(chip && chip.textContent.includes('关联目标问题九'));
+  chip.click();
+  await drain();
+  assert.equal(doc.getElementById('detail-title').textContent, '关联目标问题九');
+
+  const srcSel = doc.getElementById('inbox-source');
+  assert.equal(srcSel.hidden, false);
+  assert.ok([...srcSel.children].some(o => o.value === 'kimi'));
+});
+
+test('detail integration push buttons call connectors and render zotero:// and obsidian:// links', async t => {
+  const n = {id: 'N-5', kind: 'note', title: '可推送笔记', topic: '推理', body: '正文', url: 'https://example.org/n', starred: false, links: [], updatedAt: '2026-12-24T01:00:00Z'};
+  const {doc, calls} = await setup(t, {
+    entries: [n],
+    integrations: {zotero: {configured: true, autoPush: false}, obsidian: {configured: true}, links: {}},
+  });
+  doc.querySelector('nav button[data-view="note"]').click();
+  doc.querySelector('#rows .open').click();
+  await drain();
+
+  assert.equal(doc.getElementById('push-zotero').hidden, false);
+  assert.equal(doc.getElementById('push-obsidian').hidden, false);
+
+  doc.getElementById('push-zotero').click();
+  await drain();
+  assert.ok(calls.some(c => c.method === 'POST' && c.url === '/api/v1/integrations/zotero/push'));
+  const zLink = doc.querySelector('#detail-links a[href^="zotero://select/library/items/"]');
+  assert.ok(zLink && zLink.getAttribute('href') === 'zotero://select/library/items/NEWKEY01');
+
+  doc.getElementById('push-obsidian').click();
+  await drain();
+  assert.ok(calls.some(c => c.method === 'POST' && c.url === '/api/v1/integrations/obsidian/push'));
+  const oLink = doc.querySelector('#detail-links a[href^="obsidian://open?vault="]');
+  assert.ok(oLink, 'Obsidian deep link rendered');
+});
+
+test('review auto-push Zotero option, existing Zotero hint, and Agent Token creation form', async t => {
+  const {doc, calls} = await setup(t, {
+    entries: [],
+    items: [candidateItem('Z-1', 'pending', {url: 'https://example.org/in-zotero-paper'})],
+    integrations: {zotero: {configured: true, autoPush: true}, obsidian: {configured: false}, links: {}},
+  });
+  buttonByAction(doc, 'accept', 0).click();
+  await drain();
+  assert.equal(doc.getElementById('rv-autopush-row').hidden, false);
+  assert.equal(doc.getElementById('rv-zotero').checked, true);
+  assert.equal(doc.getElementById('zotero-hint').hidden, false);
+  assert.ok(doc.getElementById('zotero-hint').textContent.includes('Zotero'));
+
+  doc.getElementById('review-form').dispatchEvent(new (doc.defaultView.Event)('submit', {cancelable: true}));
+  await drain();
+  assert.ok(calls.some(c => c.url === '/api/v1/inbox/decisions' && c.body.action === 'accept'));
+  assert.ok(calls.some(c => c.url === '/api/v1/integrations/zotero/push'), 'Auto push to Zotero executed after accept');
+
+  doc.getElementById('tokens-open').click();
+  await drain();
+  doc.getElementById('agent-token-name').value = 'kimi';
+  doc.getElementById('agent-token-form').dispatchEvent(new (doc.defaultView.Event)('submit', {cancelable: true}));
+  await drain();
+  assert.equal(doc.getElementById('agent-token-new').hidden, false);
+  assert.ok(doc.getElementById('agent-token-plain').value.length > 10);
+  assert.ok(calls.some(c => c.url === '/api/v1/agent-tokens' && c.method === 'POST' && c.body.agent === 'kimi'));
 });

@@ -48,12 +48,44 @@ export class DeskVault extends DurableObject {
     return this.unseal(k,this.sql.exec("SELECT v,expires FROM store WHERE k=?",k).toArray()[0]);
   }
   async dropSession(id) {this.sql.exec("DELETE FROM store WHERE k=?",'session:'+id)}
+  async saveVaultSecret(name,value) {
+    const k='sec:'+name;
+    const v=await this.seal(k,value);
+    this.sql.exec('INSERT OR REPLACE INTO store VALUES(?,?,0)',k,v);
+  }
+  async readVaultSecret(name) {
+    const k='sec:'+name;
+    return this.unseal(k,this.sql.exec('SELECT v,expires FROM store WHERE k=?',k).toArray()[0]);
+  }
+  async dropVaultSecret(name) {this.sql.exec('DELETE FROM store WHERE k=?','sec:'+name)}
   async createApiToken(id,meta,expires) {await this.saveExpiring('api:'+id,meta,expires)}
   async readApiToken(id) {
     const k='api:'+id;
     return this.unseal(k,this.sql.exec("SELECT v,expires FROM store WHERE k=?",k).toArray()[0]);
   }
   async dropApiToken(id) {this.sql.exec("DELETE FROM store WHERE k=?",'api:'+id)}
+  async createAgentToken(id,meta,expires) {await this.saveExpiring('agt:'+id,meta,expires)}
+  async readAgentToken(id) {
+    const k='agt:'+id;
+    return this.unseal(k,this.sql.exec("SELECT v,expires FROM store WHERE k=?",k).toArray()[0]);
+  }
+  async dropAgentToken(id) {this.sql.exec("DELETE FROM store WHERE k=?",'agt:'+id)}
+  async listAgentTokens() {
+    const now=Date.now(), out=[];
+    const rows=this.sql.exec("SELECT k,v,expires FROM store WHERE k LIKE 'agt:%' AND (expires=0 OR expires>?)",now).toArray();
+    for(const row of rows){
+      try{
+        const meta=await this.unseal(row.k,row);
+        if(meta&&typeof meta==='object')out.push({
+          id:row.k.slice(4),
+          agent:typeof meta.agent==='string'?meta.agent:'',
+          createdAt:Number.isSafeInteger(meta.createdAt)?meta.createdAt:0,
+          expires:row.expires||0
+        });
+      }catch{}
+    }
+    return out.sort((a,b)=>b.createdAt-a.createdAt);
+  }
   async listApiTokens() {
     const now=Date.now(), out=[];
     const rows=this.sql.exec("SELECT k,v,expires FROM store WHERE k LIKE 'api:%' AND (expires=0 OR expires>?)",now).toArray();

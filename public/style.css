@@ -191,7 +191,8 @@ summary{font-size:14px;color:#42597b;min-height:32px;display:flex;align-items:ce
   .badge{width:34px;height:40px;font-size:17px}
   #inbox-filters{flex:1 1 100%;justify-content:space-between}
   #inbox-filters button{flex:1;padding:8px 6px;font-size:14px;min-height:44px}
-  #inbox-task{width:100%;min-height:44px}
+  #inbox-task{flex:1 1 0;width:auto;min-height:44px;min-width:0}
+  #inbox-source{flex:1 1 0;width:auto;min-width:0;min-height:44px}
   #inbox-search{flex-wrap:nowrap}
   #inbox-search .search{flex:1;min-width:0;padding:0 10px}
   #inbox-search .search input{font-size:16px}
@@ -216,3 +217,19 @@ summary{font-size:14px;color:#42597b;min-height:32px;display:flex;align-items:ce
   #add{padding-inline:8px}
   .pair{grid-template-columns:1fr}
 }
+
+.reason-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.reason-tags .chip{min-height:32px;padding:4px 10px;font-size:12px;border-radius:16px;background:#f2f5fa;color:#59677c;border:1px solid transparent}
+.reason-tags .chip.active{background:#e8f0ff;color:var(--blue);border-color:#a9c7ff;font-weight:600}
+.reason-custom{font-size:12px;color:var(--muted)}
+.related-chip{margin-top:8px;padding:4px 10px;font-size:12px;color:#2b5cc8;background:#eef4ff;border-radius:7px;min-height:30px;justify-self:start;text-align:left}
+.zotero-hint:not(:empty){font-size:13px;color:#2252bf;background:#eef4ff;padding:8px 12px;border-radius:8px;margin-bottom:10px}
+#rv-autopush-row{margin-bottom:10px;padding:6px 0}
+.detail-ext-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.detail-ext-links a{display:inline-flex;align-items:center;min-height:38px;padding:6px 12px;border-radius:8px;background:#eef4ff;color:var(--blue);text-decoration:none;font-size:13px}
+.token-new-box{margin:12px 0;padding:12px;background:#fff9ec;border:1px solid #f1d99c;border-radius:10px}
+.int-section{margin-top:18px;padding-top:6px;border-top:1px solid var(--line)}
+.int-form{display:grid;gap:10px;margin-top:8px}
+.int-form>label,.int-form .pair>label{display:grid;gap:5px;font-size:14px}
+#int-msg:not(:empty){font-size:14px;color:#2252bf;background:#eef4ff;padding:9px 12px;border-radius:8px}
+@media(max-width:650px){.modal-foot .buttons .secondary{flex:1 1 40%}}
