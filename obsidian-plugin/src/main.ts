@@ -1,0 +1,440 @@
+import {
+  ItemView,
+  Notice,
+  Plugin,
+  PluginSettingTab,
+  Setting,
+  WorkspaceLeaf,
+  requestUrl,
+} from 'obsidian';
+import {
+  createObsidianStore,
+  type ObsidianStore,
+  type RequestFn,
+} from './github-store.ts';
+import type { CandidateItem, RecordKind } from '../../lib/domain/types.ts';
+
+const VIEW_TYPE = 'yanjian-inbox-view';
+
+interface YanjianSettings {
+  ownerRepo: string;
+  branch: string;
+  token: string;
+}
+
+const DEFAULT_SETTINGS: YanjianSettings = {
+  ownerRepo: '',
+  branch: 'main',
+  token: '',
+};
+
+const obsidianRequest: RequestFn = async ({ url, method, headers, body }) => {
+  const r = await requestUrl({
+    url,
+    method,
+    ...(headers ? { headers } : {}),
+    ...(body !== undefined ? { body } : {}),
+    throw: false,
+  });
+  return { status: r.status, text: r.text, headers: r.headers };
+};
+
+export default class YanjianPlugin extends Plugin {
+  settings: YanjianSettings = { ...DEFAULT_SETTINGS };
+  store!: ObsidianStore;
+
+  async onload(): Promise<void> {
+    await this.loadSettings();
+    this.store = createObsidianStore(this.settings, obsidianRequest);
+
+    this.registerView(VIEW_TYPE, (leaf) => new YanjianInboxView(leaf, this));
+
+    this.addRibbonIcon('inbox', '打开研笺收件箱', () => {
+      void this.activateInboxView();
+    });
+
+    this.addCommand({
+      id: 'open-yanjian-inbox',
+      name: '打开研笺收件箱',
+      callback: () => {
+        void this.activateInboxView();
+      },
+    });
+
+    this.addCommand({
+      id: 'send-current-note-to-yanjian',
+      name: '把当前笔记投递到研笺收件箱',
+      callback: () => {
+        void this.submitActiveNote();
+      },
+    });
+
+    this.addSettingTab(new YanjianSettingTab(this.app, this));
+  }
+
+  onunload(): void {}
+
+  async loadSettings(): Promise<void> {
+    const data = (await this.loadData()) as Partial<YanjianSettings> | null;
+    this.settings = { ...DEFAULT_SETTINGS, ...data };
+  }
+
+  async saveSettings(next: Partial<YanjianSettings>): Promise<void> {
+    this.settings = { ...this.settings, ...next };
+    await this.saveData(this.settings);
+    this.store.updateConfig(this.settings);
+  }
+
+  async activateInboxView(): Promise<void> {
+    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
+    if (existing) {
+      await this.app.workspace.revealLeaf(existing);
+      return;
+    }
+    const right = this.app.workspace.getRightLeaf(false);
+    if (!right) {
+      new Notice('无法打开右侧边栏');
+      return;
+    }
+    await right.setViewState({ type: VIEW_TYPE, active: true });
+    await this.app.workspace.revealLeaf(right);
+  }
+
+  async findLocalNoteByRecordId(recordId: string) {
+    const files = this.app.vault.getMarkdownFiles();
+    for (const f of files) {
+      const fm = this.app.metadataCache.getFileCache(f)?.frontmatter as
+        | Record<string, unknown>
+        | undefined;
+      if (fm?.yanjian_id === recordId || fm?.id === recordId || f.basename === recordId) {
+        return f;
+      }
+    }
+    return null;
+  }
+
+  async openLocalOrUrl(recordId: string, url?: string): Promise<void> {
+    const f = await this.findLocalNoteByRecordId(recordId);
+    if (f) {
+      await this.app.workspace.getLeaf(false).openFile(f);
+      return;
+    }
+    if (url && url.startsWith('https://')) {
+      window.open(url, '_blank');
+      new Notice('本地 vault 未找到对应笔记，已打开原文链接');
+      return;
+    }
+    new Notice('本地 vault 未找到该笔记（若用 Obsidian Git，请先拉取 vault 或先从网页端推送）');
+  }
+
+  async submitActiveNote(): Promise<void> {
+    const file = this.app.workspace.getActiveFile();
+    if (!file) {
+      new Notice('请先打开一篇 Markdown 笔记');
+      return;
+    }
+    try {
+      const text = await this.app.vault.cachedRead(file);
+      const urlMatch = /https:\/\/[^\s)\]]+/.exec(text);
+      const res = await this.store.submitNote({
+        title: file.basename,
+        body: text,
+        url: urlMatch ? urlMatch[0] : '',
+      });
+      new Notice(
+        res.status === 'created'
+          ? '已投递到研笺收件箱：' + res.path
+          : '相同投递已存在（幂等命中）',
+      );
+    } catch (e) {
+      new Notice('投递失败：' + (e as Error).message);
+    }
+  }
+}
+
+class YanjianInboxView extends ItemView {
+  plugin: YanjianPlugin;
+  private items: CandidateItem[] = [];
+  private filterStatus: 'pending' | 'all' | 'dismissed' = 'pending';
+  private query = '';
+  private listEl: HTMLElement | null = null;
+  private statsEl: HTMLElement | null = null;
+  private statusSelect: HTMLSelectElement | null = null;
+  private busy = false;
+
+  constructor(leaf: WorkspaceLeaf, plugin: YanjianPlugin) {
+    super(leaf);
+    this.plugin = plugin;
+  }
+
+  getViewType(): string {
+    return VIEW_TYPE;
+  }
+
+  getDisplayText(): string {
+    return '研笺收件箱';
+  }
+
+  getIcon(): string {
+    return 'inbox';
+  }
+
+  async onOpen(): Promise<void> {
+    this.renderChrome();
+    await this.refreshData();
+  }
+
+  async onClose(): Promise<void> {}
+
+  private renderChrome(): void {
+    const el = this.contentEl;
+    el.empty();
+    el.addClass('yanjian-inbox-root');
+
+    const header = el.createDiv({ cls: 'yanjian-header' });
+    header.style.padding = '8px 0';
+    header.style.display = 'flex';
+    header.style.gap = '8px';
+    header.style.flexWrap = 'wrap';
+    header.style.alignItems = 'center';
+
+    const refreshBtn = header.createEl('button', { text: '刷新今日' });
+    refreshBtn.onclick = () => void this.refreshData();
+
+    this.statusSelect = header.createEl('select');
+    this.statusSelect.createEl('option', { value: 'pending', text: '待确认' });
+    this.statusSelect.createEl('option', { value: 'all', text: '全部' });
+    this.statusSelect.createEl('option', { value: 'dismissed', text: '已忽略' });
+    this.statusSelect.onchange = () => {
+      this.filterStatus = this.statusSelect!.value as 'pending' | 'all' | 'dismissed';
+      this.renderList();
+    };
+
+    const search = header.createEl('input', { type: 'search', placeholder: '搜索标题/主题…' });
+    search.style.width = '100%';
+    search.style.marginTop = '6px';
+    search.oninput = () => {
+      this.query = search.value.trim().toLowerCase();
+      this.renderList();
+    };
+
+    this.statsEl = el.createDiv({ cls: 'yanjian-stats' });
+    this.statsEl.style.fontSize = '12px';
+    this.statsEl.style.color = 'var(--text-muted)';
+    this.statsEl.style.margin = '6px 0 10px';
+    this.statsEl.setText('正在加载本机缓存…');
+
+    this.listEl = el.createDiv({ cls: 'yanjian-list' });
+  }
+
+  private async refreshData(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const feed = await this.plugin.store.refresh();
+      this.items = feed.items;
+      this.renderList();
+    } catch (e) {
+      if (this.statsEl) this.statsEl.setText('读取失败：' + (e as Error).message);
+      new Notice('研笺刷新失败：' + (e as Error).message);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private renderList(): void {
+    if (!this.listEl) return;
+    const list = this.listEl;
+    list.empty();
+
+    const visible = this.items.filter((it) => {
+      const stOk =
+        this.filterStatus === 'all' ||
+        (this.filterStatus === 'pending' ? it.status === 'pending' : it.status === this.filterStatus);
+      if (!stOk) return false;
+      if (!this.query) return true;
+      return [it.title, it.topic, it.body, it.source, it.url]
+        .join(' ')
+        .toLowerCase()
+        .includes(this.query);
+    });
+
+    const pending = this.items.filter((x) => x.status === 'pending').length;
+    if (this.statsEl) {
+      this.statsEl.setText(
+        `今日/缓存候选 ${this.items.length} 条 · 待确认 ${pending} · 显示 ${visible.length} 条`,
+      );
+    }
+
+    if (!visible.length) {
+      list.createEl('p', {
+        text: '没有匹配的候选。可点「刷新今日」拉取最新投递。',
+        cls: 'yanjian-empty',
+      });
+      return;
+    }
+
+    for (const item of visible) {
+      const card = list.createDiv({ cls: 'yanjian-card' });
+      card.style.border = '1px solid var(--background-modifier-border)';
+      card.style.borderRadius = '8px';
+      card.style.padding = '10px';
+      card.style.marginBottom = '10px';
+
+      card.createEl('div', { text: `${item.category} · ${item.topic}`, cls: 'yanjian-meta' }).style.fontSize =
+        '11px';
+      card.createEl('div', { text: item.title }).style.fontWeight = '600';
+      card.createEl('p', {
+        text: item.body.length > 220 ? item.body.slice(0, 220) + '…' : item.body,
+      }).style.fontSize = '12px';
+      card.createEl('div', {
+        text: `状态：${item.status === 'pending' ? '待确认' : item.status === 'accepted' ? '已收录' : '已忽略'} · 来源 ${item.source || item.task} · ${item.date}`,
+      }).style.fontSize = '11px';
+
+      const actions = card.createDiv({ cls: 'yanjian-actions' });
+      actions.style.display = 'flex';
+      actions.style.gap = '6px';
+      actions.style.flexWrap = 'wrap';
+      actions.style.marginTop = '8px';
+
+      if (item.status !== 'accepted') {
+        const kindSel = actions.createEl('select');
+        const kinds: Array<[RecordKind, string]> = [
+          ['paper', '论文'],
+          ['question', '问题'],
+          ['note', '笔记'],
+          ['idea', '想法'],
+        ];
+        for (const [k, label] of kinds) kindSel.createEl('option', { value: k, text: label });
+        kindSel.value = item.category === '论文' ? 'paper' : 'note';
+
+        const acceptBtn = actions.createEl('button', { text: '收录' });
+        acceptBtn.className = 'mod-cta';
+        acceptBtn.onclick = () =>
+          void this.runAction(item, 'accept', '', kindSel.value as RecordKind);
+
+        const reasonSel = actions.createEl('select');
+        reasonSel.createEl('option', { value: '', text: '忽略理由（可选）' });
+        for (const r of ['不相关', '已看过', '太浅', '太旧', '重复']) {
+          reasonSel.createEl('option', { value: r, text: r });
+        }
+
+        const dismissBtn = actions.createEl('button', { text: '忽略' });
+        dismissBtn.onclick = () =>
+          void this.runAction(item, 'dismiss', reasonSel.value);
+      }
+
+      if (item.status === 'dismissed') {
+        const restoreBtn = actions.createEl('button', { text: '恢复' });
+        restoreBtn.onclick = () => void this.runAction(item, 'restore');
+      }
+
+      const openBtn = actions.createEl('button', {
+        text: item.status === 'accepted' ? '打开笔记' : '原文',
+      });
+      openBtn.onclick = () => {
+        if (item.status === 'accepted') {
+          void this.plugin.openLocalOrUrl(item.recordId || item.id, item.url);
+        } else if (item.url.startsWith('https://')) {
+          window.open(item.url, '_blank');
+        }
+      };
+    }
+  }
+
+  private async runAction(
+    item: CandidateItem,
+    action: 'accept' | 'dismiss' | 'restore',
+    reason = '',
+    kind?: RecordKind,
+  ): Promise<void> {
+    // Optimistic local card update for instant feedback inside Obsidian sidebar.
+    const prevStatus = item.status;
+    item.status =
+      action === 'accept' ? 'accepted' : action === 'dismiss' ? 'dismissed' : 'pending';
+    if (action === 'accept') item.recordId = item.id;
+    if (action === 'dismiss') item.reason = reason;
+    if (action === 'restore') item.reason = '';
+    this.renderList();
+
+    try {
+      await this.plugin.store.triage(action, item, { reason, ...(kind ? { kind } : {}) });
+      new Notice(
+        action === 'accept'
+          ? '已收录并同步到私库'
+          : action === 'dismiss'
+            ? '已忽略并同步'
+            : '已恢复候选',
+      );
+    } catch (e) {
+      item.status = prevStatus;
+      this.renderList();
+      new Notice('操作失败已回退界面：' + (e as Error).message);
+    }
+  }
+}
+
+class YanjianSettingTab extends PluginSettingTab {
+  plugin: YanjianPlugin;
+
+  constructor(app: import('obsidian').App, plugin: YanjianPlugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+    containerEl.createEl('h2', { text: '研笺收件箱设置' });
+
+    new Setting(containerEl)
+      .setName('私有数据仓库（owner/repo）')
+      .setDesc('保存研笺记录的 GitHub Private 私有仓库名')
+      .addText((t) =>
+        t
+          .setPlaceholder('your-name/research-desk')
+          .setValue(this.plugin.settings.ownerRepo)
+          .onChange((v) => this.plugin.saveSettings({ ownerRepo: v.trim() })),
+      );
+
+    new Setting(containerEl)
+      .setName('分支')
+      .setDesc('默认 main')
+      .addText((t) =>
+        t
+          .setPlaceholder('main')
+          .setValue(this.plugin.settings.branch)
+          .onChange((v) => this.plugin.saveSettings({ branch: v.trim() || 'main' })),
+      );
+
+    new Setting(containerEl)
+      .setName('GitHub Token（Fine-grained PAT）')
+      .setDesc('只授权该数据仓库 Contents: Read and write。Token 保存在本 vault 的插件 data.json 中，请勿将插件 data.json 提交到公开仓库。')
+      .addText((t) => {
+        t.inputEl.type = 'password';
+        t.setPlaceholder('github_pat_…')
+          .setValue(this.plugin.settings.token)
+          .onChange((v) => this.plugin.saveSettings({ token: v.trim() }));
+      });
+
+    new Setting(containerEl)
+      .setName('测试连接')
+      .setDesc('验证仓库为私有、分支存在且 Token 可读写')
+      .addButton((b) =>
+        b.setButtonText('测试并保存').setCta().onClick(async () => {
+          try {
+            const res = await this.plugin.store.verifyConnection();
+            new Notice('连接成功：' + res.fullName);
+            this.plugin.activateInboxView();
+          } catch (e) {
+            new Notice('连接失败：' + (e as Error).message);
+          }
+        }),
+      );
+
+    containerEl.createEl('p', {
+      cls: 'setting-item-description',
+      text: '提示：如果 vault 本身通过 Obsidian Git 同步到公开 Git 仓库，请在 .gitignore 中加入 .obsidian/plugins/yanjian-inbox/data.json，避免令牌随 vault 外泄。',
+    });
+  }
+}

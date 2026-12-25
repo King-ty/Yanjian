@@ -9,7 +9,7 @@
 - **密钥只进加密 Durable Object**：
   - Zotero API Key 加密存于 `DeskVault` 的 `sec:zotero`（通过 `SESSION_KEY` AES-GCM 加密），只在服务端向 `https://api.zotero.org` 发送请求时放进 `Zotero-API-Key` 请求头（从不拼进 URL）。
   - Obsidian 写入用的 GitHub 令牌加密存于 `sec:obsidianToken`。保存或调用任何 API 时都不会返回密钥明文（只有 `configured` / `tokenSaved` 状态）。
-- **非密钥设置与推送映射在 Git 数据仓库**：存放于 `data/integrations.json`（属于普通 JSON，会被 `bin/backup.mjs` 自动纳入备份，且不触发凭据拦截规则）。内容包括 Zotero 的 `userId`/`collectionKey`/`autoPush`、Obsidian 的仓库/目录配置，以及 `links[recordId]` 到 `zotero.key` / `obsidian.path` 的映射，随数据一起版本化。
+- **非密钥设置与推送映射在 Git 数据仓库**：存放于 `data/integrations.json`（属于普通 JSON，会被 `scripts/backup.mjs` 自动纳入备份，且不触发凭据拦截规则）。内容包括 Zotero 的 `userId`/`collectionKey`/`autoPush`、Obsidian 的仓库/目录配置，以及 `links[recordId]` 到 `zotero.key` / `obsidian.path` 的映射，随数据一起版本化。
 - **外部同步失败绝不影响研笺正式保存**：收录或详情编辑先把正式记录提交到研笺私库（非强推 commit）。Zotero 或 Obsidian 的推送是随后执行的外部副作用：推送失败只在界面给出可重试提示，绝不回滚已经入库的记录。`data/feedback.json` 的负反馈变更则与审核动作在**同一个非强推 Git commit** 中原子落盘（见 `docs/api-v1.md`）。
 
 ## Zotero 集成

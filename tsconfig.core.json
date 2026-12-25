@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "lib/domain/**/*.ts",
+    "lib/utils/**/*.ts",
+    "lib/sync/**/*.ts",
+    "lib/app/**/*.ts",
+    "lib/usecases.ts",
+    "lib/external-push.ts",
+    "lib/agent-prompt.ts",
+    "lib/platform/types.ts",
+    "lib/platform/memory-store.ts",
+    "lib/platform/credentials.ts",
+    "lib/platform/workspace-tx.ts",
+    "lib/platform/unsynced-journal.ts",
+    "lib/platform/locks.ts"
+  ]
+}

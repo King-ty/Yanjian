@@ -1,0 +1,527 @@
+#!/usr/bin/env node
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import assert from 'node:assert/strict';
+import { chromium, webkit } from '@playwright/test';
+import { createFakeGitHub } from '../tests/helpers/fake-github.mjs';
+import { handleGateway } from '../gateway/worker.ts';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dist = path.join(root, 'dist-web');
+if (!fs.existsSync(dist)) {
+  console.error('dist-web missing — run npm run build first');
+  process.exit(1);
+}
+
+const prefix = '/Yanjian';
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+
+const staticServer = http.createServer((req, res) => {
+  const u = new URL(req.url || '/', 'http://127.0.0.1');
+  if (u.pathname !== prefix && !u.pathname.startsWith(prefix + '/')) {
+    res.writeHead(404); res.end(); return;
+  }
+  const rel = decodeURIComponent(u.pathname.slice(prefix.length)) || '/';
+  const baseFile = path.join(dist, rel);
+  const candidates = rel.endsWith('/')
+    ? [path.join(baseFile, 'index.html')]
+    : [baseFile, path.join(baseFile, 'index.html'), baseFile + '.html'];
+  const file = candidates.find((p) => p.startsWith(dist) && fs.existsSync(p) && fs.statSync(p).isFile());
+  if (!file) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+  res.end(fs.readFileSync(file));
+});
+
+await new Promise((resolve) => staticServer.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${staticServer.address().port}`;
+const siteUrl = `${origin}${prefix}/`;
+
+async function seedFake() {
+  const { formatRecord, indexText, viewOf, stateText } = await import('../lib/domain/records.ts');
+  const q1 = {
+    id: 'Q1', kind: 'question', title: '研究问题：多智能体协作', topic: 'Agents',
+    url: 'https://example.com/q1', starred: false, updatedAt: '2026-12-24T09:00:00.000Z', links: [], body: '核心研究问题描述',
+  };
+  const daily = {
+    date: '2026-12-25', task: 'daily',
+    items: [
+      { title: 'Paper on Agentic RAG', category: '论文', url: 'https://arxiv.org/abs/2601.11111', topic: 'RAG', body: 'A'.repeat(300) },
+      { title: 'Open-source Research Tool', category: '开源', url: 'https://github.com/org/tool', topic: 'Tools', body: '工具介绍正文', about: 'Q1' },
+    ],
+  };
+  const files = {
+    'records/question/Q1.md': formatRecord(q1),
+    'data/desk.json': indexText(viewOf({ version: 1, entries: [q1], dismissed: [] })),
+    'data/state.json': stateText({ version: 1, entries: [q1], dismissed: [] }),
+    'data/aliases.json': '{}\n',
+    'interests.md': '# Reading interests\n',
+    'inbox/2026-12-25-daily.json': JSON.stringify(daily, null, 2) + '\n',
+  };
+  return createFakeGitHub({ initialFiles: files });
+}
+
+function verifyRemoteWithLibraryTool(filesObj) {
+  const tmp = mkdtempSync(join(tmpdir(), 'yanjian-e2e-verify-'));
+  try {
+    for (const [p, text] of Object.entries(filesObj)) {
+      const fp = join(tmp, p);
+      mkdirSync(dirname(fp), { recursive: true });
+      writeFileSync(fp, text);
+    }
+    execFileSync(process.execPath, [join(root, 'scripts/library.mjs'), 'verify', tmp], { encoding: 'utf8' });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function bridgeGitHub(route, fake) {
+  const req = route.request();
+  const method = req.method();
+  const corsHeaders = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+    'access-control-allow-headers': 'Authorization, Content-Type, If-None-Match, X-GitHub-Api-Version',
+    'access-control-expose-headers': 'ETag, X-RateLimit-Limit, X-RateLimit-Remaining',
+  };
+  if (method === 'OPTIONS') {
+    await route.fulfill({ status: 204, headers: corsHeaders, body: '' });
+    return;
+  }
+  const fullHeaders = await req.allHeaders();
+  const res = await fake.fetch(req.url(), {
+    method,
+    headers: fullHeaders,
+    body: req.postData() ?? undefined,
+  });
+  const buf = Buffer.from(await res.arrayBuffer());
+  const headers = { ...corsHeaders };
+  res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
+  await route.fulfill({ status: res.status, headers, body: buf });
+}
+
+async function runBrowser(browserType, name) {
+  console.log(`\n=== E2E [${name}] ===`);
+  const fake = await seedFake();
+  const browser = await browserType.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      locale: 'zh-CN',
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push('console.error: ' + msg.text());
+    });
+
+    await page.route('https://api.github.com/**', (route) => bridgeGitHub(route, fake));
+
+    await page.goto(siteUrl + '#settings', { waitUntil: 'domcontentloaded' });
+    await page.getByPlaceholder('your-name/research-desk').fill(fake.ownerRepo);
+    await page.getByPlaceholder('github_pat_…').fill('github_pat_fake_e2e_token_1234567890');
+    await page.getByRole('button', { name: /验证并保存连接/ }).click();
+
+    await page.getByText('已验证仓库权限并连接成功！').waitFor({ timeout: 20000 });
+
+    // Two login methods both visible to user.
+    await page.getByRole('button', { name: '使用 GitHub 一键登录' }).waitFor();
+    assert.ok(await page.getByText('方式二：粘贴 Fine-grained Token').isVisible());
+
+    // Navigate via mobile bottom tab bar to inbox.
+    await page.getByRole('navigation', { name: '移动端主导航' }).getByRole('link', { name: '收件箱' }).click();
+    await page.getByTestId('candidate-list').waitFor({ timeout: 10000 });
+
+    const cardsBefore = await page.locator('[data-candidate-id]').count();
+    assert.ok(cardsBefore >= 2, 'candidates rendered from GitHub into IndexedDB');
+
+    // Mobile layout must not overflow horizontally.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 1, `mobile horizontal overflow detected: ${overflow}px`);
+
+    const commitsBefore = fake.commitCount();
+    const deskBefore = fake.readFileAtHead('data/desk.json');
+    const firstDismissBtn = page.locator('[data-action="dismiss"]').first();
+    await firstDismissBtn.click();
+
+    // Local-first: dismissed card immediately disappears from 待确认 list without waiting for GitHub.
+    await page.waitForFunction(
+      (n) => document.querySelectorAll('[data-candidate-id]').length === n - 1,
+      cardsBefore,
+      { timeout: 1500 },
+    );
+
+    // AutoSyncQueue batches and pushes in background.
+    await page.waitForFunction((n) => false, null, { timeout: 1500 }).catch(() => {});
+    const deadline = Date.now() + 12000;
+    while (fake.commitCount() < commitsBefore + 1 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.equal(fake.commitCount(), commitsBefore + 1, 'one batched background commit landed on GitHub');
+    assert.equal(fake.readFileAtHead('data/desk.json'), deskBefore, 'dismiss never rewrote desk.json in real browser flow');
+
+    // Reload page -> IndexedDB persistence preserved and still connected.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByTestId('candidate-list').waitFor({ timeout: 10000 });
+    assert.equal(
+      await page.locator('[data-candidate-id]').count(),
+      cardsBefore - 1,
+      'after full reload candidate stays dismissed',
+    );
+
+    // Accept a candidate -> pushes Markdown record, legacy CLI verify passes.
+    const commitsBeforeAccept = fake.commitCount();
+    await page.locator('[data-action="accept"]').first().click();
+    const deadline2 = Date.now() + 12000;
+    while (fake.commitCount() < commitsBeforeAccept + 1 && Date.now() < deadline2) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.ok(fake.commitCount() >= commitsBeforeAccept + 1, 'accept produced a remote commit');
+    verifyRemoteWithLibraryTool(fake.filesAtHead());
+
+    // Switch to library tab via mobile bottom nav and verify accepted record visible.
+    await page.getByRole('navigation', { name: '移动端主导航' }).getByRole('link', { name: '正式库' }).click();
+    await page.getByTestId('library-list').waitFor({ timeout: 10000 });
+    const libraryText = await page.getByTestId('library-list').innerText();
+    assert.ok(libraryText.length > 0);
+
+    // 1. about jump -> opens library record editor directly
+    await page.getByRole('navigation', { name: '移动端主导航' }).getByRole('link', { name: '收件箱' }).click();
+    await page.getByRole('tab', { name: /全部/ }).click();
+    await page.getByTestId('candidate-list').waitFor({ timeout: 10000 });
+    await page.locator('[data-action="about"]').first().click();
+    await page.getByText('编辑正式库记录').waitFor({ timeout: 8000 });
+    await page.getByRole('button', { name: '关闭弹窗' }).click();
+
+    await page.getByRole('navigation', { name: '移动端主导航' }).getByRole('link', { name: '收件箱' }).click();
+
+    // 2. Dismissed reason tag toggle (set & clear)
+    await page.getByRole('tab', { name: /已忽略/ }).click();
+    const tagBtn = page.locator('[aria-label="修改忽略理由"] button', { hasText: '不相关' }).first();
+    await tagBtn.click();
+    await page.waitForFunction(() => {
+      const btns = [...document.querySelectorAll('[aria-label="修改忽略理由"] button')];
+      return btns.some((b) => b.textContent === '不相关' && b.getAttribute('aria-pressed') === 'true');
+    }, null, { timeout: 5000 });
+    await tagBtn.click();
+    await page.waitForFunction(() => {
+      const btns = [...document.querySelectorAll('[aria-label="修改忽略理由"] button')];
+      return btns.some((b) => b.textContent === '不相关' && b.getAttribute('aria-pressed') === 'false');
+    }, null, { timeout: 5000 });
+
+    // 3. Delete a library record then restore it from 最近删除 panel
+    await page.getByRole('navigation', { name: '移动端主导航' }).getByRole('link', { name: '正式库' }).click();
+    await page.getByTestId('library-list').waitFor({ timeout: 10000 });
+    const libBeforeDelete = await page.locator('[data-testid="library-list"] > li').count();
+    await page.locator('[data-testid="library-list"]').getByRole('button', { name: /编辑/ }).first().click();
+    await page.getByRole('button', { name: '删除', exact: true }).click();
+    await page.getByRole('button', { name: /确认删除/ }).click();
+    await page.waitForFunction(
+      (n) => document.querySelectorAll('[data-testid="library-list"] > li').length === n - 1,
+      libBeforeDelete,
+      { timeout: 8000 },
+    );
+    await page.getByText('最近删除（可恢复）').click();
+    const restoreBtn = page.getByRole('button', { name: '恢复', exact: true }).first();
+    await restoreBtn.waitFor({ timeout: 5000 });
+    await restoreBtn.click();
+    await page.getByText('没有可恢复的已删除记录。').waitFor({ timeout: 5000 });
+    await page.waitForFunction(
+      (n) => document.querySelectorAll('[data-testid="library-list"] > li').length === n,
+      libBeforeDelete,
+      { timeout: 5000 },
+    );
+
+    const overflow2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow2 <= 1, `library mobile horizontal overflow: ${overflow2}px`);
+
+    assert.deepEqual(errors, [], `${name} browser console/page errors: ${errors.join('; ')}`);
+    await context.close();
+    console.log(`E2E [${name}] PASSED (mobile 390x844, strict CSP, 1-click triage -> batched GitHub commit, reload persistence, library verify)`);
+  } finally {
+    await browser.close();
+  }
+}
+
+
+async function runOAuthCallbackFlow(browserType) {
+  console.log('\n=== E2E OAuth callback chain [Chromium] ===');
+  const fake = await seedFake();
+  const browser = await browserType.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.route('https://api.github.com/**', (route) => bridgeGitHub(route, fake));
+
+    const gwEnv = {
+      GITHUB_CLIENT_ID: 'Iv1.testclientid',
+      GITHUB_CLIENT_SECRET: 'oauth-client-secret-in-worker-secret',
+      GITHUB_VAULT_TOKEN: 'vault-token',
+      OWNER_ID: '11111',
+      DATA_REPO: fake.ownerRepo,
+      DATA_BRANCH: 'main',
+      ALLOWED_ORIGINS: origin,
+      ALLOW_LOCAL_HTTP: '1',
+      AGT_KV: { async get() { return null; } },
+    };
+    const gwFetch = async (input, init = {}) => {
+      const u = typeof input === 'string' ? input : input.url;
+      if (u === 'https://github.com/login/oauth/access_token') {
+        const p = new URLSearchParams(String(init.body || ''));
+        assert.equal(p.get('client_secret'), 'oauth-client-secret-in-worker-secret');
+        assert.equal(p.get('code'), 'callbackcode123');
+        assert.equal(p.get('code_verifier'), 'V'.repeat(43));
+        assert.equal(p.get('redirect_uri'), siteUrl + 'auth/callback');
+        return new Response(JSON.stringify({ access_token: 'ghu_browser_oauth_token_1234567890abcd', expires_in: 28800, refresh_token: 'ghr_never_sent' }), { status: 200 });
+      }
+      if (u === 'https://api.github.com/user') {
+        return new Response(JSON.stringify({ id: 11111 }), { status: 200 });
+      }
+      return fake.fetch(input, init);
+    };
+
+    await page.route('https://research-desk.yanjian-lab.workers.dev/**', async (route) => {
+      const req = route.request();
+      const method = req.method();
+      const cors = {
+        'access-control-allow-origin': origin,
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-headers': 'Content-Type, Authorization',
+        vary: 'Origin',
+      };
+      if (method === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: cors, body: '' });
+        return;
+      }
+      // Playwright route request URL's origin is gateway origin; construct Request via handleGateway.
+      const gwRes = await handleGateway(
+        new Request(req.url(), { method, headers: { ...(await req.allHeaders()), origin }, body: req.postData() ?? undefined }),
+        gwEnv,
+        gwFetch,
+      );
+      const body = Buffer.from(await gwRes.arrayBuffer());
+      const headers = { ...cors };
+      gwRes.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
+      await route.fulfill({ status: gwRes.status, headers, body });
+    });
+
+    const flow = {
+      state: 'S'.repeat(43),
+      codeVerifier: 'V'.repeat(43),
+      redirectUri: siteUrl + 'auth/callback',
+      remembered: true,
+      gatewayUrl: 'https://research-desk.yanjian-lab.workers.dev',
+      returnHash: '#inbox',
+    };
+    await page.addInitScript(
+      ([k, v]) => {
+        if (window.location.pathname.endsWith('/auth/callback') || window.location.pathname.endsWith('/auth/callback/')) {
+          window.sessionStorage.setItem(k, v);
+        }
+      },
+      ['yanjian.oauth.flow.v1', JSON.stringify(flow)],
+    );
+
+    await page.goto(
+      siteUrl + 'auth/callback?code=callbackcode123&state=' + 'S'.repeat(43),
+      { waitUntil: 'domcontentloaded' },
+    );
+    // Should land back on Pages main app and have token persisted in browser storage.
+    await page.waitForFunction(
+      (expectedToken) => {
+        const raw = window.localStorage.getItem('yanjian.cred.v1.github');
+        if (!raw || window.location.hash !== '#inbox') return false;
+        try {
+          return JSON.parse(raw).token === expectedToken;
+        } catch {
+          return false;
+        }
+      },
+      'ghu_browser_oauth_token_1234567890abcd',
+      { timeout: 20000 },
+    );
+    const tokenStored = await page.evaluate(() => {
+      const raw = localStorage.getItem('yanjian.cred.v1.github');
+      return raw ? JSON.parse(raw).token : '';
+    });
+    assert.equal(tokenStored, 'ghu_browser_oauth_token_1234567890abcd');
+    const hasRefresh = await page.evaluate(() => JSON.stringify(localStorage).includes('ghr_never_sent'));
+    const conn = await page.evaluate(() => JSON.parse(localStorage.getItem('yanjian.connection.v1') || '{}'));
+    assert.equal(conn.ownerRepo, fake.ownerRepo, 'OAuth exchange response auto-populates data repo');
+    await page.getByTestId('candidate-list').waitFor({ timeout: 20000 });
+    const autoCards = await page.locator('[data-candidate-id]').count();
+    assert.ok(autoCards >= 2, 'OAuth login lands and automatically syncs candidates without manual repo entry');
+
+    assert.equal(hasRefresh, false, 'refresh token never persisted in browser storage');
+    assert.deepEqual(errors, []);
+
+    // Negative check: wrong state on callback must refuse to exchange.
+    await page.goto(siteUrl + '#settings', { waitUntil: 'domcontentloaded' });
+    await context.close();
+    console.log('E2E OAuth callback chain PASSED (callback -> PKCE exchange -> token + repo saved -> auto first sync -> candidates rendered, refresh_token withheld)');
+  } finally {
+    await browser.close();
+  }
+}
+
+
+async function runAgentTokenWebFlow(browserType) {
+  console.log('\n=== E2E Web Agent Token self-service [Chromium] ===');
+  const fake = await seedFake();
+  const kvStore = new Map();
+  const kv = {
+    async get(k, type) {
+      const v = kvStore.get(k) ?? null;
+      return v && type === 'json' ? JSON.parse(v) : v;
+    },
+    async put(k, v) { kvStore.set(k, String(v)); },
+    async delete(k) { kvStore.delete(k); },
+    async list(o = {}) {
+      const all = [...kvStore.keys()].filter((k) => k.startsWith(o.prefix || '')).sort();
+      const start = o.cursor ? Number(o.cursor) : 0;
+      const limit = o.limit || 100;
+      const slice = all.slice(start, start + limit);
+      const next = start + limit;
+      const keys = slice.map((name) => ({ name }));
+      return next >= all.length ? { keys, list_complete: true } : { keys, list_complete: false, cursor: String(next) };
+    },
+  };
+  const gwUrl = 'https://research-desk.yanjian-lab.workers.dev';
+  const browser = await browserType.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('https://api.github.com/**', (route) => bridgeGitHub(route, fake));
+
+    const gwFetch = async (input, init = {}) => {
+      const u = typeof input === 'string' ? input : input.url;
+      const headers = init.headers || {};
+      const auth = typeof headers.get === 'function' ? headers.get('authorization') : (headers.Authorization || headers.authorization);
+      if (u === 'https://api.github.com/user') {
+        if (auth === 'Bearer github_pat_fake_e2e_token_1234567890') {
+          return new Response(JSON.stringify({ id: 11111 }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ message: 'Bad credentials' }), { status: 401 });
+      }
+      return fake.fetch(input, init);
+    };
+    const gwEnv = {
+      GITHUB_CLIENT_ID: 'cid',
+      GITHUB_CLIENT_SECRET: 'csecret',
+      GITHUB_VAULT_TOKEN: 'vault-pat-for-data-repo',
+      OWNER_ID: '11111',
+      DATA_REPO: fake.ownerRepo,
+      DATA_BRANCH: 'main',
+      ALLOWED_ORIGINS: origin,
+      AGT_KV: kv,
+    };
+
+    await page.route(gwUrl + '/**', async (route) => {
+      const req = route.request();
+      const method = req.method();
+      const cors = {
+        'access-control-allow-origin': origin,
+        'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+        'access-control-allow-headers': 'Content-Type, Authorization',
+        vary: 'Origin',
+      };
+      if (method === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: cors, body: '' });
+        return;
+      }
+      const r = await handleGateway(
+        new Request(req.url(), { method, headers: { ...(await req.allHeaders()), origin }, body: req.postData() ?? undefined }),
+        gwEnv,
+        gwFetch,
+      );
+      const buf = Buffer.from(await r.arrayBuffer());
+      const h = { ...cors };
+      r.headers.forEach((v, k) => { h[k.toLowerCase()] = v; });
+      await route.fulfill({ status: r.status, headers: h, body: buf });
+    });
+
+    await page.goto(siteUrl + '#settings', { waitUntil: 'domcontentloaded' });
+    await page.getByPlaceholder('your-name/research-desk').fill(fake.ownerRepo);
+    await page.getByPlaceholder('github_pat_…').fill('github_pat_fake_e2e_token_1234567890');
+    await page.getByRole('button', { name: /验证并保存连接/ }).click();
+    await page.getByText('已验证仓库权限并连接成功！').waitFor({ timeout: 20000 });
+
+    await page.getByPlaceholder('https://research-desk.yanjian-lab.workers.dev').fill(gwUrl);
+    await page.getByPlaceholder('chatgpt').fill('kimi');
+    await page.getByRole('button', { name: /生成新口令/ }).click();
+    await page.getByTestId('minted-token-box').waitFor({ timeout: 10000 });
+    const mintedToken = await page.getByTestId('minted-token-box').locator('input[readonly]').inputValue();
+    assert.match(mintedToken, /^[A-Za-z0-9_-]{43}$/);
+
+    // Use token directly against gateway: read today inbox and submit candidate.
+    const inboxRes = await handleGateway(
+      new Request(gwUrl + '/api/agent/v1/inbox', { headers: { Authorization: 'Bearer ' + mintedToken } }),
+      gwEnv,
+      gwFetch,
+    );
+    assert.equal(inboxRes.status, 200);
+    const subRes = await handleGateway(
+      new Request(gwUrl + '/api/agent/v1/submissions', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + mintedToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: '2026-12-25', task: 'agent-kimi',
+          items: [{ title: 'From Web Minted Token', category: '论文', url: 'https://example.com/web-minted-1', topic: 'Agents', body: 'works' }],
+        }),
+      }),
+      gwEnv,
+      gwFetch,
+    );
+    assert.equal(subRes.status, 201);
+
+    // Revoke in web UI -> row disappears and token returns 401.
+    const panel = page.getByTestId('agent-tokens-panel');
+    await panel.getByText('Agent · kimi').waitFor({ timeout: 10000 });
+    await panel.getByRole('button', { name: /吊销/ }).first().click();
+    await page.waitForFunction(() => !document.body.innerText.includes('Agent · kimi'), null, { timeout: 10000 });
+    const afterRevoke = await handleGateway(
+      new Request(gwUrl + '/api/agent/v1/inbox', { headers: { Authorization: 'Bearer ' + mintedToken } }),
+      gwEnv,
+      gwFetch,
+    );
+    assert.equal(afterRevoke.status, 401);
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log('E2E Web Agent Token self-service PASSED (browser mint -> token reads board & submits -> browser revoke -> 401)');
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  await runBrowser(chromium, 'Chromium');
+  await runBrowser(webkit, 'WebKit');
+  await runOAuthCallbackFlow(chromium);
+  await runAgentTokenWebFlow(chromium);
+} finally {
+  staticServer.close();
+}

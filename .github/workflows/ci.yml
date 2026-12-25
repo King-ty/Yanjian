@@ -25,3 +25,22 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run check:worker
+
+  local-first:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check source privacy before installing dependencies
+        run: node scripts/check-source-privacy.mjs --committed
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+      - name: Install Playwright browsers for mobile E2E
+        run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:e2e

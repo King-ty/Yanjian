@@ -2,6 +2,44 @@
 
 任意可以调用命令行或 MCP stdio 的客户端都能接入，使用 Node.js（`^22.22.2` 或 `^24.15.0`，推荐 Node 24），仅依赖标准库。支持本地知识库工作副本和 GitHub 私库两种模式。默认只读，只有开启提交后才允许新建候选。由用户在网页确认是否正式收录。
 
+## HTTP gateway mode (scoped Agent token, no local checkout or GitHub token needed)
+
+Set two environment variables so CLI and MCP stdio talk to the slim Yanjian HTTP gateway (`/api/agent/v1/*`) using an `agt:` token minted from the web Settings page (or `scripts/agt-token.mjs`):
+
+```bash
+export YANJIAN_GATEWAY_URL="https://research-desk.yanjian-lab.workers.dev"
+export YANJIAN_AGENT_TOKEN="<43-character-agent-token>"
+```
+
+All existing commands work over the gateway:
+- `interests` → `GET /interests`
+- `inbox` → `GET /inbox` (**defaults to today's multi-agent board** when `--date` is omitted; pass `--date=YYYY-MM-DD` for another single day)
+- `feedback` → `GET /feedback` (`--query` maps to `q`)
+- `check` → `POST /check`
+- `list` / `search` / `get` → `GET /records` and `GET /records/:id`
+- `validate` runs **offline locally** (no network call)
+- `submit` still requires `YANJIAN_ALLOW_SUBMIT=1`, validates size/schema offline first, then calls `POST /submissions` where the server **forces `source`** to the token's bound agent. Retries with the same key and content return `unchanged`.
+
+For MCP clients (e.g. Claude/Kimi/custom MCP host), pass the same env in your MCP config:
+
+```json
+{
+  "mcpServers": {
+    "yanjian": {
+      "command": "node",
+      "args": ["/absolute/path/to/Yanjian/agents/mcp.mjs"],
+      "env": {
+        "YANJIAN_GATEWAY_URL": "https://research-desk.yanjian-lab.workers.dev",
+        "YANJIAN_AGENT_TOKEN": "<43-character-agent-token>",
+        "YANJIAN_ALLOW_SUBMIT": "1"
+      }
+    }
+  }
+}
+```
+
+Leaving `YANJIAN_GATEWAY_URL` unset preserves local checkout (`YANJIAN_DIR`) or direct GitHub mode (`YANJIAN_REPO` + `YANJIAN_GITHUB_TOKEN`) unchanged.
+
 ## 30 秒试用
 
 在代码库根目录运行以下命令。第一组不需要网络或任何账户。
@@ -9,7 +47,7 @@
 ```sh
 node agents/cli.mjs help
 node agents/cli.mjs validate < agents/example.json
-node --test test/agents.test.mjs
+node --test tests/unit/agents.test.mjs
 ```
 
 使用单独的**数据仓库**工作副本，替换下方路径和记录编号。提交只会在工作副本创建文件，推送到远端由持有该副本的操作者控制。示例提交建议仅在测试副本演练。

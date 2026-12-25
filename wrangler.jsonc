@@ -1,11 +1,11 @@
 {
   "name": "yanjian",
-  "main": "src/entry.mjs",
+  "main": "legacy/src/entry.mjs",
   "compatibility_date": "2026-01-15",
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
-    "directory": "./public",
+    "directory": "./legacy/public",
     "binding": "ASSETS",
     "run_worker_first": true
   },

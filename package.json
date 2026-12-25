@@ -15,13 +15,48 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "check": "node scripts/typecheck.mjs",
+    "lint": "oxlint --config .oxlintrc.json lib components hooks web gateway obsidian-plugin/src agents/gateway-client.mjs agents/service.mjs",
+    "format": "oxfmt --config .oxfmtrc.json lib components hooks web gateway",
+    "format:check": "oxfmt --check --config .oxfmtrc.json lib components hooks web gateway",
+    "test": "node --test --test-timeout=30000 tests/unit/*.test.mjs tests/legacy-worker/*.test.mjs",
+    "test:unit": "node --test --test-timeout=30000 tests/unit/*.test.mjs",
+    "smoke": "node scripts/smoke-web.mjs",
+    "build:check": "node scripts/smoke-web.mjs --built-check",
+    "privacy:check": "node scripts/check-source-privacy.mjs",
     "check:worker": "wrangler deploy --dry-run",
+    "verify": "node scripts/verify.mjs",
     "agent": "node agents/cli.mjs",
-    "mcp": "node agents/mcp.mjs"
+    "mcp": "node agents/mcp.mjs",
+    "check:gateway": "wrangler deploy --dry-run --config wrangler.gateway.jsonc",
+    "test:e2e": "YANJIAN_WEB_BASE=/Yanjian/ npm run build && node scripts/e2e-web.mjs",
+    "build:obsidian": "node scripts/build-obsidian-plugin.mjs",
+    "test:legacy": "node --test --test-timeout=30000 tests/legacy-worker/*.test.mjs",
+    "arch:check": "node scripts/check-architecture.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "31.3.0",
+    "obsidian": "^1.16.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9",
+    "vite": "^8.4.6",
     "wrangler": "4.177.0"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

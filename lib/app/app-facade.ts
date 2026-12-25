@@ -1,0 +1,477 @@
+import type { Platform } from '../platform/types.ts';
+import { fetchWithInit } from '../utils/http.ts';
+import type { Conflict, IntegrationsData } from '../domain/types.ts';
+import type { SyncPhase } from '../sync/auto-sync.ts';
+import {
+  createGitHubTransport,
+  type GitHubTransport,
+} from '../sync/github-transport.ts';
+import { createActions } from '../usecases.ts';
+import { projectFeed, type ProjectedFeed } from '../domain/projection.ts';
+import { createConnectionConfigStore } from './connection-config.ts';
+import { startOAuthFlow } from './oauth-flow.ts';
+import { createGatewayAdminClient } from './gateway-admin-client.ts';
+import { createSyncCoordinator } from './sync-coordinator.ts';
+import { createExternalServices } from './external-services.ts';
+import type {
+  AgentTokenRow,
+  AppConfigDefaults,
+  ConnectionConfig,
+  ExternalNotice,
+  LifecyclePort,
+  MintedAgentToken,
+  StorageLike,
+  SyncProgressInfo,
+  ZoteroCollection,
+} from './types.ts';
+
+export interface ControllerState {
+  ready: boolean;
+  feed: ProjectedFeed;
+  integrations: IntegrationsData;
+  interests: string;
+  conflictsCount: number;
+  conflicts: Conflict[];
+  dirty: boolean;
+  syncing: boolean;
+  syncPhase: SyncPhase['phase'];
+  syncProgress: SyncProgressInfo | null;
+  syncMessage: string;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  githubConnected: boolean;
+  githubRemembered: boolean;
+  githubExpiresAt: number | null;
+  credentialStatus: {
+    github: boolean;
+    zotero: boolean;
+    obsidianVault: boolean;
+  };
+  connection: ConnectionConfig;
+  gatewayUrl: string;
+  autoSyncEnabled: boolean;
+  pendingExternal: Record<string, boolean>;
+  externalNotice: ExternalNotice | null;
+  updateAvailable: boolean;
+}
+
+export function createAppFacade(deps: {
+  platform: Platform;
+  storage: StorageLike;
+  sessionStorage?: StorageLike;
+  configDefaults?: AppConfigDefaults;
+  oauthBaseUrl?: string;
+  oauthOrigin?: string;
+  lifecycle?: LifecyclePort;
+  watchUpdates?: (onUpdate: (apply: () => void) => void) => () => void;
+  navigateTo?: (url: string) => void;
+  persistStorage?: () => Promise<void>;
+  returnHash?: () => string;
+}) {
+  const { platform, storage } = deps;
+  const store = platform.workspace;
+  const credentials = platform.credentials;
+  const configStore = createConnectionConfigStore(storage, deps.configDefaults || {});
+
+  let connection = configStore.getConnection();
+  let gatewayUrl = configStore.getGatewayUrl();
+  let autoSyncEnabled = configStore.getAutoSyncEnabled();
+  let externalNotice: ExternalNotice | null = null;
+  let updateApply: (() => void) | null = null;
+  let updateAvailable = false;
+  let ready = false;
+  let cachedFeed: ProjectedFeed = {
+    items: [],
+    records: [],
+    counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 },
+  };
+  let feedSeq = 0;
+
+  const listeners = new Set<() => void>();
+
+  function githubToken(): string {
+    return credentials.read('github').token;
+  }
+
+  let transport: GitHubTransport | null = null;
+  let transportKey = '';
+  function ensureTransport(): GitHubTransport | null {
+    const token = githubToken();
+    if (!token || !connection.ownerRepo) {
+      transport = null;
+      transportKey = '';
+      return null;
+    }
+    const key = token + '|' + connection.ownerRepo;
+    if (!transport || transportKey !== key) {
+      transport = createGitHubTransport({
+        ownerRepo: connection.ownerRepo,
+        token,
+        fetchImpl: (input, init) => platform.fetch(input, init),
+      });
+      transportKey = key;
+    }
+    return transport;
+  }
+
+  function canAutoSync(): boolean {
+    return autoSyncEnabled && !!githubToken() && !!connection.ownerRepo;
+  }
+
+  function rebuild(): void {
+    uiState = buildUiState();
+    for (const fn of listeners) fn();
+  }
+
+  const syncCoord = createSyncCoordinator({
+    store,
+    getTransport: ensureTransport,
+    lock: platform.syncLock,
+    getBranch: () => connection.branch,
+    getExpectedRepoId: () => connection.expectedRepoId,
+    canAutoSync,
+    now: () => platform.now(),
+    ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
+    onChange: rebuild,
+  });
+
+  async function refreshFeed(): Promise<void> {
+    const seq = ++feedSeq;
+    const feed = await projectFeed(store.getSnapshot().state);
+    if (seq !== feedSeq) return;
+    cachedFeed = feed;
+    rebuild();
+  }
+
+  const baseActions = createActions({
+    store,
+    onLocalEdit: () => {
+      syncCoord.notifyLocalEdit();
+      void refreshFeed();
+    },
+    now: () => new Date(platform.now()),
+    deviceId: 'web-' + crypto.randomUUID().slice(0, 8),
+  });
+
+  // Single canonical actions object (accept wraps autoPush; never two divergent entries).
+  const actions = {
+    ...baseActions,
+    accept: async (...args: Parameters<typeof baseActions.accept>): Promise<string> => {
+      const id = await baseActions.accept(...args);
+      const rec = store.getSnapshot().state.records[id];
+      if (
+        rec &&
+        store.getSnapshot().state.integrations.zotero?.autoPush &&
+        credentials.read('zotero').token
+      ) {
+        void external.pushZotero(rec);
+      }
+      return id;
+    },
+  };
+
+  const external = createExternalServices({
+    store,
+    credentials,
+    fetchImpl: platform.fetch,
+    getGithubToken: githubToken,
+    getOwnerRepo: () => connection.ownerRepo,
+    actions: baseActions,
+    onChange: rebuild,
+    onNotice: (n) => {
+      externalNotice = n;
+      rebuild();
+    },
+  });
+
+  const admin = createGatewayAdminClient({
+    fetchImpl: platform.fetch,
+    getGatewayUrl: () => gatewayUrl,
+    getOwnerToken: githubToken,
+  });
+
+  function buildUiState(): ControllerState {
+    const cred = credentials.read('github');
+    const stateSnap = store.getSnapshot();
+    const syncSnap = syncCoord.getSnapshot();
+    return {
+      ready,
+      feed: cachedFeed,
+      integrations: stateSnap.state.integrations,
+      interests: stateSnap.state.interests,
+      conflictsCount: stateSnap.conflicts.length,
+      conflicts: stateSnap.conflicts,
+      dirty: stateSnap.meta.dirtySince !== null,
+      syncing: syncSnap.syncing,
+      syncPhase: syncSnap.phase,
+      syncProgress: syncSnap.progress,
+      syncMessage: syncSnap.message,
+      lastSyncedAt: syncSnap.lastSyncedAt,
+      lastError: syncSnap.lastError,
+      githubConnected: !!cred.token,
+      githubRemembered: cred.remembered,
+      githubExpiresAt: cred.expiresAt ?? null,
+      credentialStatus: {
+        github: !!cred.token,
+        zotero: !!credentials.read('zotero').token,
+        obsidianVault: !!credentials.read('obsidianVault').token,
+      },
+      connection: { ...connection },
+      gatewayUrl,
+      autoSyncEnabled,
+      pendingExternal: external.getPendingSnapshot(),
+      externalNotice,
+      updateAvailable,
+    };
+  }
+
+  let uiState: ControllerState = buildUiState();
+
+  const unsubStore = store.subscribe(() => {
+    rebuild();
+    void refreshFeed();
+  });
+
+  let stopLifecycle: (() => void) | null = null;
+  let stopUpdates: (() => void) | null = null;
+
+  const api = {
+    actions,
+
+    async start(): Promise<() => void> {
+      await store.open();
+      ready = true;
+      await refreshFeed();
+      rebuild();
+
+      if (deps.persistStorage) void deps.persistStorage().catch(() => {});
+
+      if (deps.watchUpdates) {
+        stopUpdates = deps.watchUpdates((apply) => {
+          updateApply = apply;
+          updateAvailable = true;
+          rebuild();
+        });
+      }
+
+      await syncCoord.start(!!githubToken() && !!connection.ownerRepo);
+      rebuild();
+      void refreshFeed();
+
+      stopLifecycle = () => syncCoord.stop();
+      let stopped = false;
+      return () => {
+        if (stopped) return;
+        stopped = true;
+        unsubStore();
+        stopLifecycle?.();
+        stopUpdates?.();
+      };
+    },
+
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    getState(): ControllerState {
+      return uiState;
+    },
+
+    canAutoSync,
+
+    setGatewayUrl(url: string) {
+      gatewayUrl = url.trim();
+      configStore.setGatewayUrl(gatewayUrl);
+      rebuild();
+    },
+
+    setAutoSyncEnabled(enabled: boolean) {
+      autoSyncEnabled = enabled;
+      configStore.setAutoSyncEnabled(enabled);
+      syncCoord.setAutoSyncEnabled(enabled);
+      rebuild();
+    },
+
+    async connectWithPat(opts: {
+      ownerRepo: string;
+      branch?: string;
+      token: string;
+      remembered: boolean;
+      expectedRepoId?: number;
+    }): Promise<void> {
+      const ownerRepo = opts.ownerRepo
+        .trim()
+        .replace(/^https:\/\/github\.com\//, '')
+        .replace(/\.git$/, '')
+        .replace(/\/+$/, '');
+      if (!/^[\w.-]+\/[\w.-]+$/.test(ownerRepo)) {
+        throw new Error('仓库格式应为 owner/repo（例如 your-name/research-desk）');
+      }
+      const branch = (opts.branch || 'main').trim();
+      const token = opts.token.trim();
+      const testT = createGitHubTransport({
+        ownerRepo,
+        token,
+        fetchImpl: (input, init) => platform.fetch(input, init),
+      });
+      const meta = await testT.getRepoMeta();
+      if (meta.private !== true)
+        throw new Error('为保护研究隐私，数据仓库必须是 Private 私有仓库');
+      if (opts.expectedRepoId && Number(meta.id) !== Number(opts.expectedRepoId)) {
+        throw new Error('仓库数字 ID 与预期不符');
+      }
+      await testT.getBranchHead(branch);
+      const perms = (meta as unknown as { permissions?: { push?: boolean } })
+        .permissions;
+      if (perms && perms.push === false) {
+        throw new Error(
+          '该 Token 对此仓库只有读取权限，请使用具备 Contents 读写权限的 Fine-grained Token',
+        );
+      }
+
+      connection = {
+        ownerRepo,
+        branch,
+        expectedRepoId: Number(meta.id) || opts.expectedRepoId,
+      };
+      configStore.setConnection(connection);
+      credentials.save('github', { token, remembered: opts.remembered });
+      transport = null;
+      syncCoord.resetConnectionState();
+      rebuild();
+      await syncCoord.syncNow();
+      await refreshFeed();
+    },
+
+    disconnectGitHub() {
+      credentials.clear('github');
+      syncCoord.resetConnectionState();
+      transport = null;
+      rebuild();
+    },
+
+    async syncNow() {
+      await syncCoord.syncNow();
+      await refreshFeed();
+    },
+
+    async startOAuth(remembered: boolean) {
+      if (!deps.navigateTo) throw new Error('当前环境不支持跳转授权');
+      await startOAuthFlow({
+        gatewayUrl,
+        remembered,
+        baseUrl: deps.oauthBaseUrl || '/',
+        origin: deps.oauthOrigin || '',
+        storage: deps.sessionStorage || storage,
+        fetchImpl: platform.fetch,
+        navigate: deps.navigateTo,
+        ...(deps.returnHash ? { returnHash: deps.returnHash() } : {}),
+      });
+    },
+
+    applyWebUpdate() {
+      if (updateApply) updateApply();
+    },
+
+    async listAgentTokens(): Promise<AgentTokenRow[]> {
+      return admin.listAgentTokens();
+    },
+
+    async mintAgentToken(agent: string, days: number): Promise<MintedAgentToken> {
+      return admin.mintAgentToken(agent, days);
+    },
+
+    async revokeAgentToken(id: string): Promise<void> {
+      return admin.revokeAgentToken(id);
+    },
+
+    listDeletedRecords() {
+      return baseActions.listDeletedRecords();
+    },
+
+    restoreDeletedRecord(id: string) {
+      return baseActions.restoreDeletedRecord(id);
+    },
+
+    hasSlotToken(slot: 'zotero' | 'obsidianVault') {
+      return external.hasSlotToken(slot);
+    },
+
+    saveZoteroCredentials: external.saveZoteroCredentials,
+    fetchZoteroCollectionsList: external.fetchZoteroCollectionsList,
+    setZoteroCollectionKey: external.setZoteroCollectionKey,
+    setZoteroAutoPush: external.setZoteroAutoPush,
+    clearZoteroKey: external.clearZoteroKey,
+    saveObsidianConfig: external.saveObsidianConfig,
+    findZoteroMatch: external.findZoteroMatch,
+    pushZotero: external.pushZotero,
+    pushObsidian: external.pushObsidian,
+
+    async fetchGitHubRepoMeta(
+      repo: string,
+      token?: string,
+    ): Promise<{ id?: number; private?: boolean }> {
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('仓库格式应为 owner/repo');
+      const res = await fetchWithInit(
+        platform.fetch,
+        'https://api.github.com/repos/' + repo,
+        {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            ...(token ? { Authorization: 'Bearer ' + token } : {}),
+          },
+          cache: 'no-store',
+        },
+      );
+      if (!res.ok) throw new Error('读取仓库信息失败 (HTTP ' + res.status + ')');
+      return (await res.json()) as { id?: number; private?: boolean };
+    },
+
+    openObsidianLink(recordId: string) {
+      const link = store.getSnapshot().state.integrations.links?.[recordId]?.obsidian;
+      if (link) {
+        platform.openExternal(
+          'obsidian://open?vault=' +
+            encodeURIComponent(link.vault) +
+            '&file=' +
+            encodeURIComponent(link.path.replace(/\.md$/, '')),
+        );
+      }
+    },
+
+    openExternalUrl(url: string) {
+      if (
+        !url.startsWith('https://') &&
+        !url.startsWith('obsidian://') &&
+        !url.startsWith('zotero://')
+      )
+        return;
+      platform.openExternal(url);
+    },
+
+    exportLocalBackup() {
+      const data = {
+        exportedAt: new Date(platform.now()).toISOString(),
+        state: store.getSnapshot().state,
+        conflicts: store.getSnapshot().conflicts,
+        note: '本导出不含任何 GitHub/Zotero Token',
+      };
+      platform.downloadFile(
+        'yanjian-local-backup-' + Date.now() + '.json',
+        JSON.stringify(data, null, 2) + '\n',
+      );
+    },
+
+    clearExternalNotice() {
+      externalNotice = null;
+      rebuild();
+    },
+  };
+
+  return api;
+}
+
+export type AppFacade = ReturnType<typeof createAppFacade>;
+
+export type { ZoteroCollection };

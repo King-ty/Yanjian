@@ -3,7 +3,7 @@ import { constants } from 'node:fs';
 import { link, lstat, mkdir, open, readdir, realpath, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { reportPath } from '../src/reports.mjs';
+import { reportPath } from '../lib/domain/reports.ts';
 
 class UserError extends Error {}
 export function check(ok, message) {

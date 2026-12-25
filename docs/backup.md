@@ -13,9 +13,9 @@ git -C ../my-data rev-parse HEAD
 
 # 使用一个新的私有目录，置于代码库和数据仓库之外
 mkdir -m 700 ../private-snapshots
-node bin/backup.mjs create ../my-data ../private-snapshots/before-migration.json
-node bin/backup.mjs verify ../private-snapshots/before-migration.json
-node bin/backup.mjs restore ../private-snapshots/before-migration.json ../private-snapshots/rehearsal
+node scripts/backup.mjs create ../my-data ../private-snapshots/before-migration.json
+node scripts/backup.mjs verify ../private-snapshots/before-migration.json
+node scripts/backup.mjs restore ../private-snapshots/before-migration.json ../private-snapshots/rehearsal
 ```
 
 三条命令分别打印文件数量和相同的 `sha256` 清单摘要。任何一步退出码非零都要停下来查看原因。归档和恢复目的地均须使用全新路径，且父目录已存在。换一个名字就可以重复演练，不必删除旧快照。归档目标文件系统须支持硬链接，发布已校验的单文件时借此避免覆盖同名文件。
@@ -43,4 +43,4 @@ node bin/backup.mjs restore ../private-snapshots/before-migration.json ../privat
 3. 需要修复数据时，从私库最新分支创建修复分支。仅挑选需要恢复的记录，对同一条记录的新旧修改逐项合并。保留新生成的报告及条目标识。必要时使用当前版本的数据迁移或索引重建工具，再核对正式记录、索引和兼容文件的一致性。
 4. 合入前检查主分支是否又有新提交，并在合并结果中保留它们。通过普通 Git 提交修复，避开强推和整库重置。确认登录、搜索、候选、收录与历史查看正常后继续使用。归档仍可留作独立恢复点。
 
-测试命令为 `node --test test/backup.test.mjs`。测试使用临时目录和虚构数据。
+测试命令为 `node --test tests/legacy-worker/backup.test.mjs`。测试使用临时目录和虚构数据。

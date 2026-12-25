@@ -1,0 +1,393 @@
+import type { LocalStore } from '../platform/types.ts';
+import type { SyncLock } from '../platform/locks.ts';
+import { LockBusyError, createNavigatorLock } from '../platform/locks.ts';
+import type { GitHubTransport } from './github-transport.ts';
+import { SyncError, HeadMovedError, AmbiguousCommitError } from './errors.ts';
+import { mergeWorkspaces, pinConflictsForPush } from './merge.ts';
+import {
+  assembleRemoteState,
+  computeOutgoingChanges,
+  isSmallCachedPath,
+} from './remote-state.ts';
+import {
+  serializeWorkspaceFiles,
+  cloneWorkspace,
+  emptyWorkspace,
+  canonical,
+  type StoredBase,
+  type WorkspaceState,
+} from '../domain/workspace.ts';
+import { gitBlobSha } from './git-sha.ts';
+import type { Conflict } from '../domain/types.ts';
+
+export interface SyncOutcome {
+  status: 'synced' | 'noop' | 'busy';
+  commitSha?: string;
+  pushedFiles: number;
+  conflictCount: number;
+  remoteHead: string;
+}
+
+export interface SyncEngineDeps {
+  store: LocalStore;
+  getTransport: () => GitHubTransport | null;
+  lock?: SyncLock;
+  deviceId?: string;
+  branch?: string | (() => string);
+  expectedRepoId?: number | (() => number | undefined);
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+  onAfterCommit?: (info: {
+    commitSha: string;
+    recordsChanged: boolean;
+  }) => Promise<void>;
+  onProgress?: (p: {
+    phase: 'listing' | 'downloading' | 'merging' | 'committing' | 'done';
+    done?: number;
+    total?: number;
+  }) => void;
+}
+
+export class SyncEngine {
+  private inflight: Promise<SyncOutcome> | null = null;
+  private readonly store: LocalStore;
+  private readonly getTransport: () => GitHubTransport | null;
+  private readonly lock: SyncLock;
+  private readonly branch: string | (() => string);
+  private readonly expectedRepoId?: number | (() => number | undefined);
+  private readonly now: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly onAfterCommit?: SyncEngineDeps['onAfterCommit'];
+  private readonly onProgress?: SyncEngineDeps['onProgress'];
+
+  constructor(deps: SyncEngineDeps) {
+    this.store = deps.store;
+    this.getTransport = deps.getTransport;
+    this.lock = deps.lock || createNavigatorLock();
+    this.branch = deps.branch ?? 'main';
+    this.expectedRepoId = deps.expectedRepoId;
+    this.now = deps.now || (() => Date.now());
+    this.sleep = deps.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.onAfterCommit = deps.onAfterCommit;
+    this.onProgress = deps.onProgress;
+  }
+
+  sync(options: { maxAttempts?: number } = {}): Promise<SyncOutcome> {
+    if (this.inflight) return this.inflight;
+    const maxAttempts = options.maxAttempts ?? 4;
+    const run = this.lock
+      .run(() => this.runLoop(maxAttempts))
+      .catch((err) => {
+        if (err instanceof LockBusyError) {
+          throw new SyncError('busy', '另一个标签页正在同步', { status: 0 });
+        }
+        throw err;
+      })
+      .finally(() => {
+        this.inflight = null;
+      });
+    this.inflight = run;
+    return run;
+  }
+
+  private branchName(): string {
+    return typeof this.branch === 'function' ? this.branch() : this.branch;
+  }
+
+  private async verifyUnverifiedOps(transport: GitHubTransport): Promise<void> {
+    const snap = this.store.getSnapshot();
+    const ops = snap.meta.unverifiedOps;
+    if (!ops.length) return;
+    const remaining: string[] = [];
+    for (const op of ops.slice(0, 5)) {
+      const found = await transport.findCommitByOpId(this.branchName(), op);
+      if (!found) {
+        // Content-diff-based outgoing diff already makes re-commits idempotent;
+        // keep a short record only if still absent to satisfy auditability.
+        remaining.push(op);
+      }
+    }
+    // Never let unverified list block normal content reconciliation: clear resolved ones.
+    const next = ops.filter((o) => remaining.includes(o)).slice(0, 10);
+    if (next.length !== ops.length) {
+      await this.store.transact((tx) => tx.updateMeta({ unverifiedOps: next }));
+    }
+  }
+
+  private async checkRepoOnce(
+    transport: GitHubTransport,
+    cache: { checked: boolean },
+  ): Promise<void> {
+    if (cache.checked) return;
+    const meta = await transport.getRepoMeta();
+    if (meta.private !== true || meta.archived) {
+      throw new SyncError(
+        'blocked',
+        '目标数据仓库必须是私有且未归档的仓库（为保护隐私已拒绝写入）',
+        {
+          status: 403,
+        },
+      );
+    }
+    if (meta.full_name.toLowerCase() !== transport.ownerRepo.toLowerCase()) {
+      throw new SyncError('blocked', '目标仓库名称与连接配置不一致', { status: 403 });
+    }
+    const expectedRepoId =
+      typeof this.expectedRepoId === 'function'
+        ? this.expectedRepoId()
+        : this.expectedRepoId;
+    if (expectedRepoId && Number(meta.id) !== Number(expectedRepoId)) {
+      throw new SyncError('blocked', '数据仓库数字 ID 与预期不符（防止误写仓库）', {
+        status: 403,
+      });
+    }
+    cache.checked = true;
+  }
+
+  private async runLoop(maxAttempts: number): Promise<SyncOutcome> {
+    const transport = this.getTransport();
+    if (!transport)
+      throw new SyncError('unauthorized', '尚未连接 GitHub 数据仓库', { status: 401 });
+    const repoCache = { checked: false };
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (attempt === 0) await this.verifyUnverifiedOps(transport);
+
+      this.onProgress?.({ phase: 'listing' });
+      const snap = this.store.getSnapshot();
+      const branchName = this.branchName();
+      const remoteHead = await transport.getBranchHead(branchName);
+      const remotePathShas = await transport.listTrackedPaths(remoteHead);
+
+      let remoteState: WorkspaceState;
+      let remoteTexts = new Map<string, string>();
+      let baseFileShas = snap.base.fileShas || {};
+      let baseFileTexts = snap.base.fileTexts || {};
+
+      if (snap.base.headOid === remoteHead && Object.keys(baseFileShas).length > 0) {
+        // Remote unchanged since last known base: zero blob downloads needed.
+        remoteState = snap.base.state;
+        for (const [p, t] of Object.entries(baseFileTexts)) {
+          if (isSmallCachedPath(p)) remoteTexts.set(p, t);
+        }
+      } else {
+        const toFetch: string[] = [];
+        for (const [p, sha] of remotePathShas) {
+          if (p === 'data/desk.json') continue; // never download derived full preview index
+          if (baseFileShas[p] !== sha) toFetch.push(p);
+        }
+        // Also need base.fileTexts for unchanged small files -> they come from cache.
+        // Ensure previously cached base.fileTexts covers every unchanged small path.
+        const missingCachedSmall: string[] = [];
+        for (const [p, sha] of remotePathShas) {
+          if (!isSmallCachedPath(p)) continue;
+          if (baseFileShas[p] === sha && baseFileTexts[p] === undefined)
+            missingCachedSmall.push(p);
+        }
+        const fetchList = [...new Set([...toFetch, ...missingCachedSmall])];
+        const changedTexts = new Map<string, string | null>();
+        this.onProgress?.({ phase: 'downloading', done: 0, total: fetchList.length });
+        for (let i = 0; i < fetchList.length; i += 20) {
+          const batch = await transport.readFilesAt(
+            remoteHead,
+            fetchList.slice(i, i + 20),
+          );
+          for (const [k, v] of batch) changedTexts.set(k, v);
+          this.onProgress?.({
+            phase: 'downloading',
+            done: Math.min(fetchList.length, i + 20),
+            total: fetchList.length,
+          });
+        }
+        const asm = await assembleRemoteState(snap.base, remotePathShas, changedTexts);
+        remoteState = asm.state;
+        remoteTexts = asm.remoteTexts;
+        baseFileShas = asm.fileShas;
+        baseFileTexts = asm.fileTexts;
+      }
+
+      const effectiveBaseState = snap.base.headOid ? snap.base.state : emptyLikeBase();
+
+      this.onProgress?.({ phase: 'merging' });
+      const merged = mergeWorkspaces(effectiveBaseState, snap.state, remoteState);
+
+      // Sticky unresolved conflicts: carry forward prior unresolved conflicts not yet resolved by user.
+      const conflictMap = new Map<string, Conflict>();
+      for (const c of snap.conflicts) conflictMap.set(c.id, c);
+      for (const c of merged.conflicts) conflictMap.set(c.id, c);
+      const conflicts = [...conflictMap.values()];
+
+      const remoteChanged =
+        snap.base.headOid !== remoteHead && snap.base.headOid !== '';
+      const localHadEdits = hasUnsyncedLocalEdits(effectiveBaseState, snap.state);
+
+      // Apply merged working state + conflicts + protection backup in one local transaction.
+      await this.store.transact(
+        (tx) => {
+          tx.applyWorkspace(merged.state);
+          tx.setConflicts(conflicts);
+        },
+        {
+          forceBackup:
+            remoteChanged &&
+            (localHadEdits || Object.keys(remoteState.records).length > 0),
+          reason: 'pre-merge-sync',
+        },
+      );
+
+      const maskedState = pinConflictsForPush(
+        this.store.getSnapshot().state,
+        remoteState,
+        conflicts,
+      );
+      const desiredFiles = await serializeWorkspaceFiles(maskedState);
+      const recordsChangedNow =
+        canonical(
+          Object.values(maskedState.records).sort((a, b) => (a.id < b.id ? -1 : 1)),
+        ) !==
+        canonical(
+          Object.values(remoteState.records).sort((a, b) => (a.id < b.id ? -1 : 1)),
+        );
+      const changes = await computeOutgoingChanges(
+        maskedState,
+        remoteState,
+        remotePathShas,
+        remoteTexts,
+        desiredFiles,
+        !snap.base.headOid || recordsChangedNow,
+      );
+
+      if (!changes.length) {
+        const cleanBase: StoredBase = {
+          headOid: remoteHead,
+          state: cloneWorkspace(remoteState),
+          fileShas: Object.fromEntries(remotePathShas),
+          fileTexts: Object.fromEntries(remoteTexts),
+        };
+        await this.store.transact((tx) => {
+          tx.setBase(cleanBase);
+          tx.updateMeta({ dirtySince: null, unverifiedOps: [] });
+        });
+        this.onProgress?.({ phase: 'done' });
+        return {
+          status: remoteChanged || localHadEdits ? 'synced' : 'noop',
+          pushedFiles: 0,
+          conflictCount: conflicts.length,
+          remoteHead,
+        };
+      }
+
+      await this.checkRepoOnce(transport, repoCache);
+
+      const opId = crypto.randomUUID();
+      const headline = `yanjian: sync (${changes.length} files)`;
+      this.onProgress?.({ phase: 'committing' });
+      try {
+        const { commitSha } = await transport.commitFiles({
+          branch: branchName,
+          expectedHeadOid: remoteHead,
+          headline,
+          opId,
+          changes,
+        });
+
+        // Exact remote state at commitSha: maskedState + unchanged remote reports.
+        const afterState: WorkspaceState = {
+          ...cloneWorkspace(maskedState),
+          reports: { ...remoteState.reports },
+        };
+        const nextShas: Record<string, string> = Object.fromEntries(remotePathShas);
+        const nextTexts: Record<string, string> = Object.fromEntries(remoteTexts);
+        for (const ch of changes) {
+          if (ch.content === null) {
+            delete nextShas[ch.path];
+            delete nextTexts[ch.path];
+          } else {
+            nextShas[ch.path] = await gitBlobSha(ch.content);
+            if (isSmallCachedPath(ch.path)) nextTexts[ch.path] = ch.content;
+          }
+        }
+
+        const recordsChanged = changes.some(
+          (c) => c.path.startsWith('records/') || c.path === 'data/desk.json',
+        );
+        await this.store.transact((tx) => {
+          tx.setBase({
+            headOid: commitSha,
+            state: afterState,
+            fileShas: nextShas,
+            fileTexts: nextTexts,
+          });
+          tx.updateMeta({
+            dirtySince: null,
+            unverifiedOps: this.store
+              .getSnapshot()
+              .meta.unverifiedOps.filter((o) => o !== opId),
+          });
+        });
+
+        if (this.onAfterCommit) {
+          try {
+            await this.onAfterCommit({ commitSha, recordsChanged });
+          } catch {
+            // External push callbacks manage their own retry UI; never fail a committed sync.
+          }
+        }
+
+        this.onProgress?.({ phase: 'done' });
+        return {
+          status: 'synced',
+          commitSha,
+          pushedFiles: changes.length,
+          conflictCount: conflicts.length,
+          remoteHead: commitSha,
+        };
+      } catch (err) {
+        if (err instanceof HeadMovedError) {
+          // Branch moved concurrently: pull and merge again on next attempt.
+          await this.sleep(
+            Math.min(2500, 200 * 2 ** attempt) + Math.floor(Math.random() * 150),
+          );
+          continue;
+        }
+        if (err instanceof AmbiguousCommitError) {
+          const prevOps = this.store.getSnapshot().meta.unverifiedOps;
+          if (!prevOps.includes(err.opId)) {
+            await this.store.transact((tx) =>
+              tx.updateMeta({ unverifiedOps: [...prevOps, err.opId].slice(-20) }),
+            );
+          }
+          throw new SyncError('retry', '提交结果待核实，下一轮同步自动核对', {
+            retryAt: this.now() + 8000,
+          });
+        }
+        throw err;
+      }
+    }
+
+    throw new SyncError('retry', '远端分支更新频繁，稍后自动重试');
+  }
+}
+
+function emptyLikeBase(): WorkspaceState {
+  return emptyWorkspace();
+}
+
+function hasUnsyncedLocalEdits(base: WorkspaceState, local: WorkspaceState): boolean {
+  return (
+    JSON.stringify(serializeComparable(base)) !==
+    JSON.stringify(serializeComparable(local))
+  );
+}
+
+function serializeComparable(s: WorkspaceState) {
+  return {
+    records: s.records,
+    decisions: s.decisions,
+    tombstones: s.tombstones,
+    aliases: s.aliases,
+    integrations: s.integrations,
+    interests: s.interests,
+    reports: Object.keys(s.reports).sort(),
+  };
+}

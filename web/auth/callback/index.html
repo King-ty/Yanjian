@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:," />
+    <title>正在完成 GitHub 登录 · 研笺</title>
+  </head>
+  <body>
+    <main
+      style="
+        max-width: 520px;
+        margin: 12vh auto;
+        padding: 24px;
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+        color: #1a293e;
+      "
+    >
+      <h1 style="font-family: 'Songti SC', serif; font-size: 26px; letter-spacing: 2px">
+        研笺
+      </h1>
+      <p
+        id="status"
+        role="status"
+        style="margin-top: 20px; font-size: 15px; line-height: 1.6"
+      >
+        正在完成 GitHub 登录…
+      </p>
+      <p id="actions" style="display: none; margin-top: 16px">
+        <a
+          id="back-link"
+          href="../#settings"
+          style="color: #215add; font-weight: 600; text-decoration: underline"
+          >返回研笺设置页</a
+        >
+      </p>
+    </main>
+    <script type="module" src="./callback.ts"></script>
+  </body>
+</html>

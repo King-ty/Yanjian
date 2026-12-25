@@ -1,0 +1,19 @@
+import * as React from 'react';
+import { cn } from '@/lib/utils.ts';
+
+export const Select = React.forwardRef<
+  HTMLSelectElement,
+  React.SelectHTMLAttributes<HTMLSelectElement>
+>(({ className, children, ...props }, ref) => (
+  <select
+    ref={ref}
+    className={cn(
+      'min-h-11 w-full rounded-[10px] border border-[#d8e0eb] bg-white px-2.5 text-yj-ink focus:outline-3 focus:outline-[#b2ceff]',
+      className,
+    )}
+    {...props}
+  >
+    {children}
+  </select>
+));
+Select.displayName = 'Select';

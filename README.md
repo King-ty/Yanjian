@@ -27,6 +27,33 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 | --- | --- |
 | ![Mobile inbox with synthetic demo candidates](docs/assets/mobile-inbox.png) | ![Desktop library with synthetic demo records](docs/assets/desktop-library.png) |
 
+## Local-first architecture (V2, in repo — pre-cutover)
+
+Alongside the classic Cloudflare Worker described below, this repository now includes a **Local-first web client** that runs entirely from **GitHub Pages** (no business backend for browsing or triage) plus a **slim compatibility gateway** for OAuth code exchange and scoped Agent HTTP access:
+
+- **Local-first on IndexedDB, private GitHub repo as source of truth**: taps respond instantly offline; edits queue locally and merge into batched Git commits via GraphQL `createCommitOnBranch` (`expectedHeadOid` atomic CAS, non-force). External cron tasks keep writing immutable `inbox/*.json` files unchanged, and existing Markdown records and `library.mjs verify` stay compatible.
+- **Three-way merge + conflict review**: multi-device edits merge automatically at field/set level; real conflicts (delete vs edit, concurrent body edits, dismiss vs restore) are kept in a persistent「冲突」review list and never silently overwrite or leak to GitHub while unresolved. Deletions use tombstones (`data/tombstones.json`) to prevent stale caches from resurrecting deleted records.
+- **Two login choices in Settings**: **GitHub one-click OAuth** through the slim gateway (`/auth/oauth/exchange`, PKCE + Owner verification, `refresh_token` never sent to browser) **or paste a Fine-grained PAT** (with built-in guide; token stored in browser `localStorage` only if you tick "remember", otherwise `sessionStorage`/memory). Strict meta CSP allows scripts only from `'self'` and network calls only to GitHub, Zotero and the configured gateway.
+- **Direct Zotero & Obsidian from browser**: Zotero API CORS allows browser calls with `Zotero-API-Key` and `Zotero-Write-Token` (idempotent pushes); Obsidian pushes commit non-force to your private vault repo and only overwrite files containing matching `yanjian_id`, with `obsidian://` deep links. Zotero keys and vault PATs stay in your browser, never in DO or Git.
+- **Agent HTTP compatibility layer**: `gateway/worker.ts` keeps `/api/agent/v1/*` scoped `agt:` bearer tokens (hashes in Workers KV, **no GitHub token copies stored per token**), forces `source`, writes only immutable `inbox/agent-*.json` files, and serves today's candidate board with bounded subrequests (default day inbox never downloads `desk.json` or scans historical reports). Manage tokens locally via `node scripts/agt-token.mjs`.
+
+Commands:
+
+```bash
+npm run dev         # local Vite dev server
+npm run verify      # privacy scan, oxlint, oxfmt check, tsc, all unit/fuzz tests, build, smoke, Worker dry-runs
+npm run test:e2e    # real Chromium + WebKit mobile E2E (390x844) and OAuth callback chain under strict CSP
+```
+
+
+Update on top of the V2 baseline:
+- **Web Agent Token manager**: Settings mints/revokes scoped `agt:` tokens via Owner-verified gateway routes (`/auth/agent-tokens`, KV stores hashes only, no GitHub token copies) and copies a ready-to-paste AI instruction prompt (read today's board first -> dedup check -> submit).
+- **Zotero / Obsidian parity**: collections dropdown, real `autoPush` on accept, pre-push dedup hint and `zotero://` links; Obsidian vault pushes enforce private repo + matching `repoId`.
+- **Obsidian plugin included**: `obsidian-plugin/` (desktop & mobile Obsidian; `npm run build:obsidian` outputs ready-to-install `dist-obsidian/main.js` + `manifest.json`) puts the inbox in your sidebar with accept/dismiss/open-note and current-note submission, sharing `lib/` domain/sync code. See [`obsidian-plugin/README.md`](obsidian-plugin/README.md).
+- **Durability & single source**: unsynced edits are mirrored in a `localStorage` journal (recovers even if Safari wipes IndexedDB) + `storage.persist()` + Service Worker offline shell with manual update prompt; legacy `legacy/src/` pure modules are thin shells re-exporting `lib/domain` (one source of truth).
+
+Full technical notes and the **owner-authorized deployment / cutover runbook** (KV namespace, secrets, GitHub App callback URL, Pages workflow `pages.yml`, rollback via `wrangler rollback`) are in [`docs/architecture-v2.md`](docs/architecture-v2.md). **Production cutover has not been performed by code alone**; live deployment remains unchanged until the owner executes the runbook. License remains **MITNC-1.1**.
+
 ## What works today (`v0.4.0`)
 
 Yanjian is the **AI-native middle layer between agents that gather information and your main research library (Zotero / Obsidian)**. Everything below is implemented and tested; `Roadmap` below lists only what is still pending.
@@ -59,7 +86,7 @@ Yanjian is the **AI-native middle layer between agents that gather information a
   - **Obsidian Git (GitHub private vault)**: configure a private vault repository (verified via GitHub API for `private`, numeric repo ID and branch), target directory, vault name, and a **dedicated fine-grained GitHub PAT** scoped only to that vault repo (`Contents: Read and write`, stored encrypted in DO `sec:obsidianToken` — not mixing with the workbench GitHub App installation scope). Pushing a record writes clean YAML frontmatter + body + `[[问题标题]]` wikilinks via **non-force Git commits**, only ever overwriting files that contain the matching `yanjian_id` (user notes with colliding titles are left untouched and given a separate filename), and provides `obsidian://open?...` deep links.
   - Non-secret settings and push mappings are stored in Git-versioned `data/integrations.json` (automatically included in `backup.mjs` backups). External push failures never roll back a saved record in Yanjian.
 - **Lightweight built-in library & versioned API**: four record types (`paper`, `question`, `note`, `idea`), stars, topics, question links & backlinks, cross-category search, 20/50/100 pagination. Star and edit actions use `PUT /api/v1/records` (single-record payload, not whole-library upload) and decisions use `/api/v1/inbox/decisions`, with automatic one-time `409` refresh-and-retry preserving drafts. Full endpoint details: [`docs/api-v1.md`](docs/api-v1.md).
-- **Scale & storage foundation**: non-recursive directory Git tree reads (`src/git-trees.mjs`, never full-repo `recursive=1`), shared candidate projection (`src/candidates.mjs` + `src/dedup.mjs`), one non-force commit pipeline in `src/storage.mjs` with commit-SHA optimistic locking, owner-only GitHub OAuth (PKCE) + private GitHub App setup, AES-GCM encrypted `DeskVault` DO store (`SESSION_KEY` protected, no DO migration needed since `0.1.0`), offline maintenance (`bin/library.mjs`) and checksummed backup (`bin/backup.mjs`).
+- **Scale & storage foundation**: non-recursive directory Git tree reads (`lib/domain/git-trees.ts`, never full-repo `recursive=1`), shared candidate projection (`lib/domain/candidates.ts` + `lib/domain/dedup.ts`), one non-force commit pipeline in `lib/sync/engine.ts` + legacy `legacy/src/storage.mjs` with commit-SHA optimistic locking, owner-only GitHub OAuth (PKCE) + private GitHub App setup, AES-GCM encrypted `DeskVault` DO store (`SESSION_KEY` protected, no DO migration needed since `0.1.0`), offline maintenance (`scripts/library.mjs`) and checksummed backup (`scripts/backup.mjs`).
 
 ## Roadmap (remaining after `v0.4.0`)
 
@@ -76,36 +103,59 @@ Yanjian is the **AI-native middle layer between agents that gather information a
 
 ## Architecture
 
+Yanjian is transitioning to a **local-first web app on GitHub Pages + slim compatibility gateway** (implemented and tested in code; production cutover is an explicit owner step documented in [`docs/architecture-v2.md`](docs/architecture-v2.md)):
+
+```text
+ External agents (CLI/MCP or HTTP)                You (phone or desktop browser)
+             |                                                 |
+      agents/ (CLI/MCP)                                  web/ React 19 app
+   gateway/worker.ts (slim CF Worker:                       |  (static on GitHub Pages)
+    OAuth + /api/agent/v1 + token admin)                    v
+             |                                      lib/ (domain, app facade,
+             v                                       sync engine, IndexedDB store)
+   Private GitHub data repo  <--- non-force Git commits ---+  (browser-direct GitHub CAS
+   (your separate repository)    with expectedHeadOid CAS   |   sync, Zotero/Obsidian push)
+     inbox/*.json   (immutable candidate reports)
+     records/*.md   (accepted Markdown records, 8 keys)
+     data/decisions/, data/tombstones.json, data/feedback.json
+     data/integrations.json, interests.md, data/state.json
+```
+
+- **`lib/`**: single-source domain rules (`domain/`), pure headless application facade (`app/`), platform ports & adapters (`platform/`), sync/merge/transport (`sync/`), human actions (`usecases.ts`) and external pushes (`external-push.ts`).
+- **`web/`, `components/`, `hooks/`**: mobile-first React 19 + Vite static app (hash routing, strict CSP meta, offline shell Service Worker in `web/public/sw.js`). `web/main.tsx` is the composition root.
+- **`gateway/`**: slim Cloudflare Worker compatibility layer (`worker.ts` router, `routes/`, KV-hashed Agent Tokens, OAuth exchange, repo reads via `lib/domain`).
+- **`obsidian-plugin/`**: Obsidian plugin sharing `lib/` sync/domain code (built into `dist-obsidian/`).
+- **`agents/` and `scripts/`**: agent CLI / MCP stdio adapters importing `lib/domain` directly; maintenance (`scripts/library.mjs`), backup (`scripts/backup.mjs`) and verification scripts in `scripts/`.
+- **`legacy/` (frozen until owner cutover)**: `legacy/src/` legacy Cloudflare Worker (entry `legacy/src/entry.mjs`, OAuth, human `/api/v1`, `/api/agent/v1`, DO `DeskVault`) and `legacy/public/` legacy static client. `wrangler.jsonc` still targets `legacy/src/entry.mjs` + `./legacy/public` until cutover; see the legacy topology below for reference.
+
+<details>
+<summary>Legacy Worker topology (still what the live Worker runs until cutover)</summary>
+
 ```text
  External agents & scheduled tasks                    You (phone or desktop browser)
              |                                                   |
    GitHub Contents / Git API                           HTTPS + GitHub OAuth (owner only)
    or local CLI / MCP stdio                                        |
              |                                                   v
-             v                                    Cloudflare Worker (src/entry.mjs, worker.mjs)
-   Private GitHub data repo  <--- non-force Git commits ---  |-- Static assets (public/)
+             v                                    Cloudflare Worker (legacy/src/entry.mjs)
+   Private GitHub data repo  <--- non-force Git commits ---  |-- Static assets (legacy/public/)
    (your separate repository)                              |-- /api/desk, /api/records/:id,
-     inbox/*.json   (immutable candidate reports)          |   /api/inbox, /schedule.js
-     records/*.md   (accepted Markdown records)            \-- Durable Object DeskVault:
-     data/desk.json (v1 index + previews)                       encrypted session & App secret store
-     data/state.json, data/aliases.json
-     interests.md, config/tasks.json
+     inbox/*.json, records/*.md, data/*.json, interests.md   |   /api/v1/*, /api/agent/v1/*
+                                                           \-- Durable Object DeskVault
 ```
 
-- **`public/`**: dependency-free native ES module client (`app.js` + `js/*.js`). Inbox candidates, filtering and review decisions go through `/api/v1` (item-level pagination, single-action writes, automatic 409 refresh/retry); the library reads the index snapshot (`GET /api/desk`) for fast local filtering and loads full Markdown bodies / single-record updates via `GET /api/records/:id` and `PUT /api/v1/records`.
-- **`src/`**: Worker entry & encrypted Durable Object (`entry.mjs`), auth (`auth.mjs`), human `/api/v1` (`v1.mjs`) and scoped Agent `/api/agent/v1` (`agent-api.mjs`), Zotero/Obsidian connectors (`integrations-api.mjs`, `zotero.mjs`, `obsidian.mjs`, `integrations.mjs`), non-force Git persistence (`storage.mjs`), shared candidate/dedup/submission/feedback logic (`candidates.mjs`, `dedup.mjs`, `submissions.mjs`, `feedback.mjs`, `records.mjs`, `reports.mjs`).
-- **`bin/` and `agents/`**: offline library/backup CLI tools and agent CLI / MCP stdio adapters sharing `src/` validation.
+</details>
 
 ## Three-minute offline trial
 
 Requires Node.js `^22.22.2` or `^24.15.0` (Node 24 recommended). Runs offline with **no dependencies to install, no account, and no deployment**. Run in this repository root with a fresh data directory path:
 
 ```sh
-node bin/library.mjs init ../demo-desk
+node scripts/library.mjs init ../demo-desk
 export YANJIAN_DIR="$PWD/../demo-desk"
 node agents/cli.mjs validate < agents/example.json
 YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
-node bin/library.mjs verify "$YANJIAN_DIR"
+node scripts/library.mjs verify "$YANJIAN_DIR"
 ```
 
 Open `../demo-desk/inbox/` to see the candidate report file. Re-running `submit` with identical content returns `unchanged` (idempotent retry). To connect an MCP client, point it at `node agents/mcp.mjs` with `YANJIAN_DIR` set (see [agents/README.md](agents/README.md)). Writes are only enabled inside trusted processes.
@@ -115,7 +165,7 @@ Open `../demo-desk/inbox/` to see the candidate report file. Re-running `submit`
 1. **Create your private data repository.** Pick a fresh directory, initialize and push it to a new **private** GitHub repository on your own user account:
 
    ```sh
-   node bin/library.mjs init ../my-research-data
+   node scripts/library.mjs init ../my-research-data
    cd ../my-research-data
    git init -b main && git add . && git commit -m "Initialize Yanjian data"
    # create a private repo on GitHub and push main to it
@@ -165,7 +215,7 @@ Format specifics:
 - **Limits**: index file up to 4 MiB and 30,000 entries; candidate file up to 24 KiB UTF-8 and at most 8 items. Stored scheduled reports may contain `0` items (e.g. a quiet day with nothing worth recommending), whereas the agent `submit` API requires **1–8** items. Items must be one of categories `论文`, `开源`, `研究`, `新闻`, `兴趣`, `博客`, with non-empty `title` (≤240), `topic` (≤80), `body` (≤12,000), and `https://` (or empty) `url` (≤2048).
 - **Concurrency**: browser edits base on the commit SHA they loaded. If an external task advances the branch meanwhile, saves fail safely with `409` and never force-push. Copy your draft from the editor before refreshing and retrying.
 
-If you edit Markdown files by hand, run `node bin/library.mjs rebuild <data-dir>` and `node bin/library.mjs verify <data-dir>`, review the diff, and commit both Markdown and regenerated index files together. For migration and rollback procedures, see `docs/` and [backup guide](docs/backup.md).
+If you edit Markdown files by hand, run `node scripts/library.mjs rebuild <data-dir>` and `node scripts/library.mjs verify <data-dir>`, review the diff, and commit both Markdown and regenerated index files together. For migration and rollback procedures, see `docs/` and [backup guide](docs/backup.md).
 
 ## Development
 

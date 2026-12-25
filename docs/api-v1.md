@@ -1,6 +1,6 @@
 # `/api/v1` JSON API (`v0.4.0`)
 
-`/api/v1` powers the bundled web UI (inbox item feed, single-action decisions, single-record upserts) and is designed for owner-operated human clients such as a future mobile app. Scoped **Agent HTTP Tokens** use a separate namespace (`/api/agent/v1`), documented in [`docs/agent-api.md`](agent-api.md). It shares candidate projection logic with the agent `inbox` / `yanjian_inbox` tools (`src/candidates.mjs`), and all writes go through the same non-force Git commit pipeline with commit-SHA optimistic locking (`changeSet` in `src/records.mjs`).
+`/api/v1` powers the bundled web UI (inbox item feed, single-action decisions, single-record upserts) and is designed for owner-operated human clients such as a future mobile app. Scoped **Agent HTTP Tokens** use a separate namespace (`/api/agent/v1`), documented in [`docs/agent-api.md`](agent-api.md). It shares candidate projection logic with the agent `inbox` / `yanjian_inbox` tools (`lib/domain/candidates.ts`), and all writes go through the same non-force Git commit pipeline with commit-SHA optimistic locking (`changeSet` in `legacy/src/records.mjs`).
 
 ## Authentication
 
