@@ -7,7 +7,7 @@
 
 外部 Agent（ChatGPT 定时任务、Claude Code、Codex、Kimi、自建脚本等）负责搜集信息、写推荐理由并投递候选；人负责在手机上快速过目或在电脑上整理；审过的内容以 Markdown 保存在你自己的私有 GitHub 仓库里，并规划与 **Obsidian、Zotero** 打通——筛完即进入你真正使用的科研平台做深加工。
 
-[English README](README.md) · [Agent 接入指南](agents/README.md) · [备份与恢复](docs/backup.md) · [维护约定](AGENTS.md)
+[English README](README.md) · [Agent 接入指南](agents/README.md) · [`/api/v1` API 文档](docs/api-v1.md) · [备份与恢复](docs/backup.md) · [维护约定](AGENTS.md)
 
 > 许可证说明：研笺使用 **`MIT + No Capture License`（`MITNC-1.1`）**，属于 source-available 许可证（非 OSI 标准开源许可）。它给除「排除对象（Excluded Parties）」以外的所有人 MIT 风格的自由使用、修改、分发与商用权利；排除对象与豁免条件以 [`LICENSE`](LICENSE) 原文为准。GitHub 显示 `Other` 属预期。
 
@@ -26,30 +26,42 @@
 | --- | --- |
 | ![手机端收件箱（虚构数据）](docs/assets/mobile-inbox.png) | ![桌面端文献库（虚构数据）](docs/assets/desktop-library.png) |
 
-## 当前版本（`v0.1.0`）已实现
+## 当前版本（`v0.2.0`）已实现
 
-- **候选审核收件箱**：读取私库候选报告，查看推荐卡片与推荐理由，按待确认 / 已收录 / 已忽略筛选（作用于当前页报告），搜索历史报告、翻页，执行收录（落成文献或笔记）、忽略、恢复。
+## 当前版本（`v0.2.0`）已实现
+
+- **网页候选收件箱**：读取私库候选报告，查看推荐卡片与推荐理由，按待确认 / 已收录 / 已忽略筛选（作用于当前页报告），搜索历史报告、翻页，执行收录（落成文献或笔记）、忽略、恢复。*（`0.2.0` 自带的网页界面仍使用旧 `/api/desk` 与 `/api/inbox` 接口；前端切到 `/api/v1` 在下一阶段进行。）*
 - **轻量内置图书馆**：四类正式记录——文献 `paper`、研究问题 `question`、笔记 `note`、想法 `idea`；支持星标、主题筛选、关联研究问题（`links` 仅指向 `question`）、跨分类子串搜索、排序和 20/50/100 分页。超过 512 个 UTF-16 代码单元的长正文在索引里只放预览，打开详情、编辑、星标时再读取对应提交里的全文 Markdown。
-- **三种 Agent 接入方式**：
-  - **本地 CLI / MCP stdio**：对本地数据副本（`YANJIAN_DIR`）默认只读。MCP 工具：`yanjian_interests`、`yanjian_list`、`yanjian_search`、`yanjian_get`、`yanjian_validate`，显式开启后才有 `yanjian_submit`。
-  - **GitHub 直连模式**：无需 clone 仓库，CLI / 脚本通过环境变量（`YANJIAN_REPO`、`YANJIAN_REPO_ID`、`YANJIAN_GITHUB_TOKEN`）直接投递到远端私库。
+- **共享候选投影与非递归 Git 读取**：`src/candidates.mjs` 同时驱动网页 API 和 CLI/MCP Agent 工具。GitHub 读取只列直接子目录树（**从不调用全仓 `recursive=1` 递归树**），以后 `records/` 文件再多也不会因树截断拖垮收件箱读取或保存。网页与 `/api/v1` 的写入共用同一条非强推 Git 提交流水线（基于 commit SHA 乐观锁）。
+- **面向人使用客户端的 `/api/v1` JSON API**（详见 [`docs/api-v1.md`](docs/api-v1.md)）：
+  - `GET /api/v1/inbox`：按候选**条目**（而非报告文件）分页的候选流，支持服务端跨页过滤 `status` / `date` / `task` / `q`，游标分页不会产生空尾页，每条候选实时附带在当前 commit `sha` 下算出的审核状态。
+  - `POST /api/v1/inbox/decisions`：单条审核动作 `accept`（可选四类 `kind` 任一、关联 `links` 问题、字段覆盖）、`dismiss`、`restore`。服务端按 ID 从不可变 `inbox` 原件中重新解析候选，不信任客户端传来的正文；重复操作幂等（返回 `unchanged: true`，不产生多余 commit）。
+  - `PUT /api/v1/records`：单条记录更新，无需上传整库索引（禁止改 `kind`、禁止过期 SHA 提交）。
+  - **Bearer API Token**（`/api/v1/tokens`）：供所有者自己的人用客户端（如未来手机 App）使用，与 Cookie 会话并存。Token **只能由浏览器登录会话签发、查看和吊销**——Bearer Token 永远不能用来签发或吊销其他 Token；在 Durable Object 中用 AES-GCM 加密存储并带过期自动清理。
+- **三种 Agent 接入方式 + 只读共享白板读取**：
+  - **本地 CLI / MCP stdio**：对本地数据副本（`YANJIAN_DIR`）默认只读。MCP 工具：`yanjian_interests`、`yanjian_list`、`yanjian_search`、`yanjian_get`、`yanjian_inbox`、`yanjian_validate`，显式开启后才有 `yanjian_submit`。
+  - **GitHub 直连模式**：无需 clone 仓库，CLI / 脚本通过环境变量（`YANJIAN_REPO`、`YANJIAN_REPO_ID`、`YANJIAN_GITHUB_TOKEN`）直接读取与投递远端私库。
   - **外部定时任务直写私库**：拥有私库写权限的外部平台（例如 ChatGPT 定时任务）直接向 `inbox/` 提交 JSON 报告。
+  - **白板读取（CLI `inbox` / MCP `yanjian_inbox`）**：Agent 能跨全部来源（`daily`、`weekly`、`start` 和所有 `agent-*` 报告）读取候选条目——例如读取今天全部推荐——并连同每条候选当前审核状态（`pending` / `accepted` / `dismissed`）一起看，支持按日期、来源任务、状态、关键词筛选和条目级游标分页。后来的 Agent 可以先看今天别的 Agent 推荐过什么、主人已收或已拒了什么，再决定补充什么。
   - 写入默认关闭，只有 `YANJIAN_ALLOW_SUBMIT=1` 才允许提交。Agent 提交**只能新建** `inbox/YYYY-MM-DD-agent-<slug>.json`（每份 1–8 条、UTF-8 不超过 24 KiB），**禁止覆盖**已有文件、`daily`、`weekly` 和正式记录。相同键与内容重试幂等返回 `unchanged`。
-- **严格单人鉴权**：GitHub OAuth（PKCE + state/nonce 哈希校验），通过 GitHub manifest 流程创建私有 GitHub App，安装范围由用户手动限定到一个数据仓库；登录和写入前均核对数字 `OWNER_ID`、仓库 ID、规范全名和 `private` 属性。会话和 App client secret 用 AES-GCM 加密存于 Durable Object；Cookie 为 `__Host-`、HttpOnly、Secure、SameSite=Lax，配严格 CSP 和 Origin 校验。
+- **严格单人鉴权**：GitHub OAuth（PKCE + state/nonce 哈希校验），通过 GitHub manifest 流程创建私有 GitHub App，安装范围由用户手动限定到一个数据仓库；登录和写入前均核对数字 `OWNER_ID`、仓库 ID、规范全名和 `private` 属性。会话、API Token 和 App client secret 用 AES-GCM 加密存于 Durable Object；Cookie 为 `__Host-`、HttpOnly、Secure、SameSite=Lax，Cookie 写请求有严格 CSP 和 Origin 校验。
 - **离线维护工具**：`bin/library.mjs`（`init` / `migrate` / `rebuild` / `verify`）与带哈希清单和凭据特征扫描的离线备份工具 `bin/backup.mjs`（`create` / `verify` / `restore`）。
 
-## 路线图（`v0.1.0` 尚未实现）
+## 路线图（`v0.2.0` 尚未实现）
 
-研笺的产品方向是**「多 Agent 收集信息 ↔ 人工快速筛选 ↔ 进入 Obsidian / Zotero 主力科研平台」的中间层**，不重造完整科研平台：
+研笺的产品方向是**「多 Agent 收集信息 ↔ 人工快速筛选 ↔ 进入 Obsidian / Zotero 主力科研平台」的中间层**，按已定施工顺序推进：
 
-- **多 Agent 共享白板**：后来的 Agent 能读取**今天其他 Agent 投递的候选**，并连同当前审核状态（待确认/已收录/已忽略）一起看，用于去重与交叉补充。将「来源身份（agent）」与「投递批次（batch）」分离，让同一 Agent 一天多次投递不撞键；现有 inbox 文件保持不可变，v1 格式继续兼容。
-- **跨天、跨 Agent 来源级去重**：按规范化 URL / DOI（无链接时退化为规范化标题）识别同一资料，网页端自动折叠或提示「已收录/已忽略」，防止重复建正式记录，并提供投递前查重接口给 Agent 自查。
-- **给 Agent 可读的结构化负反馈**：新增 `data/feedback.json`，记录被忽略候选的标题、URL、主题、来源 Agent、忽略时间与可选理由标签，通过只读工具开放给 Agent，让它从你的「拒绝行为」里学习，而不只靠手写的 `interests.md`。原有 `dismissed` ID 数组保持不变以兼容旧逻辑。
-- **面向 Web 与未来 App 的版本化 JSON API**：`/api/v1/...` 按候选条目（而非报告文件）分页、服务端跨页筛选待确认状态、单条审核动作写入（不再每次上传整个资料库索引），在 Cookie 会话之外支持 Bearer Token 鉴权。
-- **按屏幕大小分工的交互**：移动端（移动 Web + 未来移动 App）主打单手快速刷与判（未来 App 加推送提醒与系统分享菜单收链接）；大屏 Web 主打整理、批量处理、多个 Agent 推荐理由对照、挂接研究问题。
-- **打通主力科研平台**：
-  - **Zotero**：收录后通过 Zotero API 推送文献到指定收藏夹（凭据加密存 Durable Object），让 Zotero 按标识补全元数据；反向查你 Zotero 里已有的文献避免重复推荐；生成 `zotero://` 深链一键跳转。
-  - **Obsidian**：提供干净的 YAML frontmatter 与 `[[双链]]`（在现有逐行 JSON 头部之外做兼容演进），生成 `obsidian://` 深链跳转，进阶支持直接写入用户用 Git 同步的 Obsidian vault 目录。
+1. **基于 `/api/v1` 的手机优先收件箱体验（下一阶段）**：
+   - 网页前端迁移到原生 ES modules 与清晰路由，底层改用 `/api/v1`。
+   - 移动端：默认首页就是收件箱（`定时任务` 更名收件箱，日程卡片折叠，按来源筛选），支持**跨页待确认队列**、一键轻量收/忽略（不再上传整库）、收录时直接选 4 类落点并搜索关联研究问题、弹窗吸顶/吸底按钮栏、点遮罩关闭详情、不自动弹手机软键盘。
+   - 大屏 Web：整理视图（并排详情、批量处理、多个 Agent 推荐理由对照、关联问题）。
+   - 后续再做原生手机 App：复用 `/api/v1` + Bearer Token，加推送提醒与系统分享菜单收链接。
+2. **Zotero 打通（紧随手机体验之后）**：收录后通过 Zotero API 推送文献到指定收藏夹（凭据加密存 Durable Object），让 Zotero 补全元数据；反向查你 Zotero 里已有的文献避免重复推荐；生成 `zotero://` 深链一键跳转。
+3. **多批次投递协议、来源去重与负反馈**：
+   - **来源与批次分离**：把来源身份（`agent`）与投递批次（`batch`）分开，让同一 Agent 一天多次投递不撞文件名，同时保持已有 inbox 文件不可变、旧 v1 路径可读。*（在 `0.2.0` 中，同一个 `date + task` 键仍对应唯一不可变文件：内容相同的重试返回 `unchanged`，同键不同内容会被拒绝。）*
+   - **规范化 URL / DOI 强去重**：按规范化 URL / DOI 跨天、跨 Agent 识别同一来源（网页折叠或提示「已收录/已忽略」、阻止重复建正式记录、给 Agent 提供投递前查重）。**不同 URL 即使标题相近也只提示、不自动合并**；无链接候选也只提示不拦截。
+   - **`data/feedback.json` 负反馈账本**：记录被忽略项的标题、URL、主题、来源 Agent、时间与可选理由标签（手机上忽略仍是一键完成，`不相关` / `已读过` / `太浅` 等理由标签纯选填），通过只读工具开放给 Agent；原有 `dismissed` ID 数组保留兼容。
+4. **Obsidian 打通（在协议与反馈之后，走 Obsidian Git）**：面向用 **Obsidian Git** 同步到 GitHub 私库的 vault，研笺直接把收录笔记以干净的 Markdown 提交到指定 vault 仓库目录（导出使用干净的 YAML frontmatter + `[[双链]]`，并提供 `obsidian://` 深链跳转），同时保持研笺内部 `records/` v1 格式兼容。
 
 ## 明确不做（Non-goals）
 

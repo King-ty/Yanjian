@@ -1,5 +1,6 @@
 import {changeSet,indexText,readIndex,recordPath,parseRecord,preview,sameEntry,stateText} from './records.mjs'
 import {keys,validURL} from './reports.mjs'
+import {listTreeDir} from './git-trees.mjs'
 
 export class StorageError extends Error {
  constructor(status){super('Storage request failed');this.status=status}
@@ -47,14 +48,9 @@ export function repository(github,headers,config){
   if(!summary)throw new StorageError(404)
   return {entry:await original(summary,rev)}
  }
- async function save(input){
-  // The snapshot revision is the commit, never a mutable ref. A later change
-  // can only abort the non-force ref update, never overwrite a scheduled job.
-  const parent=await head()
-  if(input.sha!==parent)conflict()
-  const current=await snapshot(parent)
+ async function commitChange(parent,current,next,changedId){
   let change
-  try{change=changeSet(current,input.data,input.changedId)}catch{throw new StorageError(400)}
+  try{change=changeSet(current,next,changedId)}catch{throw new StorageError(400)}
   const {files,view,record}=change
   if(new TextEncoder().encode(indexText(view)).length>maxIndex)throw new StorageError(413)
   const meta=await call('')
@@ -62,21 +58,32 @@ export function repository(github,headers,config){
   const commitInfo=await call('/git/commits/'+parent)
   const treeSha=commitInfo.tree?.sha
   if(!shaOK(treeSha))throw new StorageError(502)
-  const tree=await call('/git/trees/'+treeSha+'?recursive=1')
-  if(tree.truncated!==false||tree.sha!==treeSha||!Array.isArray(tree.tree))throw new StorageError(502)
-  const fileMap=new Map(tree.tree.map(f=>[f.path,f]))
-  const regular=path=>fileMap.get(path)?.type==='blob'&&fileMap.get(path)?.mode==='100644'
-  if(!regular('data/state.json')||!regular('data/desk.json'))conflict()
+  const getTree=async ref=>{
+   const t=await call('/git/trees/'+ref)
+   if(!t||t.truncated!==false||!Array.isArray(t.tree))throw new StorageError(502)
+   return t
+  }
+  const dirEntries=async dir=>{
+   try{return await listTreeDir(getTree,treeSha,dir)}
+   catch(e){throw new StorageError(e instanceof StorageError?e.status:(e?.status||502))}
+  }
+  const dataEntries=await dirEntries('data')
+  const isRegular=e=>!!e&&e.type==='blob'&&e.mode==='100644'&&shaOK(e.sha)
+  const hasDataFile=name=>isRegular(dataEntries.find(x=>x.fullPath==='data/'+name))
+  if(!hasDataFile('state.json')||!hasDataFile('desk.json'))conflict()
   const state=JSON.parse(await raw('data/state.json',parent))
   if(!keys(state,Object.keys(JSON.parse(stateText(current.data))))||
     JSON.stringify(state.order)!==JSON.stringify(current.data.entries.map(e=>e.id))||
     state.version!==1||JSON.stringify(state.dismissed)!==JSON.stringify(current.data.dismissed))conflict()
   if(record){
    const old=current.data.entries.find(e=>e.id===record.id), path=recordPath(record)
+   const kindEntries=await dirEntries('records/'+record.kind)
+   const fileEntry=kindEntries.find(x=>x.fullPath===path)
+   const regularFile=isRegular(fileEntry)
    if(old){
-    if(!regular(path))conflict()
+    if(!regularFile)conflict()
     await original(old,parent)
-   }else if(fileMap.has(path))conflict()
+   }else if(fileEntry)conflict()
   }
   const staged=await call('/git/trees',{base_tree:treeSha,tree:Object.entries(files).map(([path,content])=>
     ({path,mode:'100644',type:'blob',content}))})
@@ -86,6 +93,23 @@ export function repository(github,headers,config){
   const updated=await call('/git/refs/heads/'+branch,{sha:commit.sha,force:false},'PATCH')
   if(updated.object?.sha!==commit.sha)throw new StorageError(502)
   return {sha:commit.sha,...view}
+ }
+ async function save(input){
+  // The snapshot revision is the commit, never a mutable ref. A later change
+  // can only abort the non-force ref update, never overwrite a scheduled job.
+  const parent=await head()
+  if(input.sha!==parent)conflict()
+  const current=await snapshot(parent)
+  return commitChange(parent,current,input.data,input.changedId)
+ }
+ async function applyChange(input){
+  const parent=await head()
+  if(input.sha!==parent)conflict()
+  const current=await snapshot(parent)
+  const plan=await input.build(current)
+  if(!plan)return {sha:current.sha,...current,unchanged:true}
+  const saved=await commitChange(parent,current,plan.next,plan.changedId??null)
+  return {...saved,unchanged:false}
  }
  async function schedule(){
   const result=JSON.parse(await raw('config/tasks.json',branch)), safe={}
@@ -100,5 +124,5 @@ export function repository(github,headers,config){
   }
   return safe
  }
- return {snapshot,detail,save,schedule}
+ return {snapshot,detail,save,schedule,applyChange,head}
 }

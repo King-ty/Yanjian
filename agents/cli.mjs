@@ -18,6 +18,19 @@ async function parse(){
   }
   if(cmd==='get'&&args.length===1)return {id:args[0]};
   if(cmd==='interests'&&!args.length)return {};
+  if(cmd==='inbox'){
+    const allowed=new Set(['date','task','status','query','limit','cursor']);
+    const input={};
+    for(const arg of args){
+      const m=/^--([a-z]+)=(.*)$/s.exec(arg);
+      check(m&&allowed.has(m[1])&&!Object.hasOwn(input,m[1]),'Use unique --date=, --task=, --status=, --query=, --limit=, --cursor= flags.');
+      if(m[1]==='limit'){
+        check(/^\d+$/.test(m[2]),'--limit must be an integer.');
+        input.limit=Number(m[2]);
+      }else input[m[1]]=m[2];
+    }
+    return input;
+  }
   if(cmd==='search'||cmd==='list'){
     const input=cmd==='search'?{query:args.shift()}:{};
     check(args.length<=2 && args.every(a=>/^\d+$/.test(a)),'Expected offset and limit.');
@@ -31,6 +44,7 @@ if (['-h','--help','help'].includes(cmd)) {
   console.log([
     'node agents/cli.mjs <command>   (Node ^22.22.2 / ^24.15.0)',
     '  list [offset] [limit] | search "words" [offset] [limit]',
+    '  inbox [--date=YYYY-MM-DD] [--status=pending|accepted|dismissed|all] [--task=daily] [--query=words] [--limit=20] [--cursor=...]',
     '  get <record-id> | interests',
     '  validate < candidate.json | submit < candidate.json',
     'Set YANJIAN_DIR or see agents/README.md for GitHub configuration.',

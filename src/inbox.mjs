@@ -1,65 +1,130 @@
-import {candidateId,reportPath,reportLimit,marker,validateReport} from './reports.mjs'
-const sha=s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s)
-const regular=f=>f.type==='blob'&&f.mode==='100644'&&sha(f.sha)
-const decoder=new TextDecoder('utf8',{fatal:true})
-function decode(file,blob,max){
- if(blob?.sha!==file.sha||blob.encoding!=='base64'||typeof blob.content!=='string'||blob.content.length>max*1.6||blob.size>max)throw Error('Invalid blob')
- const raw=atob(blob.content)
- if(raw.length>max)throw Error('Blob too large')
- const bytes=new Uint8Array(raw.length)
- for(let n=0;n<bytes.length;n++)bytes[n]=raw.charCodeAt(n)
- return JSON.parse(decoder.decode(bytes))
+import {reportPath, reportLimit, marker} from './reports.mjs';
+import {
+  regularBlob, decodeGitBlob, reportCandidateIds, toCandidateItems, matchesQuery, plainObject,
+} from './candidates.mjs';
+import {listTreeDir} from './git-trees.mjs';
+
+function upstreamError(status) {
+  const e = new Error('Inbox upstream request failed');
+  e.status = status || 502;
+  return e;
 }
-export async function listInbox(github,headers,config,url,send,fail){
- const read=path=>github(config.api+'/git/'+path,{headers,redirect:'manual',cache:'no-store'})
- const denied=status=>status===401?fail(401,'Session expired'):fail(502,'Could not read the inbox')
- const q=(url.searchParams.get('q')||'').trim().toLowerCase()
- const cursor=url.searchParams.get('cursor')||''
- const limit=Number(url.searchParams.get('limit')??8)
- if(!Number.isInteger(limit)||limit<1||limit>12||q.length>80||cursor&&!reportPath.test(cursor))return fail(400,'Invalid page')
- // A path cursor stays stable when newer reports arrive on main.
- const r=await read('trees/'+config.branch+'?recursive=1')
- if(!r.ok)return denied(r.status)
- const snapshot=await r.json()
- if(snapshot.truncated!==false||!Array.isArray(snapshot.tree))return denied(502)
- const files=snapshot.tree.filter(f=>regular(f)&&reportPath.test(f.path)).sort((a,b)=>a.path>b.path?-1:a.path<b.path?1:0)
- const rest=cursor?files.filter(f=>f.path<cursor):files
- const selected=rest.slice(0,limit)
- const aliasFile=snapshot.tree.find(f=>f.path==='data/aliases.json')
- let aliases={}
- if(aliasFile){
-  if(!regular(aliasFile))return denied(502)
-  const a=await read('blobs/'+aliasFile.sha)
-  if(!a.ok)return denied(a.status)
-  aliases=decode(aliasFile,await a.json(),1024*1024)
-  if(!aliases||Array.isArray(aliases)||typeof aliases!=='object')return denied(502)
- }
- const reports=[]
- let skipped=0
- for(let i=0;i<selected.length;i+=4){
-  const batch=await Promise.all(selected.slice(i,i+4).map(async file=>{
-   if(!Number.isSafeInteger(file.size)||file.size<1||file.size>reportLimit)return {skip:true}
-   const res=await read('blobs/'+file.sha)
-   if(!res.ok)return {error:res.status}
-   const blob=await res.json()
-   let r
-   try{r=decode(file,blob,reportLimit)}catch{return {skip:true}}
-   if(!validateReport(r,file.path))return {skip:true}
-   const items=[]
-   for(const x of r.items){
-    if(q&&![r.date,r.task,...Object.values(x)].join(' ').toLowerCase().includes(q))continue
-    const key=await candidateId(r,x)
-    const id=aliases[key]??key
-    if(!marker.test(id)||!id.startsWith('AUTO-'+r.date+'-'+r.task+'-'))return {skip:true}
-    items.push({...x,id})
-   }
-   return q&&!items.length?{}:{report:{...r,items}}
-  }))
-  for(const {error,report,skip} of batch){
-   if(error)return denied(error)
-   if(skip)skipped++
-   if(report)reports.push(report)
+
+// Per-request memoized Git tree fetcher (immutable SHAs within one operation).
+export function makeGitTreeGetter(github, headers, config) {
+  const cache = new Map();
+  return tref => {
+    if (!cache.has(tref)) {
+      cache.set(tref, gitJson(github, headers, config, 'trees/' + tref));
+    }
+    return cache.get(tref);
+  };
+}
+
+async function gitJson(github, headers, config, path) {
+  const res = await github(config.api + '/git/' + path, {
+    headers, redirect: 'manual', cache: 'no-store',
+  });
+  if (!res.ok) throw upstreamError(res.status);
+  return res.json();
+}
+
+export async function readInboxReportEntries(github, headers, config, ref = config.branch, getTree) {
+  const fetchTree = getTree || makeGitTreeGetter(github, headers, config);
+  const entries = await listTreeDir(fetchTree, ref, 'inbox');
+  return entries
+    .filter(e => regularBlob(e) && reportPath.test(e.fullPath))
+    .map(e => ({path: e.fullPath, sha: e.sha, size: e.size}));
+}
+
+export async function readInboxAliases(github, headers, config, ref = config.branch, getTree) {
+  const fetchTree = getTree || makeGitTreeGetter(github, headers, config);
+  const entries = await listTreeDir(fetchTree, ref, 'data');
+  const aliasFile = entries.find(e => e.fullPath === 'data/aliases.json');
+  if (!aliasFile) return {};
+  if (!regularBlob(aliasFile)) throw upstreamError(502);
+  const blob = await gitJson(github, headers, config, 'blobs/' + aliasFile.sha);
+  let aliases;
+  try {
+    aliases = decodeGitBlob(aliasFile, blob, 1024 * 1024);
+  } catch {
+    throw upstreamError(502);
   }
- }
- return send(200,{reports,skipped,total:files.length,nextCursor:rest.length>limit?selected.at(-1).path:null})
+  if (!plainObject(aliases)) throw upstreamError(502);
+  return aliases;
+}
+
+async function readGitReportBlob(github, headers, config, file, aliases, sets) {
+  if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > reportLimit) return null;
+  const blob = await gitJson(github, headers, config, 'blobs/' + file.sha);
+  let r;
+  try {
+    r = decodeGitBlob(file, blob, reportLimit);
+  } catch {
+    return null;
+  }
+  const withIds = await reportCandidateIds(r, file.path, aliases);
+  if (!withIds) return null;
+  return {report: r, items: toCandidateItems(r, withIds, sets)};
+}
+
+export function githubReportLoader({github, headers, config, aliases, sets}) {
+  return async file => {
+    const res = await readGitReportBlob(github, headers, config, file, aliases, sets);
+    return res ? {items: res.items, date: res.report.date, task: res.report.task} : {skip: true};
+  };
+}
+
+export async function findGitHubCandidateById(github, headers, config, ref, id, aliases, sets) {
+  const m = marker.exec(id);
+  if (!m) return null;
+  const targetPath = 'inbox/' + m[1] + '-' + m[2] + '.json';
+  const entries = await listTreeDir(makeGitTreeGetter(github, headers, config), ref, 'inbox');
+  const file = entries.find(e => e.fullPath === targetPath);
+  if (!file || !regularBlob(file)) return null;
+  const mapped = {path: file.fullPath, sha: file.sha, size: file.size};
+  const res = await readGitReportBlob(github, headers, config, mapped, aliases, sets);
+  if (!res) return null;
+  return res.items.find(it => it.id === id) || null;
+}
+
+export async function listInbox(github, headers, config, url, send, fail) {
+  const denied = status => status === 401 ? fail(401, 'Session expired') : fail(502, 'Could not read the inbox');
+  try {
+    const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+    const cursor = url.searchParams.get('cursor') || '';
+    const limit = Number(url.searchParams.get('limit') ?? 8);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 12 || q.length > 80 || cursor && !reportPath.test(cursor)) {
+      return fail(400, 'Invalid page');
+    }
+    const getTree = makeGitTreeGetter(github, headers, config);
+    const files = (await readInboxReportEntries(github, headers, config, config.branch, getTree))
+      .sort((a, b) => a.path > b.path ? -1 : a.path < b.path ? 1 : 0);
+    const rest = cursor ? files.filter(f => f.path < cursor) : files;
+    const selected = rest.slice(0, limit);
+    const aliases = await readInboxAliases(github, headers, config, config.branch, getTree);
+    const loader = githubReportLoader({
+      github, headers, config, aliases, sets: {accepted: new Set(), dismissed: new Set()},
+    });
+
+    const reports = [];
+    let skipped = 0;
+    for (let i = 0; i < selected.length; i += 4) {
+      const batch = await Promise.all(selected.slice(i, i + 4).map(file => loader(file)));
+      for (const res of batch) {
+        if (res.skip) {
+          skipped++;
+          continue;
+        }
+        const items = res.items
+          .filter(it => !q || matchesQuery(it, q))
+          .map(({status, date, task, ...x}) => x);
+        if (q && !items.length) continue;
+        reports.push({date: res.date, task: res.task, items});
+      }
+    }
+    return send(200, {reports, skipped, total: files.length, nextCursor: rest.length > limit ? selected.at(-1).path : null});
+  } catch (e) {
+    return denied(e && e.status);
+  }
 }
