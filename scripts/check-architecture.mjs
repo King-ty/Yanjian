@@ -71,7 +71,6 @@ for (const file of files) {
           : null;
       const intoLegacy =
         spec.startsWith('legacy/') ||
-        /(^|\/)src\/[a-z-]+\.mjs$/.test(spec) && !spec.startsWith('obsidian-plugin') ||
         (resolved !== null && resolved.startsWith(path.join(root, 'legacy') + path.sep));
       if (intoLegacy) {
         violations.push(`${rel}: forbidden dependency on legacy code ('${spec}')`);
@@ -123,7 +122,7 @@ for (const file of files) {
   visit(sf);
 }
 
-// agents/ active JS code must not reach legacy/src
+// agents/ active JS code must import lib/domain/*.ts directly (ban retired path imports)
 for (const name of fs.readdirSync(path.join(root, 'agents'))) {
   if (!name.endsWith('.mjs')) continue;
   const text = fs.readFileSync(path.join(root, 'agents', name), 'utf8');
@@ -131,8 +130,8 @@ for (const name of fs.readdirSync(path.join(root, 'agents'))) {
   const visit = (node) => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       const s = node.moduleSpecifier.text;
-      if (s.includes('/src/') && s.includes('legacy') || s.startsWith('../src/')) {
-        violations.push(`agents/${name}: active CLI/service must import lib/domain/*.ts directly, not legacy src ('${s}')`);
+      if (s.startsWith('legacy/') || s.includes('/legacy/')) {
+        violations.push(`agents/${name}: active CLI/service must import lib/domain/*.ts directly, not retired shells ('${s}')`);
       }
     }
     ts.forEachChild(node, visit);

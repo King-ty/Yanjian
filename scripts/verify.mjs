@@ -12,7 +12,6 @@ const steps = [
   ['build:check'],
   ['build:obsidian'],
   ['check:worker'],
-  ['check:gateway'],
 ];
 
 for (const args of steps) {

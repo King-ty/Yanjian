@@ -5,8 +5,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readFileSync,mkdtempSync,rmSync,mkdirSync,writeFileSync,unlinkSync} from 'node:fs'
-import {parseRecord,formatRecord,recordPath} from '../../legacy/src/records.mjs'
-import {candidateId} from '../../legacy/src/reports.mjs'
+import {parseRecord,formatRecord,recordPath} from '../../lib/domain/records.ts'
+import {candidateId} from '../../lib/domain/reports.ts'
 const bin=fileURLToPath(new URL('../../scripts/library.mjs',import.meta.url))
 const note={id:'one',kind:'note',title:'"hello": x\n## 😀',topic:'one',url:'',starred:true,updatedAt:'2026-02-02T13:22:00Z',links:[],body:'\n---\r\n\n# note\n\n测试\n'}
 function storage(t){

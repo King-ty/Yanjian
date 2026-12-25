@@ -17,7 +17,7 @@ import {
   parseWorkspaceFromFiles,
   emptyWorkspace,
 } from '../../lib/domain/workspace.ts';
-import { formatRecord, indexText, viewOf, stateText } from '../../legacy/src/records.mjs';
+import { formatRecord, indexText, viewOf, stateText } from '../../lib/domain/records.ts';
 import { projectFeed } from '../../lib/domain/projection.ts';
 
 function legacyFixture() {
@@ -57,7 +57,7 @@ function legacyFixture() {
 
 async function makeLegacyRepoFiles() {
   const { q1, n1, reports } = legacyFixture();
-  const { candidateId } = await import('../../legacy/src/reports.mjs');
+  const { candidateId } = await import('../../lib/domain/reports.ts');
   const daily = reports['inbox/2026-12-24-daily.json'];
   const dismissedId = await candidateId(daily, daily.items[1]); // Tool Beta pre-dismissed in legacy state
   const legacyDesk = { version: 1, entries: [q1, n1], dismissed: [dismissedId] };

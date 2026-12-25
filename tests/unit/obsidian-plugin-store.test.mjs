@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 
 import { createObsidianStore, localDateString } from '../../obsidian-plugin/src/github-store.ts';
 import { createFakeGitHub } from '../helpers/fake-github.mjs';
-import { formatRecord, indexText, viewOf, stateText } from '../../legacy/src/records.mjs';
+import { formatRecord, indexText, viewOf, stateText } from '../../lib/domain/records.ts';
 import { validateReport } from '../../lib/domain/reports.ts';
 
 function bridgeRequestFn(fake) {

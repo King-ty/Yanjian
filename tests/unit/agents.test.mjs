@@ -167,7 +167,7 @@ test('GitHub creates exactly the requested review file without a SHA and verifie
 });
 
 test('get follows only a matching full Markdown record when index content is partial',async t=>{
-  const {formatRecord}=await import('../../legacy/src/records.mjs');
+  const {formatRecord}=await import('../../lib/domain/records.ts');
   const env=await setup(t);
   const dir=join(env.YANJIAN_DIR,'records','note');
   await mkdir(dir,{recursive:true});
@@ -185,7 +185,7 @@ test('get follows only a matching full Markdown record when index content is par
 });
 
 test('GitHub get pins the index and full Markdown record to one tree, and rejects broken indexes',async()=>{
-  const {formatRecord,indexText,viewOf}=await import('../../legacy/src/records.mjs');
+  const {formatRecord,indexText,viewOf}=await import('../../lib/domain/records.ts');
   const full={...sample,body:'A'.repeat(511)+'🧩'.repeat(250)};
   const index=indexText(viewOf({version:1,entries:[full]}));
   const files=[index,formatRecord(full)];
@@ -219,7 +219,7 @@ test('GitHub get pins the index and full Markdown record to one tree, and reject
 });
 
 test('agent inbox whiteboard reads today candidates from all sources with live review status (local CLI and MCP)', async t => {
-  const {candidateId} = await import('../../legacy/src/reports.mjs');
+  const {candidateId} = await import('../../lib/domain/reports.ts');
   const {VERSION} = await import('../../agents/service.mjs');
   const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(VERSION, pkg.version);

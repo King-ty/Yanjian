@@ -2,7 +2,7 @@
 
 研笺的定位是「Agent 收集信息 ↔ 人工快速筛选 ↔ 进入主力科研平台」的中间层。支持把筛过的记录推送到 **Zotero** 和 **Obsidian（Obsidian Git 私库）**。
 
-> **当前线上（V2）与旧 Worker（`legacy/`）的区别**：当前线上是 GitHub Pages 上的 local-first 网页，Zotero 与 Obsidian 推送都由**浏览器直连外部服务**完成，不经过研笺 Worker 服务端，也不调用 `/api/v1/integrations/*`。文末「旧 Worker 集成方式（冻结存档）」保留旧版说明仅供回滚参考。
+> **当前线上架构**：网页是 GitHub Pages 上的 local-first 应用，Zotero 与 Obsidian 推送都由**浏览器直连外部服务**完成，不经过研笺网关转发（网关不接触你的 Zotero Key 或 vault PAT）。
 
 入口：网页底部 **「设置」** 页中的 **Zotero** 与 **Obsidian** 配置区块（`components/settings/zotero-section.tsx` 等），设置页同时提供 **Agent 接入与口令管理**。
 
@@ -53,9 +53,6 @@
    - **Git 写入安全（非强推 CAS）**：使用 GitHub GraphQL `createCommitOnBranch` 携带 `expectedHeadOid`（等于本次读取到的分支 HEAD）提交——分支 HEAD 被外部（如 Obsidian Git 自动同步）推进时 GitHub 原子拒绝并抛 `HeadMovedError`，代码自动重读最新 HEAD 重试（最多 3 次），绝不强推覆盖你的 vault；内容未变化时直接返回 `unchanged` 不产生空提交。同步成功后提供 `obsidian://open?vault=...&file=...` 跳转链接。
    - 清除/修改配置只影响研笺浏览器本地配置与 `CredentialPort` 中的 token，**不会删除 vault 仓库里已经生成的 Markdown 文件**（它本身就是普通 Git 提交，可在 vault 里自由保留或整理）。
 
-## 旧 Worker 集成方式（冻结存档，仅供回滚参考）
+## 历史形态说明（已退役）
 
-冻结在 `legacy/` 的旧版 Worker（`legacy/src/entry.mjs`）采用服务端代理模式：入口为旧网页底部「外部库集成」按钮，配置管理接口 `/api/v1/integrations/*` 仅允许浏览器 Cookie 登录会话调用（人用的 `api:` Bearer Token 与 `agt:` Token 一律 `403`），写操作要求同源 `Origin`。
-
-- **密钥存加密 Durable Object**：Zotero API Key 以 `SESSION_KEY` AES-GCM 加密存于 `DeskVault` 的 `sec:zotero`，Obsidian PAT 存于 `sec:obsidianToken`；只在服务端向外发请求时使用，接口只返回 `configured` / `tokenSaved` 状态。
-- **旧版 Zotero 写入**：服务端调用 Zotero API，条目附带 `url`、`abstractNote`、`date`、`tags`（主题）与 `collections`，并按旧版查询方式查重。回滚到 legacy 版本 `c0d1817e-fc21-4d27-b05c-77092d29f49a` 后该套行为随旧代码恢复。
+在 2026-12-25 正式切槽前，旧单体 Cloudflare Worker 采用服务端代理模式保存密钥并调用外部服务。切槽到 GitHub Pages + 浏览器直连后，上述 `CredentialPort` 直连模式成为唯一网页形态；旧版实现仅保留在 git 历史与所有者备份中，不再出现在当前工作区。

@@ -242,12 +242,6 @@ export function mergeWorkspaces(
         // Explicit newer update revives record and clears stale tombstone.
         out.records[id] = merged.value;
         delete out.tombstones[id];
-      } else if (
-        tomb &&
-        (deletedL || deletedR) &&
-        canonical(merged.value) === canonical(b)
-      ) {
-        delete out.records[id];
       } else {
         out.records[id] = merged.value;
       }

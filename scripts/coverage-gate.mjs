@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Zero-new-dependency V8 coverage merger + threshold gate for Node native TS + esbuild TSX.
-// Runs the full node:test suite (unit + component + legacy-worker) under NODE_V8_COVERAGE,
+// Runs the full node:test suite (unit + component) under NODE_V8_COVERAGE,
 // merges V8 ranges across all processes (innermost-range semantics, max count on ties),
 // maps TSX lines via esbuild source maps, and enforces line/function thresholds.
 
@@ -27,7 +27,7 @@ const covDir = reuseDir || fs.mkdtempSync(path.join(os.tmpdir(), 'yj-v8cov-'));
 
 if (!reuseDir) {
   const testFiles = [];
-  for (const sub of ['tests/unit', 'tests/component', 'tests/legacy-worker']) {
+  for (const sub of ['tests/unit', 'tests/component']) {
     const dir = path.join(root, sub);
     if (!fs.existsSync(dir)) continue;
     for (const name of fs.readdirSync(dir).sort()) {
@@ -193,22 +193,31 @@ for (const st of fileStats) {
     const origLineTexts = st.origText.split(/\r?\n/);
     const mappings = mapJson ? buildLineMappings(mapJson) : null;
 
-    // Deduplicate identical ranges across processes, keeping max count.
-    const rangeMap = new Map(); // "start:end" -> {start, end, count}
+    // Compute coverage PER ScriptCoverage record first, then union line hits and max function entry counts.
+    // Never merge raw ranges across records into a hybrid range tree: V8 sometimes emits block subranges in
+    // one process and only the root function range in another (tiering/lazy compilation). Merging those raw
+    // ranges by "start:end" leaves stale 0-count inner ranges from an unexecuted block in process A shadowing
+    // lines that actually executed in process B. Evaluating each record's own range tree and unioning line
+    // results (the same model as v8-to-istanbul + istanbul merge) avoids that false-negative artifact.
+    const anchorSourceRanges = []; // union of all records' ranges used ONLY as candidate anchor offsets
+    const recRangeLists = []; // per-record range lists actually queried via innermostAt
+
     for (const rec of st.records) {
+      const recRanges = [];
       for (const fn of rec.functions) {
         const key = fn.ranges[0].startOffset;
         const prev = st.fnMap.get(key) || 0;
         if (fn.ranges[0].count > prev) st.fnMap.set(key, fn.ranges[0].count);
         for (const r of fn.ranges) {
-          const rk = r.startOffset + ':' + r.endOffset;
-          const ex = rangeMap.get(rk);
-          if (!ex || r.count > ex.count) rangeMap.set(rk, { start: r.startOffset, end: r.endOffset, count: r.count });
+          const item = { start: r.startOffset, end: r.endOffset, count: r.count };
+          recRanges.push(item);
+          anchorSourceRanges.push(item);
         }
       }
+      recRangeLists.push(recRanges);
     }
-    const ranges = [...rangeMap.values()];
-    const innermostAt = (offset) => {
+
+    const innermostAt = (ranges, offset) => {
       let best = null;
       for (const r of ranges) {
         if (r.start <= offset && offset < r.end) {
@@ -239,7 +248,7 @@ for (const st of fileStats) {
         while (firstChar < lEnd && (code[firstChar] === " " || code[firstChar] === "\t")) firstChar++;
         if (firstChar >= lEnd) continue;
         addAnchor(gl, firstChar);
-        for (const r of ranges) {
+        for (const r of anchorSourceRanges) {
           if (r.start >= lStart && r.start < lEnd) addAnchor(gl, r.start);
           if (r.end > lStart && r.end < lEnd) addAnchor(gl, r.end);
         }
@@ -261,19 +270,22 @@ for (const st of fileStats) {
       }
     }
 
-    for (const [origL, offSet] of anchorsByOrig) {
-      let executable = false;
-      let hit = false;
-      for (const off of offSet) {
-        const c = innermostAt(off);
-        if (c !== null) {
-          executable = true;
-          if (c > 0) hit = true;
+    for (const recRanges of recRangeLists) {
+      for (const [origL, offSet] of anchorsByOrig) {
+        if (st.coveredLines.has(origL)) continue; // already proven hit in an earlier record (union semantics)
+        let executable = false;
+        let hit = false;
+        for (const off of offSet) {
+          const c = innermostAt(recRanges, off);
+          if (c !== null) {
+            executable = true;
+            if (c > 0) hit = true;
+          }
         }
+        if (!executable) continue;
+        st.execLines.add(origL);
+        if (hit) st.coveredLines.add(origL);
       }
-      if (!executable) continue;
-      st.execLines.add(origL);
-      if (hit) st.coveredLines.add(origL);
     }
   }
 

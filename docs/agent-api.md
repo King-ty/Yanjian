@@ -2,7 +2,7 @@
 
 除了本地 MCP stdio / CLI 和直连 GitHub Token 之外，研笺提供运行在 Cloudflare Worker 上的 **Agent 专用 HTTP API**。适合云端 Agent、脚本或没有本地仓库副本的环境。
 
-当前线上架构（V2）下，这套 API 由**极简网关 Worker**（`gateway/worker.ts` 路由；本仓库线上地址为 `https://research-desk.yanjian-lab.workers.dev`）提供，网关直接用服务端 secret `GITHUB_VAULT_TOKEN` 读写你的 GitHub 私有数据仓库。`DeskVault` Durable Object 版旧实现已冻结在 `legacy/` 仅供回滚参考。网页本人浏览与筛选**不走**这套 API（由浏览器直连 GitHub 同步）。
+当前线上架构下，这套 API 由**极简网关 Worker**（`gateway/worker.ts` 路由；本仓库线上地址为 `https://research-desk.yanjian-lab.workers.dev`）提供，网关直接用服务端 secret `GITHUB_VAULT_TOKEN` 读写你的 GitHub 私有数据仓库，网关自身不依赖 Durable Object。网页本人浏览与筛选**不走**这套 API（由浏览器直连 GitHub 同步）。旧版单体 Worker 代码已在切槽验证后从工作区退役（完整源码保留在清理前的 git 提交历史与所有者备份中）。
 
 ## 与人的登录凭据严格隔离
 
@@ -15,7 +15,7 @@
 | 签发/吊销 Token | 本人登录网页调网关 `/auth/agent-tokens`（网关实时调 GitHub `/user` 校验数字 ID 等于 `OWNER_ID` 且对私有数据仓库有写权限），或本地 `scripts/agt-token.mjs` | **永远不能**：`agt:` 过不了 `requireOwnerGitHubAuth` 的 GitHub `/user` 校验（在白名单 `Origin` 下返回 **`401`**；无白名单 `Origin` 时先返回 **`403`**） |
 | 投递来源 `source` | 由客户端传入 | **强制绑定为签发时填写的 `agent` 标识**，防止伪造其他 Agent 来源 |
 
-> 注：旧冻结 `legacy/` Worker 里另有「人用 `api:` Token + `/api/v1/*` + Cookie 会话」体系（见 `docs/api-v1.md`），线上极简网关不使用也不接受 `api:` Token。
+> 注：早期版本曾提供人用 `api:` Bearer Token 和 `/api/v1/*` 接口；该套接口已随旧单体 Worker 从工作区退役，线上极简网关不提供 `/api/v1/*`，也不使用或接受 `api:` Token（相关接口定义见清理前 git 提交历史）。
 
 Token 使用 `Authorization: Bearer <43 位随机字符串>` 头传递（格式为 32 字节随机数的 base64url，匹配 `/^[A-Za-z0-9_-]{43}$/`）。当前 V2 网关中，**Workers KV（绑定名 `AGT_KV`）里只存哈希与元数据**：键名为 `agt:<base64url(SHA-256(token))>`，值为 JSON `{"agent":"<slug>","createdAt":<ms>,"expiresAt":<ms>}`（`expiresAt` 为 `0` 表示不过期，网页签发默认 90 天、可选 1–365 天）。**KV 中绝不保存 Token 明文，也不保存任何 GitHub Token 副本**（因此也无需 AES-GCM 加密存储）。过期在每次请求鉴权时即时检查（过期返回 `401`），吊销即删除 KV 键，边缘 KV 删除传播实测约 **1–2 秒**。明文 Token **只在签发成功的 `201` 响应里返回一次**。
 
@@ -30,7 +30,7 @@ Token 使用 `Authorization: Bearer <43 位随机字符串>` 头传递（格式�
 
 在已用 Wrangler 登录本人 Cloudflare 账号的机器上运行 `node scripts/agt-token.mjs`：
 - `mint --agent <slug> [--days 90]`（生成并打印一次明文 Token）、`list`、`revoke --token <43位明文>` 或 `revoke --id <43位哈希>`。
-- 通过 `--config <含真实 AGT_KV 绑定 ID 的本地配置文件>` 指定命名空间（默认读 `wrangler.gateway.jsonc`，其中占位 ID 全零需先改）；脚本内部调用 `wrangler kv key ... --remote` **默认显式操作远端 KV**（除非你显式加 `--local` 操作本地模拟）。加 `--dry-run` 只打印将执行的 `npx wrangler ...` 命令不实际执行。
+- 通过 `--config <含真实 AGT_KV 绑定 ID 的本地配置文件>` 指定命名空间（默认读 `wrangler.jsonc`，其中占位 KV ID 为全零，正式使用需通过 `--config` 传入填了真实 KV ID 的本地配置）；脚本内部调用 `wrangler kv key ... --remote` **默认显式操作远端 KV**（除非你显式加 `--local` 操作本地模拟）。加 `--dry-run` 只打印将执行的 `npx wrangler ...` 命令不实际执行。
 
 **底层网关管理接口**（网页卡片调用的就是这组接口）：
 

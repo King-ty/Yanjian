@@ -4,8 +4,8 @@ import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync,lstatSync,re
 import {resolve,join,dirname} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual as equal} from 'node:util'
-import {formatRecord,parseRecord,recordPath,indexText,stateText,viewOf,readIndex,validDesk} from '../legacy/src/records.mjs'
-import {validateReport,candidateId,reportPath,marker} from '../legacy/src/reports.mjs'
+import {formatRecord,parseRecord,recordPath,indexText,stateText,viewOf,readIndex,validDesk} from '../lib/domain/records.ts'
+import {validateReport,candidateId,reportPath,marker} from '../lib/domain/reports.ts'
 
 const [cmd,dir,...args]=process.argv.slice(2)
 if(!dir||args.length||!['init','migrate','rebuild','verify'].includes(cmd)){
