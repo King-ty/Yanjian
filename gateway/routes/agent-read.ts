@@ -2,6 +2,7 @@ import { paginateCandidates, QueryError } from '../../lib/domain/candidates.ts';
 import { parseFeedback, FEEDBACK_PATH } from '../../lib/domain/feedback.ts';
 import { idOK, parseRecord, searchIndexEntries } from '../../lib/domain/records.ts';
 import { recordFileRe } from '../../lib/domain/workspace.ts';
+import { validIsoDate } from '../../lib/domain/reports.ts';
 import type { RecordEntry } from '../../lib/domain/types.ts';
 import type { GitHubTransport } from '../../lib/sync/github-transport.ts';
 import type { RouteContext } from '../types.ts';
@@ -12,6 +13,7 @@ export interface AgentRouteDeps {
   transport: GitHubTransport;
   readTextAt: (p: string, ref: string, maxBytes?: number) => Promise<string | null>;
   loadDayItems: (date: string, sha?: string) => Promise<DayFeed>;
+  loadAllItems: (sha?: string) => Promise<DayFeed>;
 }
 
 export async function handleAgentReadRoutes(
@@ -20,7 +22,7 @@ export async function handleAgentReadRoutes(
 ): Promise<Response | null> {
   if (ctx.request.method !== 'GET') return null;
   const { pathname: path } = ctx.url;
-  const { branch, transport, readTextAt, loadDayItems } = deps;
+  const { branch, transport, readTextAt, loadDayItems, loadAllItems } = deps;
 
   if (path === '/api/agent/v1/inbox') {
     const status = (ctx.url.searchParams.get('status') || 'all') as
@@ -28,8 +30,10 @@ export async function handleAgentReadRoutes(
       | 'accepted'
       | 'dismissed'
       | 'all';
-    const date =
-      ctx.url.searchParams.get('date') || new Date().toISOString().slice(0, 10);
+    // Default stays UTC today (date-bounded <30 subrequests for Cloudflare 50 cap).
+    // scope=all opts into legacy-style cross-day whiteboard with bounded lazy scan + cursor pages.
+    const scopeAll = ctx.url.searchParams.get('scope') === 'all';
+    const dateParam = ctx.url.searchParams.get('date') || '';
     const task = ctx.url.searchParams.get('task') || '';
     const source = ctx.url.searchParams.get('source') || '';
     const q = ctx.url.searchParams.get('q') || '';
@@ -37,7 +41,8 @@ export async function handleAgentReadRoutes(
     const limit = Number(ctx.url.searchParams.get('limit') ?? 20);
     if (
       !['pending', 'accepted', 'dismissed', 'all'].includes(status) ||
-      date.length !== 10 ||
+      (dateParam && !validIsoDate(dateParam)) ||
+      dateParam.length > 10 ||
       task.length > 40 ||
       source.length > 32 ||
       q.length > 80 ||
@@ -48,15 +53,21 @@ export async function handleAgentReadRoutes(
     ) {
       return ctx.fail(400, 'Invalid inbox query');
     }
+    const date = scopeAll ? '' : dateParam || new Date().toISOString().slice(0, 10);
     try {
       const sha = await transport.getBranchHead(branch);
-      const day = await loadDayItems(date, sha);
+      const feed = scopeAll ? await loadAllItems(sha) : await loadDayItems(date, sha);
       const page = await paginateCandidates(
-        day.reportPaths.map((p) => ({ path: p })),
-        day.loadItems,
-        { status, limit, q, date, task, source, cursor, maxScan: 30 },
+        feed.reportPaths.map((p) => ({ path: p })),
+        feed.loadItems,
+        scopeAll
+          ? { status, limit, q, date: '', task, source, cursor, maxScan: 25 }
+          : { status, limit, q, date, task, source, cursor, maxScan: 30 },
       );
-      return ctx.send(200, { ...page, date, sha });
+      return ctx.send(
+        200,
+        scopeAll ? { ...page, date: '', sha } : { ...page, date, sha },
+      );
     } catch (e) {
       if (e instanceof QueryError) return ctx.fail(400, e.message);
       throw e;

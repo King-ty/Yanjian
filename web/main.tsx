@@ -44,7 +44,7 @@ const facade = createAppFacade({
   lifecycle: browserLifecycle,
   watchUpdates: watchWebAppUpdates,
   navigateTo: (url) => window.location.assign(url),
-  returnHash: () => window.location.hash || '#inbox',
+  returnHash: () => '#inbox',
   persistStorage: async () => {
     if (navigator.storage?.persist) await navigator.storage.persist();
   },

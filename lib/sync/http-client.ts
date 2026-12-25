@@ -65,6 +65,7 @@ export function createHttpClient(opts: {
   concurrency: number;
 }) {
   const limiter = new AsyncLimiter(opts.concurrency);
+  const fetchImpl = opts.fetchImpl;
   const tokenValue = (): string => {
     const t = typeof opts.token === 'function' ? opts.token() : opts.token;
     if (!t || !t.trim())
@@ -85,6 +86,9 @@ export function createHttpClient(opts: {
         init.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
       );
       headers.set('X-GitHub-Api-Version', '2022-11-28');
+      // Cloudflare Workers fetch does not attach a default User-Agent, and GitHub 403s without one.
+      // Browsers ignore/safely handle this forbidden header; Node and Workers require it explicitly.
+      headers.set('User-Agent', 'Yanjian-App');
       if (init.body && !headers.has('Content-Type'))
         headers.set('Content-Type', 'application/json');
 
@@ -104,7 +108,7 @@ export function createHttpClient(opts: {
               ? 'no-store'
               : (init.cache ?? 'no-store'),
         };
-        res = await opts.fetchImpl(url, reqInit);
+        res = await fetchImpl(url, reqInit);
       } catch {
         throw new SyncError('retry', '网络连接中断或超时', {
           status: 0,

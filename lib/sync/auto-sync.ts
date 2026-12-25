@@ -34,6 +34,7 @@ function isBlockingError(e: { kind?: string; status?: number }): boolean {
 export class AutoSyncQueue {
   private requested = 0; // automatic requests enqueued (monotonic within generation)
   private completed = 0; // automatic requests confirmed covered by a successful run
+  private autoJobQueued = false; // single-flight guard: at most one automatic job queued/running per generation
   private firstPending = 0;
   private notBefore = 0;
   private timer: unknown = null;
@@ -76,6 +77,7 @@ export class AutoSyncQueue {
     this.generation++;
     this.requested = 0;
     this.completed = 0;
+    this.autoJobQueued = false;
     this.blocked = false;
     this.notBefore = 0;
     this.cancelTimer();
@@ -161,17 +163,28 @@ export class AutoSyncQueue {
       this.disposed ||
       this.blocked ||
       !this.allowed() ||
-      this.requested <= this.completed
+      this.requested <= this.completed ||
+      this.autoJobQueued
     ) {
       return;
     }
-    const target = this.requested;
+    const gen = this.generation;
+    let coveredTarget = this.requested;
+    this.autoJobQueued = true;
     void this.enqueueRun(
       true,
       () => {
-        this.completed = Math.max(this.completed, target);
+        this.completed = Math.max(this.completed, coveredTarget);
       },
       false,
+      {
+        onStart: () => {
+          coveredTarget = this.requested;
+        },
+        onSettled: () => {
+          if (gen === this.generation) this.autoJobQueued = false;
+        },
+      },
     );
   }
 
@@ -179,6 +192,7 @@ export class AutoSyncQueue {
     automatic: boolean,
     onSuccess: () => void,
     bypassAllowed: boolean,
+    hooks: { onStart?: () => void; onSettled?: () => void } = {},
   ): Promise<boolean> {
     const gen = this.generation;
     const job = this.tail.then(async (): Promise<boolean> => {
@@ -186,6 +200,7 @@ export class AutoSyncQueue {
       if (!bypassAllowed && (this.blocked || !this.allowed())) return false;
       this.runningCount++;
       this.emit({ phase: 'running' });
+      hooks.onStart?.();
       try {
         const ok = await this.run(automatic);
         if (gen !== this.generation || this.disposed) return ok;
@@ -205,6 +220,7 @@ export class AutoSyncQueue {
         return false;
       } finally {
         this.runningCount = Math.max(0, this.runningCount - 1);
+        hooks.onSettled?.();
       }
     });
 

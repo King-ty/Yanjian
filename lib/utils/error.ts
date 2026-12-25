@@ -8,7 +8,8 @@ export function toErrorMessage(
     err &&
     typeof err === 'object' &&
     'message' in err &&
-    typeof (err as { message?: unknown }).message === 'string'
+    typeof (err as { message?: unknown }).message === 'string' &&
+    (err as { message: string }).message.trim()
   ) {
     return (err as { message: string }).message;
   }

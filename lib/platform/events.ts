@@ -39,7 +39,10 @@ export function createWorkspaceEvents(
   function openChannel(): BroadcastChannelLike | null {
     if (!Ctor) return null;
     try {
-      return new Ctor(channelName);
+      const ch = new Ctor(channelName);
+      // Node BroadcastChannel keeps the event loop alive unless unrefed; browsers ignore this.
+      (ch as { unref?: () => void }).unref?.();
+      return ch;
     } catch {
       return null;
     }

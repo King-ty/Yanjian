@@ -1,0 +1,292 @@
+import '../helpers/react-env.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+
+import {
+  renderInDom,
+  cleanupDom,
+  clickEl,
+  typeInto,
+  changeSelect,
+  findButton,
+  textOf,
+  actFlush,
+} from '../helpers/react-env.mjs';
+import { createMockController } from '../helpers/mock-controller.mjs';
+import { ControllerContext } from '../../hooks/controller-context.tsx';
+import { GitHubSection } from '../../components/settings/github-section.tsx';
+import { ZoteroSection } from '../../components/settings/zotero-section.tsx';
+import { ObsidianSection } from '../../components/settings/obsidian-section.tsx';
+import SettingsWorkspace from '../../components/settings-workspace.tsx';
+import AgentTokensPanel from '../../components/agent-tokens-panel.tsx';
+
+const wrap = (controller, el) => React.createElement(ControllerContext.Provider, { value: controller }, el);
+const txt = () => textOf(document.body);
+
+function inputByLabel(scope, labelText) {
+  const labels = [...scope.querySelectorAll('label')];
+  const lab = labels.find((l) => (l.textContent || '').includes(labelText));
+  assert.ok(lab, 'label not found: ' + labelText);
+  return lab.querySelector('input, select, textarea');
+}
+
+test('GitHubSection PAT save keeps success message after inner form remount; error/OAuth/disconnect/sync branches', async (t) => {
+  t.after(cleanupDom);
+  let setStateFn;
+  const mock = createMockController({ gatewayUrl: '', githubConnected: false }, {
+    connectWithPat: async (opts) => {
+      if (opts.token === 'bad') throw new Error('仓库格式应为 owner/repo');
+      await setStateFn({
+        githubConnected: true,
+        credentialStatus: { github: true, zotero: false, obsidianVault: false },
+        connection: { ownerRepo: opts.ownerRepo.trim(), branch: opts.branch || 'main', expectedRepoId: 123 },
+      });
+    },
+    startOAuth: async (remember) => {
+      if (remember === false) throw new Error('网关地址需为 https:// 开头');
+    },
+  });
+  setStateFn = mock.setState;
+  const { controller } = mock;
+  await renderInDom(wrap(controller, React.createElement(GitHubSection)));
+
+  assert.ok(txt().includes('未连接（当前为本机模式）'));
+  await clickEl(findButton('GitHub 令牌（PAT）配置教程'));
+  await actFlush();
+  assert.ok(txt().includes('Only select repositories'), 'collapsible content expanded');
+
+  const gwInput = inputByLabel(document.body, '兼容网关地址');
+  await typeInto(gwInput, 'https://gw.example');
+  assert.ok(controller.calls.some((c) => c.method === 'setGatewayUrl' && c.args[0] === 'https://gw.example'));
+
+  const oauthRememberBox = inputByLabel(document.body, '在此浏览器记住令牌');
+  await clickEl(oauthRememberBox);
+  await clickEl(findButton('使用 GitHub 一键登录'));
+  assert.ok(txt().includes('网关地址需为 https:// 开头'));
+
+  const patInput = document.querySelector('input[placeholder="github_pat_…"]');
+  await typeInto(patInput, 'bad');
+  await clickEl(findButton('验证并保存连接'));
+  assert.ok(txt().includes('仓库格式应为 owner/repo'));
+
+  await typeInto(patInput, 'github_pat_valid_123456');
+  await clickEl(findButton('验证并保存连接'));
+  assert.ok(txt().includes('已验证仓库权限并连接成功！'), 'success message survives inner form remount');
+  assert.ok(txt().includes('已配置 Token'));
+
+  await clickEl(findButton('立即同步'));
+  assert.ok(controller.calls.some((c) => c.method === 'syncNow'));
+  await clickEl(findButton('断开并清除本机 Token'));
+  assert.ok(controller.calls.some((c) => c.method === 'disconnectGitHub'));
+
+  await mock.setState({ lastError: '同步失败测试消息', lastSyncedAt: '2026-12-25T10:00:00.000Z', syncMessage: '已是最新' });
+  assert.ok(txt().includes('同步失败测试消息'));
+  assert.ok(txt().includes('已是最新'));
+});
+
+test('ZoteroSection manual collection uppercase, save dropdown, select key success/error, saved-key refresh and clear', async (t) => {
+  t.after(cleanupDom);
+  let failColKey = false;
+  let failRefresh = false;
+  let setStateFn;
+  const mock = createMockController({
+    credentialStatus: { github: false, zotero: false, obsidianVault: false },
+    integrations: { version: 1 },
+  }, {
+    saveZoteroCredentials: async (opts) => {
+      if (opts.userId === 'bad') throw new Error('用户 ID 应为数字');
+      await setStateFn({ integrations: { version: 1, zotero: { userId: opts.userId, collectionKey: opts.collectionKey || '', autoPush: opts.autoPush } } });
+      return [{ key: 'COLL0001', name: 'AI Papers' }, { key: 'COLL0002', name: 'Agents' }];
+    },
+    setZoteroCollectionKey: async (k) => {
+      if (failColKey) throw new Error('收藏夹 Key 格式不正确 (' + k + ')');
+    },
+    fetchZoteroCollectionsList: async () => {
+      if (failRefresh) throw new Error('Zotero API Key 无效');
+      return [{ key: 'COLL0001', name: 'AI Papers' }];
+    },
+  });
+  setStateFn = mock.setState;
+  const { controller } = mock;
+  await renderInDom(wrap(controller, React.createElement(ZoteroSection)));
+
+  const getZCard = () => [...document.querySelectorAll('section')].find((s) => s.textContent.includes('Zotero 直连推送'));
+  const buttonsInZ = () => [...getZCard().querySelectorAll('button')];
+
+  const userInput = inputByLabel(getZCard(), 'Zotero 用户 ID');
+  const keyInput = getZCard().querySelector('input[type="password"]');
+  const colInput = inputByLabel(getZCard(), '默认收藏夹');
+  assert.equal(colInput.tagName, 'INPUT');
+  await typeInto(colInput, 'abcd1234');
+  assert.equal(colInput.value, 'ABCD1234', 'manual collection key uppercased');
+
+  await typeInto(userInput, 'bad');
+  await typeInto(keyInput, 'key-1234567890123456');
+  await clickEl(buttonsInZ()[0]);
+  assert.ok(txt().includes('用户 ID 应为数字'));
+
+  await typeInto(userInput, '12345');
+  const autoBox = [...getZCard().querySelectorAll('input[type="checkbox"]')].find((c) => c.closest('label')?.textContent?.includes('自动推送'));
+  await clickEl(autoBox);
+  assert.ok(controller.calls.some((c) => c.method === 'setZoteroAutoPush' && c.args[0] === true));
+
+  await clickEl(buttonsInZ()[0]);
+  assert.ok(txt().includes('Zotero 连接成功（读取到 2 个收藏夹'), 'success message present after state update');
+  const dropdown = inputByLabel(document.body, '默认收藏夹');
+  assert.equal(dropdown.tagName, 'SELECT');
+
+  failColKey = true;
+  await changeSelect(dropdown, 'COLL0002');
+  assert.ok(txt().includes('收藏夹 Key 格式不正确'), 'dropdown key error displayed');
+  failColKey = false;
+
+  await mock.setState({ credentialStatus: { github: false, zotero: true, obsidianVault: false } });
+  assert.ok(findButton('清除本机 Key', getZCard()));
+  await clickEl(findButton('清除本机 Key', getZCard()));
+  assert.ok(controller.calls.some((c) => c.method === 'clearZoteroKey'));
+
+  await clickEl(buttonsInZ()[0]);
+  assert.ok(txt().includes('已读取 1 个收藏夹，请在下拉框选择默认收藏夹。'));
+
+  failRefresh = true;
+  await clickEl(buttonsInZ()[0]);
+  assert.ok(txt().includes('Zotero API Key 无效'));
+
+  await clickEl(getZCard().querySelectorAll('input[type="checkbox"]')[0]);
+});
+
+test('ObsidianSection repoId lookup, public repo rejection, provided repoId and error handling', async (t) => {
+  t.after(cleanupDom);
+  let publicMode = false;
+  let failSave = false;
+  let setStateFn;
+  const mock = createMockController({}, {
+    fetchGitHubRepoMeta: async () => ({ id: publicMode ? 0 : 777888, private: !publicMode }),
+    saveObsidianConfig: async () => {
+      if (failSave) throw new Error('保存 Obsidian 失败测试');
+      await setStateFn({ integrations: { version: 1, obsidian: { repo: 'o/v', repoId: '777888' } } });
+    },
+  });
+  setStateFn = mock.setState;
+  const { controller } = mock;
+  await renderInDom(wrap(controller, React.createElement(ObsidianSection)));
+
+  await typeInto(inputByLabel(document.body, 'Vault 仓库'), 'o/v');
+  await typeInto(inputByLabel(document.body, '分支'), '');
+  const saveBtn = () => [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes('保存 Obsidian 配置'));
+  assert.equal(saveBtn().disabled, true, 'disabled while vault name empty');
+  await typeInto(inputByLabel(document.body, 'Obsidian Vault 名称'), 'MyVault');
+  assert.equal(saveBtn().disabled, false);
+
+  publicMode = true;
+  await clickEl(saveBtn());
+  assert.ok(txt().includes('Obsidian vault 仓库必须是私有仓库'));
+
+  publicMode = false;
+  await clickEl(saveBtn());
+  assert.ok(txt().includes('Obsidian 配置已保存。'), 'Obsidian success message survives remount');
+
+  await mock.setState({ integrations: { version: 1, obsidian: { repo: 'o/v', repoId: '555', branch: 'main', dir: 'Research', vault: 'V' } } });
+  const fetchCallsBefore = controller.calls.filter((c) => c.method === 'fetchGitHubRepoMeta').length;
+  failSave = true;
+  await clickEl(saveBtn());
+  const fetchCallsAfter = controller.calls.filter((c) => c.method === 'fetchGitHubRepoMeta').length;
+  assert.equal(fetchCallsAfter, fetchCallsBefore, 'repoId already set -> no repo meta fetch');
+  assert.ok(txt().includes('保存 Obsidian 失败测试'));
+
+  const rememberBox = [...document.querySelectorAll('input[type="checkbox"]')].find((c) => c.closest('label')?.textContent?.includes('记住 Token'));
+  await clickEl(rememberBox);
+});
+
+test('AgentTokensPanel auto-load, mint, clipboard success/failure and revoke flows', async (t) => {
+  t.after(cleanupDom);
+  const revoked = [];
+  const listResult = [
+    { id: 'hash123456789', agent: 'kimi', createdAt: 1, expiresAt: 1767000000000 },
+    { id: 'hash999999999', agent: 'codex', createdAt: 2, expiresAt: null },
+  ];
+  const mock = createMockController({ githubConnected: true, gatewayUrl: 'https://gw.example' }, {
+    listAgentTokens: async () => listResult,
+    mintAgentToken: async (agent, days) => ({ token: 'minted-token-xyz', agent, expiresAt: Date.now() + days * 86400000, id: 'newhash' }),
+    revokeAgentToken: async (id) => { revoked.push(id); },
+  });
+  const { controller } = mock;
+  let clipText = '';
+  let clipFail = false;
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (s) => { if (clipFail) throw new Error('clipboard denied'); clipText = s; } },
+  });
+
+  const view1 = await renderInDom(wrap(controller, React.createElement(AgentTokensPanel)));
+  await actFlush();
+  assert.ok(controller.calls.some((c) => c.method === 'listAgentTokens'));
+  assert.ok(txt().includes('Agent · kimi'));
+  assert.ok(txt().includes('长期有效'));
+
+  const agentInput = view1.container.querySelector('input[placeholder="chatgpt"]');
+  await typeInto(agentInput, 'Kimi-New');
+  assert.equal(agentInput.value, 'kimi-new');
+  const daysSel = [...view1.container.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === '180'));
+  await changeSelect(daysSel, '7');
+  await clickEl(findButton('生成新口令', view1.container));
+  assert.ok(txt().includes('口令已生成'));
+  const mintBox = view1.container.querySelector('[data-testid="minted-token-box"]');
+  assert.ok(mintBox);
+
+  await clickEl(findButton('复制口令', mintBox));
+  assert.equal(clipText, 'minted-token-xyz');
+  assert.ok(txt().includes('已复制口令'));
+
+  await clickEl(findButton('复制完整接入说明发给 AI', mintBox));
+  assert.ok(clipText.includes('Base URL: https://gw.example'));
+  assert.ok(txt().includes('已复制接入说明'));
+
+  clipFail = true;
+  await clickEl([...mintBox.querySelectorAll('button')][1]);
+  assert.ok(txt().includes('浏览器限制了自动复制'));
+
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+  await clickEl([...mintBox.querySelectorAll('button')][0]);
+
+  const revBtns = [...view1.container.querySelectorAll('button')].filter((b) => b.textContent.includes('吊销'));
+  assert.equal(revBtns.length, 2);
+  await clickEl(revBtns[0]);
+  assert.deepEqual(revoked, ['hash123456789']);
+
+  await clickEl(findButton('刷新列表', view1.container));
+  const loads = controller.calls.filter((c) => c.method === 'listAgentTokens').length;
+  assert.ok(loads >= 3);
+
+  await view1.unmount();
+
+  // Disconnected panel: hint shown, no auto-load; mint disabled. Also test list load failure error text.
+  const mockErr = createMockController({ githubConnected: false, gatewayUrl: '' });
+  const v2 = await renderInDom(wrap(mockErr.controller, React.createElement(AgentTokensPanel)));
+  await actFlush();
+  assert.ok(textOf(v2.container).includes('先在上方「GitHub 数据仓库连接」'));
+  assert.equal(mockErr.controller.calls.some((c) => c.method === 'listAgentTokens'), false);
+  assert.equal(findButton('生成新口令', v2.container).disabled, true);
+  assert.equal(findButton('刷新列表', v2.container).disabled, true);
+
+  // Connected panel with failing listAgentTokens on manual refresh -> error text displayed.
+  const mockFailLoad = createMockController({ githubConnected: true, gatewayUrl: 'https://gw.example' }, {
+    listAgentTokens: async () => { throw new Error('网关口令列表拉取失败'); },
+  });
+  const v3 = await renderInDom(wrap(mockFailLoad.controller, React.createElement(AgentTokensPanel)));
+  await actFlush(); // initial auto-load runs and fails -> error text
+  assert.ok(textOf(v3.container).includes('网关口令列表拉取失败'), 'list load error displayed');
+});
+
+test('SettingsWorkspace renders all five sub-sections together with controller provider', async (t) => {
+  t.after(cleanupDom);
+  const { controller } = createMockController({ githubConnected: true, gatewayUrl: 'https://gw.example' });
+  await renderInDom(wrap(controller, React.createElement(SettingsWorkspace)));
+  await actFlush();
+  assert.ok(txt().includes('设置与连接'));
+  assert.ok(txt().includes('Agent 接入与口令管理'));
+  assert.ok(txt().includes('Zotero 直连推送'));
+  assert.ok(txt().includes('Obsidian 仓库同步'));
+  assert.ok(txt().includes('同步与本地数据'));
+});

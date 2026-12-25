@@ -303,8 +303,8 @@ export function createAppFacade(deps: {
       const ownerRepo = opts.ownerRepo
         .trim()
         .replace(/^https:\/\/github\.com\//, '')
-        .replace(/\.git$/, '')
-        .replace(/\/+$/, '');
+        .replace(/\/+$/, '')
+        .replace(/\.git$/, '');
       if (!/^[\w.-]+\/[\w.-]+$/.test(ownerRepo)) {
         throw new Error('仓库格式应为 owner/repo（例如 your-name/research-desk）');
       }

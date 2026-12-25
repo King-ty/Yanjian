@@ -40,9 +40,13 @@ Alongside the classic Cloudflare Worker described below, this repository now inc
 Commands:
 
 ```bash
-npm run dev         # local Vite dev server
-npm run verify      # privacy scan, oxlint, oxfmt check, tsc, all unit/fuzz tests, build, smoke, Worker dry-runs
-npm run test:e2e    # real Chromium + WebKit mobile E2E (390x844) and OAuth callback chain under strict CSP
+npm run dev             # local Vite dev server
+npm run verify          # full gate: privacy, arch:check, lint, format, 5-target tsc, coverage-gated tests, build, smoke, Worker dry-runs
+npm test                # 232 unit + jsdom component + legacy tests via node:test (no Vitest needed)
+npm run test:component  # jsdom + React act component & hook tests (tsx loader via esbuild)
+npm run test:coverage   # V8 coverage across all test suites, enforcing >=96% lines and >=96% functions
+npm run test:e2e        # 12 Playwright suites: Chromium/WebKit triage, OAuth, agent tokens, edit/conflict, Zotero/Obsidian push, deep-link/pagination/320px, offline SW, two-tab concurrency, 2k-record windowing, a11y/keyboard, layout invariants (E2E_ONLY=offline or comma-separated keys)
+npm run bench           # Large-scale structural benchmark (parse/project/merge/sync request & file budgets, no flaky wall-clock gates)
 ```
 
 
@@ -145,6 +149,8 @@ Yanjian is transitioning to a **local-first web app on GitHub Pages + slim compa
 ```
 
 </details>
+
+Detailed test architecture, coverage semantics and known untested boundaries: [`docs/testing.md`](docs/testing.md).
 
 ## Three-minute offline trial
 
