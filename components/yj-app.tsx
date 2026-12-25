@@ -1,5 +1,13 @@
 import React, { Suspense } from 'react';
-import { Inbox, Library, Settings, RefreshCw, AlertTriangle, X } from 'lucide-react';
+import {
+  Inbox,
+  Library,
+  BarChart3,
+  Settings,
+  RefreshCw,
+  AlertTriangle,
+  X,
+} from 'lucide-react';
 import type { AppFacade } from '@/lib/app/app-facade.ts';
 import {
   useController,
@@ -10,6 +18,7 @@ import { useHashRoute, type PageRoute } from '@/hooks/use-hash-route.ts';
 
 const InboxWorkspace = React.lazy(() => import('./inbox-workspace.tsx'));
 const LibraryWorkspace = React.lazy(() => import('./library-workspace.tsx'));
+const StatsWorkspace = React.lazy(() => import('./stats-workspace.tsx'));
 const ConflictsWorkspace = React.lazy(() => import('./conflicts-workspace.tsx'));
 const SettingsWorkspace = React.lazy(() => import('./settings-workspace.tsx'));
 
@@ -35,6 +44,7 @@ function Shell({
   const tabs: Array<{ key: PageRoute; label: string; icon: React.ReactNode }> = [
     { key: 'inbox', label: '收件箱', icon: <Inbox className="h-5 w-5" /> },
     { key: 'library', label: '正式库', icon: <Library className="h-5 w-5" /> },
+    { key: 'stats', label: '统计', icon: <BarChart3 className="h-5 w-5" /> },
     { key: 'conflicts', label: '冲突', icon: <AlertTriangle className="h-5 w-5" /> },
     { key: 'settings', label: '设置', icon: <Settings className="h-5 w-5" /> },
   ];
@@ -230,6 +240,7 @@ function Shell({
               onCloseRecord={() => navigate('library')}
             />
           )}
+          {route.page === 'stats' && <StatsWorkspace />}
           {route.page === 'conflicts' && <ConflictsWorkspace />}
           {route.page === 'settings' && <SettingsWorkspace />}
         </Suspense>
@@ -240,7 +251,7 @@ function Shell({
         className="fixed inset-x-0 bottom-0 z-30 border-t border-yj-line bg-white/95 backdrop-blur sm:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {tabs.map((t) => {
             const active = route.page === t.key;
             return (

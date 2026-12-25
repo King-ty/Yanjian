@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type PageRoute = 'inbox' | 'library' | 'conflicts' | 'settings';
+export type PageRoute = 'inbox' | 'library' | 'stats' | 'conflicts' | 'settings';
 
 export interface RouteState {
   page: PageRoute;
@@ -11,7 +11,12 @@ export function parseHashRoute(hash: string): RouteState {
   const raw = (hash || '').replace(/^#\/?/, '');
   const [name, query = ''] = raw.split('?');
   const page: PageRoute =
-    name === 'library' || name === 'conflicts' || name === 'settings' ? name : 'inbox';
+    name === 'library' ||
+    name === 'stats' ||
+    name === 'conflicts' ||
+    name === 'settings'
+      ? name
+      : 'inbox';
   const params = new URLSearchParams(query);
   const recordRaw = params.get('record');
   const recordId =

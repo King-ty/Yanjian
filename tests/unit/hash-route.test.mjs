@@ -11,4 +11,7 @@ test('hash route parser and builder are pure and XSS-safe', () => {
   assert.equal(buildHash('library', { recordId: 'Q1' }), '#library?record=Q1');
   assert.equal(buildHash('settings'), '#settings');
   assert.equal(buildHash('library', { recordId: 'bad id!' }), '#library');
+  assert.deepEqual(parseHashRoute('#stats'), { page: 'stats' });
+  assert.deepEqual(parseHashRoute('#stats?foo=1'), { page: 'stats' });
+  assert.equal(buildHash('stats'), '#stats');
 });

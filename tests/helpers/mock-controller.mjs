@@ -44,9 +44,19 @@ export function createMockController(initialState = {}, overrides = {}) {
   };
   const record = asyncRecord;
 
+  const emptyStats = (days = 14) => ({
+    days,
+    startDate: days === null ? '' : '2026-12-12',
+    endDate: '2026-12-25',
+    overview: { total: 0, accepted: 0, dismissed: 0, pending: 0, decidedAcceptRate: null, aboutTotal: 0, aboutAccepted: 0, aboutPending: 0 },
+    bySource: [],
+    reasons: [],
+    latency: { sameDay: 0, within1Day: 0, days2to3: 0, over3Days: 0, totalMeasured: 0 },
+    positive: { starredRecords: 0, questionRecords: 0 },
+  });
   const baseActions = {};
-  for (const k of ['dismiss', 'accept', 'restore', 'saveRecord', 'deleteRecord', 'toggleStar', 'resolveConflict', 'saveInterests', 'saveIntegrations']) {
-    baseActions[k] = record('actions.' + k, k === 'accept' ? 'NEW_ID' : undefined);
+  for (const k of ['dismiss', 'accept', 'restore', 'saveRecord', 'deleteRecord', 'toggleStar', 'resolveConflict', 'saveInterests', 'saveIntegrations', 'reviewStats']) {
+    baseActions[k] = record('actions.' + k, k === 'accept' ? 'NEW_ID' : k === 'reviewStats' ? (days = 14) => emptyStats(days) : undefined);
   }
 
   const controller = {

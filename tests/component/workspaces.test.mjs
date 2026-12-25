@@ -12,11 +12,15 @@ import {
   findButton,
   textOf,
   actFlush,
+  waitFor,
+  resetHash,
 } from '../helpers/react-env.mjs';
 import { createMockController } from '../helpers/mock-controller.mjs';
 import { ControllerContext } from '../../hooks/controller-context.tsx';
 import InboxWorkspace from '../../components/inbox-workspace.tsx';
 import LibraryWorkspace from '../../components/library-workspace.tsx';
+import StatsWorkspace from '../../components/stats-workspace.tsx';
+import YanjianApp from '../../components/yj-app.tsx';
 
 const wrap = (controller, el) => React.createElement(ControllerContext.Provider, { value: controller }, el);
 
@@ -350,4 +354,117 @@ test('InboxWorkspace renders folded source badge, searches/filters folded metada
   assert.ok(dialog.textContent.includes('Alt paper title'));
 
   await clickEl(document.querySelector('button[aria-label="关闭弹窗"]'));
+});
+
+function richStats(days = 14) {
+  return {
+    days,
+    startDate: '2026-12-13',
+    endDate: '2026-12-26',
+    overview: { total: 12, accepted: 4, dismissed: 2, pending: 6, decidedAcceptRate: 2 / 3, aboutTotal: 3, aboutAccepted: 1, aboutPending: 1 },
+    bySource: [
+      { source: 'alpha', total: 8, accepted: 3, dismissed: 2, pending: 3, decidedAcceptRate: 0.6, aboutCount: 2 },
+      { source: 'beta', total: 4, accepted: 1, dismissed: 0, pending: 3, decidedAcceptRate: null, aboutCount: 0 },
+    ],
+    reasons: [{ tag: '太浅', count: 2 }, { tag: '未填理由', count: 1 }],
+    latency: { sameDay: 1, within1Day: 1, days2to3: 0, over3Days: 0, totalMeasured: 2 },
+    positive: { starredRecords: 5, questionRecords: 2 },
+  };
+}
+
+test('StatsWorkspace renders all sections, switches windows, manual refresh and renders empty/all-time state', async (t) => {
+  t.after(cleanupDom);
+  const seenArgs = [];
+  const reviewStats = async (days = 14) => {
+    seenArgs.push(days);
+    return richStats(days);
+  };
+  const { controller } = createMockController({ githubConnected: true }, {
+    actions: { reviewStats },
+  });
+  await renderInDom(wrap(controller, React.createElement(StatsWorkspace)));
+
+  await waitFor(() => Boolean(document.querySelector('[data-testid="stats-overview"]')), 2500, 'stats loaded');
+  const text = document.querySelector('[data-testid="stats-overview"]').textContent;
+  assert.ok(text.includes('alpha') && text.includes('beta'));
+  assert.ok(text.includes('已审收录率 60%') && text.includes('已审收录率67%'));
+  assert.ok(text.includes('太浅') && text.includes('未填理由') && text.includes('星标记录'));
+  assert.ok(text.includes('2026-12-13 至 2026-12-26'));
+
+  const callsBefore = seenArgs.length;
+  assert.ok(callsBefore >= 1);
+
+  await clickEl(findButton('近 7 天'));
+  await waitFor(() => seenArgs.includes(7), 2500, '7d window requested');
+  assert.equal(document.querySelector('button[aria-pressed="true"]').textContent.trim(), '近 7 天');
+
+  await clickEl(findButton('全部时间'));
+  await waitFor(() => seenArgs.includes(null), 2500, 'all window requested');
+  await waitFor(() => document.querySelector('[data-testid="stats-overview"]').textContent.includes('全部历史（截至'), 2500, 'all-time range text rendered');
+
+  await clickEl(findButton('重新计算'));
+  await waitFor(() => seenArgs.length >= callsBefore + 3, 2500, 'manual refresh re-ran compute');
+});
+
+test('StatsWorkspace covers default mock empty window rows/reasons placeholders and all-time switch', async (t) => {
+  t.after(cleanupDom);
+  const { controller } = createMockController();
+  await renderInDom(wrap(controller, React.createElement(StatsWorkspace)));
+  await waitFor(() => Boolean(document.querySelector('[data-testid="stats-overview"]')), 2500, 'default mock stats loaded');
+
+  await clickEl(findButton('全部时间'));
+  await waitFor(() => document.querySelector('[data-testid="stats-overview"]').textContent.includes('该时间窗口内暂无候选记录'), 2500, 'empty bySource placeholder shown');
+  assert.ok(document.querySelector('[data-testid="stats-overview"]').textContent.includes('窗口内暂无已忽略的候选'));
+  assert.ok(document.querySelector('[data-testid="stats-overview"]').textContent.includes('全部历史（截至'));
+});
+
+test('StatsWorkspace shows loading state, error alert with reason, and recovers on manual refresh', async (t) => {
+  t.after(cleanupDom);
+  const never = { controller: createMockController({}, { actions: { reviewStats: () => new Promise(() => {}) } }).controller };
+  const v1 = await renderInDom(wrap(never.controller, React.createElement(StatsWorkspace)));
+  assert.ok(document.querySelector('[data-testid="stats-loading"]'), 'loading placeholder visible before resolve');
+  await cleanupDom();
+  void v1;
+
+  let shouldFail = true;
+  const { controller } = createMockController({}, {
+    actions: {
+      reviewStats: async (days = 14) => {
+        if (shouldFail) throw new Error('统计炸了');
+        return richStats(days);
+      },
+    },
+  });
+  await renderInDom(wrap(controller, React.createElement(StatsWorkspace)));
+  await waitFor(() => Boolean(document.querySelector('[role="alert"]')), 2500, 'error alert shown');
+  assert.equal(document.querySelector('[role="alert"]').textContent, '统计炸了');
+  assert.equal(document.querySelector('[data-testid="stats-overview"]'), null);
+
+  shouldFail = false;
+  await clickEl(findButton('重新计算'));
+  await waitFor(() => Boolean(document.querySelector('[data-testid="stats-overview"]')), 2500, 'recovered stats shown');
+  assert.equal(document.querySelector('[role="alert"]'), null);
+});
+
+test('YanjianApp renders #stats page via hash route and mobile bottom nav has 5 columns including stats link', async (t) => {
+  t.after(cleanupDom);
+  resetHash('#inbox');
+  const { controller } = createMockController({}, {
+    actions: { reviewStats: async (days = 14) => richStats(days) },
+  });
+  await renderInDom(React.createElement(YanjianApp, { controller }));
+  await waitFor(() => Boolean(findButton('连接 GitHub 同步')), 2500, 'inbox loaded first');
+
+  const mobileNav = document.querySelector('nav[aria-label="移动端主导航"]');
+  const statsLink = mobileNav.querySelector('a[href="#stats"]');
+  assert.ok(statsLink, 'mobile bottom nav contains stats link');
+  assert.ok(mobileNav.querySelector('.grid-cols-5'), 'mobile bottom nav uses 5-column grid');
+
+  await actFlush(() => {
+    resetHash('#stats');
+    window.dispatchEvent(new window.Event('hashchange'));
+  });
+  await waitFor(() => Boolean(document.querySelector('[data-testid="stats-overview"]')), 2500, 'stats workspace rendered under #stats route');
+  assert.ok(statsLink.getAttribute('aria-current') === 'page');
+  resetHash('#inbox');
 });
