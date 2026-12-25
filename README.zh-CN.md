@@ -39,9 +39,13 @@
 常用命令：
 
 ```bash
-npm run dev         # 本地 Vite 开发服务器
-npm run verify      # 隐私扫描 + oxlint + oxfmt 检查 + tsc + 全部单测/fuzz + 构建 + 冒烟 + Worker dry-run 总闸
-npm run test:e2e    # 真 Chromium + WebKit 手机视口（390x844）E2E 与 OAuth 回调全链路测试（严格 CSP 下运行）
+npm run dev             # 本地 Vite 开发服务器
+npm run verify          # 总闸：隐私扫描、架构门禁、lint、格式、5 套隔离 tsc、覆盖率门禁测试、构建冒烟、双 Worker dry-run
+npm test                # 232 个测试（138 纯逻辑单测 + 22 jsdom 组件测试 + 72 旧 Worker 测试，node:test，无需 Vitest）
+npm run test:component  # jsdom + React act 组件与 hook 交互测试（esbuild 处理 tsx）
+npm run test:coverage   # 全量测试 V8 覆盖率汇总，强制行覆盖 >=96%、函数覆盖 >=96%
+npm run test:e2e        # 12 套 Playwright：Chromium/WebKit 筛选收录、OAuth、Agent 口令、编辑与冲突裁决、Zotero/Obsidian 直连、深链分页与 320px 溢出、SW 离线、双标签并发、2000 条大库窗口渲染、无障碍与键盘、布局不变量（可用 E2E_ONLY 单跑或多选）
+npm run bench           # 大库结构基准（解析/投影/合并/增量同步请求与文件预算，不卡易抖的毫秒硬阈值）
 ```
 
 
@@ -126,6 +130,8 @@ V2 基础上的最新补齐：
 | 目录 `scripts/`、`agents/` 和 `lib/domain/` | 本地维护与备份（`scripts/library.mjs`、`scripts/backup.mjs`）、CLI/MCP（直接复用 `lib/domain/*.ts`）。新架构主代码在 `lib/`、`gateway/`、`web/`、`components/`（详见 README.md Architecture 与 `docs/architecture-v2.md`） |
 
 网页收件箱直接调用 `/api/v1/inbox`（按条目分页、服务端跨页筛选），审核动作和星标分别调用 `/api/v1/inbox/decisions` 与 `/api/v1/records`（每次只提交单条变更）。正式库索引在浏览器本地筛选，长文打开详情或编辑时按当前版本读取全文。所有写入仍以读取时的 Git commit SHA 乐观锁走非强推提交：若外部任务并发推进了分支导致 409，前端会自动重新拉取最新索引并无感重试一次（最多一次），仍失败则保留弹窗中的草稿供复制重试。旧的 `PUT /api/desk` 整库提交接口仍保留兼容，供旧客户端使用。
+
+测试分层设计、覆盖率口径、踩坑清单与当前未测边界说明见 [`docs/testing.md`](docs/testing.md)。
 
 ## 三分钟离线本地试用
 

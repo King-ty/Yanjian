@@ -60,13 +60,19 @@ scripts/
   check-architecture.mjs AST gate: layer boundaries, legacy-import ban, recursive=1 ban, <=550 line budget
   build-obsidian-plugin.mjs Bundles plugin once to dist-obsidian/{main.js,manifest.json}
   smoke-web.mjs      Static build verification (subpath, CSP meta, external scripts only, budgets, sw.js, .nojekyll)
-  e2e-web.mjs        Real Chromium + WebKit mobile (390x844) + OAuth + Agent Token flows under strict CSP
+  e2e-web.mjs        Playwright runner (12 suites, E2E_ONLY filter) under strict CSP
+  e2e-journeys.mjs   Extended E2E: edit+conflict, Zotero/Obsidian push, deep link/320px, offline SW
+  e2e-concurrency-scale.mjs Extended E2E: two-tab concurrency, 2,000-record windowed rendering
+  e2e-quality.mjs    Extended E2E: WCAG contrast/naming/keyboard audit, visual layout invariants
+  benchmark.mjs      Large-scale structural benchmark (npm run bench)
   agt-token.mjs      Mint / revoke / list agt: tokens in Workers KV via Wrangler CLI
-  verify.mjs         Single gate: privacy -> arch:check -> lint -> format:check -> check -> test -> build -> smoke -> plugin -> dry-runs
+  coverage-gate.mjs  V8 coverage merger (VLQ source-map anchors for TSX) + >=96% line/func threshold gate
+  verify.mjs         Single gate: privacy -> arch:check -> lint -> format:check -> check -> test:coverage -> build -> smoke -> plugin -> dry-runs
 tests/
   helpers/fake-github.mjs  Unified GitHub simulator (blobs/trees/commits/refs, GraphQL CAS + legacy REST writes, fault hooks)
-  unit/                    Active unit, contract, concurrency/fuzz, facade, plugin & unified-mock integration tests
-  legacy-worker/           Frozen legacy Worker + legacy UI jsdom tests (retire with legacy/ after cutover)
+  unit/                    Active unit, contract, concurrency/fuzz, facade, plugin & unified-mock tests (36 files, 138 tests)
+  component/               jsdom + React act component/hook tests via tsx-hooks.mjs loader & mock-controller.mjs (7 files, 22 tests)
+  legacy-worker/           Frozen legacy Worker + legacy UI jsdom tests (9 files, 72 tests; retire with legacy/ after cutover)
 legacy/              Frozen legacy Worker (legacy/src/) and legacy static client (legacy/public/) until cutover
 ```
 
@@ -157,8 +163,10 @@ All commands below require **owner approval**. Rehearse on a temporary test data
 ### Step A. Pre-checks (local, safe)
 ```bash
 npm ci
-npm run verify          # privacy, lint, format, tsc, unit tests, build, smoke, dry-runs
-npm run test:e2e        # real Chromium + WebKit mobile E2E and OAuth callback chain
+npm run verify          # privacy, arch:check, lint, format, 5-target tsc, coverage-gated tests, build, smoke, plugin, dry-runs
+npm test                # 232 unit + jsdom component + legacy tests (node:test, no Vitest)
+npm run test:coverage    # V8 coverage gate: >=96% lines, >=96% functions (scripts/coverage-gate.mjs)
+npm run test:e2e        # 12 Playwright suites incl offline SW, concurrency, scale, a11y & layout (E2E_ONLY filter supported)
 ```
 
 ### Step B. Create KV namespace and configure slim gateway local deploy file
@@ -181,6 +189,12 @@ npm run test:e2e        # real Chromium + WebKit mobile E2E and OAuth callback c
    npx wrangler deploy --config wrangler.gateway.jsonc
    ```
 5. Mint 1–2 `agt:` KV tokens bound to the preview KV namespace and test `/api/agent/v1/inbox` and `/api/agent/v1/submissions` against a test repo. Verify preview CPU time and subrequests in Cloudflare dashboard.
+
+#### Local loopback OAuth rehearsal (optional, before Pages setup)
+You can rehearse the real GitHub OAuth round-trip on `http://127.0.0.1:<port>` without deploying Pages first:
+- Set preview gateway `vars.ALLOW_LOCAL_HTTP` to `'1'` and add `http://127.0.0.1:<port>` to `ALLOWED_ORIGINS` (the gateway's `oauth.ts` accepts `<origin>/auth/callback` for loopback HTTP only when `ALLOW_LOCAL_HTTP === '1'`). Never set `ALLOW_LOCAL_HTTP` on production.
+- Build the web bundle with `YANJIAN_WEB_BASE=/` and `VITE_GATEWAY_URL=https://<preview-worker>.<subdomain>.workers.dev` so Vite injects that gateway origin into the strict CSP `connect-src`, and serve `dist-web` locally mapping both `/auth/callback` and `/auth/callback/` to `auth/callback/index.html`. Keep these test builds in a separate directory from `dist-web` so E2E builds do not overwrite them.
+- Point `DATA_REPO` at a **throwaway private test repository** (seed with `scripts/library.mjs init` into a new path + `verify` + push), and set `OWNER_ID` to the owner's numeric GitHub user ID. OAuth exchange returns `ownerRepo` from the gateway so the browser syncs only the test repo. Use a dedicated test GitHub App (or GitHub App Manifest flow; pipe `client_secret` straight to `wrangler secret put` stdin without writing it to disk) with `callback_urls` containing `http://127.0.0.1:<port>/auth/callback` and install it only on the test repo.
 
 ### Step C. Configure GitHub App callback URLs and GitHub Pages
 1. Open the existing private GitHub App settings page (`https://github.com/settings/apps/<slug>`) → add Callback URL:

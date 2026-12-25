@@ -253,6 +253,7 @@ export function createIndexedDbStore(
       const db = await database();
       const idbTx = db.transaction(ALL_STORES, 'readwrite');
       const done = txDone(idbTx);
+      void done.catch(() => {}); // never leave txDone unhandled if a sync put/putAll throws before await done
       try {
         for (const col of ENTITY_STORES) {
           const store = idbTx.objectStore(col);

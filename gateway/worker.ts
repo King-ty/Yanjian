@@ -44,7 +44,7 @@ export async function handleGateway(
       request,
       url,
       env,
-      fetchImpl,
+      fetchImpl: (input, init) => fetchImpl(input, init),
       allowOrigin,
       allowOrigins,
       send,
@@ -82,6 +82,6 @@ export async function handleGateway(
 
 export default {
   fetch(request: Request, env: GatewayEnv): Promise<Response> {
-    return handleGateway(request, env, fetch);
+    return handleGateway(request, env);
   },
 };

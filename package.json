@@ -21,7 +21,7 @@
     "lint": "oxlint --config .oxlintrc.json lib components hooks web gateway obsidian-plugin/src agents/gateway-client.mjs agents/service.mjs",
     "format": "oxfmt --config .oxfmtrc.json lib components hooks web gateway",
     "format:check": "oxfmt --check --config .oxfmtrc.json lib components hooks web gateway",
-    "test": "node --test --test-timeout=30000 tests/unit/*.test.mjs tests/legacy-worker/*.test.mjs",
+    "test": "node --import ./tests/helpers/register-tsx.mjs --test --test-timeout=30000 tests/unit/*.test.mjs tests/component/*.test.mjs tests/legacy-worker/*.test.mjs",
     "test:unit": "node --test --test-timeout=30000 tests/unit/*.test.mjs",
     "smoke": "node scripts/smoke-web.mjs",
     "build:check": "node scripts/smoke-web.mjs --built-check",
@@ -34,7 +34,10 @@
     "test:e2e": "YANJIAN_WEB_BASE=/Yanjian/ npm run build && node scripts/e2e-web.mjs",
     "build:obsidian": "node scripts/build-obsidian-plugin.mjs",
     "test:legacy": "node --test --test-timeout=30000 tests/legacy-worker/*.test.mjs",
-    "arch:check": "node scripts/check-architecture.mjs"
+    "arch:check": "node scripts/check-architecture.mjs",
+    "test:component": "node --import ./tests/helpers/register-tsx.mjs --test --test-timeout=30000 tests/component/*.test.mjs",
+    "test:coverage": "node --disable-warning=ExperimentalWarning scripts/coverage-gate.mjs --lines=96 --functions=96",
+    "bench": "node scripts/benchmark.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

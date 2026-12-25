@@ -1,0 +1,290 @@
+import '../helpers/react-env.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+
+import {
+  renderInDom,
+  cleanupDom,
+  clickEl,
+  typeInto,
+  changeSelect,
+  findButton,
+  textOf,
+  actFlush,
+} from '../helpers/react-env.mjs';
+import { createMockController } from '../helpers/mock-controller.mjs';
+import { ControllerContext } from '../../hooks/controller-context.tsx';
+import InboxWorkspace from '../../components/inbox-workspace.tsx';
+import LibraryWorkspace from '../../components/library-workspace.tsx';
+
+const wrap = (controller, el) => React.createElement(ControllerContext.Provider, { value: controller }, el);
+
+const cand = (id, over = {}) => ({
+  id, category: '论文', title: 'Candidate ' + id, topic: 'AI', url: 'https://example.com/' + id,
+  date: '2026-12-25', task: 'daily', source: 'kimi', body: 'Body of ' + id, status: 'pending', reason: '', ...over,
+});
+const rec = (id, kind = 'note', over = {}) => ({
+  id, kind, title: 'Record ' + id, topic: 'T', url: 'https://example.com/r/' + id,
+  starred: false, updatedAt: '2026-12-25T00:00:00.000Z', links: [], body: 'rec body ' + id, ...over,
+});
+
+test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, reason tags and restore', async (t) => {
+  t.after(cleanupDom);
+  const items = [
+    cand('C1', { about: 'Q_REC', category: '论文' }),
+    cand('C2', { category: '研究', source: 'chatgpt', about: 'C3' }),
+    cand('C3', { category: '开源', status: 'dismissed', reason: '太浅、重复' }),
+    cand('C4', { category: '新闻', status: 'accepted' }),
+    cand('C5', { category: '兴趣', about: 'MISSING_ABOUT_X' }),
+  ];
+  const feed = {
+    items,
+    records: [rec('Q_REC', 'question')],
+    counts: { pending: 3, accepted: 1, dismissed: 1, total: 5 },
+  };
+  let findMatchBehavior = async () => null;
+  const { controller, calls } = createMockController({ feed, githubConnected: true }, {
+    findZoteroMatch: (...a) => findMatchBehavior(...a),
+  });
+  let goSettings = 0;
+  const openedRecords = [];
+  const view = await renderInDom(wrap(controller, React.createElement(InboxWorkspace, {
+    goSettings: () => { goSettings++; },
+    onOpenRecord: (id) => openedRecords.push(id),
+  })));
+  void view;
+
+  const listCards = () => [...document.querySelectorAll('[data-testid="candidate-list"] > li')];
+  assert.equal(listCards().length, 3, 'default pending tab shows 3 pending cards');
+  assert.ok(document.querySelector('[data-testid="inbox-stats"]').textContent.includes('待确认 3'));
+
+  // Dismiss C1 via card button -> undo banner appears -> undo restores C1.
+  const cardC1 = document.querySelector('[data-candidate-id="C1"]');
+  await clickEl(cardC1.querySelector('[data-action="dismiss"]'));
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C1' && c.args[1] === ''));
+  assert.ok(document.body.textContent.includes('撤销'));
+  await clickEl(findButton('撤销'));
+  assert.ok(calls.some((c) => c.method === 'actions.restore' && c.args[0] === 'C1'));
+
+  // Dismiss with reason chip button (不相关) on C2 -> calls dismiss with tag.
+  const cardC2 = document.querySelector('[data-candidate-id="C2"]');
+  await clickEl(findButton('不相关', cardC2));
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C2' && c.args[1] === '不相关'));
+
+  // Quick accept C2 -> undo text 已收录：Candidate C2 -> click 撤销 restores.
+  await clickEl(cardC2.querySelector('[data-action="accept"]'));
+  assert.ok(document.body.textContent.includes('已收录：Candidate C2'));
+  await clickEl(findButton('撤销'));
+  assert.ok(calls.some((c) => c.method === 'actions.restore' && c.args[0] === 'C2'));
+
+  // Switch to dismissed tab -> reason toggle chips (active aria-pressed, toggle off/on) + restore button.
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  await clickEl(tabs.find((b) => b.textContent.includes('已忽略')));
+  const cardC3 = document.querySelector('[data-candidate-id="C3"]');
+  assert.ok(cardC3);
+  assert.equal(Boolean(cardC3.querySelector('[data-action="restore"]')), true, 'dismissed card has restore button');
+  const tagBtn = (label) => [...cardC3.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent.trim() === label);
+  assert.equal(tagBtn('太浅').getAttribute('aria-pressed'), 'true');
+  assert.equal(tagBtn('太旧').getAttribute('aria-pressed'), 'false');
+  await clickEl(tagBtn('太浅')); // removes 太浅 -> nextTags ['重复']
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C3' && c.args[1] === '重复'));
+  await clickEl(tagBtn('太旧')); // adds 太旧
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C3' && c.args[1].includes('太旧')));
+
+  await clickEl(cardC3.querySelector('[data-action="restore"]'));
+  assert.ok(calls.some((c) => c.method === 'actions.restore' && c.args[0] === 'C3'));
+
+  // Back to all tab; openAbout 1: about matches record Q_REC -> onOpenRecord.
+  await clickEl(tabs.find((b) => b.textContent.includes('全部')));
+  assert.equal(listCards().length, 5);
+  await clickEl(document.querySelector('[data-candidate-id="C1"] [data-action="about"]'));
+  assert.deepEqual(openedRecords, ['Q_REC']);
+
+  // openAbout 2: about matches another candidate C3 (not in records) -> opens InboxDetailDialog for C3.
+  findMatchBehavior = async () => ({ key: 'ZKEY99' });
+  await clickEl(document.querySelector('[data-candidate-id="C2"] [data-action="about"]'));
+  await actFlush();
+  assert.ok(textOf(document.body).includes('已在你的 Zotero 文库中'), 'about candidate opened detail dialog with zotero hint');
+  await clickEl(findButton('在 Zotero 中打开', document.body));
+  assert.ok(calls.some((c) => c.method === 'openExternalUrl' && c.args[0] === 'zotero://select/library/items/ZKEY99'));
+  await clickEl(document.querySelector('button[aria-label="关闭弹窗"]'));
+
+  // findZoteroMatch rejection caught silently when opening detail via title button.
+  findMatchBehavior = async () => { throw new Error('zotero offline'); };
+  await clickEl(document.querySelector('[data-candidate-id="C1"] button.text-left'));
+  await actFlush();
+  assert.ok(document.body.querySelector('[role="dialog"]'), 'detail dialog opened despite zotero match failure');
+  // Close via onQuickDismiss from inside detail dialog -> detail closed and undo shown.
+  await clickEl(findButton('忽略此候选', document.body));
+  assert.ok(!document.body.querySelector('[role="dialog"]'));
+
+  // openAbout 3: unknown about id -> switches to all tab and fills search input with id.
+  await clickEl(document.querySelector('[data-candidate-id="C5"] [data-action="about"]'));
+  const searchInput = document.querySelector('input[aria-label="搜索候选"]');
+  assert.equal(searchInput.value, 'MISSING_ABOUT_X');
+  // Search narrows list to matching candidate C5.
+  await typeInto(searchInput, 'Candidate C1');
+  assert.equal(listCards().length, 1);
+  await typeInto(searchInput, '');
+
+  // Source select filter -> source = chatgpt (C2 only on all tab; note C1 has source kimi).
+  const srcSel = document.querySelector('select[aria-label="按来源筛选"]');
+  await changeSelect(srcSel, 'chatgpt');
+  assert.equal(listCards().length, 1);
+  assert.equal(listCards()[0].getAttribute('data-candidate-id'), 'C2');
+
+  // Open original URL button calls controller.openExternalUrl.
+  await clickEl(document.querySelector('button[aria-label="打开原文链接"]'));
+  assert.ok(calls.some((c) => c.method === 'openExternalUrl' && c.args[0] === 'https://example.com/C2'));
+
+  void goSettings;
+});
+
+test('InboxWorkspace pagination load-more, goSettings when disconnected and empty states', async (t) => {
+  t.after(cleanupDom);
+  const many = Array.from({ length: 55 }, (_, i) => cand('P' + i));
+  const feed = { items: many, records: [], counts: { pending: 55, accepted: 0, dismissed: 0, total: 55 } };
+  let goSettings = 0;
+  const { controller } = createMockController({ feed, githubConnected: false, ready: true });
+  const v1 = await renderInDom(wrap(controller, React.createElement(InboxWorkspace, { goSettings: () => { goSettings++; } })));
+  assert.equal(document.querySelectorAll('[data-testid="candidate-list"] > li').length, 50);
+  const moreBtn = document.querySelector('[data-action="load-more"]');
+  await clickEl(moreBtn);
+  assert.equal(document.querySelectorAll('[data-testid="candidate-list"] > li').length, 55);
+  await clickEl(findButton('连接 GitHub 同步', v1.container));
+  assert.equal(goSettings, 1);
+  await v1.unmount();
+
+  // Empty not-ready vs ready states.
+  const { controller: c2 } = createMockController({ feed: { items: [], records: [], counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 } }, ready: false });
+  const v2 = await renderInDom(wrap(c2, React.createElement(InboxWorkspace, { goSettings: () => {} })));
+  assert.ok(textOf(v2.container).includes('正在加载本机数据…'));
+  await v2.unmount();
+
+  const { controller: c3 } = createMockController({ feed: { items: [], records: [], counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 } }, ready: true, githubConnected: true });
+  const v3 = await renderInDom(wrap(c3, React.createElement(InboxWorkspace, { goSettings: () => {} })));
+  assert.ok(textOf(v3.container).includes('这里暂时没有候选'));
+  assert.ok(textOf(v3.container).includes('Agent 投递新报告后，点击右上角同步即可拉取。'));
+});
+
+test('LibraryWorkspace filters, stars, external push/link buttons, pagination, new/edit dialog and deleted restore', async (t) => {
+  t.after(cleanupDom);
+  const records = Array.from({ length: 53 }, (_, i) => rec('R' + i, ['question', 'paper', 'note', 'idea'][i % 4], {
+    starred: i === 0, links: i === 5 ? ['R0', 'MISSING_LINK'] : [],
+  }));
+  const integrations = {
+    version: 1,
+    links: {
+      R0: { zotero: { key: 'ZKEY1234' }, obsidian: { path: 'Dir/R0.md', vault: 'V' } },
+    },
+  };
+  const mock = createMockController({
+    feed: { items: [], records, counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 } },
+    integrations,
+    pendingExternal: { 'zotero:R1': true, 'obsidian:R2': true },
+  }, {
+    listDeletedRecords: async () => [
+      { tombstone: { id: 'DEL1', kind: 'note', deletedAt: '2026-12-24T10:00:00.000Z', deviceId: 'd' }, record: rec('DEL1', 'note', { title: 'Deleted Note Title' }) },
+      { tombstone: { id: 'DEL_NO_CONTENT', kind: 'idea', deletedAt: '2026-12-23T10:00:00.000Z', deviceId: 'd' }, record: null },
+    ],
+  });
+  const { controller, calls } = mock;
+  let closeRecordCalls = 0;
+  await renderInDom(wrap(controller, React.createElement(LibraryWorkspace, {
+    initialRecordId: undefined,
+    onCloseRecord: () => { closeRecordCalls++; },
+  })));
+
+  const items = () => [...document.querySelectorAll('[data-testid="library-list"] > li')];
+  assert.equal(items().length, 50, 'windowed page size 50');
+  await clickEl(findButton('加载更多'));
+  assert.equal(items().length, 53);
+
+  // Kind filter buttons.
+  await clickEl([...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '论文'));
+  const paperOnly = items();
+  assert.ok(paperOnly.length > 0 && paperOnly.every((li) => li.textContent.includes('论')));
+  await clickEl([...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '全部'));
+
+  // Star-only filter.
+  await clickEl(findButton('仅星标'));
+  assert.equal(items().length, 1);
+  await clickEl(findButton('仅星标'));
+
+  // Search input filters.
+  await typeInto(document.querySelector('input[aria-label="搜索正式库"]'), 'Record R52');
+  assert.equal(items().length, 1);
+  await typeInto(document.querySelector('input[aria-label="搜索正式库"]'), 'no-such-record-xyz');
+  assert.ok(document.body.textContent.includes('正式库暂无匹配记录'));
+  await typeInto(document.querySelector('input[aria-label="搜索正式库"]'), '');
+
+  // Star toggle button aria labels.
+  await clickEl(document.querySelector('button[aria-label="取消星标"]'));
+  assert.ok(calls.some((c) => c.method === 'actions.toggleStar' && c.args[0] === 'R0'));
+  await clickEl(document.querySelector('button[aria-label="加星标"]'));
+
+  // External buttons: R0 has linked Zotero/Obsidian and linksTitles text; R1/R2 pending disabled labels.
+  assert.ok(document.body.textContent.includes('已关联 Zotero'));
+  assert.ok(document.body.textContent.includes('推送中…'));
+  assert.ok(document.body.textContent.includes('写入中…'));
+  assert.ok(document.body.textContent.includes('关联：Record R0'));
+  await clickEl(findButton('在 Zotero 打开'));
+  assert.ok(calls.some((c) => c.method === 'openExternalUrl' && c.args[0] === 'zotero://select/library/items/ZKEY1234'));
+  await clickEl(findButton('在 Obsidian 打开'));
+  assert.ok(calls.some((c) => c.method === 'openObsidianLink' && c.args[0] === 'R0'));
+  // A non-pending push button (R3 推 Zotero) calls pushZotero.
+  await clickEl(findButton('推 Zotero'));
+  assert.ok(calls.some((c) => c.method === 'pushZotero'));
+  await clickEl(findButton('推 Obsidian'));
+  assert.ok(calls.some((c) => c.method === 'pushObsidian'));
+
+  // New record dialog via 新建记录 -> opens modal -> close via 取消 calls onCloseRecord.
+  await clickEl(findButton('新建记录'));
+  assert.ok(document.body.textContent.includes('新建正式库记录'));
+  await clickEl(findButton('取消', document.body.querySelector('[role="dialog"]') || document.body));
+  assert.equal(closeRecordCalls, 1);
+
+  // Open existing row via title button -> edit dialog; close via Close X.
+  await clickEl(document.querySelector('button.text-left'));
+  assert.ok(document.body.textContent.includes('编辑正式库记录'));
+  await clickEl(document.querySelector('button[aria-label="关闭弹窗"]'));
+  assert.equal(closeRecordCalls, 2);
+
+  // Deleted records <details> toggle -> loads list -> restores one with content, disables one without.
+  const details = document.querySelector('details');
+  await actFlush(() => {
+    details.open = true;
+    details.dispatchEvent(new window.Event('toggle'));
+  });
+  await actFlush();
+  assert.ok(document.body.textContent.includes('Deleted Note Title'));
+  const restoreBtns = [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === '恢复');
+  assert.equal(restoreBtns.length, 2);
+  const disabledRestore = restoreBtns.find((b) => b.disabled);
+  assert.ok(disabledRestore, 'deleted row without backup content has disabled restore');
+  const enabledRestore = restoreBtns.find((b) => !b.disabled);
+  await clickEl(enabledRestore);
+  assert.ok(calls.some((c) => c.method === 'restoreDeletedRecord' && c.args[0] === 'DEL1'));
+});
+
+test('LibraryWorkspace initialRecordId opens editor on mount and works without onCloseRecord callback', async (t) => {
+  t.after(cleanupDom);
+  const records = [rec('INIT1', 'idea', { title: 'Initial Deep Link Record' })];
+  const { controller } = createMockController({ feed: { items: [], records, counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 } } });
+  await renderInDom(wrap(controller, React.createElement(LibraryWorkspace, { initialRecordId: 'INIT1' })));
+  assert.ok(document.body.textContent.includes('编辑正式库记录'), 'initialRecordId auto-opens editor');
+  await clickEl(findButton('取消', document.body));
+  assert.ok(!document.body.querySelector('[role="dialog"]'), 'closes cleanly without onCloseRecord prop');
+
+  // Unknown initialRecordId -> no dialog initially; details with empty listDeletedRecords shows empty text.
+  const { controller: c2 } = createMockController({ feed: { items: [], records, counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 } } });
+  await renderInDom(wrap(c2, React.createElement(LibraryWorkspace, { initialRecordId: 'NOPE_ID' })));
+  assert.ok(!document.body.querySelector('[role="dialog"]'), 'unknown initialRecordId does not open editor');
+  const detailsList = [...document.querySelectorAll('details')].pop();
+  await actFlush(() => {
+    detailsList.open = true;
+    detailsList.dispatchEvent(new window.Event('toggle'));
+  });
+  assert.ok(document.body.textContent.includes('没有可恢复的已删除记录。'));
+});

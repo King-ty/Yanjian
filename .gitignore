@@ -13,3 +13,4 @@ dist-web/
 playwright-report/
 test-results/
 dist-obsidian/
+coverage/

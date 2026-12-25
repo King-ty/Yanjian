@@ -109,7 +109,7 @@ export async function findExistingZoteroItem(
     const res = await zFetch(
       fetchImpl,
       apiKey,
-      `/users/${userId}/items?q=${encodeURIComponent(q)}&limit=5&format=json`,
+      `/users/${userId}/items?q=${encodeURIComponent(q)}&qmode=everything&limit=25&format=json`,
     );
     const rows = (await res.json()) as Array<{
       key?: string;
@@ -223,7 +223,7 @@ export async function pushRecordToZotero(opts: {
     const searchRes = await zFetch(
       fetchImpl,
       apiKey,
-      `/users/${userId}/items?q=${encodeURIComponent(q)}&limit=5&format=json`,
+      `/users/${userId}/items?q=${encodeURIComponent(q)}&qmode=everything&limit=25&format=json`,
     );
     const rows = (await searchRes.json()) as Array<{
       key?: string;

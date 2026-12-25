@@ -32,9 +32,11 @@ Never run `wrangler deploy` without `--dry-run` unless you explicitly intend to 
 
 ## Before opening a pull request
 
-- Add or update tests for behavior changes in `tests/unit/*.test.mjs` (`node:test`, shared simulator in `tests/helpers/fake-github.mjs` or memory doubles). `tests/legacy-worker/*.test.mjs` is reserved for the frozen legacy Worker. Keep files within the 550-line budget (`lib/`, `gateway/`, `components/`, `hooks/`) and respect layer boundaries — both are checked by `npm run arch:check`.
+See [`docs/testing.md`](docs/testing.md) for layer responsibilities, component test templates/pitfalls, coverage rules and the known untested boundaries.
+
+- Add or update tests for behavior changes: pure logic in `tests/unit/*.test.mjs` (`node:test`, simulator in `tests/helpers/fake-github.mjs`) and React UI/hook interactions in `tests/component/*.test.mjs` (jsdom + React `act` via `tests/helpers/react-env.mjs`, `createMockController` in `tests/helpers/mock-controller.mjs`). `tests/legacy-worker/*.test.mjs` is reserved for the frozen legacy Worker. Coverage gate requires overall **lines >= 96%** and **functions >= 96%** (`npm run test:coverage`). Keep files within the 550-line budget (`lib/`, `gateway/`, `components/`, `hooks/`) and respect layer boundaries — both are checked by `npm run arch:check`.
 - Update `README.md`, `README.zh-CN.md`, or `AGENTS.md` when behavior, configuration, or invariants change.
-- Run `npm run verify` locally (includes privacy, arch:check, lint, format, 5-target isolated `tsc`, tests, build/smoke, plugin build and Worker dry-runs) plus `npm run test:e2e` for UI/gateway changes, and confirm CI passes.
+- Run `npm run verify` locally (includes privacy, arch:check, lint, format, 5-target isolated `tsc`, coverage-gated `test:coverage`, build/smoke, plugin build and Worker dry-runs) plus `npm run test:e2e` (12 Playwright suites; `E2E_ONLY` or comma-separated suite keys supported) for UI/gateway changes, and confirm CI passes.
 - Explain user-visible behavior changes and any data-format implications in the PR description.
 
 For changes that affect a live data repository, rehearse migration and rebuild steps against a separate local checkout (and a verified backup via `scripts/backup.mjs`) before touching production.

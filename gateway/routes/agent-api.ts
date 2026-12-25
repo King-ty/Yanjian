@@ -1,7 +1,11 @@
 import { createGitHubTransport } from '../../lib/sync/github-transport.ts';
 import type { RouteContext } from '../types.ts';
 import { requireAgentAuth } from '../guards.ts';
-import { createDayFeedLoader, createRepoTextReader } from '../repo-io.ts';
+import {
+  createDayFeedLoader,
+  createAllInboxFeedLoader,
+  createRepoTextReader,
+} from '../repo-io.ts';
 import { handleAgentReadRoutes, type AgentRouteDeps } from './agent-read.ts';
 import { handleAgentWriteRoutes } from './agent-write.ts';
 
@@ -25,7 +29,14 @@ export async function handleAgentApiRoutes(
   });
   const readTextAt = createRepoTextReader(ctx.env, ctx.fetchImpl);
   const loadDayItems = createDayFeedLoader(transport, branch, readTextAt);
-  const deps: AgentRouteDeps = { branch, transport, readTextAt, loadDayItems };
+  const loadAllItems = createAllInboxFeedLoader(transport, branch, readTextAt);
+  const deps: AgentRouteDeps = {
+    branch,
+    transport,
+    readTextAt,
+    loadDayItems,
+    loadAllItems,
+  };
 
   const readRes = await handleAgentReadRoutes(ctx, deps);
   if (readRes) return readRes;

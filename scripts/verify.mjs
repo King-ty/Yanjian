@@ -7,7 +7,7 @@ const steps = [
   ['lint'],
   ['format:check'],
   ['check'],
-  ['test'],
+  ['test:coverage'],
   ['build'],
   ['build:check'],
   ['build:obsidian'],

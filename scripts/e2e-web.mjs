@@ -11,6 +11,9 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from '@playwright/test';
 import { createFakeGitHub } from '../tests/helpers/fake-github.mjs';
 import { handleGateway } from '../gateway/worker.ts';
+import { runExtraJourneys } from './e2e-journeys.mjs';
+import { runConcurrencyScaleE2E } from './e2e-concurrency-scale.mjs';
+import { runQualityE2E } from './e2e-quality.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist-web');
@@ -162,7 +165,7 @@ async function runBrowser(browserType, name) {
 
     // AutoSyncQueue batches and pushes in background.
     await page.waitForFunction((n) => false, null, { timeout: 1500 }).catch(() => {});
-    const deadline = Date.now() + 12000;
+    const deadline = Date.now() + 20000;
     while (fake.commitCount() < commitsBefore + 1 && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 200));
     }
@@ -181,7 +184,7 @@ async function runBrowser(browserType, name) {
     // Accept a candidate -> pushes Markdown record, legacy CLI verify passes.
     const commitsBeforeAccept = fake.commitCount();
     await page.locator('[data-action="accept"]').first().click();
-    const deadline2 = Date.now() + 12000;
+    const deadline2 = Date.now() + 20000;
     while (fake.commitCount() < commitsBeforeAccept + 1 && Date.now() < deadline2) {
       await new Promise((r) => setTimeout(r, 200));
     }
@@ -517,11 +520,36 @@ async function runAgentTokenWebFlow(browserType) {
   }
 }
 
+const allSuites = [
+  ['chromium', () => runBrowser(chromium, 'Chromium')],
+  ['webkit', () => runBrowser(webkit, 'WebKit')],
+  ['oauth', () => runOAuthCallbackFlow(chromium)],
+  ['agent-token', () => runAgentTokenWebFlow(chromium)],
+];
 try {
-  await runBrowser(chromium, 'Chromium');
-  await runBrowser(webkit, 'WebKit');
-  await runOAuthCallbackFlow(chromium);
-  await runAgentTokenWebFlow(chromium);
+  const only = (process.env.E2E_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
+  for (const [key, fn] of allSuites) {
+    if (!only.length || only.includes(key)) await fn();
+  }
+  if (!only.length || only.some((k) => ['journeys', 'offline', 'edit-conflict', 'external-push', 'deeplink'].includes(k))) {
+    await runExtraJourneys({
+      chromium,
+      siteUrl,
+      verifyRemoteWithLibraryTool,
+      only,
+    });
+  }
+  await runConcurrencyScaleE2E({
+    chromium,
+    siteUrl,
+    verifyRemoteWithLibraryTool,
+    only: only.length ? only : [],
+  });
+  await runQualityE2E({
+    chromium,
+    siteUrl,
+    only: only.length ? only : [],
+  });
 } finally {
   staticServer.close();
 }

@@ -411,10 +411,10 @@ export function pinConflictsForPush(
         if (remote.integrations.links?.[c.entityId])
           links[c.entityId] = remote.integrations.links[c.entityId]!;
         else delete links[c.entityId];
-        next.integrations = {
-          ...next.integrations,
-          ...(Object.keys(links).length ? { links } : {}),
-        };
+        const nextIntegrations = { ...next.integrations };
+        delete nextIntegrations.links;
+        if (Object.keys(links).length) nextIntegrations.links = links;
+        next.integrations = nextIntegrations;
       }
     }
   }

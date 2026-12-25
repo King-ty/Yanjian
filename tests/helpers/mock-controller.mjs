@@ -1,0 +1,100 @@
+// Lightweight reactive AppFacade test double for jsdom component tests.
+// Snapshot identity changes on setState() so useSyncExternalStore re-renders cleanly.
+export function createMockController(initialState = {}, overrides = {}) {
+  let state = {
+    ready: true,
+    githubConnected: false,
+    githubRemembered: false,
+    githubExpiresAt: null,
+    syncing: false,
+    dirty: false,
+    lastSyncedAt: null,
+    lastError: null,
+    syncMessage: '',
+    syncProgress: null,
+    updateAvailable: false,
+    externalNotice: null,
+    conflictsCount: 0,
+    conflicts: [],
+    autoSyncEnabled: true,
+    gatewayUrl: '',
+    interests: '# Interests',
+    connection: { ownerRepo: '', branch: 'main' },
+    credentialStatus: { github: false, zotero: false, obsidianVault: false },
+    integrations: { version: 1, links: {} },
+    pendingExternal: {},
+    feed: {
+      items: [],
+      records: [],
+      counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 },
+    },
+    ...initialState,
+  };
+  const listeners = new Set();
+  const calls = [];
+  const asyncRecord = (name, defaultResult) => async (...args) => {
+    calls.push({ method: name, args });
+    if (overrides[name]) return overrides[name](...args);
+    return typeof defaultResult === "function" ? defaultResult(...args) : defaultResult;
+  };
+  const syncRecord = (name, defaultResult) => (...args) => {
+    calls.push({ method: name, args });
+    if (overrides[name]) return overrides[name](...args);
+    return typeof defaultResult === "function" ? defaultResult(...args) : defaultResult;
+  };
+  const record = asyncRecord;
+
+  const baseActions = {};
+  for (const k of ['dismiss', 'accept', 'restore', 'saveRecord', 'deleteRecord', 'toggleStar', 'resolveConflict', 'saveInterests', 'saveIntegrations']) {
+    baseActions[k] = record('actions.' + k, k === 'accept' ? 'NEW_ID' : undefined);
+  }
+
+  const controller = {
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    getState: () => state,
+    get calls() { return calls; },
+    actions: { ...baseActions, ...(overrides.actions || {}) },
+    setGatewayUrl: syncRecord('setGatewayUrl', undefined),
+    setAutoSyncEnabled: syncRecord('setAutoSyncEnabled', undefined),
+    connectWithPat: record('connectWithPat', undefined),
+    disconnectGitHub: syncRecord('disconnectGitHub', undefined),
+    syncNow: record('syncNow', undefined),
+    startOAuth: record('startOAuth', undefined),
+    applyWebUpdate: syncRecord('applyWebUpdate', undefined),
+    listAgentTokens: record('listAgentTokens', []),
+    mintAgentToken: record('mintAgentToken', { token: 'mint-tok', agent: 'chatgpt', expiresAt: 1767000000000, id: 'hash1' }),
+    revokeAgentToken: record('revokeAgentToken', undefined),
+    listDeletedRecords: record('listDeletedRecords', []),
+    restoreDeletedRecord: record('restoreDeletedRecord', true),
+    hasSlotToken: syncRecord('hasSlotToken', false),
+    saveZoteroCredentials: record('saveZoteroCredentials', []),
+    fetchZoteroCollectionsList: record('fetchZoteroCollectionsList', []),
+    setZoteroCollectionKey: record('setZoteroCollectionKey', undefined),
+    setZoteroAutoPush: record('setZoteroAutoPush', undefined),
+    clearZoteroKey: syncRecord('clearZoteroKey', undefined),
+    saveObsidianConfig: record('saveObsidianConfig', undefined),
+    findZoteroMatch: record('findZoteroMatch', null),
+    pushZotero: record('pushZotero', undefined),
+    pushObsidian: record('pushObsidian', undefined),
+    fetchGitHubRepoMeta: record('fetchGitHubRepoMeta', { id: 123456, private: true }),
+    openObsidianLink: syncRecord('openObsidianLink', undefined),
+    openExternalUrl: syncRecord('openExternalUrl', undefined),
+    exportLocalBackup: syncRecord('exportLocalBackup', undefined),
+    clearExternalNotice: syncRecord('clearExternalNotice', undefined),
+  };
+
+  for (const [k, v] of Object.entries(overrides)) {
+    if (k === 'actions') continue;
+    if (typeof v !== 'function') controller[k] = v;
+  }
+
+  async function setState(patch) {
+    const { act } = await import('react');
+    await act(async () => {
+      state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) };
+      for (const fn of listeners) fn();
+    });
+  }
+
+  return { controller, setState, getState: () => state, calls };
+}

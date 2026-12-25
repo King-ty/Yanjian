@@ -1,5 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
+import { toErrorMessage } from '../lib/utils/error.ts';
+import type { ConflictResolution } from '../lib/domain/types.ts';
 import { Input, Textarea } from './ui/input.tsx';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { Button } from './ui/button.tsx';
@@ -24,6 +26,16 @@ export default function ConflictsWorkspace() {
   const [editTitle, setEditTitle] = useState('');
   const [editText, setEditText] = useState('');
   const [editError, setEditError] = useState('');
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+
+  const runResolve = async (id: string, choice: ConflictResolution) => {
+    setActionErrors((prev) => ({ ...prev, [id]: '' }));
+    try {
+      await controller.actions.resolveConflict(id, choice);
+    } catch (err) {
+      setActionErrors((prev) => ({ ...prev, [id]: toErrorMessage(err) }));
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -68,15 +80,13 @@ export default function ConflictsWorkspace() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   variant="primary"
-                  onClick={() => void controller.actions.resolveConflict(c.id, 'local')}
+                  onClick={() => void runResolve(c.id, 'local')}
                 >
                   采用本机版本并同步
                 </Button>
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    void controller.actions.resolveConflict(c.id, 'remote')
-                  }
+                  onClick={() => void runResolve(c.id, 'remote')}
                 >
                   采用远端版本
                 </Button>
@@ -105,6 +115,9 @@ export default function ConflictsWorkspace() {
                   手动编辑合并
                 </Button>
               </div>
+              {actionErrors[c.id] && (
+                <p className="mt-2 text-xs text-yj-warn">{actionErrors[c.id]}</p>
+              )}
               {editingId === c.id && (
                 <div className="mt-3 space-y-2 rounded-xl border border-yj-line bg-[#fafcff] p-3">
                   {c.collection === 'records' && (

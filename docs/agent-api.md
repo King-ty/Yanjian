@@ -40,7 +40,10 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 
 ### 读取收件箱白板（去重感知状态）
 
-`GET /api/agent/v1/inbox?date=YYYY-MM-DD&status=<all|pending|accepted|dismissed>&task=<task>&source=<slug>&q=<词>&limit=<1..50>&cursor=<...>` -> `{sha, items, nextCursor, totalFiles, skipped, scanned}`
+`GET /api/agent/v1/inbox?date=YYYY-MM-DD&status=<all|pending|accepted|dismissed>&task=<task>&source=<slug>&q=<词>&limit=<1..50>&cursor=<...>` -> `{sha, items, nextCursor, totalFiles, skipped, scanned, date}`
+
+- `date`：可选 `YYYY-MM-DD`；省略时返回 UTC 当天的单日白板（严格限制单日扫描，保证一次请求远低于 Cloudflare Workers 的 50 子请求上限，适合高频轮询）。本地时区跨午夜时段（如北京时间 00:00–08:00）建议显式传本地日期 `&date=<本地今天 YYYY-MM-DD>`。
+- `scope=all`：可选；传入 `scope=all` 时忽略 `date` 过滤并返回**跨天白板**（`date` 字段为 `""`），按报告文件名倒序跨文件分页（单次请求扫描预算有界以控制子请求数，返回 `nextCursor` 非空时原样传回继续翻页即可遍历全部历史日期）。
 
 每条 `item` 包含：
 - `id`（候选编号）、`recordId`（正式库记录编号：已收录时指向正式记录；若因 URL 去重命中其他已收录记录，指向那条已有记录）

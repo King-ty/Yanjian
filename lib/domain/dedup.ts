@@ -17,7 +17,9 @@ export function extractDoi(url: unknown): string {
   let candidate = '';
   try {
     const u = new URL(s);
-    if (
+    if (u.protocol.toLowerCase() === 'doi:') {
+      candidate = s.replace(/^doi:\s*/i, '');
+    } else if (
       u.hostname.toLowerCase() === 'doi.org' ||
       u.hostname.toLowerCase() === 'dx.doi.org'
     ) {
