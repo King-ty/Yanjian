@@ -256,6 +256,14 @@ test('agent inbox whiteboard reads today candidates from all sources with live r
   // Tool exposed read-only even when submissions are disabled.
   const inboxTool = tools(env).find(x => x.name === 'yanjian_inbox');
   assert.ok(inboxTool && inboxTool.annotations.readOnlyHint === true);
+  const allTools = tools(env);
+  const fbTool = allTools.find(x => x.name === 'yanjian_feedback');
+  assert.ok(fbTool.description.includes('key ""') && fbTool.description.includes('must NOT be treated as banning that URL'));
+  assert.ok(fbTool.description.includes('太浅') && fbTool.description.includes('不相关') && fbTool.description.includes('已看过/重复'));
+  const checkTool = allTools.find(x => x.name === 'yanjian_check');
+  assert.ok(checkTool.description.includes('bounded window') && checkTool.description.includes('itemStatus'));
+  const listTool = allTools.find(x => x.name === 'yanjian_list');
+  assert.ok(listTool.description.includes('starred'));
 
   const board = await invoke('inbox', {date: today}, env);
   assert.equal(board.items.length, 3);

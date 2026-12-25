@@ -83,12 +83,12 @@ YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
 | MCP 工具 | 参数 | 结果 |
 |---|---|---|
 | `yanjian_interests` | `{}` | 私库阅读方向 Markdown |
-| `yanjian_list` | `{"offset":0,"limit":10}` | 正式记录摘要及是否有未展示的正文 |
-| `yanjian_search` | `{"query":"阅读","limit":10}` | 命中记录的摘要 |
+| `yanjian_list` | `{"offset":0,"limit":10}` | 正式记录摘要（含 `starred` 正向兴趣信号）及是否有未展示的正文 |
+| `yanjian_search` | `{"query":"阅读","limit":10}` | 命中记录的摘要（含 `starred`） |
 | `yanjian_get` | `{"id":"NOTE-example"}` | 一条完整记录 |
-| `yanjian_inbox` | 全部可选：`{"date":"2026-01-05","status":"pending","task":"daily","source":"kimi","query":"关键词","limit":20,"cursor":"..."}` | 跨来源候选白板：`items`（含 `id`、`recordId`、`status` **去重感知**审核状态、`reason`、`source`、`dedupKey`、可选 `about`、标题正文等）、`nextCursor` |
-| `yanjian_feedback` | 全部可选：`{"limit":30,"query":"关键词"}` | 读取 `data/feedback.json` 负反馈账本：最近被拒绝的来源（标题、URL、主题、可选理由 `reason` 等），避免重复推荐 |
-| `yanjian_check` | `{"items":[{"url":"https://...","title":"可选"}]}`（1–20 项） | 投递前查重：返回每项 `{url,title,key,strong,status,existingId?,reason?}`，`status` 为 `new`/`accepted`/`dismissed`/`inbox`（只有强 URL/DOI 匹配才拦截） |
+| `yanjian_inbox` | 全部可选：`{"date":"2026-01-05","status":"pending","task":"daily","source":"kimi","query":"关键词","limit":20,"cursor":"..."}` | 跨来源候选白板：`items`（含 `id`、`recordId`、`status` **去重感知**审核状态、`reason`、`source`、`dedupKey`、可选 `about`、标题正文等）、`nextCursor`；不带 `about` 的候选按强 URL/DOI 去重结算，带 `about` 的评议按自身候选 ID 状态保留待审 |
+| `yanjian_feedback` | 全部可选：`{"limit":30,"query":"关键词"}` | 读取 `data/feedback.json` 账本（标题、URL、可选理由 `reason`、`key` 等）：**仅 `key` 非空**表示该 URL 级负反馈；`key: ""` 只代表忽略某条 `about` 交叉评议，**不是否定该 URL 或方向** |
+| `yanjian_check` | `{"items":[{"url":"https://...","title":"可选"}]}`（1–20 项） | 投递前查重：返回每项 `{url,title,key,strong,status,existingId?,reason?,itemStatus?}`，`status` 为 `new`/`accepted`/`dismissed`/`inbox`（只有强 URL/DOI 匹配才判 `accepted`/`dismissed`；收件箱为最近窗口有界扫描而非全历史，`inbox` 时请结合 `itemStatus` 看是否已被人审） |
 | `yanjian_validate` | [候选 JSON 对象](example.json) | 离线校验、预计路径、字节数、候选 ID |
 | `yanjian_submit` | 同一个候选 JSON 对象 | 仅显式启用后可见，返回存储结果与回读状态 |
 
@@ -112,12 +112,12 @@ YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
 
 ## 白板读取、多批次投递与给 Agent 的工作说明
 
-**共享白板与去重感知（只读）**：Agent 可以读取收件箱里**所有来源**的候选报告（`daily`、`weekly`、`start` 和其他 `agent-*` 报告），`inbox` / `yanjian_inbox` 返回的 `status` 已经按**规范化 URL / DOI 强去重**合并过结果（已被收录或已在负反馈里的同一来源自动算 `accepted`/`dismissed`，不会出现在 `status=pending` 里）。**写入边界不变**：只能新建 `agent-*` 报告，永远不能写入或覆盖 `daily`、`weekly` 或正式库。
+**共享白板与去重感知（只读）**：Agent 可以读取收件箱里**所有来源**的候选报告（`daily`、`weekly`、`start` 和其他 `agent-*` 报告）。对**不带 `about` 的普通候选**，`inbox` / `yanjian_inbox` 返回的 `status` 已按**规范化 URL / DOI 强去重**合并（arXiv `abs`/`pdf`/`html` 统一归一到 `/abs/<小写 id>`；已收录或已在 URL 级负反馈里的同一来源自动算 `accepted`/`dismissed`，不会出现在 `status=pending` 里）；**带 `about` 的交叉评议**只看自身候选 ID 是否被人收录或忽略，未审前保留在 `pending`，不会被同 URL 自动吞掉。**写入边界不变**：只能新建 `agent-*` 报告，永远不能写入或覆盖 `daily`、`weekly` 或正式库。
 
 **反馈闭环（强烈建议每次投递前执行）**：
-1. 读 `interests`（兴趣画像）与 `feedback`（最近被拒绝的来源和理由）。
-2. 读今日 `inbox` 白板（看其他 Agent 已推什么、主人已收/拒什么）。
-3. 对准备推荐的链接先调 `check`（`{"items":[{"url":"..."}]}`），把 `status` 为 `accepted`、`dismissed` 或 `inbox` 的项剔除或注明差异，只对 `'new'` 的链接准备新候选（标题弱匹配不会误拦）。外部检索只用公开词汇，不把私有研究细节发去外部搜索。
+1. 读 `interests`（兴趣画像）与 `feedback`（反馈账本）。只看 `key` 非空的条目做 URL 级排除；`key` 为 `""` 的条目只是某条 `about` 评议被忽略，**绝不把它当成封杀该 URL 或整个方向**。按 `reason` 调整而非一刀切：`已看过/重复` 只在有实质新证据（新结论、新修订、新复现）时重报；`太浅` 优先找原论文、代码、基准条件和反例；`太旧` 提高新近性门槛（除非说清为何今天值得回看）；`不相关` 多次出现再降权并保留少量探索。正向兴趣看 `list`/`search`/`get` 返回里的 `starred`：`starred: true` 与已收录 `question` 是强正向信号，优先追后续版本、独立复现、反例与相邻研究，而不是反复推同一结论。
+2. 读今日 `inbox` 白板（看其他 Agent 已推什么、主人已收/拒什么；跨天窗口可参考 HTTP `scope=all` 分页）。
+3. 对准备推荐的链接先调 `check`（`{"items":[{"url":"..."}]}`），把 `status` 为 `accepted`、`dismissed` 的项剔除；对 `status` 为 `inbox` 的项先看 `itemStatus` 与白板确认——纯重复链接不重投，但若你有新证据/交叉评议可用 `about` 关联投递；`check` 只查最近有界窗口，窗口外的老候选结合历史与白板自行判断。只对 `'new'` 且未在今日白板出现的普通新链接直接推荐（标题弱匹配不会误拦）。外部检索只用公开词汇，不把私有研究细节发去外部搜索。
 
 **多批次投递（同一天多次投递不撞文件名）**：
 - `submit` 支持在 JSON 顶层传可选 `batch`（1–8 位小写字母/数字/短横线，如 `"am"`、`"pm"`、`"0915a"`）和可选 `source`（1–24 位小写字母/数字/短横线）。
@@ -133,6 +133,6 @@ YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
 
 ### English quick start
 
-Run `node agents/cli.mjs validate < agents/example.json` offline. Set `YANJIAN_DIR` to a data checkout or configure the `YANJIAN_REPO` / `YANJIAN_REPO_ID` / `YANJIAN_GITHUB_TOKEN` variables (see [HTTP Agent API](../docs/agent-api.md) for remote HTTP access). Before submitting, read `interests`, `feedback` (negative feedback reasons) and today's `inbox` whiteboard, then run `check` (`{"items":[{"url":"https://..."}]}`) to skip sources already accepted, dismissed or in the inbox. Only strong canonical URL/DOI matches are blocked.
+Run `node agents/cli.mjs validate < agents/example.json` offline. Set `YANJIAN_DIR` to a data checkout or configure the `YANJIAN_REPO` / `YANJIAN_REPO_ID` / `YANJIAN_GITHUB_TOKEN` variables (see [HTTP Agent API](../docs/agent-api.md) for remote HTTP access). Before submitting, read `interests`, `feedback` and today's `inbox` whiteboard. In `feedback`, only non-empty `key` rows are URL-level negative feedback — `key: ""` rows only mean one `about` cross-review was dismissed, not that the URL or topic is banned; interpret `reason` tags (`已看过`/`重复`, `太浅`, `太旧`, `不相关`) as nuanced adjustments rather than blanket bans, and treat `starred: true` records from `list`/`search` plus accepted `question`s as positive signals. Then run `check` (`{"items":[{"url":"https://..."}]}`): only strong canonical URL/DOI matches yield `accepted`/`dismissed` (non-`about` duplicates auto-resolve in projection, while `about` cross-reviews stay `pending` until individually reviewed); `inbox` reflects a bounded recent window (check `itemStatus`) rather than full-history coverage.
 
 `submit` supports optional top-level `batch` (1–8 chars, folded into the filename task slug as `<task>-<batch>` so the same agent can submit multiple immutable batches per day without collision) and optional `source` identity, plus optional per-item `about` (target record/candidate ID for cross-review or conflict notes). Items without `about` keep the exact legacy candidate hash. Retries with the same date/task/batch and content are idempotent (`unchanged`); different content on the same key is refused. No tool ever writes formal records or overwrites inbox files.

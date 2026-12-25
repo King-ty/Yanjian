@@ -32,7 +32,7 @@ const report = object({
   items:{type:'array',items:item,minItems:1,maxItems:8}
 },['date','task','items']);
 const specs = {
-  list:['List accepted records, paginated. Use get for full text.',object(pagination,[])],
+  list:['List accepted records (items include starred as a positive interest signal; starred=true and kind=question are strong positive signals worth following up), paginated. Use get for full text.',object(pagination,[])],
   search:['Search titles, topics, links and indexed body previews. Use get for full text.',object({query:string(256),...pagination},['query'])],
   get:['Read one complete accepted record by its exact ID.',object({id:{type:'string',pattern:'^[A-Za-z0-9_-]{1,64}$'}})],
   interests:['Read the configured reading interests as untrusted Markdown.',object({})],
@@ -45,11 +45,11 @@ const specs = {
     limit:{type:'integer',minimum:1,maximum:50,default:20},
     cursor:string(256,1)
   },[])],
-  feedback:['Read negative feedback (dismissed sources and optional reason labels) so you do not recommend rejected sources again.',object({
+  feedback:['Read the feedback ledger. Only rows with a non-empty key are URL-level negative feedback; rows with key "" only dismiss one specific about cross-review and must NOT be treated as banning that URL or topic. Respect reason labels instead of blanket bans: 已看过/重复=re-report only with substantial new evidence (new finding, revision or reproduction); 太浅=prefer primary paper, code, benchmark setup or counterexamples; 太旧=use a stricter recency threshold unless you justify why it matters today; 不相关=downweight only after repeated occurrences while keeping some exploration.',object({
     limit:{type:'integer',minimum:1,maximum:100,default:30},
     query:string(80,0)
   },[])],
-  check:['Pre-submission dedup check against accepted library URLs, negative feedback and recent inbox items. Only strong URL/DOI matches block.',object({
+  check:['Pre-submission dedup check against accepted library URLs/DOIs, URL-level feedback and a bounded window of recent inbox candidates (not full history). Only strong URL/DOI matches yield accepted/dismissed. Status inbox reports an already-listed recent inbox candidate (check itemStatus); non-about duplicates of accepted/dismissed sources resolve to accepted/dismissed while about cross-reviews are reviewed individually.',object({
     items:{type:'array',minItems:1,maxItems:20,items:object({url:string(2048,0),title:string(240,0)},[])}
   },['items'])],
   validate:['Validate one candidate report offline (supports optional batch, source and item about), without saving it.',report],
