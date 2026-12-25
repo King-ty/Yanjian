@@ -1,6 +1,6 @@
-# `/api/v1` JSON API (`v0.2.0`)
+# `/api/v1` JSON API (`v0.3.0`)
 
-`/api/v1` provides item-level candidate queries and single-action writes for human clients (web apps and a future mobile app). It shares candidate projection logic with the agent `inbox` / `yanjian_inbox` tools (`src/candidates.mjs`), and all writes go through the same non-force Git commit pipeline with commit-SHA optimistic locking (`changeSet` in `src/records.mjs`).
+`/api/v1` powers the bundled web UI since `v0.3.0` (inbox item feed, single-action decisions, single-record upserts) and is also designed for owner-operated human clients such as a future mobile app. It shares candidate projection logic with the agent `inbox` / `yanjian_inbox` tools (`src/candidates.mjs`), and all writes go through the same non-force Git commit pipeline with commit-SHA optimistic locking (`changeSet` in `src/records.mjs`).
 
 ## Authentication
 
@@ -14,9 +14,11 @@ Two authentication methods are supported:
    - **Bearer tokens cannot mint, list or revoke other tokens.** Token management endpoints always require a browser session cookie (and Origin check for writes).
    - **Agents never receive Worker bearer tokens.** Agents use local CLI/MCP (`agents/cli.mjs`, `agents/mcp.mjs`) or direct GitHub API tokens via `YANJIAN_GITHUB_TOKEN` — all of which are restricted to read-only operations plus create-only `agent-*` candidate submissions, and never write formal records.
 
-### Minting a token from a logged-in browser
+### Minting a token
 
-In DevTools console on your logged-in workbench origin:
+**Easiest:** open the workbench footer button **客户端 Token** in your browser to create, copy (shown once) and revoke tokens in a dialog.
+
+Or via API from a logged-in browser's DevTools console:
 
 ```js
 const {token, id, expiresAt} = await fetch('/api/v1/tokens', {

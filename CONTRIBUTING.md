@@ -15,7 +15,7 @@ Thanks for helping maintain Yanjian. Please keep changes small, verifiable, and 
 
 `npm run check:worker` runs `wrangler deploy --dry-run` against the synthetic values in `wrangler.jsonc`; it does not deploy anything or require Cloudflare credentials.
 
-Never run `wrangler deploy` without `--dry-run` unless you explicitly intend to update your own deployment, and never use the example values in `wrangler.jsonc` as a live target. Personal deployment files (`wrangler.local*.json*`, `.dev.vars*`, `.env*`) are gitignored and must never be committed.
+Never run `wrangler deploy` without `--dry-run` unless you explicitly intend to update your own deployment, and never use the example values in `wrangler.jsonc` as a live target. Frontend code in `public/` must use external ES module scripts only (CSP blocks inline scripts) and go through `/api/v1` single-item mutations rather than uploading whole-library state. Personal deployment files (`wrangler.local*.json*`, `.dev.vars*`, `.env*`) are gitignored and must never be committed.
 
 ## Hard invariants (do not break in refactors)
 

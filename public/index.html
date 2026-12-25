@@ -4,35 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="same-origin">
-  <title>研笺 · 个人科研工作台</title>
+  <title>研笺 · 科研工作台</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/schedule.js" defer></script>
-  <script src="/app.js" defer></script>
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
   <header class="wrap top">
-    <div class="brand">
-      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+    <button class="brand brand-link" id="brand-home" type="button" aria-label="回到收件箱">
+      <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
         <path fill="#265ee5" d="M2 6 16.8 11.7V34L2 28Z"/>
         <path fill="#1641a6" d="M34 6 19.2 11.7V34L34 28Z"/>
         <path fill="#739fff" d="m3 3.7 15-3.2L33 3.7 18 9.4Z"/>
         <path d="M5 14.6 13.7 18 M5 19 11 21.5" stroke="white" opacity=".85" stroke-width="1.45"/>
       </svg>
       研笺
-    </div>
-    <nav id="nav" aria-label="资料分类">
-      <button data-view="paper" aria-pressed="true">文献库</button>
+    </button>
+    <nav id="nav" aria-label="工作台分类">
+      <button data-view="inbox" aria-pressed="true">收件箱</button>
+      <button data-view="paper" aria-pressed="false">文献</button>
       <button data-view="question" aria-pressed="false">研究问题</button>
       <button data-view="note" aria-pressed="false">笔记</button>
       <button data-view="idea" aria-pressed="false">想法</button>
       <button data-view="stars" aria-pressed="false">星标</button>
-      <button data-view="tasks" aria-pressed="false">定时任务</button>
     </nav>
     <div class="actions">
-      <button id="refresh" class="secondary" title="刷新数据" aria-label="刷新数据">
+      <button id="refresh" class="secondary" type="button" title="刷新数据" aria-label="刷新数据">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.2 8.2 0 0 1 14-4l2 2M20 3v5h-5m5 6A8.2 8.2 0 0 1 6 18l-2-2m0 5v-5h5"/></svg>
       </button>
-      <button id="add" class="primary" disabled><span aria-hidden="true">＋</span><span id="add-text">添加文献</span></button>
+      <button id="add" class="primary" type="button" disabled><span aria-hidden="true">＋</span><span id="add-text">添加</span></button>
       <form method="post" action="/auth/logout" id="logout-form">
         <button id="logout" type="submit" title="退出研笺" aria-label="退出研笺">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>
@@ -43,134 +43,219 @@
   </header>
   <main class="wrap">
     <section class="hero" aria-labelledby="heading">
-      <svg class="wave" viewBox="0 0 800 180" aria-hidden="true" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="blue" x1="0" x2="1"><stop stop-color="#83b2ff" stop-opacity="0"/><stop offset=".5" stop-color="#4a88ef"/><stop offset="1" stop-color="#174fdf"/></linearGradient>
-          <path id="thread" d="M0 118 C96 110 175 199 285 136 S445 -25 580 85 S725 235 838 40"/>
-          <g id="bundle" stroke="url(#blue)" fill="none" stroke-width=".85">
-            <use href="#thread"/>
-            <use href="#thread" transform="translate(2 5) skewY(-.6)"/>
-            <use href="#thread" transform="translate(4 10) skewY(-1.2)"/>
-            <use href="#thread" transform="translate(6 15) skewY(-1.8)"/>
-            <use href="#thread" transform="translate(8 20) skewY(-2.4)"/>
-            <use href="#thread" transform="translate(10 25) skewY(-3)"/>
-          </g>
-        </defs>
-        <g opacity=".8">
-          <use href="#bundle" transform="translate(-75 -60) skewY(7.2)"/>
-          <use href="#bundle" transform="translate(-63 -30) skewY(3.6)"/>
-          <use href="#bundle" transform="translate(-51 0)"/>
-          <use href="#bundle" transform="translate(-39 30) skewY(-3.6)"/>
-          <use href="#bundle" transform="translate(-27 60) skewY(-7.2)"/>
-          <use href="#bundle" transform="translate(-15 90) skewY(-10.8)"/>
-        </g>
-      </svg>
-      <h1 id="heading">文献库</h1>
-      <p id="stats" aria-live="polite">正在读取私有仓库…</p>
+      <h1 id="heading">收件箱</h1>
+      <p id="stats" aria-live="polite">正在读取…</p>
     </section>
-    <div id="message" role="status"></div>
-    <section id="task-page" aria-label="定时任务与候选内容" hidden>
-      <div id="schedules"></div>
-      <p id="schedule-caption"></p>
-      <div class="inbox-head">
-        <h2>推荐收件箱</h2>
-        <div id="inbox-filters" role="group" aria-label="筛选处理状态">
-          <button data-state="pending" aria-pressed="true">待确认</button>
-          <button data-state="accepted" aria-pressed="false">已收录</button>
-          <button data-state="dismissed" aria-pressed="false">已忽略</button>
-          <button data-state="all" aria-pressed="false">全部</button>
+    <div id="message" role="status" aria-live="polite"></div>
+
+    <section id="inbox-page" aria-label="收件箱">
+      <details id="schedule-box" class="schedule-box">
+        <summary>任务计划与投递说明 <span id="schedule-count" class="muted"></span></summary>
+        <div class="schedule-box-body">
+          <div id="schedules"></div>
+          <p id="schedule-caption"></p>
         </div>
+      </details>
+
+      <div class="inbox-toolbar">
+        <div id="inbox-filters" role="group" aria-label="筛选处理状态">
+          <button type="button" data-state="pending" aria-pressed="true">待确认</button>
+          <button type="button" data-state="accepted" aria-pressed="false">已收录</button>
+          <button type="button" data-state="dismissed" aria-pressed="false">已忽略</button>
+          <button type="button" data-state="all" aria-pressed="false">全部</button>
+        </div>
+        <select id="inbox-task" aria-label="按投递来源筛选">
+          <option value="">全部来源</option>
+          <option value="daily">定时 · 每日速递</option>
+          <option value="weekly">定时 · 每周复核</option>
+          <option value="start">历史精选</option>
+        </select>
       </div>
-      <form id="inbox-search" role="search" aria-label="搜索历史报告">
+
+      <form id="inbox-search" role="search" aria-label="搜索收件箱候选">
         <label class="search">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          <input type="search" id="inbox-query" maxlength="80" aria-label="搜索全部历史报告" placeholder="搜索历史推荐、正文、主题…" autocomplete="off">
+          <input type="search" id="inbox-query" maxlength="80" aria-label="搜索候选标题、正文、主题或来源" placeholder="搜索全部候选：标题、正文、主题…" autocomplete="off">
         </label>
-        <button type="submit" class="secondary">搜索历史</button>
-        <button id="inbox-clear" type="button" hidden>清除</button>
+        <button type="submit" class="secondary">搜索</button>
+        <button id="inbox-clear" type="button" class="secondary" hidden>清除</button>
       </form>
-      <div id="inbox-pager" class="pager" role="group" aria-label="翻查历史报告" hidden>
-        <span id="inbox-page" aria-live="polite"></span>
-        <button class="secondary" id="inbox-prev" disabled>上一页</button>
-        <button class="secondary" id="inbox-next" disabled>下一页</button>
-      </div>
       <p id="inbox-notice" role="status"></p>
       <button id="inbox-retry" type="button" class="secondary" hidden>重新读取</button>
-      <div id="inbox-list"></div>
+      <div id="inbox-list" aria-live="polite"></div>
       <div id="inbox-empty" hidden>
         <h3></h3>
         <p></p>
       </div>
+      <div class="inbox-foot">
+        <span id="inbox-count" aria-live="polite"></span>
+        <button id="inbox-more" type="button" class="secondary" hidden>加载更多</button>
+      </div>
     </section>
-    <div id="library">
-    <div class="tools">
-      <label class="search">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        <input type="search" id="query" aria-label="搜索正式条目" placeholder="搜索标题、正文、链接或编号" autocomplete="off" maxlength="180">
-      </label>
-      <select id="scope" aria-label="搜索范围"><option value="view">当前分类</option><option value="all">全部分类</option></select>
-      <select id="topic-filter" aria-label="筛选研究主题"><option value="">全部主题</option></select>
-      <select id="sort" aria-label="排序方式"><option value="recent">最近更新</option><option value="favorite">星标优先</option><option value="title">标题排序</option><option value="oldest">最早更新</option></select>
+
+    <div id="library" hidden>
+      <div class="tools">
+        <label class="search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="query" aria-label="搜索正式条目" placeholder="搜索标题、正文、链接或编号" autocomplete="off" maxlength="180">
+        </label>
+        <select id="scope" aria-label="搜索范围"><option value="view">当前分类</option><option value="all">全部分类</option></select>
+        <select id="topic-filter" aria-label="筛选研究主题"><option value="">全部主题</option></select>
+        <select id="sort" aria-label="排序方式"><option value="recent">最近更新</option><option value="favorite">星标优先</option><option value="title">标题排序</option><option value="oldest">最早更新</option></select>
+      </div>
+      <p id="partial-notice" hidden></p>
+      <div class="table-head grid"><span id="column">标题</span><span>研究主题</span><span>更新日期</span><span class="sr">星标</span></div>
+      <div id="rows"></div>
+      <div class="pager" id="library-pager" role="group" aria-label="浏览条目" hidden>
+        <span id="library-page" aria-live="polite"></span>
+        <select id="page-size" aria-label="每页条数">
+          <option value="20">每页 20 条</option>
+          <option value="50">每页 50 条</option>
+          <option value="100">每页 100 条</option>
+        </select>
+        <button type="button" class="secondary" id="library-prev" disabled>上一页</button>
+        <button type="button" class="secondary" id="library-next" disabled>下一页</button>
+      </div>
+      <div id="empty" hidden>
+        <h2 id="empty-title"></h2><p id="empty-desc"></p>
+        <button type="button" class="secondary" id="reset">清除筛选</button>
+      </div>
     </div>
-    <p id="partial-notice" hidden></p>
-    <div class="table-head grid"><span id="column">论文标题</span><span>研究主题</span><span>更新日期</span><span class="sr">星标</span></div>
-    <div id="rows" aria-live="polite"></div>
-    <div class="pager" id="library-pager" role="group" aria-label="浏览条目" hidden>
-      <span id="library-page" aria-live="polite"></span>
-      <select id="page-size" aria-label="每页条数">
-        <option value="20">每页 20 条</option>
-        <option value="50">每页 50 条</option>
-        <option value="100">每页 100 条</option>
-      </select>
-      <button class="secondary" id="library-prev" disabled>上一页</button>
-      <button class="secondary" id="library-next" disabled>下一页</button>
-    </div>
-    <div id="empty" hidden>
-      <svg width="60" height="56" viewBox="0 0 60 56" aria-hidden="true">
-        <rect x="11" y="8" width="34" height="42" rx="5" fill="#d7e6ff" transform="rotate(-12 28 29)"/>
-        <rect x="18" y="5" width="34" height="42" rx="5" fill="#f4f8ff" stroke="#80a8f6" stroke-width="1.5"/>
-        <path d="M26 17h17m-17 6h17m-17 6h10" stroke="#5f87de" stroke-linecap="round" stroke-width="2"/>
-      </svg>
-      <h2 id="empty-title"></h2><p id="empty-desc"></p>
-      <button class="secondary" id="reset">清除筛选</button>
-    </div>
-    </div>
+
     <footer>
-      <button id="export" type="button" title="导出已加载的正式条目和忽略状态，不含候选报告、兴趣和历史版本" disabled>
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6"/></svg>
-        <span id="export-label">导出正式库 JSON</span>
-      </button>
+      <div class="foot-actions">
+        <button id="export" type="button" disabled>导出索引 JSON</button>
+        <button id="tokens-open" type="button">客户端 Token</button>
+      </div>
       <span id="sync" aria-live="polite"></span>
     </footer>
   </main>
-  <dialog id="detail" aria-labelledby="detail-title">
-    <div class="modal-top"><span id="detail-meta"></span><button class="close" type="button" aria-label="关闭详情" id="detail-close">×</button></div>
-    <h2 id="detail-title"></h2>
-    <p id="detail-notice" role="status"></p>
-    <div id="detail-id"></div>
-    <a id="source" target="_blank" rel="noreferrer noopener"></a>
-    <div id="detail-body"></div>
-    <div id="connections"></div>
-    <div class="buttons"><button class="primary" id="edit">编辑</button></div>
+
+  <dialog id="detail" class="modal-box" aria-labelledby="detail-title">
+    <div class="modal-top">
+      <span id="detail-meta"></span>
+      <button class="close" type="button" aria-label="关闭详情" id="detail-close">×</button>
+    </div>
+    <div class="modal-scroll">
+      <h2 id="detail-title"></h2>
+      <p id="detail-notice" role="status"></p>
+      <div id="detail-id"></div>
+      <a id="source" target="_blank" rel="noreferrer noopener"></a>
+      <div id="detail-body"></div>
+      <div id="connections"></div>
+    </div>
+    <div class="modal-foot">
+      <div class="buttons">
+        <button type="button" class="secondary" id="detail-star">切换星标</button>
+        <button type="button" class="primary" id="edit">编辑</button>
+      </div>
+    </div>
   </dialog>
-  <dialog id="editor" aria-labelledby="editor-title">
-    <form id="form">
-      <div class="modal-top"><h2 id="editor-title"></h2><button class="close" type="button" aria-label="关闭编辑" id="editor-close">×</button></div>
-      <fieldset id="fields">
-        <div class="pair">
-          <label>类别<select id="kind"><option value="paper">文献</option><option value="question">研究问题</option><option value="note">笔记</option><option value="idea">想法</option></select></label>
-          <label>研究主题<input id="topic" maxlength="80" placeholder="例如，推理优化" list="topics"></label>
+
+  <dialog id="editor" class="modal-box" aria-labelledby="editor-title">
+    <form id="form" class="modal-form">
+      <div class="modal-top">
+        <h2 id="editor-title"></h2>
+        <button class="close" type="button" aria-label="关闭编辑" id="editor-close">×</button>
+      </div>
+      <div class="modal-scroll">
+        <fieldset id="fields">
+          <div class="pair">
+            <label>类别<select id="kind"><option value="paper">文献</option><option value="question">研究问题</option><option value="note">笔记</option><option value="idea">想法</option></select></label>
+            <label>研究主题<input id="topic" maxlength="80" placeholder="例如，推理优化" list="topics"></label>
+          </div>
+          <datalist id="topics"></datalist>
+          <label>标题<input id="title" maxlength="240" required placeholder="简要概括内容"></label>
+          <label>来源链接<input id="url" type="url" maxlength="2048" placeholder="https://…"></label>
+          <label>正文<textarea id="body" rows="6" maxlength="30000" placeholder="记录发现、疑问和下一步"></textarea></label>
+          <details id="link-picker"><summary>关联研究问题 <span id="link-count"></span></summary>
+            <input type="search" id="link-filter" class="link-search" placeholder="筛选问题标题或编号…" maxlength="80" autocomplete="off">
+            <div id="choices"></div>
+          </details>
+          <label class="check"><input id="starred" type="checkbox">加入星标</label>
+        </fieldset>
+      </div>
+      <div class="modal-foot">
+        <div id="form-error" role="alert"></div>
+        <div class="buttons">
+          <button type="button" id="copy" class="secondary" hidden>复制草稿</button>
+          <button type="button" id="cancel" class="secondary">取消</button>
+          <button type="submit" id="save" class="primary">保存到私库</button>
         </div>
-        <datalist id="topics"></datalist>
-        <label>标题<input id="title" maxlength="240" required placeholder="简要概括内容"></label>
-        <label>来源链接<input id="url" type="url" maxlength="2048" placeholder="https://…"></label>
-        <label>正文<textarea id="body" rows="6" maxlength="30000" placeholder="记录发现、疑问和下一步"></textarea></label>
-        <details id="link-picker"><summary>关联研究问题 <span id="link-count"></span></summary><div id="choices"></div></details>
-        <label class="check"><input id="starred" type="checkbox">加入星标</label>
-      </fieldset>
-      <div id="form-error" role="alert"></div>
-      <div class="buttons"><button type="button" id="copy" class="secondary" hidden>复制草稿</button><button type="button" id="cancel" class="secondary">取消</button><button type="submit" id="save" class="primary">保存到私库</button></div>
+      </div>
     </form>
+  </dialog>
+
+  <dialog id="review" class="modal-box" aria-labelledby="review-title">
+    <form id="review-form" class="modal-form">
+      <div class="modal-top">
+        <h2 id="review-title">确认收录</h2>
+        <button class="close" type="button" aria-label="关闭收录窗口" id="review-close">×</button>
+      </div>
+      <div class="modal-scroll">
+        <p id="review-origin" class="muted"></p>
+        <fieldset id="review-fields">
+          <label>收录为
+            <select id="rv-kind">
+              <option value="paper">文献</option>
+              <option value="question">研究问题</option>
+              <option value="note">笔记</option>
+              <option value="idea">想法</option>
+            </select>
+          </label>
+          <label>标题<input id="rv-title" maxlength="240" required></label>
+          <div class="pair">
+            <label>研究主题<input id="rv-topic" maxlength="80"></label>
+            <label>来源链接<input id="rv-url" type="url" maxlength="2048"></label>
+          </div>
+          <label>正文<textarea id="rv-body" rows="5" maxlength="30000"></textarea></label>
+          <details id="rv-link-picker" open><summary>关联研究问题 <span id="rv-link-count"></span></summary>
+            <input type="search" id="rv-link-filter" class="link-search" placeholder="搜索研究问题标题或编号…" maxlength="80" autocomplete="off">
+            <div id="rv-choices"></div>
+          </details>
+        </fieldset>
+      </div>
+      <div class="modal-foot">
+        <div id="rv-error" role="alert"></div>
+        <div class="buttons">
+          <button type="button" class="secondary" id="rv-cancel">取消</button>
+          <button type="submit" class="primary" id="rv-submit">确认收录到私库</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="tokens-dialog" class="modal-box" aria-labelledby="tokens-title">
+    <div class="modal-top">
+      <h2 id="tokens-title">客户端 Token</h2>
+      <button class="close" type="button" aria-label="关闭 Token 管理" id="tokens-close">×</button>
+    </div>
+    <div class="modal-scroll">
+      <p class="muted">用于你自己的客户端（如未来的手机 App 或脚本）以 Bearer Token 调用 <code>/api/v1</code>。不要发给 Agent；Agent 请使用只读/候选投递接口。</p>
+      <form id="token-form" class="token-create">
+        <input id="token-label" maxlength="60" placeholder="用途备注，如 iPhone">
+        <select id="token-days" aria-label="有效期天数">
+          <option value="30">30 天</option>
+          <option value="90">90 天</option>
+          <option value="180">180 天</option>
+          <option value="365">365 天</option>
+        </select>
+        <button type="submit" class="primary" id="token-create-btn">生成 Token</button>
+      </form>
+      <div id="token-new" hidden>
+        <p class="warn-text">请立即复制保存，关闭或刷新后不再显示完整 Token：</p>
+        <div class="token-row">
+          <input id="token-plain" readonly aria-label="新生成的 Token">
+          <button type="button" class="secondary" id="token-copy">复制</button>
+        </div>
+      </div>
+      <p id="token-error" role="alert"></p>
+      <h3 class="sub-head">有效 Token</h3>
+      <div id="tokens-list"></div>
+    </div>
+    <div class="modal-foot">
+      <div class="buttons"><button type="button" class="secondary" id="tokens-done">完成</button></div>
+    </div>
   </dialog>
 </body>
 </html>

@@ -27,10 +27,17 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 | --- | --- |
 | ![Mobile inbox with synthetic demo candidates](docs/assets/mobile-inbox.png) | ![Desktop library with synthetic demo records](docs/assets/desktop-library.png) |
 
-## What works today (`v0.2.0`)
+## What works today (`v0.3.0`)
 
-- **Review inbox UI**: view candidate reports, filter by pending / accepted / dismissed (within the current page of reports), search historical reports, accept (as `paper` or `note`), dismiss, or restore. *(The bundled web UI still uses the legacy `/api/desk` and `/api/inbox` endpoints in `0.2.0`; switching the UI to `/api/v1` is next.)*
-- **Lightweight built-in library**: four record types — papers (`paper`), research questions (`question`), notes (`note`), ideas (`idea`) — plus stars, topics, links to research questions, cross-category substring search, sorting, and 20/50/100 pagination. Long bodies (>512 UTF-16 units) are stored in full in Markdown while the index carries a preview; opening details or editing fetches the full record.
+- **Mobile-first review inbox (default landing page, on `/api/v1`)**:
+  - Opens directly to the **Inbox** tab (`收件箱`); schedule cards are collapsed into a `<details>` drawer by default so candidates appear on the first screen.
+  - Filters (`待确认` default, `已收录`, `已忽略`, `全部`) run **server-side across all report files** (`GET /api/v1/inbox?status=...`), not just within one page — plus a source filter (`task`) and cross-report search (`q`).
+  - Item-level cursor pagination via **Load more** (`加载更多`) using opaque cursors.
+  - **One-tap dismiss / restore** removes cards immediately from the current filter view so you can clear the queue continuously. Writes go to `POST /api/v1/inbox/decisions` (never uploading the library index); decisions are idempotent and a `409` branch conflict triggers one automatic snapshot refresh + retry while keeping modal drafts intact.
+  - **Rich accept review sheet**: before saving, choose any of the four target kinds (`paper`, `question`, `note`, `idea`), edit title/topic/url/body, and link research questions via a **searchable** checkbox list (`links` to `question` IDs). Can also be customized or confirmed as-is in two taps.
+- **Lightweight built-in library**: four record types — papers (`paper`), research questions (`question`), notes (`note`), ideas (`idea`) — plus stars, topics, links to research questions, cross-category substring search, sorting, and 20/50/100 pagination. Long bodies (>512 UTF-16 units) keep a preview in the index; opening details or toggling stars fetches the full record and saves via lightweight `PUT /api/v1/records` (single entry instead of whole-library `PUT /api/desk`).
+- **Web UX & routing polish**: native ES modules (`public/app.js` + `public/js/*.js`, zero build step), clean hash routes (`#inbox`, `#paper`, `#question`, `#note`, `#idea`, `#stars`, `#item/<id>` deep links with browser Back/Forward support); dialogs use fixed flex header/footer bars so **Close, Edit and Save stay visible even on long records**; backdrop click closes dialogs; coarse-pointer devices do not auto-focus inputs on editor open; 16px mobile input font prevents iOS auto-zoom.
+- **In-app client token manager**: footer button **客户端 Token** opens a settings dialog to generate, copy and two-click revoke Bearer API tokens (backed by `/api/v1/tokens`, still restricted to browser cookie sessions).
 - **Shared candidate projection & non-recursive Git reads**: `src/candidates.mjs` is shared by the web API and the CLI/MCP agent tools. GitHub reads list only immediate directory trees (never full-repo `recursive=1` listings), so large `records/` directories cannot trigger tree truncation on inbox reads or saves. All web and `/api/v1` writes share one non-force Git commit pipeline with commit-SHA optimistic locking.
 - **`/api/v1` JSON API for human clients** (see [`docs/api-v1.md`](docs/api-v1.md)):
   - `GET /api/v1/inbox`: item-level candidate feed with server-side filtering across pages (`status`, `date`, `task`, `q`), cursor pagination without empty trailing pages, and computed `status` per item pinned to one commit `sha`.
@@ -46,21 +53,17 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 - **Owner-only authentication**: GitHub OAuth with PKCE and state/nonce verification; private GitHub App created via GitHub's manifest flow, scoped by you to one repository; numeric owner ID, repository ID, and private visibility verified on login and before saves. Sessions, API tokens and App secrets are encrypted with AES-GCM in a Durable Object (`__Host-`, HttpOnly, Secure, SameSite=Lax cookies; strict CSP and Origin checks for cookie requests).
 - **Offline maintenance tools**: `bin/library.mjs` (`init`, `migrate`, `rebuild`, `verify`) and checksummed, offline `bin/backup.mjs` (`create`, `verify`, `restore`).
 
-## Roadmap (not yet implemented in `v0.2.0`)
+## Roadmap (not yet implemented in `v0.3.0`)
 
 Product direction: a **fast human-filtering layer between multi-agent information gathering and your main research stack (Zotero / Obsidian)** — in the agreed build order below:
 
-1. **Mobile-first inbox UX on `/api/v1` (next stage)**:
-   - Migrate the web UI to native ES modules and clean routing on `/api/v1`.
-   - Mobile web: inbox as default landing view (rename `定时任务` to Inbox, collapsible schedule cards, source filter), cross-page pending queue (`status=pending` across all reports), one-tap lightweight accept/dismiss without whole-library upload, choosing target kind (all 4 types) and linking a searchable research question at accept time, sticky modal header/footer actions, backdrop-tap close, and no auto-keyboard popup on mobile.
-   - Desktop web: organize/merge layout (side-by-side details, batch actions, comparing multiple agents' rationales, linking research questions).
-   - Later a native mobile app on the same `/api/v1` + Bearer tokens, adding push notifications and OS share-sheet capture.
-2. **Zotero integration (right after mobile UX)**: push accepted papers to a chosen collection via the Zotero API (credentials encrypted in the Durable Object), dedupe against items already in your Zotero library, and open items via `zotero://` deep links.
-3. **Multi-batch agent protocol, source deduplication and negative feedback**:
-   - **Source/batch separation**: split source identity (`agent`) from batch ID (`batch`) so the same agent can submit multiple times a day without filename collisions, while keeping all existing `inbox/` files immutable and v1 paths readable. *(In `0.2.0`, one `date + task` key still maps to one immutable file: identical retries return `unchanged`; different content on the same key is refused.)*
+1. **Zotero integration (next stage)**: push accepted papers to a chosen collection via the Zotero API (credentials encrypted in the Durable Object), dedupe against items already in your Zotero library, and open items via `zotero://` deep links.
+2. **Multi-batch agent protocol, source deduplication and negative feedback**:
+   - **Source/batch separation**: split source identity (`agent`) from batch ID (`batch`) so the same agent can submit multiple times a day without filename collisions, while keeping all existing `inbox/` files immutable and v1 paths readable. *(In `0.3.0`, one `date + task` key still maps to one immutable file: identical retries return `unchanged`; different content on the same key is refused.)*
    - **Canonical URL / DOI deduplication**: strong dedup on normalized URL / DOI across days and agents (UI collapse/badges for already-accepted/dismissed sources, prevention of duplicate formal records, pre-submission checks for agents). Similar titles with different URLs only get a hint, never an automatic merge; URL-less items are only hinted.
    - **`data/feedback.json` negative feedback ledger**: record dismissed items' title, URL, topic, source agent, timestamp and optional reason tags (dismissing on mobile stays one tap; reason tags like `不相关` / `已读过` / `太浅` are strictly optional), exposed via a read-only agent tool. The `dismissed` ID array stays for compatibility.
-4. **Obsidian integration (after protocol & feedback, via Obsidian Git)**: for vaults synced to a private GitHub repository via **Obsidian Git**, write accepted notes as clean Markdown directly into a configured vault repository directory (clean YAML frontmatter + `[[wikilinks]]` on export, plus `obsidian://` deep links), while preserving internal `records/` v1 compatibility.
+3. **Obsidian integration (after protocol & feedback, via Obsidian Git)**: for vaults synced to a private GitHub repository via **Obsidian Git**, write accepted notes as clean Markdown directly into a configured vault repository directory (clean YAML frontmatter + `[[wikilinks]]` on export, plus `obsidian://` deep links), while preserving internal `records/` v1 compatibility.
+4. **Later polish & native app**: desktop side-by-side comparison of multiple agents' rationales and batch organize actions; a native mobile app reusing `/api/v1` + Bearer tokens with push notifications and OS share-sheet capture.
 
 ## Non-goals
 
@@ -87,7 +90,7 @@ Product direction: a **fast human-filtering layer between multi-agent informatio
      interests.md, config/tasks.json
 ```
 
-- **`public/`**: dependency-free vanilla HTML/CSS/JS client. Browser filters the index snapshot and loads full Markdown records or candidate pages on demand.
+- **`public/`**: dependency-free native ES module client (`app.js` + `js/*.js`). Inbox candidates, filtering and review decisions go through `/api/v1` (item-level pagination, single-action writes, automatic 409 refresh/retry); the library reads the index snapshot (`GET /api/desk`) for fast local filtering and loads full Markdown bodies / single-record updates via `GET /api/records/:id` and `PUT /api/v1/records`.
 - **`src/`**: Worker entry, GitHub OAuth + GitHub App setup (`auth.mjs`, `views.mjs`), Git data persistence with non-force commits (`storage.mjs`), inbox listing (`inbox.mjs`), validation and record/Markdown format (`records.mjs`, `reports.mjs`).
 - **`bin/` and `agents/`**: offline library/backup CLI tools and agent CLI / MCP stdio adapters sharing `src/` validation.
 
