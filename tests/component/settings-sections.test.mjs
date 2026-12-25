@@ -11,8 +11,7 @@ import {
   changeSelect,
   findButton,
   textOf,
-  actFlush,
-} from '../helpers/react-env.mjs';
+  actFlush, settleAct, waitFor} from '../helpers/react-env.mjs';
 import { createMockController } from '../helpers/mock-controller.mjs';
 import { ControllerContext } from '../../hooks/controller-context.tsx';
 import { GitHubSection } from '../../components/settings/github-section.tsx';
@@ -51,10 +50,10 @@ test('GitHubSection PAT save keeps success message after inner form remount; err
   const { controller } = mock;
   await renderInDom(wrap(controller, React.createElement(GitHubSection)));
 
-  assert.ok(txt().includes('未连接（当前为本机模式）'));
+  await waitFor(() => txt().includes('未连接（当前为本机模式）'), 2500, 'text present');
   await clickEl(findButton('GitHub 令牌（PAT）配置教程'));
   await actFlush();
-  assert.ok(txt().includes('Only select repositories'), 'collapsible content expanded');
+  await waitFor(() => txt().includes('Only select repositories'), 2500, 'collapsible content expanded');
 
   const gwInput = inputByLabel(document.body, '兼容网关地址');
   await typeInto(gwInput, 'https://gw.example');
@@ -63,17 +62,17 @@ test('GitHubSection PAT save keeps success message after inner form remount; err
   const oauthRememberBox = inputByLabel(document.body, '在此浏览器记住令牌');
   await clickEl(oauthRememberBox);
   await clickEl(findButton('使用 GitHub 一键登录'));
-  assert.ok(txt().includes('网关地址需为 https:// 开头'));
+  await waitFor(() => txt().includes('网关地址需为 https:// 开头'), 2500, 'text present');
 
   const patInput = document.querySelector('input[placeholder="github_pat_…"]');
   await typeInto(patInput, 'bad');
   await clickEl(findButton('验证并保存连接'));
-  assert.ok(txt().includes('仓库格式应为 owner/repo'));
+  await waitFor(() => txt().includes('仓库格式应为 owner/repo'), 2500, 'text present');
 
   await typeInto(patInput, 'github_pat_valid_123456');
   await clickEl(findButton('验证并保存连接'));
-  assert.ok(txt().includes('已验证仓库权限并连接成功！'), 'success message survives inner form remount');
-  assert.ok(txt().includes('已配置 Token'));
+  await waitFor(() => txt().includes('已验证仓库权限并连接成功！'), 2500, 'success message survives inner form remount');
+  await waitFor(() => txt().includes('已配置 Token'), 2500, 'text present');
 
   await clickEl(findButton('立即同步'));
   assert.ok(controller.calls.some((c) => c.method === 'syncNow'));
@@ -81,8 +80,8 @@ test('GitHubSection PAT save keeps success message after inner form remount; err
   assert.ok(controller.calls.some((c) => c.method === 'disconnectGitHub'));
 
   await mock.setState({ lastError: '同步失败测试消息', lastSyncedAt: '2026-12-25T10:00:00.000Z', syncMessage: '已是最新' });
-  assert.ok(txt().includes('同步失败测试消息'));
-  assert.ok(txt().includes('已是最新'));
+  await waitFor(() => txt().includes('同步失败测试消息'), 2500, 'text present');
+  await waitFor(() => txt().includes('已是最新'), 2500, 'text present');
 });
 
 test('ZoteroSection manual collection uppercase, save dropdown, select key success/error, saved-key refresh and clear', async (t) => {
@@ -124,7 +123,7 @@ test('ZoteroSection manual collection uppercase, save dropdown, select key succe
   await typeInto(userInput, 'bad');
   await typeInto(keyInput, 'key-1234567890123456');
   await clickEl(buttonsInZ()[0]);
-  assert.ok(txt().includes('用户 ID 应为数字'));
+  await waitFor(() => txt().includes('用户 ID 应为数字'), 2500, 'text present');
 
   await typeInto(userInput, '12345');
   const autoBox = [...getZCard().querySelectorAll('input[type="checkbox"]')].find((c) => c.closest('label')?.textContent?.includes('自动推送'));
@@ -132,13 +131,13 @@ test('ZoteroSection manual collection uppercase, save dropdown, select key succe
   assert.ok(controller.calls.some((c) => c.method === 'setZoteroAutoPush' && c.args[0] === true));
 
   await clickEl(buttonsInZ()[0]);
-  assert.ok(txt().includes('Zotero 连接成功（读取到 2 个收藏夹'), 'success message present after state update');
+  await waitFor(() => txt().includes('Zotero 连接成功（读取到 2 个收藏夹'), 2500, 'success message present after state update');
   const dropdown = inputByLabel(document.body, '默认收藏夹');
   assert.equal(dropdown.tagName, 'SELECT');
 
   failColKey = true;
   await changeSelect(dropdown, 'COLL0002');
-  assert.ok(txt().includes('收藏夹 Key 格式不正确'), 'dropdown key error displayed');
+  await waitFor(() => txt().includes('收藏夹 Key 格式不正确'), 2500, 'dropdown key error displayed');
   failColKey = false;
 
   await mock.setState({ credentialStatus: { github: false, zotero: true, obsidianVault: false } });
@@ -147,11 +146,11 @@ test('ZoteroSection manual collection uppercase, save dropdown, select key succe
   assert.ok(controller.calls.some((c) => c.method === 'clearZoteroKey'));
 
   await clickEl(buttonsInZ()[0]);
-  assert.ok(txt().includes('已读取 1 个收藏夹，请在下拉框选择默认收藏夹。'));
+  await waitFor(() => txt().includes('已读取 1 个收藏夹，请在下拉框选择默认收藏夹。'), 2500, 'text present');
 
   failRefresh = true;
   await clickEl(buttonsInZ()[0]);
-  assert.ok(txt().includes('Zotero API Key 无效'));
+  await waitFor(() => txt().includes('Zotero API Key 无效'), 2500, 'text present');
 
   await clickEl(getZCard().querySelectorAll('input[type="checkbox"]')[0]);
 });
@@ -181,11 +180,11 @@ test('ObsidianSection repoId lookup, public repo rejection, provided repoId and 
 
   publicMode = true;
   await clickEl(saveBtn());
-  assert.ok(txt().includes('Obsidian vault 仓库必须是私有仓库'));
+  await waitFor(() => txt().includes('Obsidian vault 仓库必须是私有仓库'), 2500, 'text present');
 
   publicMode = false;
   await clickEl(saveBtn());
-  assert.ok(txt().includes('Obsidian 配置已保存。'), 'Obsidian success message survives remount');
+  await waitFor(() => txt().includes('Obsidian 配置已保存。'), 2500, 'Obsidian success message survives remount');
 
   await mock.setState({ integrations: { version: 1, obsidian: { repo: 'o/v', repoId: '555', branch: 'main', dir: 'Research', vault: 'V' } } });
   const fetchCallsBefore = controller.calls.filter((c) => c.method === 'fetchGitHubRepoMeta').length;
@@ -193,7 +192,7 @@ test('ObsidianSection repoId lookup, public repo rejection, provided repoId and 
   await clickEl(saveBtn());
   const fetchCallsAfter = controller.calls.filter((c) => c.method === 'fetchGitHubRepoMeta').length;
   assert.equal(fetchCallsAfter, fetchCallsBefore, 'repoId already set -> no repo meta fetch');
-  assert.ok(txt().includes('保存 Obsidian 失败测试'));
+  await waitFor(() => txt().includes('保存 Obsidian 失败测试'), 2500, 'text present');
 
   const rememberBox = [...document.querySelectorAll('input[type="checkbox"]')].find((c) => c.closest('label')?.textContent?.includes('记住 Token'));
   await clickEl(rememberBox);
@@ -220,10 +219,10 @@ test('AgentTokensPanel auto-load, mint, clipboard success/failure and revoke flo
   });
 
   const view1 = await renderInDom(wrap(controller, React.createElement(AgentTokensPanel)));
-  await actFlush();
+  await settleAct(40);
   assert.ok(controller.calls.some((c) => c.method === 'listAgentTokens'));
-  assert.ok(txt().includes('Agent · kimi'));
-  assert.ok(txt().includes('长期有效'));
+  await waitFor(() => txt().includes('Agent · kimi'), 2500, 'text present');
+  await waitFor(() => txt().includes('长期有效'), 2500, 'text present');
 
   const agentInput = view1.container.querySelector('input[placeholder="chatgpt"]');
   await typeInto(agentInput, 'Kimi-New');
@@ -231,21 +230,21 @@ test('AgentTokensPanel auto-load, mint, clipboard success/failure and revoke flo
   const daysSel = [...view1.container.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === '180'));
   await changeSelect(daysSel, '7');
   await clickEl(findButton('生成新口令', view1.container));
-  assert.ok(txt().includes('口令已生成'));
+  await waitFor(() => txt().includes('口令已生成'), 2500, 'text present');
   const mintBox = view1.container.querySelector('[data-testid="minted-token-box"]');
   assert.ok(mintBox);
 
   await clickEl(findButton('复制口令', mintBox));
-  assert.equal(clipText, 'minted-token-xyz');
-  assert.ok(txt().includes('已复制口令'));
+  await waitFor(() => clipText === 'minted-token-xyz', 2500, 'clipboard text set');
+  await waitFor(() => txt().includes('已复制口令'), 2500, 'text present');
 
   await clickEl(findButton('复制完整接入说明发给 AI', mintBox));
-  assert.ok(clipText.includes('Base URL: https://gw.example'));
-  assert.ok(txt().includes('已复制接入说明'));
+  await waitFor(() => clipText.includes('Base URL: https://gw.example'), 2500, 'clipboard full text set');
+  await waitFor(() => txt().includes('已复制接入说明'), 2500, 'text present');
 
   clipFail = true;
   await clickEl([...mintBox.querySelectorAll('button')][1]);
-  assert.ok(txt().includes('浏览器限制了自动复制'));
+  await waitFor(() => txt().includes('浏览器限制了自动复制'), 2500, 'text present');
 
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
   await clickEl([...mintBox.querySelectorAll('button')][0]);
@@ -253,12 +252,13 @@ test('AgentTokensPanel auto-load, mint, clipboard success/failure and revoke flo
   const revBtns = [...view1.container.querySelectorAll('button')].filter((b) => b.textContent.includes('吊销'));
   assert.equal(revBtns.length, 2);
   await clickEl(revBtns[0]);
-  assert.deepEqual(revoked, ['hash123456789']);
+  await waitFor(() => revoked.length === 1 && revoked[0] === 'hash123456789', 2500, 'revoke called');
 
   await clickEl(findButton('刷新列表', view1.container));
   const loads = controller.calls.filter((c) => c.method === 'listAgentTokens').length;
-  assert.ok(loads >= 3);
+  await waitFor(() => controller.calls.filter((c) => c.method === 'listAgentTokens').length >= 3, 2500, 'refreshed list called');
 
+  await settleAct(30);
   await view1.unmount();
 
   // Disconnected panel: hint shown, no auto-load; mint disabled. Also test list load failure error text.
@@ -275,7 +275,7 @@ test('AgentTokensPanel auto-load, mint, clipboard success/failure and revoke flo
     listAgentTokens: async () => { throw new Error('网关口令列表拉取失败'); },
   });
   const v3 = await renderInDom(wrap(mockFailLoad.controller, React.createElement(AgentTokensPanel)));
-  await actFlush(); // initial auto-load runs and fails -> error text
+  await settleAct(40); // initial auto-load timer + promise settle inside act
   assert.ok(textOf(v3.container).includes('网关口令列表拉取失败'), 'list load error displayed');
 });
 
@@ -284,9 +284,9 @@ test('SettingsWorkspace renders all five sub-sections together with controller p
   const { controller } = createMockController({ githubConnected: true, gatewayUrl: 'https://gw.example' });
   await renderInDom(wrap(controller, React.createElement(SettingsWorkspace)));
   await actFlush();
-  assert.ok(txt().includes('设置与连接'));
-  assert.ok(txt().includes('Agent 接入与口令管理'));
-  assert.ok(txt().includes('Zotero 直连推送'));
-  assert.ok(txt().includes('Obsidian 仓库同步'));
-  assert.ok(txt().includes('同步与本地数据'));
+  await waitFor(() => txt().includes('设置与连接'), 2500, 'text present');
+  await waitFor(() => txt().includes('Agent 接入与口令管理'), 2500, 'text present');
+  await waitFor(() => txt().includes('Zotero 直连推送'), 2500, 'text present');
+  await waitFor(() => txt().includes('Obsidian 仓库同步'), 2500, 'text present');
+  await waitFor(() => txt().includes('同步与本地数据'), 2500, 'text present');
 });

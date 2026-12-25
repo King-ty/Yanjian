@@ -70,7 +70,7 @@ scripts/
   verify.mjs         Single gate: privacy -> arch:check -> lint -> format:check -> check -> test:coverage -> build -> smoke -> plugin -> dry-runs
 tests/
   helpers/fake-github.mjs  Unified GitHub simulator (blobs/trees/commits/refs, GraphQL CAS + legacy REST writes, fault hooks)
-  unit/                    Active unit, contract, concurrency/fuzz, facade, plugin & unified-mock tests (36 files, 138 tests)
+  unit/                    Active unit, contract, concurrency/fuzz, facade, plugin & unified-mock tests (36 files, 139 tests)
   component/               jsdom + React act component/hook tests via tsx-hooks.mjs loader & mock-controller.mjs (7 files, 22 tests)
   legacy-worker/           Frozen legacy Worker + legacy UI jsdom tests (9 files, 72 tests; retire with legacy/ after cutover)
 legacy/              Frozen legacy Worker (legacy/src/) and legacy static client (legacy/public/) until cutover
@@ -164,7 +164,7 @@ All commands below require **owner approval**. Rehearse on a temporary test data
 ```bash
 npm ci
 npm run verify          # privacy, arch:check, lint, format, 5-target tsc, coverage-gated tests, build, smoke, plugin, dry-runs
-npm test                # 232 unit + jsdom component + legacy tests (node:test, no Vitest)
+npm test                # 233 unit + jsdom component + legacy tests (node:test, no Vitest)
 npm run test:coverage    # V8 coverage gate: >=96% lines, >=96% functions (scripts/coverage-gate.mjs)
 npm run test:e2e        # 12 Playwright suites incl offline SW, concurrency, scale, a11y & layout (E2E_ONLY filter supported)
 ```
