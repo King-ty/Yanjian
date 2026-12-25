@@ -1,39 +1,35 @@
 {
-  "name": "yanjian",
-  "main": "legacy/src/entry.mjs",
+  // Slim compatibility Worker (OAuth exchange + scoped Agent HTTP API + token admin).
+  //
+  // SAFETY: committed default name is a PREVIEW name ("yanjian-gateway-preview") and
+  // main is gateway/worker.ts, so `wrangler deploy --dry-run` (npm run check:worker)
+  // exercises the exact production gateway router without touching the live
+  // `research-desk` Worker slot. For production `research-desk` deploys, always pass
+  // an explicit gitignored config: --config wrangler.cutover-prod.local.jsonc
+  // (which uses gateway/cutover-entry.ts on the slot that hosts DeskVault DOs).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yanjian-gateway-preview",
+  "main": "gateway/worker.ts",
   "compatibility_date": "2026-01-15",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": {
-    "directory": "./legacy/public",
-    "binding": "ASSETS",
-    "run_worker_first": true
-  },
-  "durable_objects": {
-    "bindings": [
-      {
-        "name": "VAULT",
-        "class_name": "DeskVault"
-      }
-    ]
-  },
-  "migrations": [
-    {
-      "tag": "desk-auth-v1",
-      "new_sqlite_classes": [
-        "DeskVault"
-      ]
-    }
-  ],
   "observability": {
     "enabled": false
   },
+  "kv_namespaces": [
+    {
+      "binding": "AGT_KV",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
   "vars": {
-    "DESK_ORIGIN": "https://desk.example.org",
     "OWNER_ID": "11111",
-    "DATA_REPO": "example-owner/notebook",
-    "DATA_REPO_ID": "22222",
+    "DATA_REPO": "example-owner/research-desk",
     "DATA_BRANCH": "main",
-    "VAULT_NAME": "yanjian-v1"
+    "ALLOWED_ORIGINS": "https://king-ty.github.io"
   }
+  // Secrets are NEVER stored here. Set via `wrangler secret put ... --config <local-config>`:
+  //   GITHUB_CLIENT_SECRET (for the GitHub App used by Pages OAuth)
+  //   GITHUB_VAULT_TOKEN (fine-grained PAT scoped ONLY to the private data repo, Contents: Read and write)
+  // Non-secret GITHUB_CLIENT_ID can be set in `vars` (or via `wrangler secret put`).
 }

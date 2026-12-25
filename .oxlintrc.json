@@ -21,7 +21,6 @@
     "node_modules/**",
     "dist-web/**",
     ".wrangler/**",
-    "legacy/public/**",
     "coverage/**",
     "playwright-report/**",
     "test-results/**"

@@ -18,7 +18,8 @@ const RULES = [
   { id: 'private-key-pem', re: /-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----/ },
   { id: 'aws-access-key', re: /\bAKIA[0-9A-Z]{16}\b/ },
   { id: 'slack-token', re: /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/ },
-  { id: 'local-wrangler-config', re: /"name"\s*:\s*"research-desk"\s*,[\s\S]{0,400}?"DESK_ORIGIN"\s*:\s*"https:\/\/research-desk\.yanjian-lab\.workers\.dev"/ },
+  { id: 'local-wrangler-prod-name', re: /"name"\s*:\s*"research-desk"/ },
+  { id: 'local-wrangler-legacy-origin', re: /"DESK_ORIGIN"\s*:\s*"https:\/\/research-desk\.yanjian-lab\.workers\.dev"/ },
 ];
 
 function listFiles(committedOnly) {

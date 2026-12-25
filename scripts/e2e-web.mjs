@@ -181,7 +181,7 @@ async function runBrowser(browserType, name) {
       'after full reload candidate stays dismissed',
     );
 
-    // Accept a candidate -> pushes Markdown record, legacy CLI verify passes.
+    // Accept a candidate -> pushes Markdown record, library.mjs verify passes.
     const commitsBeforeAccept = fake.commitCount();
     await page.locator('[data-action="accept"]').first().click();
     const deadline2 = Date.now() + 20000;

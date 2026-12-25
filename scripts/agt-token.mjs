@@ -49,7 +49,7 @@ function runWrangler(args, { dryRun = false } = {}) {
 
 export function parseArgs(argv) {
   const cmd = argv[0];
-  const opts = { cmd, config: 'wrangler.gateway.jsonc', binding: 'AGT_KV', dryRun: false, remote: true };
+  const opts = { cmd, config: 'wrangler.jsonc', binding: 'AGT_KV', dryRun: false, remote: true };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
@@ -94,7 +94,7 @@ if (isMain) {
         console.log('Total agent token entries:', rows.length);
       }
     } else {
-      console.error('Usage: node scripts/agt-token.mjs mint --agent <slug> [--days 90] [--config wrangler.gateway.jsonc] [--dry-run]');
+      console.error('Usage: node scripts/agt-token.mjs mint --agent <slug> [--days 90] [--config wrangler.jsonc] [--dry-run]');
       console.error('       node scripts/agt-token.mjs revoke (--token <43char> | --id <hash>)');
       console.error('       node scripts/agt-token.mjs list');
       process.exitCode = 2;

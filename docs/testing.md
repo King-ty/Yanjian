@@ -8,9 +8,8 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取回归、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送 | 37 个文件，143 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单校验与错误提示、冲突裁决按钮错误显示、弹窗字段/多选/二段删除、标签筛选与撤销、分页窗口、路由 hash 同步、整壳导航与通知栏 | 7 个文件，22 个用例 |
-| 冻结旧 Worker 测试 | `tests/legacy-worker/*.test.mjs`（`npm run test:legacy`） | Node（部分 jsdom 测旧前端） | 旧 `/api/v1`、登录、Token、旧 UI 工厂函数、CLI/MCP、备份与离线维护工具 | 9 个文件，72 个用例（切槽后随 `legacy/` 退役） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换 | 40 个文件，173 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、路由 hash 同步、整壳导航与通知栏 | 8 个文件，28 个用例（合计 Node 测试 **201** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -23,8 +22,7 @@
 
 ### 共享测试辅助（`tests/helpers/`）
 
-- `fake-github.mjs`：统一 GitHub 模拟器，内存中维护真实 `blob/tree/commit/ref` 对象图与 SHA-1，支持 **GraphQL `createCommitOnBranch`（CAS `expectedHeadOid`）** 和 **旧版 REST 写入**（非强推快进检查、sha 校验），带 `hooks.beforeCommitMutation` / `dropResponseAfterCommit` / `onRequest` 故障注入点。任何 `recursive=1` 请求会直接抛错。
-  - 说明：`tests/legacy-worker/` 内的旧测试保留各自定制的局部 mock（用于注入特定的坏树截断/竞态时序），不强行改写成统一模拟器；新测试优先复用 `fake-github.mjs`。
+- `fake-github.mjs`：统一 GitHub 模拟器，内存中维护真实 `blob/tree/commit/ref` 对象图与 SHA-1，支持 **GraphQL `createCommitOnBranch`（CAS `expectedHeadOid`）** 和 REST 写入（非强推快进检查、sha 校验），带 `hooks.beforeCommitMutation` / `dropResponseAfterCommit` / `onRequest` 故障注入点。任何 `recursive=1` 请求会直接抛错。需要特殊局部时序注入时可在单个测试文件内写局部包装 `fetch`（如内层 `abort()` 抛错、worker 严格 `this` 检查等）。
 - `tsx-hooks.mjs` + `register-tsx.mjs`：通过 `module.register` 注册的 Node ESM loader，处理 `.tsx`（esbuild JSX 转换 + inline source map）和 `@/` 路径别名；`.ts` 用 `stripTypeScriptTypes({ mode: 'strip' })` 保持行号 1:1 不变。
 - `transform-ts.mjs`：loader 与覆盖率脚本共用的转换函数（保证输出代码逐字节一致，V8 字节偏移才能精确对回源码）。
 - `react-env.mjs`：jsdom 环境（静默非导航 VirtualConsole 避免污染测试输出）、`ResizeObserver`/`matchMedia` 等 polyfill，导出 `renderInDom`、`actFlush`、`cleanupDom`、`clickEl`、`typeInto`、`changeSelect`、`blur`、`findButton`、`textOf`。
@@ -33,13 +31,12 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component + legacy-worker，当前 236 个用例全部通过）
+# 全量 Node 测试（unit + component，共 201 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 142 个用例（纯 Node，禁止引入 jsdom）
-npm run test:component   # 22 个用例（自动带 register-tsx）
-npm run test:legacy      # 72 个用例
+npm run test:unit        # 173 个用例（纯 Node，禁止引入 jsdom）
+npm run test:component   # 28 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
 node --test tests/unit/merge.test.mjs
@@ -48,10 +45,10 @@ node --import ./tests/helpers/register-tsx.mjs --test tests/component/dialogs.te
 # 按测试名过滤单跑
 node --test --test-name-pattern="resolveConflict" tests/unit/usecases-branches.test.mjs
 
-# 覆盖率门禁（行 >=96%、函数 >=96%，输出 gitignored 的 coverage/summary.json）
+# 覆盖率门禁（行 >=99.5%、函数 >=96%，输出 gitignored 的 coverage/summary.json）
 npm run test:coverage
 
-# 完整总闸（隐私扫描 -> arch:check -> lint -> format:check -> 5 套隔离 tsc -> 覆盖率门禁测试 -> Vite 构建与冒烟 -> 插件构建 -> 两个 Worker dry-run）
+# 完整总闸（隐私扫描 -> arch:check -> lint -> format:check -> 5 套隔离 tsc -> 覆盖率门禁测试 -> Vite 构建与冒烟 -> 插件构建 -> 网关 Worker dry-run）
 npm run verify
 
 # 大库结构基准报告（1k / 5k 规模，只卡结构指标）
@@ -92,17 +89,16 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
-- **门禁阈值**：总体 **行覆盖率 ≥ 96%**、**函数覆盖率 ≥ 96%**。当前实测（连续多次运行结果逐字节一致，非时序抖动）：
-  - **行覆盖率 97.57%（9386 / 9620）**
-  - **函数覆盖率 96.82%（912 / 942）**
-- **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**。参考口径：`node --test --experimental-test-coverage --test-coverage-include='lib/**/*.ts' --test-coverage-include='gateway/**/*.ts' --test-coverage-include='obsidian-plugin/src/**/*.ts' --test-coverage-exclude='**/*.d.ts' tests/unit/*.test.mjs tests/legacy-worker/*.test.mjs`（不含 component 的原生报告口径）实测 `.ts` **行 98.28%、分支 93.45%、函数 95.58%**。其中 `engine.ts` 分支 95.76%、`github-transport.ts` 分支 96.03%、`http-client.ts` 分支 100%、`merge.ts` 分支 93.57%。
+- **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前实测（在 **Node 22.22.2 与 Node 24.24.0** 下分别跑 `test:coverage` 结果完全相同）：
+  - **行覆盖率 99.91%（9622 / 9631，仅剩 9 行未覆盖）**
+  - **函数覆盖率 96.92%（943 / 973）**
+- **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
 - **纳入分母的代码**：
   - `lib/**/*.ts`、`gateway/**/*.ts`
-  - `components/**/*.ts(x)`、`hooks/**/*.ts(x)`
-  - `obsidian-plugin/src/github-store.ts`（插件纯数据层，当前行 98.93%、函数 100%）
+  - `components/**/*.ts(x)`、`hooks/**/*.ts(x)`（当前组件层 **100% 行 / 100% 函数**）
+  - `obsidian-plugin/src/github-store.ts`（插件纯数据层，当前行 99.47%、函数 100%）
 - **不纳入分母的代码**：
-  - `legacy/`（冻结待切槽）
-  - `tests/`、`scripts/`（测试与工具脚本本身）、`web/main.tsx`（构建期 `import.meta.env` 组合根，由 E2E 间接执行）
+  - `tests/`、`scripts/`（测试与工具脚本本身）、`web/main.tsx`（构建期 `import.meta.env` 组合根，由 E2E 与真环境构建间接执行）
   - `obsidian-plugin/src/main.ts`（Obsidian 宿主 UI 壳；已在真 Obsidian CDP 中测过核心交互，见 5.3，但不进 Node 覆盖率分母）
   - 纯类型声明文件（无运行时代码的模块没有可执行行）
 - **产物**：`coverage/summary.json`（已 gitignore），含总体与逐文件的行/函数覆盖率和 `uncoveredLines` 行号列表。查当前未覆盖行最准的命令：
@@ -115,9 +111,10 @@ node -e 'const s=require("./coverage/summary.json"); for (const f of s.files.fil
 
 Node 24 自带覆盖率报告器在启用自定义 loader（`module.register`）后会丢弃原生 `module-typescript` 文件的统计；同时 `.tsx` 的 JSX 也无法被 Node 原生类型剥离处理（不挂自定义 loader 时原生报告能统计纯 `.ts`，所以上面的 `.ts` 分支口径单独用纯 unit+legacy 跑）。`coverage-gate.mjs` 采用：
 
-1. 子进程带 `NODE_V8_COVERAGE=<临时目录>` 跑全部 3 个测试目录的 `node --test`（测试进程派生的 CLI 子进程也会写入覆盖数据），自行合并所有 JSON。
-2. 同一 `(startOffset, endOffset)` 区间跨进程取最大命中次数；对任意位置用「最小宽度的包含区间」语义求最内层命中数（正确处理分支覆盖回退）。
-3. `.ts` 由 `stripTypeScriptTypes` 保持行号对齐；`.tsx` 用 esbuild source map 的 VLQ 解码段做**锚点映射**（只把映射段内的锚点算入分母，不在原始行之间线性涂抹）。
+1. 子进程带 `NODE_V8_COVERAGE=<临时目录>` 跑 `tests/unit` 与 `tests/component` 两个目录的 `node --test`（测试进程派生的 CLI 子进程也会写入覆盖数据），收集所有 `ScriptCoverage` JSON 记录（**不按文件先把所有进程区间混在一起**）。
+2. **每个 `ScriptCoverage` 记录（单进程单脚本快照）内部各自做区间去重（相同 `start:end` 取最大 count）与「最小宽度包含区间」的 `innermostAt` 判定；跨记录合并时**：函数按入口区间 `startOffset` 取各记录入口 count 的最大值判断函数是否被调用过；**行覆盖取各记录已覆盖行的并集**（只要任一进程真实执行该行，该行即记为已覆盖；候选锚点集合取所有记录区间的并集用于定位，但每个锚点只用对应记录自己的区间树查询计数）。
+   - **为什么这样改（缺陷 #16）**：V8 精确覆盖在跨进程运行时，同一个函数在一个进程里输出函数根区间加多个 `0` count 块子区间，在另一个进程里只输出函数根区间（或只有 `1` 个根区间）。旧算法先按 `start:end` 键跨进程合并成「杂交区间树」再用最内层语义查点，导致进程 A 残留的窄 `0` 区间**压住**进程 B 明明已执行的外层正区间——把已测代码误报成未覆盖（实测曾把 100% 覆盖的组件行和已发请求的 Zotero 推送行误标为未覆盖）。先单记录求值再取行并集（等价于 c8 先 `v8-to-istanbul` 再合并 istanbul map 的思路）彻底消除该假阴性，修后真实行覆盖直接从 ~97% 显出为 **99%+**。
+3. `.ts` 由 `stripTypeScriptTypes({ mode: 'strip' })` 保持行号对齐（已在源码比对确认行偏移 1:1 不变）；`.tsx` 用 esbuild source map 的 VLQ 解码段做**锚点映射**（只把映射段内的锚点算入分母，不在原始行之间线性涂抹）。
 
 ## 4. 怎么写组件测试与避坑清单
 
@@ -163,41 +160,39 @@ test('example', async (t) => {
     - 现代 CSS 的 `oklab()` / `color-mix()` 计算结果不能用正则解析成 rgb，要用 1×1 `<canvas>` 的 `ctx.getImageData` 让浏览器先转成 sRGB 再算相对亮度，否则会误读为纯黑造成假失败。
     - 浏览器 `fetch` 跨域成功时，`r.headers.get('access-control-allow-origin')` 在 JS 里返回 `null` 是正常的（`Access-Control-Allow-Origin` 不在 `Access-Control-Expose-Headers` 里，规范禁止 JS 读非 safelisted 头）。判断 CORS 是否放行看 **`fetch` 是否 resolve 并拿到 status 与 body**（CORS 拒绝时 `fetch` 直接 reject 成 `TypeError: Failed to fetch`）。
     - `usePagedList` 的分页窗口按 `filterKey` 记忆：切回旧的筛选 key 会恢复该 key 之前「加载更多」后的窗口大小，切到新 key 才回初始 50 行。E2E 断言窗口大小要按这个真实语义写。
+11. **跨平台模拟器 shell 与 OAuth 会话隔离的联调坑（鸿蒙 ArkWeb 真 OAuth 测试实测踩过）**：
+    - **`hdc shell` 会把参数拼成设备端 shell 字符串执行，不做逐参数引号转义**：传含 `&state=...` 的回跳 URL 时，`&` 会被设备 `/bin/sh` 当作后台运行符，把 URL 截断成只剩 `?code=...`，导致回调报「回调参数不完整（缺少 code 或 state）」。必须给 URL 参数显式包一层单引号（如 `"'" + url + "'"`），带 `#` 或 `?` 的 URL 同理都加引号。
+    - **鸿蒙 `aa start -U` 拉起回跳可能新开标签，而新标签的 `sessionStorage` 是隔离的**：研笺 OAuth 回调页在 `sessionStorage['yanjian.oauth.flow.v1']` 读 PKCE `codeVerifier`。测试 harness 若在本地服务 HTML 里注入**同源外部脚本**（CSP `script-src 'self'` 禁 inline script）包装 `Storage.prototype.setItem` 用**同步 XHR** 在跳转前把 flow JSON 镜像到本机 `127.0.0.1` 内存服务（异步 `fetch(keepalive:true)` 在立即跳转外链时可能来不及送达），再在回跳页 HTML 的 `<script type="module">` **之前**插入经典 `<script src="/test-seed.js">` 用同步 XHR 把 flow 写回 `sessionStorage`，则**无论 ArkWeb 新开哪个标签都能确定性拿到同一组 PKCE flow**（产品代码零改动、flow 永不落盘）。
+    - **`wrangler kv namespace create <title>` 要求 title 在整个 Cloudflare 账号内唯一**：正式 KV 的 title 已叫 `AGT_KV`，临时测试再用 `create AGT_KV` 会直接报错退出；临时测试 title 必须带随机后缀（如 `AGT_KV_QA_<rand>`），代码内绑定名 `binding: "AGT_KV"` 与 namespace title 无关，可在配置里自由指定。
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（237/237）、`npm run test:coverage`（97.57% 行：9403/9637，96.83% 函数：916/946）、`npm run verify` 和 `npm run test:e2e`（12 套全量合跑）当前全绿。下面区分「还剩哪些纯代码分支没测满」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（**201/201**）、`npm run test:coverage`（**99.91% 行：9622/9631，96.92% 函数：943/973**）、`npm run verify` 和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
-### 5.1 纯代码层尚未测满的部分（基于最新 `coverage/summary.json` 的真实剩余）
+### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
-整体未覆盖的 234 行和 30 个函数高度集中在以下几类（主要未覆盖文件列出如下）：
+全项目 **78 个纳入统计的文件中，74 个达到 100% 行覆盖**（包括全部 20 个组件文件和 `lib/domain` 全部文件、全部 `lib/sync` 文件）；仅剩 **4 个文件共 9 行**未覆盖，逐行列明如下：
 
-| 位置 / 范围 | 最新实测与未覆盖行 | 缺口性质与原因 |
+| 位置 | 实测行覆盖与未覆盖行号 | 剩余性质与刻意保留原因 |
 | --- | --- | --- |
-| `gateway/cutover-entry.ts`（行 0%） | `11,13` | 仅供已有 `DeskVault` DO 槽位切槽的薄包装（默认导出 `worker.ts` 路由 + inert `DeskVault` 空桩类），共 2 个可执行行需在 workerd 环境实例化 DO 基类，已在真 Cloudflare staging 与正式槽位实测运行（见 5.3.H），Node 单测不加载 DO 运行时 |
-| `lib/platform/web-updates.ts`（行 86.67%） | `13,15,16,34-36,38-39` | 非浏览器环境守卫与「`apply` 后 2.5 秒仍未收到 `controllerchange`」的超时兜底 `location.reload()` 分支。测试里 `controllerchange` 立即触发，刻意不等 2.5 秒真定时器 |
-| `gateway/routes/agent-write.ts`（行 88.42%） | `27-28,50-51,55,60,70-71,87-89` | 防御性入参校验分支：`built.path` 非预期正则（构造器本身已限制路径）、`/api/agent/v1/check` 的 `urls` 简写 body 与 `items` 条数非 1–20、单条 `url` 非法或 >2048 / `title` >240 / 两者皆空、分页游标解析兜底。已覆盖主路径合法/401/403 拒绝，坏 body 组合未逐一枚举 |
-| `lib/domain/workspace.ts`（行 88.00%） | `107,135-137,140-141,151,153-154,167-168,171-172,188-189,197-198,208-214,217-218,228-236,249-250,253-254` | 仓库损坏/脏文件容错恢复分支：`records/` 路径与 frontmatter ID 不符（`Misplaced record path ignored`）、坏 Markdown 跳过、坏 `feedback.json`/`state.json`/`aliases.json`/`tombstones.json` 解析失败推 `warnings`、旧 `state.json` 中 `dismissed` 映射为 `legacy-state` 决定等。核心投影已测，腐坏文件的逐文件告警矩阵未穷举 |
-| `lib/platform/index.ts`（行 88.71%） | `15,42,48-52` | 浏览器专属默认端口适配：`window.open(url, '_blank', 'noopener,noreferrer')` 打开外链与 `Blob` + `URL.createObjectURL` + `<a download>` 触发文件下载（还有 `URL.revokeObjectURL` 延时回收）。Node 单测环境 `typeof document === 'undefined'` 直接走守卫返回；真实浏览器下载行为由 E2E 点击间接触达但不计入 Node 分母 |
-| `lib/domain/candidates.ts`（行 90.10%） | `62-63,72-77,125-133,211,214-215,264,268,270,298-302,325-327` | 坏 base64 blob / 超大 blob 拒绝、`statusOf` 三态部分入参组合、分页游标 `pos.p` 落在全部文件之后（`startIdx === -1`）或偏移匹配数越界的极端游标回退 |
-| `lib/platform/events.ts`（行 90.48%） | `26-28,32-34` | `BroadcastChannel` 不可用/构造失败回退到无广播实现的分支（Node 24 与浏览器都原生有 `BroadcastChannel`） |
-| `lib/platform/web-store.ts`（行 96.3%）与 `lib/domain/submissions.ts`（行 94.78%） | `web-store` `152-157,220,236-238,304-305`；`submissions` `47,79-83` | IndexedDB 存储的 `base` 字段部分损坏回退、个别 `auxChanged`/`baseChanged` 组合与 `transact` 完成后 `catch` 中 `tx.abort()` 兜底；投递校验的部分布尔子条件组合。主原子事务、重开持久化、journal 恢复、投递主路径已测 |
-| `lib/app/sync-coordinator.ts`（行 93.80%） | `78-79,98,110-111,113,149-150` | 前后台切换/网络事件节流窗口内重复触发合并与个别状态回调守卫分支；跨午夜与 6h/8h 恢复主路径已在 `cross-midnight-time.test.mjs` 覆盖 |
-| `lib/platform/unsynced-journal.ts`（行 93.91%）与 `locks.ts`（行 95.3%） | journal `65-67,142,144-146`；locks `28-29` | 日志损坏 JSON 容错与序列化异常边界；Web Locks API 不可用回退或锁超时分支 |
-| 其余 95%–100% 文件（共 20 余个文件合计约 70 行） | 例如 `merge.ts` `222-231,242-244,248,250,392`、`integrations.ts` `33,68,90,105,116,133-134,232`、`submissions.ts` `47,79-83`、`app-facade.ts` `101-104,165,167-168,255,328-331` | 大多是纯校验函数的某个布尔子条件单独为 false 的组合（如 `collectionKey` 非 8 位大写字母数字、`integrations` JSON 语法错误 vs schema 不符两种报错）、合并中极少触发的删除/时间戳平局分支，以及少数组件回调内的空值兜底（`inbox-workspace.tsx` 仅 243–244 两行未覆盖，`conflicts-workspace.tsx` 已 100% 行/函数） |
-| `scripts/` 元工具自身 | `verify.mjs`、`typecheck.mjs`、`check-architecture.mjs`、`coverage-gate.mjs`、`smoke-web.mjs` 没有「测它们自己的单测」 | 每次 `npm run verify` 直接自举执行即验证；它们不在运行时产品代码与覆盖率分母内 |
+| `gateway/cutover-entry.ts` | 2 行：`11,13` | 已有 `DeskVault` DO 槽位部署专用的薄包装（默认导出复用 `worker.ts` 路由 + `export class DeskVault extends DurableObject {}` 空桩类）。继承 DO 基类需在 **workerd 运行时**实例化，Node 无法 import `cloudflare:workers`；该入口已在真 Cloudflare staging 预演和线上 `research-desk` 正式环境实测运行（见 5.3.H） |
+| `gateway/routes/agent-write.ts` | 2 行：`27,28` | 硬安全不变量 fail-closed 守卫：`buildSubmission` 产出 `built.path` 后再次校验必须匹配 `inbox/YYYY-MM-DD-agent-*.json` 正则，不匹配则 `400`。上游构造器已数学保证路径合规，故属不可达的纵深防御第二层，按安全规范刻意保留 |
+| `lib/app/sync-coordinator.ts` | 4 行：`78,79` 与 `149,150` | 两处防御兜底：`78-79` 是 `retry` 状态 `s.message` 为空时使用的默认文案（「网络暂不可用」与「稍后自动重试」；上游 `AutoSyncQueue` 在 `retry` 状态时总是提供非空 `message`，默认值分支不可达）；`149-150` 是 `syncNow` 对 `queue.flushNow()` 的 `try/catch`（`AutoSyncQueue.enqueueRun` 内部已捕获所有运行异常并返回 `false`，`flushNow` 本身不 reject，catch 块为兜底防御）。保留兜底、不为凑覆盖率去 mock 内部模块类 |
+| `obsidian-plugin/src/github-store.ts` | 1 行：`95` | Obsidian `requestUrl` 桥接适配器中 `init.body` 为非字符串非空对象时的 `String(init.body)` 转换分支：上游 `GitHubTransport` 调用 `fetchImpl` 时 body 恒为 JSON 字符串或 `undefined`，不会传非字符串 body，属通用适配器防御分支 |
 
-补充：`.tsx` 的分支百分比本轮未单独设门禁（行 99.83%、函数 100%，只剩 `inbox-workspace.tsx` 2 行、`agent-tokens-panel.tsx` 2 行未覆盖）；`.ts` 原生分支覆盖率约 93.45%，剩余分支基本就是上表这些防御与容错子条件。
+补充说明：
+- **函数覆盖率为 96.92%**：`coverage-gate` 统计的函数分母来自 V8 每个脚本区间里的函数条目，其中包含大量空箭头回调（如 `req.onerror = () => {}`、`prev.catch(() => {})` 作用于已 catch 的 Promise）以及内部从未触发的防御性 `.catch` 回调。主业务方法与组件回调已由 Node 单测与组件测试广泛覆盖（组件函数覆盖 **100%**）。
+- **维护与门禁脚本自身不在分母**：`verify.mjs`、`typecheck.mjs`、`check-architecture.mjs`、`coverage-gate.mjs`、`smoke-web.mjs` 在每次 `npm run verify` 中直接自举执行验证。`scripts/library.mjs` 与 `scripts/backup.mjs` 已各有 `library-script.test.mjs` 和 `backup-script.test.mjs` 专项单测（含子进程真实调用）。
 
 ### 5.2 不在 Node 覆盖率分母里的前端入口与插件壳
 
 - **`web/main.tsx`（浏览器组合根）**：
   - 顶层读编译期 `import.meta.env`（`VITE_DEFAULT_REPO`、`VITE_GATEWAY_URL`、`BASE_URL`），因此不纳入 Node `test:coverage` 分母。
-  - 默认空 env 的启动路径已被全部 12 套 E2E 在真实打包产物（`YANJIAN_WEB_BASE=/Yanjian/`）中执行；**非空 `VITE_GATEWAY_URL` 构建产物**已在 preview OAuth 实测与 GitHub Pages 正式部署中实际运行验证（Pages 线上 bundle 已核验含 `configDefaults` 非空 `gatewayUrl`，且 `/auth/config` 从网关动态返回 `clientId`）。未单独跑一套「非空 `VITE_DEFAULT_REPO`」的 Pages 线上构建冒烟（该值只透传成 `configDefaults.ownerRepo`，底层合并逻辑在 `app-facade`/`connection-config` 单测已覆盖）。
+  - 默认空 env 的启动路径已被全部 12 套 E2E 在真实打包产物（`YANJIAN_WEB_BASE=/Yanjian/`）中执行；**非空 `VITE_GATEWAY_URL` 与非空 `VITE_DEFAULT_REPO` 构建产物**已在 preview OAuth 实测中实际构建并运行验证（预览构建同时传了非空 `VITE_GATEWAY_URL` 与 `VITE_DEFAULT_REPO` 临时私库），线上 Pages bundle 也已核验含非空 `gatewayUrl` 并在真登录后落 `#inbox`。
 
 ### 5.3 已完成的真实环境 / 真宿主验证（非 mock，已跑通）
 
-以下项目**不再是模拟**，已在真网络、真云端或真桌面宿主执行过。其中 **A–G** 为隔离验证，全程未修改线上 `https://research-desk.yanjian-lab.workers.dev`、未修改 owner 正式私库；**H**（正式切槽）经 owner 明确授权修改了线上 `research-desk` Worker（保留 DO 数据、备份回滚版本），**I**（Zotero 云端写入）经 owner 提供临时 Key 在真实云端库执行测试并做了前后全量 key 集合严格比对还原：
+以下项目**不再是模拟**，已在真网络、真云端或真桌面宿主执行过。其中 **A–G、J–L** 均为隔离验证（临时仓库/临时 KV/临时预览 Worker/隔离 profile，测后清理核验），全程未修改线上 `research-desk` 正式部署、未写入 owner 正式私库；**H**（正式切槽）经 owner 明确授权修改了线上 `research-desk` Worker（保留 DO 数据、备份回滚版本）；**I**（Zotero 云端写入）经 owner 提供 Key 在真实云端库执行测试并做了前后全量 key 集合严格比对还原：
 
 #### A. 真实 Cloudflare 临时 Worker + 真实远端 KV + 真边缘出网 GitHub（已测完并彻底清理）
 
@@ -303,7 +298,7 @@ test('example', async (t) => {
   - CORS：Pages origin `https://king-ty.github.io` 对 `POST /auth/oauth/exchange` 预检 **204** 且 `access-control-allow-origin` 精确等于该 origin；恶意 Origin 预检 **403**；`/api/agent/v1/interests` 无 token **401**。
   - **真 KV 鉴权 + 真读私库 + 吊销时效**：临时生成一把随机 `agt:` token，将其哈希经远端 KV 写入正式 `AGT_KV`（默认 `wrangler kv key ...` 是 `--local` 的坑已规避，全部显式 `--remote` / 远端 `bulk put`）。持该 token 请求 `GET /api/agent/v1/interests` → **200**，网关用 `GITHUB_VAULT_TOKEN` 真读到 owner 私库 `interests.md`（878 字符，内容 sha 前缀 `7c71cf808f`，只记录长度与哈希前缀，不把私库内容写日志/聊天）；随即吊销该临时 key 并删除远端 KV 键，**1.97 秒**内边缘重新返回 **401**。
   - **Pages 正式站点冒烟**：`https://king-ty.github.io/Yanjian/` HTTP **200**，`sw.js` **200**，`/auth/callback`（无尾斜杠）**301** 到 `/auth/callback/` 且**保留 `code` 与 `state` 查询串**，`/auth/callback/` 200；严格 meta CSP `connect-src` 含 `'self'`、`https://api.github.com`、`https://api.zotero.org`、`https://research-desk.yanjian-lab.workers.dev`；线上主 bundle 已核验内嵌非空 `configDefaults.gatewayUrl`（`https://research-desk.yanjian-lab.workers.dev`）。Pages 由 `pages.yml` 从提交 `0184adb` 构建部署（该提交 CI run `51801665672` 三 job 全绿）。
-  - **回滚路径代码级复核**：legacy 登录 `legacy/src/auth.mjs` 读 DO `app` 记录的 `clientId`/`clientSecret`（不读 Worker `GITHUB_CLIENT_SECRET`），所以回滚到 `c0d1817e` 后旧 App 与 `SESSION_KEY` 仍可原样完成旧版登录。一键回滚命令：`npx wrangler rollback c0d1817e-fc21-4d27-b05c-77092d29f49a --name research-desk -y`。
+  - **回滚路径复核**：`wrangler rollback` 回滚的是 Cloudflare 云端已上传的版本快照（不依赖本地仓库是否保留旧源码）；旧版登录读取 DO `app` 记录里的 `clientId`/`clientSecret`（不读 Worker `GITHUB_CLIENT_SECRET`），而旧 App、DO `app` 记录与 `SESSION_KEY` 在云端均未改动，所以回滚到 `c0d1817e` 后旧版 OAuth 登录仍可原样工作。一键回滚命令：`npx wrangler rollback c0d1817e-fc21-4d27-b05c-77092d29f49a --name research-desk -y`。
   - **Pages 正式环境真人 OAuth 登录与首次私库同步闭环（2026-12-25T15:21Z，生产 `wrangler tail` 实测 + 远端提交元信息核验）**：
     - owner 在桌面 Chrome 打开 `https://king-ty.github.io/Yanjian/`，点「使用 GitHub 一键登录」完成 GitHub 授权后，生产边缘 tail 依次记录：`GET /auth/config` **200**（Origin `https://king-ty.github.io`）→ `OPTIONS /auth/oauth/exchange` **204** → `POST /auth/oauth/exchange` **200**（`outcome: "ok"`、`exceptions: []`、wallTime 1587ms / cpuTime 6ms）。证明新 App `client_secret` 换码、`/user` owner 身份校验和浏览器跨域回跳换 token 全链路在正式环境真实通过。
     - 换码后 **16 秒内**浏览器用拿到的 token 直连 GitHub 向正式私库 `King-ty/research-desk` 推送真实 GraphQL CAS 提交 **`64d5328b17`**（首行 `yanjian: sync (4 files)`，提交时间 `2026-12-25T15:21:22Z`）。只读核对该提交改动的文件路径仅为 `data/desk.json`、`data/feedback.json`、`data/integrations.json`、`data/tombstones.json` 4 个 `data/` 元数据文件——**`inbox/` 与 `records/` 零改动**，正式数据硬不变量在线上真人登录中成立。验收完成后生产 `wrangler tail` 与本地监听器均已停止。
@@ -324,30 +319,94 @@ test('example', async (t) => {
   - **真云端 412 冲突**：PUT 发出前插入一次真实 `PATCH` 推进版本 → 真实云端返回 **HTTP 412** → `zFetch` 映射为 `ExternalPushError` status **409**（「版本冲突」），且并发修改的标题未被旧写覆盖（`concurrentPreserved: true`）。
   - **Write-Token 重放拒绝**：同一 `Zotero-Write-Token` 连发两次 `POST` → 第一次 **200**、第二次云端 **HTTP 412**，未产生第二条重复条目。
 - **清理与全量集合严格相等核验（`allSetsIdenticalToBefore: true`）**：共跟踪并删除 **3 个**创建过的条目（每条带 `If-Unmodified-Since-Version` DELETE 后逐个 `GET` 确认返回 **404**，硬删除、不进回收站）+ 删除 QA 收藏夹。清理后 `cleanupErrors: []`，以下 **7 个差异数组全部为空**：`survivingCreatedKeys`、`leftoverItemKeys`、`missingOriginalItemKeys`、`leftoverCollectionKeys`、`missingOriginalCollectionKeys`、`trashAddedKeys`、`trashRemovedOriginalKeys`；清理后计数回到 **151 / 5413 / 6** 与测试前完全一致。全程**未调用清空回收站接口**，未触碰用户任何原有收藏夹或条目。
-- **云端实测顺带发现并修复的真实产品 bug（#15）**：测试前用户真实库有 151 个收藏夹，而 `listZoteroCollections` 只请求 `?limit=100` 单页（实测 `totalCollectionsSeen: 100`，下拉框漏掉第 101–151 个收藏夹）。已修复为按 `total-results` 自动翻页拉全（兼容无 `total-results` 头时按满页/空页判断终止，加 20 页上限防空页死循环），补多页单测后 `npm test` 237/237、`npm run verify`、12 套 Playwright E2E 全过。
+- **云端实测顺带发现并修复的真实产品 bug（#15）**：测试前用户真实库有 151 个收藏夹，而 `listZoteroCollections` 只请求 `?limit=100` 单页（实测 `totalCollectionsSeen: 100`，下拉框漏掉第 101–151 个收藏夹）。已修复为按 `total-results` 自动翻页拉全（兼容无 `total-results` 头时按满页/空页判断终止，加 20 页上限防空页死循环），补多页单测后测试、`npm run verify`、12 套 Playwright E2E 全过（后续最新测试规模见 §2）。
+
+#### J. 真 `zotero://` URL scheme 拉起与 Chromium 实点链接（隔离 Zotero profile，真实个人库零字节变化）
+
+- **隔离方法**：确认系统无任何 Zotero 进程在跑后，启动独立 Zotero 10 实例（`-no-remote -new-instance -profile <tmp>/profile`），`user.js` 设置独立 `dataDir` 指向 `<tmp>/data`、独立 Local API 端口 `23221`、预置 `localAPIKeys.json`、关闭自动同步并把同步与更新地址指向不可达回环 `127.0.0.1:9`（禁更新参数保证不触网不更新二进制）。通过真实 Local API 在隔离库内新建 1 条测试条目取得真实 8 位 key。
+- **测试前真实库只读基准与备份**：把真实 `prefs.js` 字节复制到 gitignored 备份目录并校验 sha256 一致；记录真实 `~/Zotero/zotero.sqlite` 的 sha256、mtime、size 与 `~/Zotero` 目录项数。
+- **通过项（`ok: true`）**：
+  - **系统 URL 分发（shell `open`）**：执行 `open "zotero://select/library"` 与 `open "zotero://select/library/items/<itemKey>"` 均退出码 0；等待后隔离实例仍是唯一运行的 Zotero 进程（`isolatedPidCount: 1`），**非隔离进程数为 0**（未误启动真实默认 profile 的第二实例），隔离实例 Local API 读取条目仍返回 **200**，真实库 sqlite sha256/mtime 未变。
+  - **浏览器实点协议链接**：用我们自己的 Playwright 有头 Chromium（独立实例、非用户 Chrome）打开本地回环页面点击 `zotero://select/library/items/<itemKey>` 链接（CDP 真实鼠标输入），等待 4 秒后：页面仍可达、非隔离 Zotero 进程数为 0、隔离实例健康返回 200、真实 `zotero.sqlite` sha256 仍未变。测完关闭该测试 Chromium 进程与本地 HTTP 服务。
+- **清理核验全部通过**：优雅终止隔离实例进程组（必要时 SIGKILL 兜底并清扫引用临时 profile 的子进程）后，从字节备份恢复真实 `prefs.js` 并核验：**`prefsRestoredByteIdentical: true`、`sqliteSha256Unchanged: true`、`sqliteMtimeUnchanged: true`、`sqliteSizeUnchanged: true`、`dirEntriesUnchanged: true`、`remainingZoteroProcesses: 0`、`tempDirRemoved: true`**（备份文件留在 gitignored 目录，不进公开仓库）。
+- **边界说明**：未使用 macOS「辅助功能」（TCC）权限去自动点系统「是否允许打开 Zotero？」原生弹窗（避免触发系统权限弹窗），也未用辅助功能 API 读取 Zotero 内部 UI 选中高亮状态；验证的是 URL scheme 经 LaunchServices / 浏览器触达 Zotero 应用层且不串到默认真实 profile。隔离启动安全性亦与 5.3.D 一致（禁更新配置下从不启动 `org.mozilla.updater`）。
+
+#### K. 真 GitHub vault 私库推送 + 真桌面 Obsidian 打开渲染闭环（Chromium 浏览器直连真 GitHub + 真 Obsidian CDP）
+
+- **隔离与安全方法**：
+  - 用 `gh` 在 owner 账号下**临时新建两个私有测试仓库**（一个作为数据私库、一个作为 Obsidian vault 仓库）。token 在脚本内存中通过 `execFileSync('gh', ['auth', 'token'])` 读取，**从不打印、不写文件、不进聊天、不出现在命令行 argv 中**（git push 用 `-c credential.helper='!gh auth git-credential'`，Obsidian 克隆用 `gh repo clone`）；填入网页时通过 Playwright 密码框 `.fill()` 注入浏览器内存，测试浏览器为 Playwright 独立临时 profile（关闭浏览器即删除临时 profile 目录），脚本结束将内存变量置 `null`。
+  - vault 私库预置**手写同名笔记** `Yanjian/碰撞测试笔记.md`（内容常量 `HANDWRITTEN`）；数据私库用 `scripts/library.mjs init` 初始化并写入 1 条标题同为「碰撞测试笔记」的合成候选，`scripts/library.mjs verify` 通过后用非强推提交推送。
+  - 本机服务以 `/Yanjian/` base 托管真实 V2 构建产物（Playwright context 设置 `serviceWorkers: 'block'` 防缓存干扰），用 390×844 手机视口真 Chromium 走完整界面。
+- **通过项（`ok: true`）**：
+  1. 在「设置」页填 `owner/repo` 与访问令牌密码框，点「验证并保存连接」→ 显示「已验证仓库权限并连接成功！」，浏览器直连 GitHub 从**临时数据私库**完成首次同步（对正式 `research-desk` 零调用）。
+  2. 收件箱找到候选点「收录」（及确认面板）→ 正式库 `#library` 列表真实出现该条记录。
+  3. 「设置」页 Obsidian 区块通过真实表单填入临时 vault 私库、目录 `Yanjian`、vault 名与 token（界面自动通过 `fetchGitHubRepoMeta` 补数字 `repoId`）→ 点「保存 Obsidian 配置」→ 显示「Obsidian 配置已保存。」。
+  4. 正式库列表点该记录的「推 Obsidian」→ 浏览器直连 `api.github.com` 真实执行私有库门禁检查与非强推 `createCommitOnBranch` → 界面提示 **`Obsidian 已创建`**。
+  5. **真 GitHub 远端核验**：vault 仓库 `Yanjian/` 目录恰有 **2 个文件**：手写 `碰撞测试笔记.md` 与自动避让命名的 **`碰撞测试笔记-<6位后缀>.md`**；通过 GitHub blob API 读取核验**手写笔记全文与预置内容逐字节完全相等（未被覆盖）**，推送笔记含标题、`yanjian_id` 与正文；vault 最新提交首行信息为 `yanjian: add 碰撞测试笔记`（GraphQL 非强推 CAS 提交）。
+  6. **重复推送幂等**：再次点推送 → 界面提示 **`Obsidian 无变化`**，远端提交数与第一次推送后完全一致（**未产生空提交**）。
+  7. **真桌面 Obsidian 打开渲染**（复用 5.3.C 的字节级 `obsidian.json` 备份/恢复方案；本次仅打开 vault 原生 Markdown 视图，**不加载任何插件、不改 `localStorage`**）：
+     - 用 `gh repo clone` 克隆推送后的 vault 到临时目录，仅在临时 `obsidian.json` 副本里把其他已有 vault 的 `open` 标为 `false`、只让临时 vault `open: true`（测后字节还原），以 `--remote-debugging-port=<动态端口>` 启动真 Obsidian 并用 Playwright `connectOverCDP` 连入对应 `adapter.getBasePath()` 页面。
+     - 在真 Obsidian 渲染进程内验证：`app.vault.getMarkdownFiles()` 同时含推送笔记与手写笔记；`app.vault.read` 读手写笔记全文**逐字相等**；`workspace.getLeaf(true).openFile(pushed)` 真打开后 `metadataCache.getFileCache(pushed)` 解析出 **7 个标准 YAML frontmatter 属性**（`title, kind, topic, tags, source_url, updated, yanjian_id`），`String(fm.yanjian_id) === recordId` 严格相等，当前视图类型为 `'markdown'`。
+     - 截图 `test-results/obsidian-vault-qa/obsidian-pushed-note.png` 已人工图像查看确认：Obsidian 原生「笔记属性（Properties）」面板完整展示上述字段（`tags` 渲染为属性标签 pill、`source_url` 为可点击链接），正文与原文引用正常，无报错界面。
+- **清理核验全部通过**：Obsidian 进程完全退出，`obsidian.json` 字节级还原（`obsidianJsonRestoredByteIdentical: true`）；两个临时 GitHub 私库均 API 删除并复核返回 **404**（`vaultRepo404AfterDelete` / `dataRepo404AfterDelete` 均 true）；本地临时目录全部删除。
+
+#### L. 移动模拟器内的 GitHub OAuth 实测（Android System WebView + HarmonyOS 7 ArkWeb）
+
+##### L.1 Android System WebView（Android 16 / API 36，`133.0.6943.137`）实触点一键登录导航
+
+- **方法**：新建临时 AVD `YanjianOAuthQA_API36`（`android-36;default;arm64-v8a`，独立端口 `emulator-5566`、`-no-window -no-snapshot-save`），所有 `adb` 显式 `-s emulator-5566`；在 WebViewShell 中直接加载**线上正式 Pages 站点** `https://king-ty.github.io/Yanjian/#settings`（Origin 在生产网关白名单内，网关地址与页面配置均由正式构建预填），用真实 `adb shell input tap` 屏幕像素坐标点击「使用 GitHub 一键登录」，通过页面级 CDP（`Runtime.evaluate`）读取跳转后的 URL、标题与页面文本，并截图人工核验。
+- **实测结果（`ok: true`，纠正先前假设）**：
+  - 点击后 WebView 真实离开设置页并跳转到 `https://github.com/login?client_id=Iv23liNEw0kwOZizFDEn&return_to=%2Flogin%2Foauth%2Fauthorize%3F...`（`origin: https://github.com`，pathname `/login`，页面标题 **`Sign in to GitHub · GitHub`**）。
+  - **GitHub 对 Android System WebView UA 并没有直接返回 `disallowed_useragent` 硬拦截**：而是正常渲染 GitHub 登录表单页（截图可见 App 名称 `Yanjian Pages OAuth 8df0`、用户名与密码输入框、绿色 Sign in 按钮），且 `return_to` 参数里**完整保留了 OAuth authorize 所需的 `code_challenge`、`code_challenge_method=S256` 与 `state`**。之前关于「GitHub 必然在 WebView 硬拦 OAuth」的预判被真环境推翻。
+- **未在此项自动完成的部分**：在 Android WebView 里手动键入 GitHub 账号密码并登录换码（需要真实密码，未在 WebView 输入真实凭据）。截图 `test-results/android-oauth-probe/android-webview-oauth.png` 已人工查看。
+- **清理核验**：模拟器进程完全退出、临时 AVD 已删除，`emulator -list-avds` 与测试前逐字符串一致（用户原有 3 个 AVD 完全未动，当时连接的物理 Android 手机全程零命令）。
+
+##### L.2 HarmonyOS 7 ArkWeb（Pura 70 模拟器）真实 OAuth 换码成功 + token 真 API 与跨重启持久化核验
+
+- **隔离架构**：
+  - 部署独立临时 preview 网关 Worker（`gateway/worker.ts`，名称带随机后缀，绝不碰 `research-desk` 正式槽位）、独立临时 KV namespace（标题带随机后缀以避开正式 `AGT_KV` 命名冲突，绑定名仍为 `AGT_KV`）、新建临时私有 GitHub 测试私库（含 2 条合成候选 `ArkWebOAuthAlpha…` / `ArkWebOAuthBeta…` 及合法种子，`library.mjs verify` 通过）。
+  - 通过官方 GitHub App Manifest 流程创建私有临时 OAuth App（权限仅 `contents: write`）：`client_secret` 在内存中直接管道传给 `wrangler secret put` stdin，**从不打印、落盘或进聊天**；`GITHUB_VAULT_TOKEN` 从本机 `gh` token 内存中直接管道写入 secret；`GITHUB_CLIENT_ID` 写入本地 gitignored 预览配置 `vars` 后统一部署 Worker（确保最终版本代码与新 secret 同时生效），边缘 `/auth/config` 轮询确认返回新 `client_id`。
+  - 预览网关 `ALLOWED_ORIGINS` 精确设为 ArkWeb 访问本地服务的源 `http://127.0.0.1:<随机端口>`（仅 preview 环境开启 `ALLOW_LOCAL_HTTP: '1'` 允许回环 HTTP `redirect_uri`，生产网关不开）。V2 前端用非空 `VITE_GATEWAY_URL=<preview 网关>` 与 `VITE_DEFAULT_REPO=<临时私库>` 构建，严格 meta CSP 的 `connect-src` 包含该 preview 网关源。通过 `hdc rport` 将模拟器回环端口映射到 Mac 本地 `127.0.0.1` 服务（只绑定本机回环，不暴露局域网）。
+- **ArkWeb 真操作流程（ArkWeb 回调脚本 `web/auth/callback/callback.ts` 与业务代码零改动）**：
+  1. 模拟器冷启动完成判定用正确参数 `bootevent.boot.completed`（注意 `const.ohos.boot.completed` 在 HarmonyOS 7 不存在、恒报 `errNum: 106`，且锁屏页需先 `power-shell wakeup` + 上滑解锁才能操作应用——均已自动化并断言）。在 ArkWeb 设置页真触摸点击「使用 GitHub 一键登录」（点击坐标已做底部固定导航防遮挡修正）。
+  2. ArkWeb 自己生成 PKCE `state` 与 `codeVerifier` 写入 `sessionStorage`（测试 harness 的本地同源外部脚本在跳转前用**同步 XHR** 把 flow JSON 镜像到 Mac 本机内存，不落盘）。ArkWeb 随即离开应用跳向 `github.com`。
+  3. 用 ArkWeb 的 `code_challenge`、`state`、`redirect_uri` 和 preview App `client_id` 拼出标准 OAuth `authorize` URL 在已登录 GitHub 的 Mac Chrome 打开，由 owner 点击 **`Authorize`**。Chrome 回跳 `http://127.0.0.1:<port>/auth/callback` 到 Mac 本地服务（通过 UA 区分 Mac Chrome 与 ArkWeb），**Mac 端只暂存一次性 `code` 不消费**，返回「已收到授权码」中文页面。
+  4. 脚本向 ArkWeb 打开无查询参数的短路径 `http://127.0.0.1:<port>/go`（避免 `hdc shell` 拼接字符串时 `&` 被设备 shell 当后台符截断），本地服务以 **HTTP 302 `Location`** 携带 `code` 与 `state` 跳到回调页；回调页 HTML 中的测试外部脚本 `/test-seed.js` 在 `<script type="module">` **之前**同步从 `/__flow-json` 取 flow 写回 `sessionStorage`（因此无论回跳开在哪个标签页都拿得到同一组 PKCE flow）。
+  5. ArkWeb 上运行**原版** `callback.ts`：校验 `state` 与 `codeVerifier` → 跨域 `POST <preview-gateway>/auth/oauth/exchange` → 保存 token 到浏览器 `CredentialPort` → 写入 `ownerRepo` → `window.location.replace` 跳回 `/#inbox`。
+- **已验证通过项（在两轮独立完整运行 v6 与 v8 中复现）**：
+  - 预览网关 `wrangler tail` 实测边缘记录：`GET /auth/config` **200** → `OPTIONS /auth/oauth/exchange` **204** → **`POST /auth/oauth/exchange` 200**（网关用真 `client_secret` 向 GitHub 换 token、请求 `api.github.com/user` 校验返回 ID 等于 `OWNER_ID` 后才返回 200）。
+  - ArkWeb 原版 `callback.ts` 成功保存 token 并落回研笺收件箱 `#inbox`（布局出现研笺「收件箱」而非回调失败页——`callback.ts` 失败时只会停在 `登录未完成：...` 文案，绝不会跳走）。
+  - **关机再重启后的 token 真实性与持久化核验（零用户点击自动验证）**：`EMU -stop "Pura 70"` 关机后重新启动模拟器并解锁，在 ArkWeb 打开**同一源** `http://127.0.0.1:50191` 的测试探针页，在页面内读取 `CredentialPort` 持久化的 token（`yanjian.cred.v1.github`）后**仅向 `https://api.github.com` 发送 `Authorization: Bearer` 请求**（token 绝不回传 Mac 服务、绝不落盘）：
+    - `GET https://api.github.com/user` → **HTTP 200**，返回 `login: "King-ty"`、数字 `id` 与 owner 一致；
+    - `GET https://api.github.com/user/repos?per_page=1&affiliation=owner` → **HTTP 200**；
+    - token 前缀确认为 `ghu_`（标准 GitHub App user-to-server token），`CredentialPort` 条目与 `ownerRepo` 在浏览器重启后完整保留（`savedOwnerRepoMatchesV8: true`）。
+  - **ArkWeb 到 `api.github.com` 网络与 CORS 直连探针**：另跑无凭据探针页验证 `GET https://api.github.com/repos/King-ty/Yanjian` → **200**（666ms 真 JSON），带无效 Bearer 的 `GET https://api.github.com/user` → **401 `Bad credentials`**（575ms，`fetch` 正常 resolve 说明 `Authorization` 自定义头预检与 CORS 全通过）。
+- **未闭合边界（如实记录，不标成全过）**：ArkWeb 回调落进收件箱后，使用 App 用户令牌做首次私库内容拉取时，页面在 **120 秒观察窗口内一直停在「正在检查远端目录…」（`listing` 阶段）且「待确认 0」**（其中一轮 App 已由用户安装到该临时测试库）。已确认的是：**ArkWeb 的真实 OAuth 换码成功、网关侧 Owner 校验通过、token 真发有效（`ghu_`）、跨重启本地持久化成立、`api.github.com` 网络/CORS 可达**；未闭合的是「ArkWeb 内以 OAuth App 用户令牌完成私库候选拉取与落库同步」。而 OAuth token 拉取私库候选与 CAS 同步已在桌面 Chromium 回环（5.3.G）和 Pages 生产 Chrome（5.3.H）完整验证通过，ArkWeb 本地收件箱渲染与本地审核持久化已在 5.3.F 验证通过。
+- **清理与物理设备零打扰核验**：每次结束都删除了临时 preview Worker、临时 KV namespace（复核账号 KV 列表恢复只剩正式 `AGT_KV` 共 1 个）、临时私有测试库（`DELETE` 返回 204 并复核 `GET` 为 404），杀干净所有测试 `wrangler tail` 进程（最终确认 `ps` 中 `wrangler tail` 为 **0**），移除全部 `[Reverse]` 端口转发（`remainingFportLines: 0`），删除本地 gitignored 临时 wrangler 配置并正常关闭模拟器（`Pura 70` 实例与镜像按既定策略保留未删）。测试期间 `hdc list targets` 出现了 owner 物理鸿蒙设备（序列 `3RM0224B20001683`），**所有设备命令均显式带 `-t 127.0.0.1:5555` 指向模拟器，物理设备全程零命令、零触碰**。Manifest 创建的测试 GitHub App 本体定义（无仓库安装、secret 所在临时 Worker 已删）仍留在 GitHub 账号 App 设置列表中（保留 `client_secret` 未落盘所以无 PEM/JWT 可用 API 删除），可由 owner 在 `https://github.com/settings/apps` 对名称以 `yanjian-hm-oauth-` 或 `yanjian-oauth-qa-` 开头的条目一键 Delete 清理。
 
 ### 5.4 仍然真实未测的边界与原因
 
-（已完成项不再列入：正式上线切槽、旧口令迁移核验、生产 KV Agent 鉴权与读私库、Pages 部署、Zotero 云端真实写入与无痕恢复均已在 5.3.H / 5.3.I 真测通过。）
+以下边界是**当前真实剩余未闭合**的项（已完成项如正式切槽、Zotero 云端真实写入无痕恢复、`zotero://` 隔离拉起、真 GitHub vault 推送与真 Obsidian 渲染等不再列入）：
 
-1. **`scripts/agt-token.mjs` 无 `--dry-run` 的 CLI 子进程分支未打桩**：其内部 `spawnSync('npx', ['wrangler', ...])` 非 dry-run 调用未在单测打桩执行；但其底层远端 KV 写/删与鉴权语义已在 5.3.A、5.3.G、5.3.H 用真实 `wrangler` 命令与网关请求实测通过，网页自助口令管理 `/auth/agent-tokens` 也已在 G 与 E2E 真测通过。
-2. **`zotero://` 桌面协议实点拉起弹窗与 Zotero 内连接器交互**：macOS 浏览器对自定义 scheme 首次拉起有系统确认框，未自动点击（LaunchServices 关联已确认指向 `/Applications/Zotero.app`）。补充更正：本轮已在严格禁更新配置（`app.update.auto=false`、`app.update.url` 指回环、`app.update.enabled=false`）下多次启动并正常退出 Zotero 10.0.5 二进制，全程 **未启动 `org.mozilla.updater`**，`/Applications/Zotero.app` 二进制与 `Info.plist` mtime 保持 `Oct 1 18:02` 不变——证明 Zotero 隔离启动本身是安全的，之前「启动即触发更新器」是因为未禁更新参数。另注意 `external-push.ts` 面向云端 `api.zotero.org`，直连 Zotero 本地 Local API（`userID=0` / `Zotero-Server-ID` 规则）需产品另行决定是否加适配器（5.3.D 测试时通过注入桥接 `fetchImpl` 完成适配）。
-3. **物理手机真机 OS 边界（iOS 真机 Safari、物理 Android Chrome 硬件）**：本轮已覆盖 Android 16 真系统模拟器 WebView 与 HarmonyOS 7 ArkWeb 模拟器的真触摸、杀进程持久化与离线冷启动；但物理真机上的 OS 存储压力驱逐 IndexedDB、PWA「添加到主屏幕」独立容器、iOS 自定义 scheme 系统弹窗与权限确认仍未测（owner 插着的物理 Android 手机未被触碰，保持零打扰）。
-4. **鸿蒙 / Android 模拟器浏览器内的真实 GitHub OAuth 登录**：两端移动内核测试针对本地静态构建与本地服务完成 UI/触摸/持久化/离线验证，未在 ArkWeb / Android WebView 内走真实 GitHub 授权页登录（真实 GitHub OAuth 换码已在桌面 Chromium 回环 preview 环境与桌面 Chrome 的 GitHub Pages 生产环境验证，见 5.3.G 与 5.3.H）。
-5. **Obsidian 插件在真 Obsidian 界面里向真实 GitHub vault 私库推送**：插件本体已在真 Obsidian 1.16.2 加载、渲染并点按筛选（见 5.3.C，当时对端为本机假 GitHub server）；浏览器端 `pushRecordToObsidian` 对私库门禁、归属校验与非强推 CAS 也有 E2E 与单测覆盖，但「真 Obsidian 视图 → 真实 GitHub vault 仓库」端到端推送未单独执行（需要 vault 私库 PAT，避免触碰 owner 真实 vault）。
-6. **跨 OS 像素级截图 diff 基线**：**刻意不纳入门禁**。改用确定性布局不变量断言（触控目标尺寸、无遮挡按钮重叠、几何关系、对比度、无横向溢出）加各平台真环境截图人工抽检。
-7. **分支覆盖率未纳入 `test:coverage` 门禁，残余防御分支未 100% 穷举**：门禁锁行/函数 ≥96%（实测 97.57% / 96.83%），`.ts` 分支约 93.45%，5.1 表列出了剩余行的具体性质。
+1. **ArkWeb 内以 GitHub App OAuth 用户令牌完成私库候选拉取同步**：ArkWeb 换码 `200`、token 真实有效与跨重启持久化均已验证（5.3.L.2），但 OAuth token 首次拉私库内容在 ArkWeb 内 120s 内未完成（停在 `listing`）；Android WebView 内输入真实 GitHub 密码走完整授权也未自动执行（已验证跳 GitHub 登录页且 PKCE 参数完整保留，5.3.L.1）。
+2. **`zotero://` 系统原生确认框自动点击与 Zotero UI 选中高亮态**：协议经 LaunchServices 与 Chromium 触达隔离实例且不串真实 profile 已验证（5.3.J）；macOS 原生确认框自动点击需辅助功能 TCC 权限（刻意未申请），UI 内部选中高亮未断言。另 `external-push.ts` 面向云端 `api.zotero.org`，原生直连 Zotero Local API（`userID=0` / `Zotero-Server-ID`）需产品决定是否加适配器（5.3.D 用桥接 `fetchImpl` 测的）。
+3. **物理手机真机 OS 边界（iOS 真机 Safari、物理 Android/HarmonyOS Chrome/ArkWeb 硬件）**：模拟器层已覆盖 Android WebView、HarmonyOS ArkWeb 的真触摸、锁屏处理、杀进程持久化、离线冷启与 OAuth 换码；物理真机上的 OS 存储压力驱逐 IndexedDB、PWA 主屏安装容器、自定义 scheme 系统权限确认仍未测（连接在 `adb`/`hdc` 上的物理手机全程零命令、零触碰）。
+4. **Obsidian 插件自身在真宿主里向真实 GitHub 数据私库推送审核/投递**：真 vault 推送（Web `pushRecordToObsidian`）+ 真 Obsidian 打开渲染已完整真测通过（5.3.K）；插件侧边栏数据层 `obsidian-plugin/src/github-store.ts` 在真 Obsidian 加载点按时对端为本机假 GitHub server（5.3.C），插件内 `SyncEngine` 直连真 GitHub 仓库推送未在宿主里单独跑（共用同一 `SyncEngine` 与非强推 CAS，已在浏览器与单测覆盖）。
+5. **`scripts/agt-token.mjs` 无 `--dry-run` 的 CLI `spawnSync` 子进程未在单测打桩**：底层远端 KV 写删与鉴权语义已在真 Wrangler/边缘实测；网页自助口令管理 `/auth/agent-tokens` 也已在 E2E 与 5.3.G 真测通过。
+6. **残余 9 行未覆盖代码与未入门禁的分支覆盖率**：行/函数门禁为 **≥99.5% 行 / ≥96% 函数**（实测 **99.91% 行、96.92% 函数**，Node 22 与 24 数值一致）。仅剩 4 个文件共 9 行（全部性质与刻意保留原因见 5.1 表：workerd DO 壳 2 行、fail-closed 路径正则守卫 2 行、不可达默认值/异常兜底 4 行、适配器非字符串 body 兜底 1 行），均为有理由保留的防御代码或运行时专属壳。分支覆盖率未纳入 `test:coverage` 门禁。
+7. **跨 OS 像素级截图 diff 基线**：**刻意不纳入门禁**，改用确定性布局不变量断言与各平台真环境截图人工抽检（已人工查看 Obsidian 属性面板截图、Android WebView 登录页截图、鸿蒙 ArkWeb 页面截图）。
 
 ### 5.5 如果要继续补，性价比最高的顺序
 
-1. **补仓库脏数据容错矩阵（`workspace.ts` 的 `warnings` 分支）与 `/api/agent/v1/check` 入参校验矩阵（`agent-write.ts`）**：纯 Node 构造坏文件/坏 body 即可覆盖，性价比最高。
-2. **补少量定向单测**：`web-updates.ts` 假时钟推进 2.5 秒验证超时兜底 reload；`web-store.ts` 缺字段 `base` 快照与 `subscribe` reload；`candidates.ts` 越界 `cursor`。
-3. **补一套非空 `VITE_DEFAULT_REPO` 构建冒烟**：`VITE_DEFAULT_REPO` / `VITE_GATEWAY_URL` 非空时 `smoke-web` + Playwright 设置页预填断言（非空 `VITE_GATEWAY_URL` 已在 Pages 正式部署与 preview OAuth 实测中验证）。
-4. **可选专项联调**：一次性隔离 vault 仓库的 fine-grained PAT 做「真 Obsidian 视图 → 真 GitHub vault」推送验收；物理 iPhone / 物理 Android 做一次 Safari/Chrome 真机手测验收（PWA 主屏安装、手势）。
+纯代码层可补的已达 99.91% 行覆盖，剩余 9 行均为刻意保留防御代码，**不建议再为提高数字而写破坏封装的 mock 测试**。若继续增强信心，按价值排序：
+
+1. **排查并闭合 ArkWeb 私库拉取同步**：在 ArkWeb 测试页注入只记录「请求方法 + 路径名 + 响应状态码（绝不记录 header/token）」的 `fetch` 计数日志，定位 `listing` 阶段停在哪一次 `api.github.com` 调用；或改用经典 OAuth App（非按仓库安装的 GitHub App）做对照验证。
+2. **物理真机轻量手测（手动即可，不用上 TCC）**：在物理 Android Chrome 与（如方便）iPhone Safari 打开 Pages URL 做一次 OAuth 登录、PWA 添加到主屏幕、离线切页签检查。
+3. **可选 `zotero://` 系统弹窗人工确认**：打开 V2 记录「在 Zotero 打开」链接，人工点一次系统「允许」，确认 Zotero 选中对应条目即可（隔离自动化已完成协议与安全性验证）。
 
 ## 6. 本轮测试抓出并已修复的真实缺陷记录（防回归背景）
 
-以下缺陷在补测/真环境测试之前都存在于代码中（相对重构提交 `8052029`），全部已通过回归测试或真环境复验：
+以下 #1–#14 在补测/真环境测试之前就存在于代码中（相对重构提交 `8052029`），#15–#16 为后续真云端验收与覆盖率门禁审计中发现的缺陷（含测试工具自身缺陷），全部已通过回归测试或真环境复验：
 
 | # | 文件 | 问题与影响 | 发现层 |
 | --- | --- | --- | --- |
@@ -366,6 +425,12 @@ test('example', async (t) => {
 | 13 | `lib/platform/web-store.ts` `reload`/`transact` | `reload()` 在 `await loadFromDb()` 后无条件覆盖内存 `snapshot`，并发 `transact` 未串行化 → 迟到 reload 把内存快照回退到旧状态（内存与 IndexedDB 不一致）。修复：新增 store 操作串行 Promise 队列（`storeQueue`），失败不阻断后续队列，调用方仍收到各自结果/异常 | 定向并发单测 |
 | 14 | `lib/sync/auto-sync.ts` `isBlockingError` | GitHub 403 限流在 `http-client` 里映射为 `kind: 'retry'` 且 `status: 403`，通用非 408/429 4xx 规则把它误判为永久 `blocked` → 限流后自动同步永久停摆直到手动 reset。修复：`kind` 为 `retry`/`busy`/`head-moved`/`ambiguous` 一律不判永久阻塞 | 定向队列回归单测 |
 | 15 | `lib/external-push.ts` `listZoteroCollections` | 只请求单页 `?limit=100`，收藏夹超过 100 个的个人库（实测云端账号 151 个）在设置页下拉框中只能看到前 100 个、漏掉第 101–151 个。修复：按 `total-results` 头自动翻页拉全（兼容无该头时按满页/空页终止 + 20 页上限防空页死循环），补多页单测 | **真 Zotero 云端账号写入测试** |
+| 16 | `scripts/coverage-gate.mjs`（测试工具缺陷） | 跨进程先把不同 V8 `ScriptCoverage` 记录里同 `start:end` 的原始区间取 `max` 合并成一棵「杂交区间树」，再按最内层区间查行覆盖：当函数在进程 A 输出了未执行块的窄 `0` 子区间、在进程 B 只输出了已执行的根区间（无该子区间）时，进程 A 的 `0` 区间被保留并作为「最内层」压掉进程 B 的正区间——导致**明明已执行并有断言验证的代码行被误报未覆盖**（连 `candidates.ts` 主循环行都会在多一个测试文件后反向变成「未覆盖」）。修复：每个 `ScriptCoverage` 记录内部各自算最内层覆盖，跨记录对行覆盖取并集、函数入口 count 取最大值；修正后真实行覆盖显为 **99.91%**，Node 22 与 Node 24 数值完全一致 | 代码覆盖审计 + 源码区间定位验证 |
 | 附 | `lib/agent-prompt.ts` | 北京时区 00:00–08:00 期间网关默认 `date` 按 UTC 日期取「今天」而非用户本地今天；prompt 第 2 步改为指引 Agent 显式传 `&date=<本地今天 YYYY-MM-DD>` 规避跨日取错白板 | 跨午夜时区单测 |
+
+补充整理说明：
+- `lib/sync/merge.ts` 在合并审计中移除了一段**数学上恒不成立的 `else if` 死代码**（在 `b` 为真时 `deletedL || deletedR` 必被前置删除分支捕获并 `continue`，而 `b` 为 `undefined` 时 `canonical(merged.value) === canonical(undefined)` 永不可能为真）——纯死代码消除、行为零变化，由全套合并测试验证。
+- 旧测试目录退役时发现其中混入了两个**仍在用的维护脚本测试**（`scripts/backup.mjs` 与 `scripts/library.mjs` 的测试），已保留并迁入 `tests/unit/backup-script.test.mjs` 和 `tests/unit/library-script.test.mjs`（导入改为直接从 `lib/domain/*.ts`），共 9 个测试用例未丢失。
+- 旧单体 Worker 代码、专属测试与 `/api/v1` 文档在切槽上线并验证后从工作区退役；完整字节备份、SHA-256 校验清单与 git bundle 完整历史存放在公开仓库之外的本地备份目录（不入库、不进公开仓），清理前提交哈希同时记录于 git 历史。
 
 另有 `scripts/e2e-web.mjs` 远端提交轮询窗口统一设为 ≥20 秒（覆盖一次 10 秒网络退避，消除偶发 flake）。
