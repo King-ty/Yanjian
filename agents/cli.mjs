@@ -29,7 +29,7 @@ async function parse(){
 }
 if (['-h','--help','help'].includes(cmd)) {
   console.log([
-    'node agents/cli.mjs <command>   (Node 22+)',
+    'node agents/cli.mjs <command>   (Node ^22.22.2 / ^24.15.0)',
     '  list [offset] [limit] | search "words" [offset] [limit]',
     '  get <record-id> | interests',
     '  validate < candidate.json | submit < candidate.json',

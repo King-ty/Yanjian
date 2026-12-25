@@ -5,10 +5,8 @@ import {readFileSync} from 'node:fs';
 import {setImmediate as settle} from 'node:timers/promises';
 
 const require = createRequire(import.meta.url);
-let JSDOM;
-try { ({JSDOM} = require('jsdom')); }
-catch (e) { if(e.code!=='MODULE_NOT_FOUND' || !e.message.includes("Cannot find module 'jsdom'")) throw e; }
-const ui = (title,fn) => test(title,{skip:JSDOM ? false : 'Install jsdom to enable browser DOM tests.'},fn);
+const {JSDOM} = require('jsdom');
+const ui = test;
 const source = name => readFileSync(new URL('../public/'+name,import.meta.url),'utf-8');
 const sha = 'a'.repeat(40);
 const paper = {id:'P1',kind:'paper',title:'Example',url:'https://example.org/p',

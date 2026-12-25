@@ -28,7 +28,7 @@ const specs = {
   validate:['Validate one candidate report offline, without saving it.',report],
   submit:['Create one review-only report. Use a unique date/task pair and never change it on retry.',report]
 };
-export const VERSION='1.0.0';
+export const VERSION='0.1.0';
 export function tools(env) {
   return Object.entries(specs)
     .filter(([key])=>key!=='submit'||env.YANJIAN_ALLOW_SUBMIT==='1')

@@ -1,10 +1,18 @@
 {
   "name": "yanjian",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
+  "description": "Self-hosted, agent-native research inbox and triage layer between AI agents and your Obsidian or Zotero library",
   "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/King-ty/Yanjian.git"
+  },
+  "bugs": "https://github.com/King-ty/Yanjian/issues",
+  "homepage": "https://github.com/King-ty/Yanjian#readme",
   "engines": {
-    "node": ">=22.13.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

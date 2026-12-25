@@ -1,0 +1,40 @@
+# Contributing to Yanjian
+
+Thanks for helping maintain Yanjian. Please keep changes small, verifiable, and independent of any real user's private data.
+
+## Development setup
+
+- Node.js `^22.22.2` or `^24.15.0` (Node 24 recommended; see `package.json` `engines`).
+- Install and verify:
+
+  ```sh
+  npm ci
+  npm test
+  npm run check:worker
+  ```
+
+`npm run check:worker` runs `wrangler deploy --dry-run` against the synthetic values in `wrangler.jsonc`; it does not deploy anything or require Cloudflare credentials.
+
+Never run `wrangler deploy` without `--dry-run` unless you explicitly intend to update your own deployment, and never use the example values in `wrangler.jsonc` as a live target. Personal deployment files (`wrangler.local*.json*`, `.dev.vars*`, `.env*`) are gitignored and must never be committed.
+
+## Hard invariants (do not break in refactors)
+
+1. **Code and data stay separate.** This repository must never contain real research records, personal interests, private repository names, tokens, or chat links. Use synthetic fixtures only.
+2. **Shared validation.** Web Worker and agent CLI/MCP must keep using the same validation rules in `src/records.mjs` and `src/reports.mjs` (plus `src/storage.mjs` for write coordination). Do not fork validation rules between web and agent paths.
+3. **Format compatibility.** Preserve:
+   - the `version: 1` index (`data/desk.json`) and its `partial` preview convention;
+   - `data/aliases.json` legacy candidate ID mappings and `data/state.json` order/dismissal state;
+   - immutable `inbox/` files (append new files only, never overwrite an existing report with different content);
+   - stable record IDs and immutable `kind` after creation (`records/<kind>/<id>.md`);
+   - optimistic concurrency based on the Git commit SHA and **non-force** ref updates (`force: false`).
+4. **Security boundaries.** Agents never write directly to accepted records (`records/`); they only read interest/index/full records and submit review-only candidates when explicitly enabled. Keep login checks (owner ID, repo ID, private repository flag, origin checks, non-redirecting GitHub calls) intact.
+5. **License compatibility.** Yanjian is licensed under **MITNC-1.1** (see `LICENSE`). By submitting a pull request you agree your contribution is licensed under MITNC-1.1. Do not copy code from GPL/AGPL projects into this repository. Third-party license terms may apply to external services and libraries; keep `package.json` runtime dependency-free.
+
+## Before opening a pull request
+
+- Add or update tests for behavior changes (`test/*.test.mjs`, using `node:test` and local doubles for GitHub API calls).
+- Update `README.md`, `README.zh-CN.md`, or `AGENTS.md` when behavior, configuration, or invariants change.
+- Run `npm test` and `npm run check:worker` locally and confirm CI passes.
+- Explain user-visible behavior changes and any data-format implications in the PR description.
+
+For changes that affect a live data repository, rehearse migration and rebuild steps against a separate local checkout (and a verified backup via `bin/backup.mjs`) before touching production.
