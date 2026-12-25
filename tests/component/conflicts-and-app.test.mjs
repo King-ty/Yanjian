@@ -11,8 +11,7 @@ import {
   findButton,
   textOf,
   actFlush,
-  resetHash,
-} from '../helpers/react-env.mjs';
+  resetHash, waitFor} from '../helpers/react-env.mjs';
 import { createMockController } from '../helpers/mock-controller.mjs';
 import { ControllerContext } from '../../hooks/controller-context.tsx';
 import ConflictsWorkspace from '../../components/conflicts-workspace.tsx';
@@ -36,7 +35,7 @@ test('ConflictsWorkspace empty state, brief formats, local/remote resolve and ma
     },
   });
   await renderInDom(wrap(mock.controller, React.createElement(ConflictsWorkspace)));
-  assert.ok(txt().includes('当前没有待解决的冲突'));
+  await waitFor(() => txt().includes('当前没有待解决的冲突'), 2500, 'text present');
 
   const longStr = 'L'.repeat(250);
   const conflicts = [
@@ -45,10 +44,10 @@ test('ConflictsWorkspace empty state, brief formats, local/remote resolve and ma
     { id: 'k-aliases', collection: 'aliases', entityId: 'A1', base: 'base', local: longStr, remote: { arbitrary: true } },
   ];
   await mock.setState({ conflicts, conflictsCount: 3 });
-  assert.ok(txt().includes('正式库记录'));
-  assert.ok(txt().includes('候选审核决策'));
-  assert.ok(txt().includes('（无 / 已删除）'));
-  assert.ok(txt().includes('状态：dismissed，理由：太浅'));
+  await waitFor(() => txt().includes('正式库记录'), 2500, 'text present');
+  await waitFor(() => txt().includes('候选审核决策'), 2500, 'text present');
+  await waitFor(() => txt().includes('（无 / 已删除）'), 2500, 'text present');
+  await waitFor(() => txt().includes('状态：dismissed，理由：太浅'), 2500, 'text present');
   assert.ok(txt().includes('（空字符串）') === false);
 
   // Local & remote buttons on first conflict card.
@@ -94,7 +93,7 @@ test('ConflictsWorkspace empty state, brief formats, local/remote resolve and ma
   const aliasLi = [...document.querySelectorAll('li')].find((li) => li.textContent.includes('A1'));
   await clickEl(findButton('手动编辑合并', aliasLi));
   await clickEl(findButton('保存合并结果'));
-  assert.ok(txt().includes('该类型冲突请使用上方选边按钮解决'));
+  await waitFor(() => txt().includes('该类型冲突请使用上方选边按钮解决'), 2500, 'text present');
   // Cancel button closes manual editor.
   await clickEl(findButton('取消', aliasLi));
 
@@ -103,12 +102,12 @@ test('ConflictsWorkspace empty state, brief formats, local/remote resolve and ma
   const nbLi = document.querySelector('li');
   await clickEl(findButton('手动编辑合并', nbLi));
   await clickEl(findButton('保存合并结果'));
-  assert.ok(txt().includes('缺少记录基础字段'));
+  await waitFor(() => txt().includes('缺少记录基础字段'), 2500, 'text present');
 
   // Non-Error thrown value in resolveConflict -> String(err) branch in catch.
   resolveImpl = async () => { throw 'plain-string-error'; };
   await clickEl(findButton('采用本机版本并同步', document.querySelector('li')));
-  assert.ok(txt().includes('plain-string-error'));
+  await waitFor(() => txt().includes('plain-string-error'), 2500, 'text present');
 });
 
 test('YanjianApp shell navigation, deep links, badges, progress, update prompt and external notice actions', async (t) => {
@@ -131,11 +130,11 @@ test('YanjianApp shell navigation, deep links, badges, progress, update prompt a
 
   const view = await renderInDom(React.createElement(YanjianApp, { controller }));
   await actFlush();
-  assert.ok(txt().includes('收件箱'), 'lazy InboxWorkspace loaded under hash #inbox');
-  assert.ok(txt().includes('待同步'), 'dirty+connected shows pending-sync pill');
-  assert.ok(txt().includes('正在提交到 GitHub'));
-  assert.ok(txt().includes('2 / 4'));
-  assert.ok(txt().includes('网页新版本已就绪'));
+  await waitFor(() => txt().includes('收件箱'), 2500, 'lazy InboxWorkspace loaded under hash #inbox');
+  await waitFor(() => txt().includes('待同步'), 2500, 'dirty+connected shows pending-sync pill');
+  await waitFor(() => txt().includes('正在提交到 GitHub'), 2500, 'text present');
+  await waitFor(() => txt().includes('2 / 4'), 2500, 'text present');
+  await waitFor(() => txt().includes('网页新版本已就绪'), 2500, 'text present');
 
   // Click dirty update button -> syncNow first then applyWebUpdate.
   await clickEl(findButton('先同步再更新'));
@@ -157,7 +156,7 @@ test('YanjianApp shell navigation, deep links, badges, progress, update prompt a
   await clickEl(findButton('处多设备改动冲突待裁决'));
   await actFlush();
   assert.ok(window.location.hash.includes('#conflicts'));
-  assert.ok(txt().includes('冲突审阅'));
+  await waitFor(() => txt().includes('冲突审阅'), 2500, 'text present');
 
   // Deep link hash #library?record=DEEP1 -> LibraryWorkspace with editor open for DEEP1.
   await actFlush(() => {
@@ -165,7 +164,7 @@ test('YanjianApp shell navigation, deep links, badges, progress, update prompt a
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
   });
   await actFlush();
-  assert.ok(txt().includes('编辑正式库记录'), 'deep link record query opens editor');
+  await waitFor(() => txt().includes('编辑正式库记录'), 2500, 'deep link record query opens editor');
   // Closing editor calls onCloseRecord -> navigate('library') bare hash.
   await clickEl(findButton('取消', document.body.querySelector('[role="dialog"]') || document.body));
   await actFlush();
@@ -177,7 +176,7 @@ test('YanjianApp shell navigation, deep links, badges, progress, update prompt a
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
   });
   await actFlush();
-  assert.ok(txt().includes('设置与连接'));
+  await waitFor(() => txt().includes('设置与连接'), 2500, 'text present');
 
   // syncing state disables sync button & non-dirty update label, and syncProgress without total shows ellipsis.
   await mock.setState({
@@ -188,8 +187,8 @@ test('YanjianApp shell navigation, deep links, badges, progress, update prompt a
     externalNotice: { kind: 'err', text: 'Zotero 推送失败示例' },
   });
   assert.equal(document.querySelector('button[aria-label="立即同步"]').disabled, true);
-  assert.ok(txt().includes('正在检查远端目录…'));
-  assert.ok(txt().includes('立即更新'));
+  await waitFor(() => txt().includes('正在检查远端目录…'), 2500, 'text present');
+  await waitFor(() => txt().includes('立即更新'), 2500, 'text present');
   assert.ok(!txt().includes('打开笔记'), 'error notice without deepLink hides 打开笔记 button');
 
   // updateAvailable when not dirty -> applyWebUpdate directly without syncNow first.

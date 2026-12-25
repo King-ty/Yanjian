@@ -94,6 +94,17 @@ export async function listZoteroCollections(
     .map((c) => ({ key: c.key!, name: String(c.data?.name || '').slice(0, 120) }));
 }
 
+// Web API q is phrase-search over titles/creators (not DOI/extra/url even with qmode=everything).
+// Use a short leading title phrase (first 4 words, or 24 chars for unspaced CJK titles) so suffix
+// edits still recall candidates; strict exact matching is always done client-side afterwards.
+function titleRecallQuery(title: string): string {
+  const clean = title.trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  const words = clean.split(' ');
+  if (words.length === 1) return words[0].slice(0, 24);
+  return words.slice(0, 4).join(' ').slice(0, 60).trim();
+}
+
 export async function findExistingZoteroItem(
   fetchImpl: typeof fetch,
   userId: string,
@@ -103,13 +114,13 @@ export async function findExistingZoteroItem(
 ): Promise<{ key: string; title: string } | null> {
   if (!/^[1-9]\d*$/.test(userId) || !validZoteroApiKey(apiKey)) return null;
   const doi = extractDoi(url);
-  const q = doi || (url ? url.slice(0, 80) : title.slice(0, 50));
+  const q = titleRecallQuery(title) || doi || (url ? url.slice(0, 80) : '');
   if (!q) return null;
   try {
     const res = await zFetch(
       fetchImpl,
       apiKey,
-      `/users/${userId}/items?q=${encodeURIComponent(q)}&qmode=everything&limit=25&format=json`,
+      `/users/${userId}/items?q=${encodeURIComponent(q)}&limit=25&format=json`,
     );
     const rows = (await res.json()) as Array<{
       key?: string;
@@ -216,32 +227,39 @@ export async function pushRecordToZotero(opts: {
     }
   }
 
-  // Dedup pre-check: search by DOI or Yanjian-ID marker in library.
+  // Dedup pre-check: Web API q searches title/creator (not DOI/extra/url fields even with
+  // qmode=everything per official API docs), so recall by title and match strictly client-side
+  // on exact DOI, Yanjian-ID marker or exact URL — never by title similarity alone.
   const doi = extractDoi(record.url);
-  const q = doi || `Yanjian-ID: ${record.id}`;
-  try {
-    const searchRes = await zFetch(
-      fetchImpl,
-      apiKey,
-      `/users/${userId}/items?q=${encodeURIComponent(q)}&qmode=everything&limit=25&format=json`,
-    );
-    const rows = (await searchRes.json()) as Array<{
-      key?: string;
-      data?: { title?: string; DOI?: string; extra?: string };
-    }>;
-    const match = Array.isArray(rows)
-      ? rows.find(
-          (r) =>
-            (doi &&
-              typeof r.data?.DOI === 'string' &&
-              r.data.DOI.toLowerCase() === doi) ||
-            (typeof r.data?.extra === 'string' &&
-              r.data.extra.includes('Yanjian-ID: ' + record.id)),
-        )
-      : undefined;
-    if (match?.key) return { key: match.key, status: 'linked' };
-  } catch {
-    // Search failure should not block creation; Zotero-Write-Token still dedups retries.
+  const q = titleRecallQuery(record.title);
+  if (q) {
+    try {
+      const searchRes = await zFetch(
+        fetchImpl,
+        apiKey,
+        `/users/${userId}/items?q=${encodeURIComponent(q)}&limit=25&format=json`,
+      );
+      const rows = (await searchRes.json()) as Array<{
+        key?: string;
+        data?: { title?: string; DOI?: string; extra?: string; url?: string };
+      }>;
+      const match = Array.isArray(rows)
+        ? rows.find(
+            (r) =>
+              (doi &&
+                typeof r.data?.DOI === 'string' &&
+                r.data.DOI.toLowerCase() === doi) ||
+              (typeof r.data?.extra === 'string' &&
+                r.data.extra.includes('Yanjian-ID: ' + record.id)) ||
+              (record.url &&
+                typeof r.data?.url === 'string' &&
+                r.data.url === record.url),
+          )
+        : undefined;
+      if (match?.key) return { key: match.key, status: 'linked' };
+    } catch {
+      // Search failure should not block creation; Zotero-Write-Token still dedups retries.
+    }
   }
 
   const res = await zFetch(fetchImpl, apiKey, `/users/${userId}/items`, {

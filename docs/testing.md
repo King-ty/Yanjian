@@ -8,7 +8,7 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero `qmode` 查重语义回归、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送 | 36 个文件，138 个用例 |
+| 纯逻辑单元测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero `qmode` 查重语义回归、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送 | 36 个文件，139 个用例 |
 | 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单校验与错误提示、冲突裁决按钮错误显示、弹窗字段/多选/二段删除、标签筛选与撤销、分页窗口、路由 hash 同步、整壳导航与通知栏 | 7 个文件，22 个用例 |
 | 冻结旧 Worker 测试 | `tests/legacy-worker/*.test.mjs`（`npm run test:legacy`） | Node（部分 jsdom 测旧前端） | 旧 `/api/v1`、登录、Token、旧 UI 工厂函数、CLI/MCP、备份与离线维护工具 | 9 个文件，72 个用例（切槽后随 `legacy/` 退役） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
@@ -33,11 +33,11 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component + legacy-worker，当前 232 个用例全部通过）
+# 全量 Node 测试（unit + component + legacy-worker，当前 233 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 138 个用例（纯 Node，禁止引入 jsdom）
+npm run test:unit        # 139 个用例（纯 Node，禁止引入 jsdom）
 npm run test:component   # 22 个用例（自动带 register-tsx）
 npm run test:legacy      # 72 个用例
 
@@ -93,7 +93,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
 - **门禁阈值**：总体 **行覆盖率 ≥ 96%**、**函数覆盖率 ≥ 96%**。当前实测（连续多次运行结果逐字节一致，非时序抖动）：
-  - **行覆盖率 97.53%（9339 / 9576）**
+  - **行覆盖率 97.51%（9356 / 9595）**
   - **函数覆盖率 96.82%（912 / 942）**
 - **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**。参考口径：`node --test --experimental-test-coverage --test-coverage-include='lib/**/*.ts' --test-coverage-include='gateway/**/*.ts' --test-coverage-include='obsidian-plugin/src/**/*.ts' --test-coverage-exclude='**/*.d.ts' tests/unit/*.test.mjs tests/legacy-worker/*.test.mjs`（不含 component 的原生报告口径）实测 `.ts` **行 98.28%、分支 93.45%、函数 95.58%**。其中 `engine.ts` 分支 95.76%、`github-transport.ts` 分支 96.03%、`http-client.ts` 分支 100%、`merge.ts` 分支 93.57%。
 - **纳入分母的代码**：
@@ -166,7 +166,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（232/232）、`npm run test:coverage`（97.53% 行 / 96.82% 函数）、`npm run verify` 和 `npm run test:e2e`（12 套全量合跑）当前全绿。下面区分「还剩哪些纯代码分支没测满」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（233/233）、`npm run test:coverage`（97.51% 行 / 96.82% 函数）、`npm run verify` 和 `npm run test:e2e`（12 套全量合跑）当前全绿。下面区分「还剩哪些纯代码分支没测满」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于最新 `coverage/summary.json` 的真实剩余）
 
@@ -298,7 +298,7 @@ test('example', async (t) => {
 4. **物理手机真机 OS 边界（iOS 真机 Safari、物理 Android Chrome 硬件）**：本轮已覆盖 Android 16 真系统模拟器 WebView（含 5 点触控能力）与 HarmonyOS 7 ArkWeb 模拟器的真触摸、杀进程持久化与离线冷启动；但物理真机上的 OS 存储压力驱逐 IndexedDB、PWA「添加到主屏幕」独立容器、iOS 自定义 scheme 系统弹窗与权限确认仍未测（owner 插着的物理 Android 手机未被触碰，保持零打扰）。
 5. **鸿蒙 / Android 模拟器上的真实 GitHub OAuth 登录**：两端移动内核测试均针对本地静态构建与本地服务完成 UI/触摸/持久化/离线验证，未在 ArkWeb 浏览器内完成真实 GitHub 账号 OAuth 授权页登录。
 6. **跨 OS 像素级截图 diff 基线**：**刻意不纳入门禁**。改用确定性布局不变量断言（触控目标尺寸、无遮挡按钮重叠、几何关系、对比度、无横向溢出）加各平台真环境截图人工抽检。
-7. **分支覆盖率未纳入 `test:coverage` 门禁，残余防御分支未 100% 穷举**：门禁锁行/函数 ≥96%（实测 97.53% / 96.82%），`.ts` 分支约 93.45%，5.1 表列出了剩余行的具体性质。
+7. **分支覆盖率未纳入 `test:coverage` 门禁，残余防御分支未 100% 穷举**：门禁锁行/函数 ≥96%（实测 97.51% / 96.82%），`.ts` 分支约 93.45%，5.1 表列出了剩余行的具体性质。
 
 ### 5.5 如果要继续补，性价比最高的顺序
 

@@ -124,12 +124,39 @@ export async function actFlush(fn) {
   let out;
   await act(async () => {
     out = fn ? fn() : undefined;
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 4));
   });
   return out;
 }
 
+// Deterministic async DOM polling: check immediately (zero delay when already committed),
+// otherwise flush full React act() cycles until condition holds or timeout.
+export async function waitFor(condFn, timeoutMs = 2500, label = 'async condition') {
+  const { act } = await import('react');
+  const check = () => {
+    try { return Boolean(condFn()); } catch { return false; }
+  };
+  if (check()) return;
+  let ok = false;
+  await act(async () => {
+    const deadline = Date.now() + timeoutMs;
+    while (!check() && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    ok = check();
+  });
+  if (!ok && !check()) throw new Error('waitFor timed out (' + timeoutMs + 'ms): ' + label);
+}
+
+export async function settleAct(ms = 25) {
+  const { act } = await import('react');
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+}
+
 export async function cleanupDom() {
+  await settleAct(30);
   for (const h of [...mounted]) await h.unmount();
   document.body.innerHTML = '';
 }
