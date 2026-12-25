@@ -76,7 +76,7 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 
 `GET /api/agent/v1/feedback?limit=<1..100，默认 30>&q=<词>` -> `{items: [...], total, sha}`（`total` 为匹配总条数，`items` 截取前 `limit` 条）
 
-读取 `data/feedback.json` 中的负反馈（含标题、URL、主题、来源任务、可选 `reason` 理由标签、时间 `at`、规范化 `key`）。注意其中**带 `about` 交叉评议的忽略记录 `key` 字段为 `""`**：它们只代表「人不想看这条特定评议」，不代表人否定该 URL 本身（普通候选的忽略记录 `key` 非空，才参与 URL 级去重扩散）。文件尚不存在时返回空数组 `{items: [], total: 0}`。若文件 JSON 损坏或 schema 不合法，解析失败并返回 **`502`**（fail-closed，绝不静默返回空集冒充正常账本）。
+读取 `data/feedback.json` 中的负反馈（含标题、URL、主题、来源任务、可选 `reason` 理由标签、时间 `at`、规范化 `key`）。注意其中**带 `about` 交叉评议的忽略记录 `key` 字段为 `""`**：它们只代表「人不想看这条特定评议」，不代表人否定该 URL 本身（普通候选的忽略记录 `key` 非空，才参与 URL 级去重扩散）。`reason` 的建议解读（已写入一键接入提示词）：`已看过/重复` 只在有实质新证据时重报，`太浅` 优先找原论文/代码/基准条件和反例，`太旧` 提高新近性门槛，`不相关` 多次出现再降权并保留少量探索；正向兴趣信号看 `/records` 返回的 `starred: true` 与已收录 `question`。文件尚不存在时返回空数组 `{items: [], total: 0}`。若文件 JSON 损坏或 schema 不合法，解析失败并返回 **`502`**（fail-closed，绝不静默返回空集冒充正常账本）。
 
 ### 投递前去重检查
 
