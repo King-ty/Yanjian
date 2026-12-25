@@ -20,7 +20,7 @@ export function buildAgentSetupPrompt(opts: {
     `2. 先读今天的多 Agent 共享白板（看看今天其他 Agent 已推荐了什么、人审状态如何，避免重复推荐）：GET ${base}/api/agent/v1/inbox?status=all&date=<本地今天 YYYY-MM-DD>（date 填你所在时区本地今天的日期，避免服务器 UTC 日期跨日偏差；可加 &status=pending 只看未审的，&source=slug 按来源筛选）。`,
     `3. 读负反馈避免踩雷：GET ${base}/api/agent/v1/feedback?limit=50（含用户忽略过的来源和理由标签）。`,
     `4. 必要时搜索已收录正式库：GET ${base}/api/agent/v1/records?q=关键词&limit=10`,
-    `5. 投递前自查去重：POST ${base}/api/agent/v1/check，JSON 正文如 {"items":[{"url":"https://...","title":"标题"}]}（1–20 条）。`,
+    `5. 投递前自查去重：POST ${base}/api/agent/v1/check，JSON 正文如 {"items":[{"url":"https://...","title":"标题"}]}（1–20 条；覆盖正式库、负反馈和最近多天的收件箱候选，不按服务器 UTC 当天截断；带 about 的交叉评议请照常单独判断，不要只因 URL 相同就放弃投递）。`,
     '',
     '【投递候选】',
     `POST ${base}/api/agent/v1/submissions`,

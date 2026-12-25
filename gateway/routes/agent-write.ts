@@ -1,12 +1,22 @@
 import { buildSubmission, submissionIds } from '../../lib/domain/submissions.ts';
-import { validURL } from '../../lib/domain/reports.ts';
+import { validURL, validateReport, reportPath } from '../../lib/domain/reports.ts';
 import { parseFeedback, FEEDBACK_PATH } from '../../lib/domain/feedback.ts';
 import { checkCandidatesAgainst } from '../../lib/domain/dedup.ts';
-import { paginateCandidates } from '../../lib/domain/candidates.ts';
+import {
+  reportCandidateIds,
+  toCandidateItems,
+  statusSets,
+} from '../../lib/domain/candidates.ts';
+import { parseWorkspaceFromFiles } from '../../lib/domain/workspace.ts';
+import type { CandidateItem } from '../../lib/domain/types.ts';
 import { SyncError } from '../../lib/sync/errors.ts';
 import { HttpFail, readBodyJson } from '../http.ts';
 import type { RouteContext } from '../types.ts';
 import type { AgentRouteDeps } from './agent-read.ts';
+
+// Bound recent inbox reports scanned by /check so multi-day dedup never depends on
+// server UTC date and stays well below Cloudflare's 50 subrequest cap (~23 calls).
+export const CHECK_INBOX_REPORT_LIMIT = 12;
 
 export async function handleAgentWriteRoutes(
   ctx: RouteContext,
@@ -15,7 +25,7 @@ export async function handleAgentWriteRoutes(
 ): Promise<Response | null> {
   if (ctx.request.method !== 'POST') return null;
   const { pathname: path } = ctx.url;
-  const { branch, transport, readTextAt, loadDayItems } = deps;
+  const { branch, transport, readTextAt } = deps;
 
   if (path === '/api/agent/v1/submissions') {
     const input = await readBodyJson(ctx.request, 32 * 1024);
@@ -73,9 +83,19 @@ export async function handleAgentWriteRoutes(
     });
 
     const sha = await transport.getBranchHead(branch);
-    const [fbText, deskText] = await Promise.all([
+    const tracked = await transport.listTrackedPaths(sha);
+    const recentPaths = [...tracked.keys()]
+      .filter((p) => reportPath.test(p))
+      .sort()
+      .reverse()
+      .slice(0, CHECK_INBOX_REPORT_LIMIT);
+
+    const [stateText, fbText, aliasText, deskText, reportTexts] = await Promise.all([
+      readTextAt('data/state.json', sha, 1024 * 1024),
       readTextAt(FEEDBACK_PATH, sha, 1024 * 1024),
+      readTextAt('data/aliases.json', sha, 256 * 1024),
       readTextAt('data/desk.json', sha, 4 * 1024 * 1024),
+      transport.readFilesAt(sha, recentPaths),
     ]);
     const ledger = parseFeedback(fbText);
     const deskEntries = deskText
@@ -85,17 +105,47 @@ export async function handleAgentWriteRoutes(
           }
         ).entries || []
       : [];
-    const today = new Date().toISOString().slice(0, 10);
-    const day = await loadDayItems(today, sha);
-    const page = await paginateCandidates(
-      day.reportPaths.map((p) => ({ path: p })),
-      day.loadItems,
-      { status: 'all', limit: 50, maxScan: 30 },
-    );
+    const smallFiles = new Map<string, string>();
+    for (const [p, t] of [
+      ['data/state.json', stateText],
+      [FEEDBACK_PATH, fbText],
+      ['data/aliases.json', aliasText],
+      ['data/desk.json', deskText],
+    ] as Array<[string, string | null]>) {
+      if (typeof t === 'string') smallFiles.set(p, t);
+    }
+    const ws = parseWorkspaceFromFiles(smallFiles).state;
+    const dismissedIds = Object.entries(ws.decisions)
+      .filter(([, d]) => d.status === 'dismissed')
+      .map(([cid]) => cid);
+    const sets = statusSets({ entries: deskEntries, dismissed: dismissedIds }, ledger);
+
+    const inboxItems: Array<{
+      id: string;
+      dedupKey: string;
+      status: CandidateItem['status'];
+    }> = [];
+    for (const p of recentPaths) {
+      const text = reportTexts.get(p);
+      if (text == null) continue;
+      let report: unknown;
+      try {
+        report = JSON.parse(text);
+      } catch {
+        continue;
+      }
+      if (!validateReport(report, p)) continue;
+      const ids = await reportCandidateIds(report, p, ws.aliases);
+      if (!ids) continue;
+      for (const it of toCandidateItems(report, ids, sets)) {
+        inboxItems.push({ id: it.id, dedupKey: it.dedupKey, status: it.status });
+      }
+    }
+
     const results = checkCandidatesAgainst(norm, {
       entries: deskEntries,
       feedbackItems: ledger.items,
-      inboxItems: page.items,
+      inboxItems,
     });
     return ctx.send(200, { sha, results });
   }

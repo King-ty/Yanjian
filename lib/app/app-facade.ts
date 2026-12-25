@@ -160,6 +160,7 @@ export function createAppFacade(deps: {
       const id = await baseActions.accept(...args);
       const rec = store.getSnapshot().state.records[id];
       if (
+        id === args[0].id &&
         rec &&
         store.getSnapshot().state.integrations.zotero?.autoPush &&
         credentials.read('zotero').token

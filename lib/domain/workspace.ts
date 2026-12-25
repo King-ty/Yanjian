@@ -322,7 +322,9 @@ export async function deriveFeedbackLedger(state: WorkspaceState) {
     if (d.status !== 'dismissed') continue;
     const meta = index.get(cid);
     if (!meta) continue;
-    const key = canonicalKeyFor({ url: meta.url, title: meta.title }).key;
+    const key = meta.about
+      ? ''
+      : canonicalKeyFor({ url: meta.url, title: meta.title }).key;
     const candidate = {
       id: cid,
       url: meta.url,

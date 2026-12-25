@@ -39,9 +39,10 @@ Screenshots below use **synthetic demo data**, not a real user's library.
   - 320–430px layout without horizontal overflow, collapsed task cards drawer, one-tap dismiss/restore with undo, reason chips on dismissed items (`不相关`, `已看过`, `太浅`, `太旧`, `重复`), and review dialog to accept into 4 kinds (`paper` / `question` / `note` / `idea`) with question linking.
   - Local cross-page filter tabs (`待确认` / `已收录` / `已忽略` / `全部`), task & clean `Agent · <source>` filters, keyword search, and windowed rendering (50 items per page with "Load more") so large libraries stay fast on phones.
 - **Cross-day, cross-agent URL/DOI strong deduplication**:
-  - Canonical keys normalize tracking parameters (`utm_*`), `www`/trailing slashes, arXiv `abs`/`pdf` and version URLs, and DOIs (`doi:` / `doi.org`, case-insensitive).
-  - Deduplicated status projection: re-submissions of an already-accepted source resolve to `accepted` (pointing to the existing record), and re-submissions of a dismissed source resolve to `dismissed` with saved reason. Only strong URL/DOI keys deduplicate — similar titles with different URLs are never auto-merged. Pre-submit dedup checks via `check` tool or `POST /api/agent/v1/check`.
-- **Negative feedback ledger**: dismissals write `data/feedback.json` (with optional reason tags) alongside `data/state.json` / decisions; restoring removes negative feedback. Agents read it via `feedback` CLI/MCP tool (`yanjian_feedback`) or `GET /api/agent/v1/feedback`.
+  - Canonical keys normalize tracking parameters (`utm_*`), `www`/trailing slashes, arXiv `abs`/`pdf`/`html` and version URLs (all mapped to `/abs/<id>`), and DOIs (`doi:` / `doi.org`, case-insensitive).
+  - Deduplicated status projection: re-submissions of an already-accepted source resolve to `accepted` (pointing to the existing record), and re-submissions of a dismissed source resolve to `dismissed` with saved reason (legacy stored feedback keys are also bridged to the current canonical key). Only strong URL/DOI keys deduplicate — similar titles with different URLs are never auto-merged. Accepting a non-`about` candidate whose strong key already exists in the library reuses the existing record instead of creating a duplicate (unless an explicit different `kind` is chosen).
+  - Cross-review candidates carrying `about` are **not** auto-swallowed by URL-level dedup: they stay `pending` until reviewed by their own candidate ID, and dismissing one never writes URL-level negative feedback (`key: ""`) that would suppress the original source. Pre-submit dedup checks via `check` tool or `POST /api/agent/v1/check` (scans formal library, negative feedback, and the latest 12 inbox report files across days — not just UTC today or the first 50 items).
+- **Negative feedback ledger**: non-`about` dismissals write `data/feedback.json` (with optional reason tags and URL key) alongside `data/state.json` / decisions; restoring removes negative feedback. Agents read it via `feedback` CLI/MCP tool (`yanjian_feedback`) or `GET /api/agent/v1/feedback`.
 - **Multi-agent whiteboard & collaboration hints**:
   - Later agents read today's (or cross-day `scope=all`) candidates across sources with live review status via `inbox` / `yanjian_inbox` or `/api/agent/v1/inbox`.
   - Optional `batch` (1–8 chars) lets the same agent submit multiple times a day without filename collisions; immutable files `inbox/<date>-agent-<slug>[-<batch>].json`; content-identical retry returns `unchanged`, different content at same path is refused (`409`).
@@ -66,6 +67,8 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 ## Version `0.5.0` scope and roadmap
 
 `0.5.0` is a pre-1.0 release: the **local-first web app on GitHub Pages + slim compatibility gateway** topology is live and verified in production, and legacy monolithic Worker code has been retired from the repo (v1 data format stays compatible). Data contracts (`records/*.md` 8-key format, immutable `inbox/*.json`, `library.mjs verify`) are kept stable; final 1.0 stable-API commitment is reserved for after real-world usage of this topology.
+
+`0.5.1` is a dedup/triage hardening patch on the same data contracts: arXiv `/html/` canonicalization with legacy feedback-key bridging, `about` cross-review items kept visible in triage without polluting URL-level feedback, strong-key reuse on `accept` to avoid duplicate formal records, and bounded cross-day `/check` inbox scanning.
 
 Deferred to post-`0.5.0` (explicit owner decisions):
 
@@ -186,7 +189,7 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 201 unit + component tests (node:test + jsdom, no Vitest)
+npm test              # 206 unit + component tests (node:test + jsdom, no Vitest)
 npm run test:coverage # V8 coverage gate: >=99.5% lines, >=96% functions
 npm run verify        # full local gate (privacy, arch, lint, format, tsc, coverage, build, smoke, plugin, dry-run)
 npm run check:worker  # wrangler deploy --dry-run against safe preview config in wrangler.jsonc

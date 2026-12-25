@@ -67,14 +67,16 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 
 每条 `item` 包含：
 - `id`（候选编号）、`recordId`（正式库记录编号：已收录时指向正式记录；若因 URL 去重命中其他已收录记录，指向那条已有记录）
-- `status`（**去重感知**的当前状态 `pending` / `accepted` / `dismissed`——按规范化 URL/DOI 已收录或已忽略的来源，即使换了新候选编号也会算成 `accepted`/`dismissed`，因此不会出现在 `status=pending` 队列里）
+- `status`（**去重感知**的当前状态 `pending` / `accepted` / `dismissed`——对**不带 `about`** 的普通候选，按规范化 URL/DOI（arXiv `abs`/`pdf`/`html` 统一归一到 `https://arxiv.org/abs/<id>`）若已收录或已忽略，即使换了新候选编号也会算成 `accepted`/`dismissed`，因此不会出现在 `status=pending` 队列里；**带 `about` 的交叉评议/补充证据候选**不套用这个 URL 级自动吞并规则，只看它自身候选 ID 是否被人收录或忽略，未审前始终留在 `pending`）
 - `reason`（已忽略时的可选理由标签）、`source`（Agent 来源标识）、`task`、`date`、`category`、`topic`、`title`、`url`、`body`、可选 `about`（投递时携带的关联记录/候选 ID）
+
+> 交叉评议投递建议：只有当你是在针对某条已收录记录或已有候选补充新证据、反驳或不同角度解读（而不是把它当作一篇新来源推荐）时才带 `about`。这类候选由人逐条裁决；人若「忽略」它，只忽略该条评议（`feedback.json` 中 `key` 为 `""`），不会把对应 URL 标记为全局负反馈去误伤原论文。
 
 ### 读取负反馈
 
 `GET /api/agent/v1/feedback?limit=<1..100，默认 30>&q=<词>` -> `{items: [...], total, sha}`（`total` 为匹配总条数，`items` 截取前 `limit` 条）
 
-读取 `data/feedback.json` 中的负反馈（含标题、URL、主题、来源任务、可选 `reason` 理由标签、时间 `at`、规范化 `key`）。文件尚不存在时返回空数组 `{items: [], total: 0}`。若文件 JSON 损坏或 schema 不合法，解析失败并返回 **`502`**（fail-closed，绝不静默返回空集冒充正常账本）。
+读取 `data/feedback.json` 中的负反馈（含标题、URL、主题、来源任务、可选 `reason` 理由标签、时间 `at`、规范化 `key`）。注意其中**带 `about` 交叉评议的忽略记录 `key` 字段为 `""`**：它们只代表「人不想看这条特定评议」，不代表人否定该 URL 本身（普通候选的忽略记录 `key` 非空，才参与 URL 级去重扩散）。文件尚不存在时返回空数组 `{items: [], total: 0}`。若文件 JSON 损坏或 schema 不合法，解析失败并返回 **`502`**（fail-closed，绝不静默返回空集冒充正常账本）。
 
 ### 投递前去重检查
 
@@ -86,9 +88,10 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 ```
 或 `{"items": [{"url": "https://...", "title": "可选标题"}, ...]}`（1–20 项）。
 
-返回 `{sha, results: [{url, title, key, strong, status, existingId?, reason?}]}`：
-- 优先级：正式库已收录 URL/DOI -> `'accepted'`；负反馈已忽略 URL -> `'dismissed'`；最近收件箱已有同一规范化 URL -> `'inbox'`；否则 `'new'`。
-- 只有 `strong: true`（规范化 URL 或 DOI）会做强匹配；无链接只有标题的项返回 `strong: false, status: 'new'`，不会误判合并。
+返回 `{sha, results: [{url, title, key, strong, status, existingId?, reason?, itemStatus?}]}`：
+- 优先级：正式库已收录 URL/DOI -> `'accepted'`；负反馈已忽略 URL -> `'dismissed'`；最近窗口内收件箱已有同一规范化 URL -> `'inbox'`（并附 `itemStatus` 表示该收件箱条目的当前审核状态）；否则 `'new'`。
+- 只有 `strong: true`（规范化 URL 或 DOI）会做强匹配；无链接只有标题的项返回 `strong: false, status: 'new'`，不会误判合并。arXiv 的 `/abs/`、`/pdf/`、`/html/`（含 `vN`、`.pdf` 后缀）统一归一到 `/abs/<小写 id>`，历史负反馈里存量的旧 arXiv `key` 也会双键兼容。
+- **收件箱匹配范围**：覆盖按文件名倒序的**最近 12 个收件箱报告文件**（跨最近多天，不按服务器 UTC 当天日期截断，也不只截取前 50 条候选；单次请求 GitHub 子请求约 20–25 个，安全低于 Cloudflare Workers 的 50 上限）。更老、落在最近 12 个报告之外的未审历史候选不在本接口窗口内——返回 `'new'` 表示「正式库、负反馈与最近窗口均未命中」。
 
 ### 投递候选（多批次与幂等）
 

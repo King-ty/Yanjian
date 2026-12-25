@@ -117,7 +117,7 @@ test('Agent /inbox keeps budget-safe default and supports bounded scope=all cros
   assert.equal((await call('/api/agent/v1/inbox', expiredMigratedToken)).status, 401);
 });
 
-test('Agent /check keeps date-bounded subrequest budget and 415 Content-Type contract', async () => {
+test('Agent /check keeps bounded subrequest budget and 415 Content-Type contract', async () => {
   const { call } = await setup();
   const badCt = await call('/api/agent/v1/check', undefined, {
     method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}',
