@@ -104,7 +104,7 @@ test('MCP handles initialization, discovery, calls and read-only errors over std
     const res=out.stdout.trim().split('\n').map(v=>JSON.parse(v));
     assert.equal(res.length,6);
     assert.equal(res[0].result.protocolVersion,'2025-06-18');
-    assert.equal(res[1].result.tools.length,allow?7:6);
+    assert.equal(res[1].result.tools.length,allow?9:8);
     assert.equal(JSON.parse(res[2].result.content[0].text).items[0].id,'n1');
     if (allow) assert.equal(JSON.parse(res[3].result.content[0].text).verified,true);
     else assert.equal(res[3].error.code,-32602);
@@ -223,7 +223,7 @@ test('agent inbox whiteboard reads today candidates from all sources with live r
   const {VERSION} = await import('../agents/service.mjs');
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(VERSION, pkg.version);
-  assert.equal(pkg.version, '0.3.0');
+  assert.equal(pkg.version, '0.4.0');
 
   const env = await setup(t);
   const today = '2026-01-05', yesterday = '2026-01-04';

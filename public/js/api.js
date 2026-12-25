@@ -27,7 +27,11 @@ export function createApi(fetchImpl) {
       signal,
     });
     if (response.status === 401) throw new ApiError(401, '登录已过期，请重新登录。');
-    if (!response.ok) throw new ApiError(response.status, statusMessages[response.status] || '仓库请求失败，请稍后重试。');
+    if (!response.ok) {
+      let detail = '';
+      try { detail = (await response.json())?.error || ''; } catch {}
+      throw new ApiError(response.status, detail && response.status < 500 ? detail : (statusMessages[response.status] || '仓库请求失败，请稍后重试。'));
+    }
     if (response.status === 204) return {};
     return response.json();
   }
@@ -35,15 +39,16 @@ export function createApi(fetchImpl) {
   const post = (path, method, body) => request(path, {
     method,
     headers: {'Content-Type': 'application/json', 'X-Research-Desk': '1'},
-    body: JSON.stringify(body),
+    body: JSON.stringify(body || {}),
   });
 
   return {
     getDesk: () => request('/api/desk', {method: 'GET'}),
     getRecord: (id, rev) => request('/api/records/' + encodeURIComponent(id) + '?rev=' + encodeURIComponent(rev), {method: 'GET'}),
-    getInbox({status = 'pending', task = '', q = '', limit = 20, cursor = '', signal} = {}) {
+    getInbox({status = 'pending', task = '', source = '', q = '', limit = 20, cursor = '', signal} = {}) {
       const params = new URLSearchParams({status, limit: String(limit)});
       if (task) params.set('task', task);
+      if (source) params.set('source', source);
       if (q) params.set('q', q);
       if (cursor) params.set('cursor', cursor);
       return request('/api/v1/inbox?' + params.toString(), {method: 'GET', ...(signal ? {signal} : {})});
@@ -53,5 +58,17 @@ export function createApi(fetchImpl) {
     listTokens: () => request('/api/v1/tokens', {method: 'GET'}),
     createToken: (label, days) => post('/api/v1/tokens', 'POST', {label, days}),
     revokeToken: id => post('/api/v1/tokens', 'DELETE', {id}),
+    listAgentTokens: () => request('/api/v1/agent-tokens', {method: 'GET'}),
+    createAgentToken: (agent, days) => post('/api/v1/agent-tokens', 'POST', {agent, days}),
+    revokeAgentToken: id => post('/api/v1/agent-tokens', 'DELETE', {id}),
+    getIntegrationStatus: () => request('/api/v1/integrations/status', {method: 'GET'}),
+    saveZoteroConfig: payload => post('/api/v1/integrations/zotero/config', 'POST', payload),
+    clearZoteroConfig: () => post('/api/v1/integrations/zotero/config', 'DELETE', {}),
+    getZoteroCollections: () => request('/api/v1/integrations/zotero/collections', {method: 'GET'}),
+    pushZotero: recordId => post('/api/v1/integrations/zotero/push', 'POST', {recordId}),
+    checkZotero: urls => post('/api/v1/integrations/zotero/check', 'POST', {urls}),
+    saveObsidianConfig: payload => post('/api/v1/integrations/obsidian/config', 'POST', payload),
+    clearObsidianConfig: () => post('/api/v1/integrations/obsidian/config', 'DELETE', {}),
+    pushObsidian: recordId => post('/api/v1/integrations/obsidian/push', 'POST', {recordId}),
   };
 }

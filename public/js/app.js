@@ -3,6 +3,7 @@ import {createApi} from './api.js';
 import {createInbox} from './inbox.js';
 import {createLibrary} from './library.js';
 import {createModals} from './modals.js';
+import {createIntegrationsUI} from './integrations-ui.js';
 
 const defaultKindForView = view => (view === 'paper' || view === 'question' || view === 'note' || view === 'idea') ? view : 'note';
 
@@ -26,6 +27,7 @@ export function createApp(options = {}) {
     view: initialRoute.view || 'inbox',
     busy: false,
     started: false,
+    integrations: {zotero: {configured: false}, obsidian: {configured: false}, links: {}},
   };
   let pendingDeepLinkId = initialRoute.itemId;
 
@@ -237,6 +239,7 @@ export function createApp(options = {}) {
       },
       onSessionExpired,
       openEntry,
+      findEntry,
       openReview(item) { modals.openReview(item); },
       async decideCandidate(item, action, overrides) {
         return decideCandidate(item, action, overrides);
@@ -273,13 +276,36 @@ export function createApp(options = {}) {
       toggleStar,
       saveRecord,
       decideCandidate: async (item, action, overrides) => decideCandidate(item, action, overrides),
-      candidateProcessed(id, newStatus) {
-        inbox.applyDecisionResult(id, newStatus);
+      candidateProcessed(id, newStatus, extra) {
+        inbox.applyDecisionResult(id, newStatus, extra || {});
       },
       listTokens: () => api.listTokens(),
       createToken: (label, days) => api.createToken(label, days),
       revokeToken: id => api.revokeToken(id),
+      listAgentTokens: () => api.listAgentTokens(),
+      createAgentToken: (agent, days) => api.createAgentToken(agent, days),
+      revokeAgentToken: id => api.revokeAgentToken(id),
+      getIntegrations: () => state.integrations,
+      refreshIntegrations,
+      pushZotero: recordId => api.pushZotero(recordId),
+      pushObsidian: recordId => api.pushObsidian(recordId),
+      checkZotero: urls => api.checkZotero(urls),
     },
+  });
+
+  async function refreshIntegrations() {
+    try {
+      const res = await api.getIntegrationStatus();
+      if (res && res.zotero) {
+        state.integrations = {...res, links: res.links || {}};
+      }
+    } catch {}
+    return state.integrations;
+  }
+
+  const integrationsUI = createIntegrationsUI({
+    win, doc, api,
+    onStatus(s) { state.integrations = {...s, links: s?.links || {}}; },
   });
 
   function syncFromHash() {
@@ -292,6 +318,7 @@ export function createApp(options = {}) {
     inbox.mount();
     library.mount();
     modals.mount();
+    integrationsUI.mount();
     for (const b of $('nav').children) {
       b.onclick = () => { notify(''); navigate(b.dataset.view); };
     }
@@ -324,7 +351,7 @@ export function createApp(options = {}) {
     applyView(state.view);
     setBusy(true);
     try {
-      const jobs = [loadDesk()];
+      const jobs = [loadDesk(), refreshIntegrations()];
       if (state.view === 'inbox') jobs.push(inbox.load());
       const settled = await Promise.allSettled(jobs);
       const failed = settled.find(s => s.status === 'rejected');

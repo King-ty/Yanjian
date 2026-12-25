@@ -7,7 +7,7 @@
 
 外部 Agent（ChatGPT 定时任务、Claude Code、Codex、Kimi、自建脚本等）负责搜集信息、写推荐理由并投递候选；人负责在手机上快速过目或在电脑上整理；审过的内容以 Markdown 保存在你自己的私有 GitHub 仓库里，并规划与 **Obsidian、Zotero** 打通——筛完即进入你真正使用的科研平台做深加工。
 
-[English README](README.md) · [Agent 接入指南](agents/README.md) · [`/api/v1` API 文档](docs/api-v1.md) · [备份与恢复](docs/backup.md) · [维护约定](AGENTS.md)
+[English README](README.md) · [Agent 接入指南](agents/README.md) · [`/api/v1` API 文档](docs/api-v1.md) · [Agent HTTP API](docs/agent-api.md) · [外部库集成说明](docs/integrations.md) · [备份与恢复](docs/backup.md) · [维护约定](AGENTS.md)
 
 > 许可证说明：研笺使用 **`MIT + No Capture License`（`MITNC-1.1`）**，属于 source-available 许可证（非 OSI 标准开源许可）。它给除「排除对象（Excluded Parties）」以外的所有人 MIT 风格的自由使用、修改、分发与商用权利；排除对象与豁免条件以 [`LICENSE`](LICENSE) 原文为准。GitHub 显示 `Other` 属预期。
 
@@ -26,43 +26,46 @@
 | --- | --- |
 | ![手机端收件箱（虚构数据）](docs/assets/mobile-inbox.png) | ![桌面端文献库（虚构数据）](docs/assets/desktop-library.png) |
 
-## 当前版本（`v0.3.0`）已实现
+## 当前版本（`v0.4.0`）已实现
 
-- **手机优先的收件箱界面（默认首页，全面基于 `/api/v1`）**：
-  - 打开默认直接进入「**收件箱**」Tab；定时任务卡片默认折叠在抽屉（`<details>`）里，首屏直接看到候选内容。
-  - 「待确认」（默认）/「已收录」/「已忽略」/「全部」筛选全部在**服务端跨全部报告文件**生效（`GET /api/v1/inbox?status=...`），不再只筛当前页；另支持按来源（`task`）筛选和跨报告关键词搜索（`q`）。
-  - 按**条目游标分页**，底部「加载更多」按不透明 cursor 连续加载。
-  - **一键忽略 / 恢复**：处理后卡片立即从当前筛选列表消失，可以一口气连续审完整个队列。写入走 `POST /api/v1/inbox/decisions`（不上传整库索引）；动作幂等，遇到外部任务并发写入导致的 `409` 冲突会自动刷新快照并无感重试一次，编辑中的草稿不会丢。
-  - **收录确认面板**：收录前可选全部 4 种目标类别（文献 / 研究问题 / 笔记 / 想法）、修改标题/主题/链接/正文，并在**可搜索**的列表里勾选关联研究问题（`links`）。保持默认时点「收录」再点「确认收录到私库」两步即可完成。
-- **轻量内置图书馆**：四类正式记录 `paper`/`question`/`note`/`idea`，支持星标、主题筛选、关联问题、跨分类搜索、排序和 20/50/100 分页。长正文在索引中保留预览，打开详情或点星标时先取全文 Markdown，再用轻量 `PUT /api/v1/records` 单条写入（不再把整个资料库 JSON PUT 回服务器）。
-- **模块化前端与交互细节**：原生 ES modules（入口 `public/app.js`，模块在 `public/js/`，零构建步骤）与清晰的 hash 路由（`#inbox`、`#paper`、`#item/<id>` 深链直达记录详情、支持浏览器前进后退）；弹窗采用固定顶栏/底栏 flex 布局，**长文滚动时「关闭」「编辑」「保存」始终可见**；支持点击遮罩关闭弹窗；触屏设备打开编辑器不会自动弹软键盘；移动端输入框/下拉统一 16px 字号避免 iOS 自动缩放；320px 窄屏无横向溢出。
-- **网页内置 Token 管理面板**：底部「客户端 Token」按钮打开管理弹窗，可直接生成、复制（明文只显示一次）和二次点击吊销 Bearer Token（后端仍强制只能由浏览器登录会话操作），不用打开开发者工具控制台。
-- **共享候选投影与非递归 Git 读取**：`src/candidates.mjs` 同时驱动网页 API 和 CLI/MCP Agent 工具。GitHub 读取只列直接子目录树（**从不调用全仓 `recursive=1` 递归树**），以后 `records/` 文件再多也不会因树截断拖垮收件箱读取或保存。网页与 `/api/v1` 的写入共用同一条非强推 Git 提交流水线（基于 commit SHA 乐观锁）。
-- **面向人使用客户端的 `/api/v1` JSON API**（详见 [`docs/api-v1.md`](docs/api-v1.md)）：
-  - `GET /api/v1/inbox`：按候选**条目**（而非报告文件）分页的候选流，支持服务端跨页过滤 `status` / `date` / `task` / `q`，游标分页不会产生空尾页，每条候选实时附带在当前 commit `sha` 下算出的审核状态。
-  - `POST /api/v1/inbox/decisions`：单条审核动作 `accept`（可选四类 `kind` 任一、关联 `links` 问题、字段覆盖）、`dismiss`、`restore`。服务端按 ID 从不可变 `inbox` 原件中重新解析候选，不信任客户端传来的正文；重复操作幂等（返回 `unchanged: true`，不产生多余 commit）。
-  - `PUT /api/v1/records`：单条记录更新，无需上传整库索引（禁止改 `kind`、禁止过期 SHA 提交）。
-  - **Bearer API Token**（`/api/v1/tokens`）：供所有者自己的人用客户端（如未来手机 App）使用，与 Cookie 会话并存。Token **只能由浏览器登录会话签发、查看和吊销**——Bearer Token 永远不能用来签发或吊销其他 Token；在 Durable Object 中用 AES-GCM 加密存储并带过期自动清理。
-- **三种 Agent 接入方式 + 只读共享白板读取**：
-  - **本地 CLI / MCP stdio**：对本地数据副本（`YANJIAN_DIR`）默认只读。MCP 工具：`yanjian_interests`、`yanjian_list`、`yanjian_search`、`yanjian_get`、`yanjian_inbox`、`yanjian_validate`，显式开启后才有 `yanjian_submit`。
-  - **GitHub 直连模式**：无需 clone 仓库，CLI / 脚本通过环境变量（`YANJIAN_REPO`、`YANJIAN_REPO_ID`、`YANJIAN_GITHUB_TOKEN`）直接读取与投递远端私库。
-  - **外部定时任务直写私库**：拥有私库写权限的外部平台（例如 ChatGPT 定时任务）直接向 `inbox/` 提交 JSON 报告。
-  - **白板读取（CLI `inbox` / MCP `yanjian_inbox`）**：Agent 能跨全部来源（`daily`、`weekly`、`start` 和所有 `agent-*` 报告）读取候选条目——例如读取今天全部推荐——并连同每条候选当前审核状态（`pending` / `accepted` / `dismissed`）一起看，支持按日期、来源任务、状态、关键词筛选和条目级游标分页。后来的 Agent 可以先看今天别的 Agent 推荐过什么、主人已收或已拒了什么，再决定补充什么。
-  - 写入默认关闭，只有 `YANJIAN_ALLOW_SUBMIT=1` 才允许提交。Agent 提交**只能新建** `inbox/YYYY-MM-DD-agent-<slug>.json`（每份 1–8 条、UTF-8 不超过 24 KiB），**禁止覆盖**已有文件、`daily`、`weekly` 和正式记录。相同键与内容重试幂等返回 `unchanged`。
-- **严格单人鉴权**：GitHub OAuth（PKCE + state/nonce 哈希校验），通过 GitHub manifest 流程创建私有 GitHub App，安装范围由用户手动限定到一个数据仓库；登录和写入前均核对数字 `OWNER_ID`、仓库 ID、规范全名和 `private` 属性。会话、API Token 和 App client secret 用 AES-GCM 加密存于 Durable Object；Cookie 为 `__Host-`、HttpOnly、Secure、SameSite=Lax，Cookie 写请求有严格 CSP 和 Origin 校验。
-- **离线维护工具**：`bin/library.mjs`（`init` / `migrate` / `rebuild` / `verify`）与带哈希清单和凭据特征扫描的离线备份工具 `bin/backup.mjs`（`create` / `verify` / `restore`）。
+研笺是 **「Agent 收集信息 ↔ 人工快速筛选 ↔ 进入 Obsidian / Zotero 主力科研平台」的中间层**。以下全部是已经落地并测试通过的功能（未完成部分见下方「剩余路线图」）：
 
-## 路线图（`v0.3.0` 尚未实现）
+- **手机优先的收件箱界面（默认首页，基于 `/api/v1`）**：
+  - 打开默认进入「收件箱」Tab，定时任务卡片默认折叠在抽屉里；候选在首屏直接可见（320–430px 宽度无横向溢出）。
+  - 「待确认 / 已收录 / 已忽略 / 全部」在服务端跨全部报告筛选；支持按任务、干净 Agent 来源、关键词筛选和「加载更多」条目游标分页。
+  - 一键「忽略 / 恢复」立即消卡连续审；点「收录」在确认面板里可选 **4 种落点**（文献/研究问题/笔记/想法）、修改标题正文并在**可搜索列表**里勾选关联研究问题。
+  - 弹窗顶栏/底栏固定不随长文滚走、支持点遮罩关闭；触屏设备不自动弹键盘；移动端输入框 16px 防 iOS 缩放。
+- **跨天跨 Agent 的 URL / DOI 强去重**：
+  - 规范化规则：去除 `utm_*` 等跟踪参数、统一 `www`/尾部斜杠、统一 **arXiv 的 `abs`/`pdf` 与版本号链接**（`v1`、`v2`、`.pdf` 视为同一篇）以及 **DOI**（小写、`doi:`/`doi.org` 形式）。
+  - **去重感知的审核状态**：已经被收录的来源再被别的 Agent 换个链接形式推过来，会直接显示为「已收录」并指向**已有正式记录的 `recordId`**（点「查看收录条目」直接打开那条记录）；已被你忽略过的来源再次投递会自动显示为「已忽略」并带上之前的理由。重复来源不会出现在「待确认」里骚扰你，也不会在正式库里建成第二条重复记录（服务端拒绝重复入库）。
+  - 按你拍板的规则严格执行：**只对强 URL/DOI 去重**——不同 URL 即使标题相近也不自动合并；无链接候选不做强拦截。Agent 投递前可用 `check` 工具或 `POST /api/agent/v1/check` 自查。
+- **负反馈账本（`data/feedback.json`）与可选理由标签**：
+  - 点忽略时，除了继续维护原 `dismissed` ID 数组（v1 完全兼容），还在**同一个非强推 Git commit** 中把可读负反馈写入 `data/feedback.json`（标题、URL、主题、来源任务、理由、时间、规范化 key）。
+  - 手机上点忽略仍然是**一键完成、不弹窗**。在「已忽略」列表里卡片下方提供可选理由标签（`不相关`、`已看过`、`太浅`、`太旧`、`重复`），点一下记录、再点一下清除。「恢复」会同时撤销该来源的负反馈，让它重新变成待确认。文件损坏时拒绝覆盖（返回 502）。
+  - Agent 可通过新的只读工具 **`yanjian_feedback`（MCP）/ `feedback`（CLI）**、HTTP `GET /api/agent/v1/feedback` 读取这些负反馈，避免反复推荐你不喜欢的内容；白板返回的状态本身也已包含去重与反馈结果。
+- **多 Agent 机制完善**：
+  - **共享白板**：后来的 Agent 可以读取今天所有来源的候选连同实时审核状态。
+  - **同一 Agent 一天多次投递（多批次）**：投递支持可选 `batch`（1–8 位）和可选 `source` 字段。`task: 'agent-kimi', batch: 'am'` 生成不可变文件 `inbox/<date>-agent-kimi-am.json`（来源记为 `kimi`），下午再传 `batch: 'pm'` 生成另一个文件，**不再撞文件名**。相同内容重试幂等返回 `unchanged`，同路径不同内容被拒绝。旧 `inbox/<date>-<task>.json` 路径与 `aliases.json` 映射完全不变。
+  - **干净的来源展示与筛选**：UI 上 Agent 卡片显示干净的「Agent · kimi」而不是批次后缀，顶部出现独立的 Agent 来源筛选下拉框（也可直接按 `source` 调接口过滤）。
+  - **交叉评议与冲突提醒（`about` 字段）**：候选条目可带可选 `about`（关联一条已有正式记录或候选的 ID），由外部 Agent 用来投递「补充证据」「交叉审阅」或「跨论文结论冲突提醒」（研笺自身不调 LLM，保持零模型成本）。`about` 会在卡片上渲染成关联按钮，点击直接打开对应的正式记录。没有 `about` 的旧条目候选哈希公式逐字不变，有 `about` 时才追加进哈希，兼容 `aliases.json`。
+- **Agent 接入方式齐全（本地 MCP/CLI、GitHub 直连、新增受限 HTTP Agent API）**：
+  - 本地 MCP stdio / CLI（`agents/mcp.mjs`、`agents/cli.mjs`）与直连 GitHub 模式（`YANJIAN_REPO` + Token）继续可用，MCP 工具包括 `interests`、`list`、`search`、`get`、`inbox`、`feedback`、`check`、`validate` 和开启提交后的 `submit`。
+  - **新增 `/api/agent/v1` 专用 HTTP API 与 Agent Token**（详见 [`docs/agent-api.md`](docs/agent-api.md)）：在网页「客户端 Token」弹窗下半部分可直接生成绑定某个 Agent 标识的 Token（支持吊销、自动过期、DO 内 AES-GCM 加密存储）。安全边界由服务端强制保证：
+    - Agent Token **只能访问 `/api/agent/v1/*`**（访问任何 `/api/v1`、网页静态资源、集成配置一律 `403`）；
+    - **只能读上下文/记录/白板/负反馈、查重和投递 `agent-` 候选**，没有任何写正式库或写 `daily`/`weekly` 的端点；
+    - HTTP 投递时 `source` **强制绑定为 Token 的 Agent 标识**，不能伪造其他 Agent 来源；不能用来签发或吊销任何 Token。
+  - **人用 Bearer Token 与 Agent Token 分开存储**：人用的 `api:` 和人 App 接口 `/api/v1`、Agent 用的 `agt:` 和 `/api/agent/v1` 互不混用。两种 Token 都只能由浏览器登录会话签发和管理。网页弹窗支持分别管理两种 Token。
+- **Zotero 与 Obsidian Git 插件/集成**（详见 [`docs/integrations.md`](docs/integrations.md)）：
+  - **Zotero**：在「外部库集成」填入数字 User ID 和 API Key（先经 Zotero API 验证有效才保存；API Key 加密存 DO，绝不写入 Git 或经接口返回，调用时只放在 `Zotero-API-Key` 请求头）。可一键拉取收藏夹下拉列表选择目标 collection。在收录确认面板可勾选「收录后同步到 Zotero」（默认勾选状态取自 `autoPush` 配置），或在正式记录详情页点「推到 Zotero」。**推送前会先按 DOI/规范化 URL 查你 Zotero 库里是否已有这篇文献**——已有则直接关联已有条目而不重复创建。打开收录面板时若检测到该 URL 已在 Zotero 中会显示提示。推送成功后详情页有 `zotero://` 一键跳转链接。
+  - **Obsidian Git 私库直写**：支持你用 Obsidian Git 同步到 GitHub 私有仓库的 vault。配置时填写 vault 私库名、仓库数字 ID、分支、目录、Obsidian 库名，以及**一个只授权这一个 vault 仓库 `Contents` 读写的细粒度 GitHub PAT**（加密存 DO，与工作台 GitHub App 只装在数据仓库的权限范围完全分开，不会污染工作台 App 的安装范围）。保存前服务端会用该 PAT 核实仓库确实为私有且数字 ID 匹配。写入的 Markdown 是**干净的 YAML frontmatter + 正文 + `[[研究问题]]` 双链**（含 `zotero_key` 若已同步 Zotero），使用非强推 Git 提交；**只覆盖带有相同 `yanjian_id` 的研笺笔记**——若撞上你自己手写的同名笔记会自动换文件名，绝不动你的原文。推送后有 `obsidian://` 一键跳转链接。
+  - 非密钥配置和推送映射存放在数据仓库的 `data/integrations.json`（自动被 `backup.mjs` 备份覆盖）。外部推送失败绝不会回滚你在研笺已保存的记录。
+- **正式库、轻量写入与底层稳定性**：四类记录（文献/研究问题/笔记/想法）支持星标、主题、关联问题与反链、跨类搜索和分页；星标/编辑走单条 `PUT /api/v1/records`，遇到外部任务并发写入导致的 409 自动刷新并无感重试一次，失败保留草稿。GitHub 只读非递归目录树（从不全仓 `recursive=1`），读写共用同一份 `src/candidates.mjs` / `src/dedup.mjs` 逻辑与非强推提交管线。接口细节见 [`docs/api-v1.md`](docs/api-v1.md)。
 
-研笺的产品方向是**「多 Agent 收集信息 ↔ 人工快速筛选 ↔ 进入 Obsidian / Zotero 主力科研平台」的中间层**，按已定施工顺序推进：
+## 剩余路线图（`0.4.0` 之后）
 
-1. **Zotero 打通（下一阶段）**：收录后通过 Zotero API 推送文献到指定收藏夹（凭据加密存 Durable Object），让 Zotero 补全元数据；反向查你 Zotero 里已有的文献避免重复推荐；生成 `zotero://` 深链一键跳转。
-2. **多批次投递协议、来源去重与负反馈**：
-   - **来源与批次分离**：把来源身份（`agent`）与投递批次（`batch`）分开，让同一 Agent 一天多次投递不撞文件名，同时保持已有 inbox 文件不可变、旧 v1 路径可读。*（当前 `0.3.0` 中，同一个 `date + task` 键仍对应唯一不可变文件：内容相同的重试返回 `unchanged`，同键不同内容会被拒绝。）*
-   - **规范化 URL / DOI 强去重**：按规范化 URL / DOI 跨天、跨 Agent 识别同一来源（网页折叠或提示「已收录/已忽略」、阻止重复建正式记录、给 Agent 提供投递前查重）。**不同 URL 即使标题相近也只提示、不自动合并**；无链接候选也只提示不拦截。
-   - **`data/feedback.json` 负反馈账本**：记录被忽略项的标题、URL、主题、来源 Agent、时间与可选理由标签（手机上忽略仍是一键完成，`不相关` / `已读过` / `太浅` 等理由标签纯选填），通过只读工具开放给 Agent；原有 `dismissed` ID 数组保留兼容。
-3. **Obsidian 打通（在协议与反馈之后，走 Obsidian Git）**：面向用 **Obsidian Git** 同步到 GitHub 私库的 vault，研笺直接把收录笔记以干净的 Markdown 提交到指定 vault 仓库目录（导出使用干净的 YAML frontmatter + `[[双链]]`，并提供 `obsidian://` 深链跳转），同时保持研笺内部 `records/` v1 格式兼容。
-4. **后续体验打磨与原生 App**：大屏并排对照多个 Agent 推荐理由与批量整理操作；后续原生手机 App 复用 `/api/v1` + Bearer Token，加推送提醒与系统分享菜单收链接。
+- **原生手机 App（只做手机版）的封装与打包**：底层接口 `/api/v1` 和人用 Bearer Token 已经就绪，后续 App 重点补推送通知、系统分享菜单收链接等原生能力（iOS/Android 工程与签名上架流程不在 `0.4.0` 内；现阶段移动 Web 体验已完整可用）。
+- **桌面重度整理打磨**：并排对照多个 Agent 推荐理由、批量整理操作（涉及一次改多条记录的问题拆分/合并需另做受控批量动作，不破坏单次单条安全约束）。
+- **开放问题：能否扩展为更广泛的推荐机制**（例如超出当前兴趣画像 + 显式/隐式反馈的其他发现渠道）——作为产品设计问题持续讨论，不在 `0.4.0` 强加固定行为。
 
 ## 明确不做（Non-goals）
 
@@ -91,8 +94,8 @@
 
 | 位置 | 责任 |
 | --- | --- |
-| 代码库 `public/` | 零依赖原生前端：分类与跨分类搜索、分页、候选审核与历史翻页、弹窗编辑 |
-| 代码库 `src/` | 登录与私有 GitHub App 授权、GitHub 非强推提交、候选与记录校验，入口 `src/entry.mjs` |
+| 代码库 `public/` | 零构建原生 ES modules 前端（`app.js` + `js/*.js`）：基于 `/api/v1` 的收件箱筛选/审核/反馈标签、单条记录星标编辑、收录与 Zotero 同步面板、外部库与 Token 管理弹窗 |
+| 代码库 `src/` | 登录与 Token 鉴权（`auth.mjs`）、人用 `/api/v1`（`v1.mjs`）与受限 Agent `/api/agent/v1`（`agent-api.mjs`）、Zotero/Obsidian 集成（`integrations-*.mjs`、`zotero.mjs`、`obsidian.mjs`）、Git 非强推提交（`storage.mjs`）、共享候选/去重/投递/负反馈校验逻辑，入口 `src/entry.mjs` |
 | 代码库 `bin/` 和 `agents/` | 本地数据维护、备份恢复、CLI 和 MCP stdio 适配器（与 Worker 共用 `src/` 校验规则） |
 
 网页收件箱直接调用 `/api/v1/inbox`（按条目分页、服务端跨页筛选），审核动作和星标分别调用 `/api/v1/inbox/decisions` 与 `/api/v1/records`（每次只提交单条变更）。正式库索引在浏览器本地筛选，长文打开详情或编辑时按当前版本读取全文。所有写入仍以读取时的 Git commit SHA 乐观锁走非强推提交：若外部任务并发推进了分支导致 409，前端会自动重新拉取最新索引并无感重试一次（最多一次），仍失败则保留弹窗中的草稿供复制重试。旧的 `PUT /api/desk` 整库提交接口仍保留兼容，供旧客户端使用。

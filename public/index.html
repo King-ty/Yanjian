@@ -70,6 +70,7 @@
           <option value="weekly">定时 · 每周复核</option>
           <option value="start">历史精选</option>
         </select>
+        <select id="inbox-source" aria-label="按 Agent 来源筛选" hidden><option value="">全部 Agent</option></select>
       </div>
 
       <form id="inbox-search" role="search" aria-label="搜索收件箱候选">
@@ -126,6 +127,7 @@
       <div class="foot-actions">
         <button id="export" type="button" disabled>导出索引 JSON</button>
         <button id="tokens-open" type="button">客户端 Token</button>
+        <button id="integrations-open" type="button">外部库集成</button>
       </div>
       <span id="sync" aria-live="polite"></span>
     </footer>
@@ -143,10 +145,13 @@
       <a id="source" target="_blank" rel="noreferrer noopener"></a>
       <div id="detail-body"></div>
       <div id="connections"></div>
+      <div id="detail-links" class="detail-ext-links"></div>
     </div>
     <div class="modal-foot">
       <div class="buttons">
         <button type="button" class="secondary" id="detail-star">切换星标</button>
+        <button type="button" class="secondary" id="push-zotero" hidden>推到 Zotero</button>
+        <button type="button" class="secondary" id="push-obsidian" hidden>写到 Obsidian</button>
         <button type="button" class="primary" id="edit">编辑</button>
       </div>
     </div>
@@ -194,6 +199,8 @@
       </div>
       <div class="modal-scroll">
         <p id="review-origin" class="muted"></p>
+        <p id="zotero-hint" class="zotero-hint" hidden></p>
+        <label class="check" id="rv-autopush-row" hidden><input id="rv-zotero" type="checkbox">收录后同步到 Zotero</label>
         <fieldset id="review-fields">
           <label>收录为
             <select id="rv-kind">
@@ -252,9 +259,83 @@
       <p id="token-error" role="alert"></p>
       <h3 class="sub-head">有效 Token</h3>
       <div id="tokens-list"></div>
+      <h3 class="sub-head">Agent 接入 Token（只能读与投候选，不能写正式库）</h3>
+      <p class="muted">供云端或脚本 Agent 调用 <code>/api/agent/v1/*</code>。绑定的 Agent 标识会作为投递来源 <code>source</code>，防止伪造其他 Agent 来源。</p>
+      <form id="agent-token-form" class="token-create">
+        <input id="agent-token-name" maxlength="24" pattern="[a-z0-9][a-z0-9-]*" placeholder="Agent 标识，如 kimi 或 claude" required>
+        <select id="agent-token-days" aria-label="Agent Token 有效期">
+          <option value="90">90 天</option>
+          <option value="30">30 天</option>
+          <option value="180">180 天</option>
+          <option value="365">365 天</option>
+        </select>
+        <button type="submit" class="primary" id="agent-token-create">生成 Agent Token</button>
+      </form>
+      <div id="agent-token-new" class="token-new-box" hidden>
+        <p class="warn-text">请立即复制交给 Agent（只显示这一次）：</p>
+        <div class="token-row">
+          <input id="agent-token-plain" readonly aria-label="新生成的 Agent Token">
+          <button type="button" class="secondary" id="agent-token-copy">复制</button>
+        </div>
+      </div>
+      <div id="agent-tokens-list"></div>
     </div>
     <div class="modal-foot">
       <div class="buttons"><button type="button" class="secondary" id="tokens-done">完成</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="integrations-dialog" class="modal-box" aria-labelledby="integrations-title">
+    <div class="modal-top">
+      <h2 id="integrations-title">外部库集成</h2>
+      <button class="close" type="button" aria-label="关闭集成设置" id="integrations-close">×</button>
+    </div>
+    <div class="modal-scroll">
+      <p class="muted">把筛过的成果送进主力科研平台。API Key 只加密保存在服务器 Durable Object，绝不写入 Git 仓库或返回给网页。</p>
+      <p id="int-msg" role="status" aria-live="polite"></p>
+
+      <section class="int-section">
+        <h3 class="sub-head">Zotero 集成</h3>
+        <p id="z-status" class="muted"></p>
+        <div class="int-form">
+          <label>Zotero 用户 ID（数字）<input id="z-userid" inputmode="numeric" maxlength="20" placeholder="例如 12345678"></label>
+          <label>Zotero API Key<input id="z-apikey" type="password" maxlength="128" autocomplete="off" placeholder="在 zotero.org/settings/keys 创建（允许读写文库）"></label>
+          <div class="pair">
+            <label>目标收藏夹<select id="z-collection"><option value="">库根目录（不指定收藏夹）</option></select></label>
+            <label class="check"><input id="z-autopush" type="checkbox">收录时默认勾选同步到 Zotero</label>
+          </div>
+          <div class="buttons">
+            <button type="button" class="secondary" id="z-load-colls">验证并载入收藏夹</button>
+            <button type="button" class="secondary" id="z-clear">断开 Zotero</button>
+            <button type="button" class="primary" id="z-save">保存 Zotero 设置</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="int-section">
+        <h3 class="sub-head">Obsidian Git 私库集成</h3>
+        <p id="o-status" class="muted"></p>
+        <p class="muted">适用于你用 Obsidian Git 同步到 GitHub 私有仓库的 vault。必须填私有仓库，仓库数字 ID 必须与名称一致；写入时使用非强推提交，且绝不覆盖非研笺生成的同名笔记。</p>
+        <div class="int-form">
+          <div class="pair">
+            <label>Vault 私有仓库 (owner/repo)<input id="o-repo" maxlength="100" placeholder="owner/my-obsidian-vault"></label>
+            <label>仓库数字 ID<input id="o-repoid" inputmode="numeric" maxlength="20" placeholder="GitHub 仓库 ID"></label>
+          </div>
+          <div class="pair">
+            <label>分支<input id="o-branch" maxlength="60" placeholder="main"></label>
+            <label>目标目录（vault 内）<input id="o-dir" maxlength="100" placeholder="Yanjian"></label>
+          </div>
+          <label>Obsidian Vault 名称（用于 obsidian:// 跳转）<input id="o-vault" maxlength="80" placeholder="例如 MyVault"></label>
+          <label>Vault 专用 GitHub Token（细粒度 PAT，仅授权此 vault 仓库 Contents 读写）<input id="o-token" type="password" maxlength="256" autocomplete="off" placeholder="粘贴 fine-grained PAT（推荐；不会与数据仓库 App 权限混在一起）"></label>
+          <div class="buttons">
+            <button type="button" class="secondary" id="o-clear">清除配置</button>
+            <button type="button" class="primary" id="o-save">保存 Obsidian 配置</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="modal-foot">
+      <div class="buttons"><button type="button" class="secondary" id="integrations-done">完成</button></div>
     </div>
   </dialog>
 </body>

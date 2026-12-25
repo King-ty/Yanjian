@@ -6,6 +6,7 @@ import {validDesk,idOK} from './records.mjs'
 import {keys} from './reports.mjs'
 import {boundedText} from './http-body.mjs'
 import {handleV1} from './v1.mjs'
+import {handleAgentApi} from './agent-api.mjs'
 
 const security = {
   'cache-control': 'private, no-store, max-age=0',
@@ -17,7 +18,7 @@ const security = {
 };
 const send = (status, obj) => Response.json(obj, { status, headers: security });
 const fail = (status, error) => send(status, {error});
-export function makeWorker(fetchGitHub=fetch) {
+export function makeWorker(fetchGitHub=fetch,fetchZotero=fetch) {
   return {
     async fetch(request,env) {
       if (!env.VAULT) return fail(503,'Login unavailable')
@@ -30,6 +31,8 @@ export function makeWorker(fetchGitHub=fetch) {
         if (!auth?.token) return fail(401,'Sign in required')
         const url=new URL(request.url)
         const path=url.pathname
+        // Scoped Agent Tokens are strictly confined to /api/agent/v1/*.
+        if (auth.agent && !path.startsWith('/api/agent/v1')) return fail(403,'Agent token scope is limited to /api/agent/v1')
         const headers={
           'User-Agent':'Yanjian-Worker',
           'Authorization':'Bearer '+auth.token,
@@ -37,8 +40,11 @@ export function makeWorker(fetchGitHub=fetch) {
           'Cache-Control':'no-cache'
         }
         const storage=repository(fetchGitHub,headers,config)
+        if (path.startsWith('/api/agent/v1')) {
+          return await handleAgentApi({request,url,path,auth,config,vault,storage,fetchGitHub,headers,send,fail})
+        }
         if (path.startsWith('/api/v1/')) {
-          return await handleV1({request,url,path,auth,config,vault,storage,fetchGitHub,headers,send,fail})
+          return await handleV1({request,url,path,auth,config,vault,storage,fetchGitHub,headers,send,fail},{fetchZotero})
         }
         if (path==='/api/inbox') {
           if (request.method!=='GET') return fail(405,'Read only')

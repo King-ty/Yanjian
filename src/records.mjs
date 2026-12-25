@@ -51,6 +51,15 @@ export function readIndex(d){
  return {data,partial}
 }
 export const sameEntry=(a,b)=>meta.concat('body').every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]))
+export function searchIndexEntries(desk, query='', offset=0, limit=10){
+  const needle=String(query||'').trim().toLowerCase()
+  const partial=new Set(desk.partial||[])
+  const entries=desk.entries||[]
+  const hits=needle?entries.filter(e=>[e.id,e.kind,e.title,e.topic,e.url,e.body,...e.links].some(v=>v.toLowerCase().includes(needle))):entries
+  const items=hits.slice(offset,offset+limit).map(({id,kind,title,topic,updatedAt,starred})=>
+    ({id,kind,title,topic,updatedAt,starred,partial:partial.has(id)}))
+  return {scope:'index',total:hits.length,items,next:offset+items.length<hits.length?offset+items.length:null}
+}
 export function viewOf(desk,keepPartial=[]){
  if(!validDesk(desk))throw Error('Invalid data')
  const keep=new Set(keepPartial), partial=[]
