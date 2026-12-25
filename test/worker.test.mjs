@@ -182,7 +182,7 @@ test('review status updates preserve partial bodies and never write inbox files'
   assert.deepEqual(JSON.parse(stage.tree.find(f=>f.path==='data/desk.json').content).partial,[long.id])
 })
 
-test('schedule exposes only presentation fields and trusted task links',async()=>{
+test('schedule exposes only presentation fields and HTTPS task links',async()=>{
   const daily={label:'Day',title:'Demo',summary:'Check',url:'https://chatgpt.com/task/demo'}
   const schedule={period:'trial',daily:{...daily,prompt:marker},weekly:{...daily,url:'https://other.example.org/'},secret:marker}
   const h=harness(repository({files:{'config/tasks.json':JSON.stringify(schedule)}}))
@@ -191,7 +191,14 @@ test('schedule exposes only presentation fields and trusted task links',async()=
   const script=await r.text()
   assert.match(script,/^window[.]deskSchedule\s*=/)
   assert.ok(script.includes(daily.url))
-  assert.ok(!script.includes(marker)&&!script.includes('other.example.org'))
+  assert.ok(script.includes('https://other.example.org/'))
+  assert.ok(!script.includes(marker))
+  const unsafe=harness(repository({files:{'config/tasks.json':JSON.stringify({
+    daily:{...daily,url:'http://other.example.org/'},
+    weekly:{...daily,url:'https://user:pass@other.example.org/'}
+  })}}))
+  const unsafeScript=await (await unsafe.send({},owner,'/schedule.js')).text()
+  assert.ok(!unsafeScript.includes('other.example.org'))
 })
 
 test('writes require exact origin, JSON and the custom header', async () => {

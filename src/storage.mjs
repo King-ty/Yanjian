@@ -1,5 +1,5 @@
 import {changeSet,indexText,readIndex,recordPath,parseRecord,preview,sameEntry,stateText} from './records.mjs'
-import {keys} from './reports.mjs'
+import {keys,validURL} from './reports.mjs'
 
 export class StorageError extends Error {
  constructor(status){super('Storage request failed');this.status=status}
@@ -95,7 +95,7 @@ export function repository(github,headers,config){
    if(!task)continue
    const {label,title,summary,url}=task
    if([label,title,summary].every(v=>typeof v==='string'&&v.length<=500)){
-    safe[name]={label,title,summary,url:typeof url==='string'&&/^https:\/\/chatgpt\.com\//.test(url)?url:''}
+    safe[name]={label,title,summary,url:validURL(url)?url:''}
    }
   }
   return safe
