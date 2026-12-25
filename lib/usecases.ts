@@ -12,6 +12,7 @@ import type {
   Tombstone,
 } from './domain/types.ts';
 import { projectFeed, type ProjectedFeed } from './domain/projection.ts';
+import { computeReviewStats, type ReviewStats } from './domain/stats.ts';
 import { buildRecordKeyIndex, canonicalKeyFor } from './domain/dedup.ts';
 
 export interface ActionDeps {
@@ -338,6 +339,14 @@ export function createActions(deps: ActionDeps) {
 
     async project(): Promise<ProjectedFeed> {
       return projectFeed(deps.store.getSnapshot().state);
+    },
+
+    async reviewStats(days: number | null = 14): Promise<ReviewStats> {
+      return computeReviewStats(
+        deps.store.getSnapshot().state,
+        days,
+        deps.now ? deps.now() : new Date(),
+      );
     },
   };
 }

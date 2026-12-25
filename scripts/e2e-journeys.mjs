@@ -380,7 +380,7 @@ async function runDeepLinkPaginationAndOverflowFlow({ chromium, siteUrl }) {
 
     // Check 320px narrow phone viewport has no horizontal overflow on all tabs.
     await page.setViewportSize({ width: 320, height: 720 });
-    for (const tab of ['#inbox', '#library', '#conflicts', '#settings']) {
+    for (const tab of ['#inbox', '#library', '#stats', '#conflicts', '#settings']) {
       await page.goto(siteUrl + tab, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(600);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -413,8 +413,8 @@ async function runOfflineServiceWorkerFlow({ chromium, siteUrl }) {
       }
     });
 
-    // Visit all 4 tabs online under SW control so lazy chunks are cached by SW.
-    for (const hash of ['#library', '#conflicts', '#settings', '#inbox']) {
+    // Visit all 5 tabs online under SW control so lazy chunks are cached by SW.
+    for (const hash of ['#library', '#stats', '#conflicts', '#settings', '#inbox']) {
       await page.evaluate((h) => { window.location.hash = h; }, hash);
       await page.waitForTimeout(500);
     }
@@ -434,6 +434,8 @@ async function runOfflineServiceWorkerFlow({ chromium, siteUrl }) {
     await page.getByText('设置与连接').waitFor({ timeout: 8000 });
     await nav.getByRole('link', { name: '冲突' }).click();
     await page.getByText('冲突审阅').waitFor({ timeout: 8000 });
+    await nav.getByRole('link', { name: '统计' }).click();
+    await page.getByTestId('stats-overview').waitFor({ timeout: 8000 });
     await nav.getByRole('link', { name: '收件箱' }).click();
     await page.getByTestId('inbox-stats').waitFor({ timeout: 8000 });
 

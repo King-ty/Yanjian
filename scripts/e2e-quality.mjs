@@ -322,6 +322,17 @@ export async function runA11yKeyboardFlow({ chromium, siteUrl }) {
     await page.getByText('冲突审阅').waitFor({ timeout: 8000 });
     await runA11yDomAudit(page, 'conflicts-view');
 
+    // Stats view audit + keyboard window switch.
+    await page.goto(siteUrl + '#stats', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('stats-overview').waitFor({ timeout: 8000 });
+    await runA11yDomAudit(page, 'stats-view');
+    const w7 = page.getByRole('button', { name: '近 7 天' });
+    await w7.focus();
+    await page.keyboard.press('Enter');
+    await w7.waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector('button[aria-pressed="true"]')?.textContent?.includes('近 7 天'), null, { timeout: 5000 });
+    await runA11yDomAudit(page, 'stats-7d');
+
     assert.deepEqual(errors, [], 'no page errors during a11y/keyboard flow: ' + errors.join('; '));
     await context.close();
     console.log('E2E a11y audit & keyboard interaction PASSED');
@@ -423,7 +434,7 @@ export async function runVisualLayoutFlow({ chromium, siteUrl }) {
       await page.getByRole('button', { name: /验证并保存连接/ }).click();
       await page.getByText('已验证仓库权限并连接成功！').waitFor({ timeout: 20000 });
 
-      for (const [hash, marker] of [['#inbox', '[data-testid="candidate-list"], [data-testid="inbox-stats"]'], ['#library', '[data-testid="library-list"]'], ['#conflicts', 'text=冲突审阅'], ['#settings', 'text=设置与连接']]) {
+      for (const [hash, marker] of [['#inbox', '[data-testid="candidate-list"], [data-testid="inbox-stats"]'], ['#library', '[data-testid="library-list"]'], ['#stats', '[data-testid="stats-overview"]'], ['#conflicts', 'text=冲突审阅'], ['#settings', 'text=设置与连接']]) {
         await page.goto(siteUrl + hash, { waitUntil: 'domcontentloaded' });
         await page.waitForSelector(marker.startsWith('text=') ? `text=${marker.slice(5)}` : marker.split(',')[0].trim(), { timeout: 10000 });
         await page.waitForTimeout(300);

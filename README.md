@@ -42,6 +42,7 @@ Screenshots below use **synthetic demo data**, not a real user's library.
   - Canonical keys normalize tracking parameters (`utm_*`), `www`/trailing slashes, arXiv `abs`/`pdf`/`html` and version URLs (all mapped to `/abs/<id>`), and DOIs (`doi:` / `doi.org`, case-insensitive).
   - Deduplicated status projection: re-submissions of an already-accepted source resolve to `accepted` (pointing to the existing record), and re-submissions of a dismissed source resolve to `dismissed` with saved reason (legacy stored feedback keys are also bridged to the current canonical key). Only strong URL/DOI keys deduplicate — similar titles with different URLs are never auto-merged. Accepting a non-`about` candidate whose strong key already exists in the library reuses the existing record instead of creating a duplicate (unless an explicit different `kind` is chosen). In the web/plugin triage inbox, pending non-`about` candidates sharing the same strong key fold into one card listing each source's rationale (accept/dismiss settles the group together); `about` reviews never fold, and the agent-facing `/inbox` whiteboard stays un-folded.
   - Cross-review candidates carrying `about` are **not** auto-swallowed by URL-level dedup: they stay `pending` until reviewed by their own candidate ID, and dismissing one never writes URL-level negative feedback (`key: ""`) that would suppress the original source. Pre-submit dedup checks via `check` tool or `POST /api/agent/v1/check` (scans formal library, negative feedback, and the latest 12 inbox report files across days — not just UTC today or the first 50 items).
+- **Built-in local statistics page (`#stats`, 5th bottom-nav tab)**: computed instantly from locally synced data (no network, no scoring, no LLM). Shows dedup-aware overview and per-source accepted/dismissed/pending counts with **decided accept rate** (`accepted / (accepted + dismissed)` — unreviewed items never count as negative feedback), dismissal reason tag distribution, ignore latency buckets (report date → dismissal date in days), `about` cross-review outcomes, and starred/question positive-signal pool size; switchable 7d / 14d / all-time windows. Hash `#stats` works offline once its lazy chunk has been cached.
 - **Negative feedback ledger**: non-`about` dismissals write `data/feedback.json` (with optional reason tags and URL key) alongside `data/state.json` / decisions; restoring removes negative feedback. Agents read it via `feedback` CLI/MCP tool (`yanjian_feedback`) or `GET /api/agent/v1/feedback`.
 - **Multi-agent whiteboard & collaboration hints**:
   - Later agents read today's (or cross-day `scope=all`) candidates across sources with live review status via `inbox` / `yanjian_inbox` or `/api/agent/v1/inbox`.
@@ -189,7 +190,7 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 208 unit + component tests (node:test + jsdom, no Vitest)
+npm test              # 214 unit + component tests (node:test + jsdom, no Vitest)
 npm run test:coverage # V8 coverage gate: >=99.5% lines, >=96% functions
 npm run verify        # full local gate (privacy, arch, lint, format, tsc, coverage, build, smoke, plugin, dry-run)
 npm run check:worker  # wrangler deploy --dry-run against safe preview config in wrangler.jsonc
