@@ -33,7 +33,7 @@
   - 本地跨报告筛选「待确认 / 已收录 / 已忽略 / 全部」、任务筛选、干净的「Agent · 来源」筛选与关键词搜索；列表按 **50 条窗口渲染**（「加载更多」），手机上千条数据也不卡 DOM。
 - **跨天跨 Agent 的 URL / DOI 强去重**：
   - 规范化去除 `utm_*` 跟踪参数、统一 `www`/尾斜杠、统一 arXiv `abs`/`pdf`/`html` 与版本链接到 `/abs/<id>`、DOI 小写与 `doi:`/`doi.org` 形式归一。
-  - **去重感知的审核状态**：已收录来源换链接再推来会显示为「已收录」并指向已有正式记录；曾忽略的来源再推会自动显示「已忽略」并带上理由（历史旧格式的反馈 `key` 也会按当前规范化 key 双键兼容）。只对强 URL/DOI 去重——不同 URL 标题相似也不自动合并。收录无 `about` 候选时若同强键记录已在正式库，直接复用原记录不再建第二条（显式选择不同类型 `kind` 除外）。
+  - **去重感知的审核状态**：已收录来源换链接再推来会显示为「已收录」并指向已有正式记录；曾忽略的来源再推会自动显示「已忽略」并带上理由（历史旧格式的反馈 `key` 也会按当前规范化 key 双键兼容）。只对强 URL/DOI 去重——不同 URL 标题相似也不自动合并。收录无 `about` 候选时若同强键记录已在正式库，直接复用原记录不再建第二条（显式选择不同类型 `kind` 除外）。网页/插件收件箱里，同一强键、无 `about` 的多条未审普通候选会折叠成一张主卡（列出各家推荐理由，收录/忽略一并结算该组）；带 `about` 的交叉评议不折叠，Agent 读的 `/inbox` 白板也保持逐条未折叠。
   - **交叉评议不被吞**：带 `about` 的候选不因 URL 已被收录/忽略而自动消失，始终按自身候选 ID 等人审；忽略它也不写 URL 级负反馈 key（`key: ""`），不会误伤原论文。Agent 投递前可用 `check` 工具或 `POST /api/agent/v1/check` 自查（扫描正式库、负反馈和**最近 12 个收件箱报告文件**的跨天候选，不按服务器 UTC 当天截断，也不只查前 50 条）。
 - **负反馈账本**：普通候选忽略写入 `data/feedback.json`（含理由、标题、规范化 key 等），恢复候选同步移除负反馈。Agent 可通过 `feedback`（CLI）/ `yanjian_feedback`（MCP）或 `GET /api/agent/v1/feedback` 读取，避免反复推荐你不喜欢的内容。
 - **多 Agent 共享白板与协作**：
@@ -175,7 +175,7 @@ node scripts/library.mjs verify ../my-data
 
 ```sh
 npm ci
-npm test              # 206 个 node:test + jsdom 测试（无 Vitest）
+npm test              # 208 个 node:test + jsdom 测试（无 Vitest）
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）

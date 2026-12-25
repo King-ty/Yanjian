@@ -17,9 +17,25 @@ function matches(
   tab: Tab,
 ): boolean {
   if (tab !== 'all' && item.status !== tab) return false;
-  if (source && (item.source || item.task) !== source) return false;
+  if (
+    source &&
+    (item.source || item.task) !== source &&
+    !(item.folded || []).some((f) => f.source === source)
+  )
+    return false;
   if (!needle) return true;
-  return [item.title, item.topic, item.body, item.url, item.date, item.source]
+  const foldedText = (item.folded || [])
+    .map((f) => [f.title, f.body, f.source].join(' '))
+    .join(' ');
+  return [
+    item.title,
+    item.topic,
+    item.body,
+    item.url,
+    item.date,
+    item.source,
+    foldedText,
+  ]
     .join(' ')
     .toLowerCase()
     .includes(needle.toLowerCase());
@@ -42,7 +58,10 @@ export default function InboxWorkspace(props: {
 
   const sources = useMemo(() => {
     const set = new Set<string>();
-    for (const it of state.feed.items) set.add(it.source || it.task);
+    for (const it of state.feed.items) {
+      set.add(it.source || it.task);
+      for (const f of it.folded || []) set.add(f.source);
+    }
     return [...set].sort();
   }, [state.feed.items]);
 
@@ -87,7 +106,9 @@ export default function InboxWorkspace(props: {
       props.onOpenRecord?.(aboutId);
       return;
     }
-    const target = state.feed.items.find((x) => x.id === aboutId);
+    const target = state.feed.items.find(
+      (x) => x.id === aboutId || (x.folded || []).some((f) => f.id === aboutId),
+    );
     if (target) {
       openDetail(target);
       return;

@@ -120,18 +120,26 @@ test('arxiv /html/ URLs canonicalize with abs/pdf and legacy HTML feedback keys 
   const actions = createActions({ store, now: () => new Date('2026-12-26T01:00:00.000Z') });
 
   const before = await projectFeed(store.getSnapshot().state);
-  assert.equal(before.items.length, 2);
+  assert.equal(before.items.length, 1, 'two pending non-about duplicates fold into one triage card');
   assert.equal(before.items[0].dedupKey, canonicalKey);
-  assert.equal(before.items[1].dedupKey, canonicalKey);
+  assert.equal(before.items[0].folded?.length, 2);
+  const [mainCardId, siblingId] = [before.items[0].id, before.items[0].folded[1].id];
 
   const firstId = await actions.accept(before.items[0]);
+  assert.equal(firstId, mainCardId);
   const afterFirst = await projectFeed(store.getSnapshot().state);
-  const other = afterFirst.items.find((it) => it.id !== firstId);
-  assert.equal(other.status, 'accepted');
-  assert.equal(other.recordId, firstId);
+  assert.equal(afterFirst.items.length, 2, 'non-pending items are not folded');
+  assert.ok(afterFirst.items.every((it) => it.status === 'accepted' && it.recordId === firstId));
 
-  // Direct duplicate accept of the second candidate reuses the existing formal record.
-  const secondId = await actions.accept(other);
+  // Direct duplicate accept of the folded sibling candidate ID still reuses the existing formal record.
+  const secondId = await actions.accept({
+    id: siblingId,
+    category: '论文',
+    title: 'Paper abs variant',
+    topic: 'AI',
+    url: 'https://arxiv.org/abs/2612.39087',
+    body: 'from agent b',
+  });
   assert.equal(secondId, firstId);
   assert.equal(Object.keys(store.getSnapshot().state.records).length, 1);
 });
@@ -488,4 +496,89 @@ test('gateway /check tolerates missing small files, missing report bodies, bad J
   assert.equal(j.results[0].existingId.startsWith('AUTO-2026-12-26-daily-'), true);
   // Broken alias report skipped entirely -> its URL is not falsely reported as in inbox.
   assert.equal(j.results[1].status, 'new');
+});
+
+test('foldPendingDuplicates folds only pending non-about strong-key duplicates without mutating inputs, and group dismiss/restore converges cleanly', async () => {
+  const { foldPendingDuplicates } = await import('../../lib/domain/projection.ts');
+  const mk = (id, over = {}) => ({
+    id,
+    status: 'pending',
+    recordId: id,
+    reason: '',
+    dedupKey: 'url:https://example.com/p',
+    source: 'alpha',
+    date: '2026-12-25',
+    task: 'agent-alpha',
+    category: '论文',
+    topic: 'AI',
+    title: 'T ' + id,
+    url: 'https://example.com/p',
+    body: 'B ' + id,
+    ...over,
+  });
+
+  const items = [
+    mk('C1'),
+    mk('C2', { source: '', task: 'agent-beta' }), // source '' falls back to task in summary
+    mk('C3', { status: 'dismissed', dedupKey: 'url:https://example.com/p' }), // non-pending with same key stays separate card
+    mk('C4', { about: 'Q1', dedupKey: 'url:https://example.com/p' }), // about never folds nor joins group
+    mk('C5', { dedupKey: 'title:weak title', url: '', title: 'weak title' }),
+    mk('C6', { dedupKey: 'title:weak title', url: '', title: 'weak title' }), // weak title keys never fold
+    mk('C7', { dedupKey: 'doi:10.1000/xyz' }),
+    mk('C8', { dedupKey: 'doi:10.1000/xyz' }), // doi: strong key folds
+    mk('C9', { dedupKey: 'url:https://example.com/solo' }), // singleton stays without folded prop
+  ];
+  const out = foldPendingDuplicates(items);
+  assert.equal('folded' in items[0], false, 'input items never mutated');
+
+  const c1 = out.find((x) => x.id === 'C1');
+  assert.equal(c1.folded.length, 2);
+  assert.equal(c1.folded[1].id, 'C2');
+  assert.equal(c1.folded[1].source, 'agent-beta');
+  assert.ok(out.some((x) => x.id === 'C3'), 'dismissed sibling remains its own card');
+  assert.ok(out.some((x) => x.id === 'C4'), 'about item remains its own card');
+  assert.equal(c1.folded.some((f) => f.id === 'C3' || f.id === 'C4'), false);
+  assert.ok(out.some((x) => x.id === 'C5') && out.some((x) => x.id === 'C6'), 'weak title keys not folded');
+  assert.equal(out.find((x) => x.id === 'C7').folded.length, 2);
+  assert.equal('folded' in out.find((x) => x.id === 'C9'), false, 'singleton has no folded property');
+
+  // End-to-end: two cross-day candidates same work + one about cross-review on that URL.
+  const ws = emptyWorkspace();
+  ws.reports['inbox/2026-12-24-agent-a.json'] = {
+    date: '2026-12-24',
+    task: 'agent-a',
+    source: 'a',
+    items: [{ title: 'Day24 pick', category: '论文', url: 'https://arxiv.org/abs/2612.22222', topic: 'AI', body: 'A reason' }],
+  };
+  ws.reports['inbox/2026-12-25-agent-b.json'] = {
+    date: '2026-12-25',
+    task: 'agent-b',
+    source: 'b',
+    items: [
+      { title: 'Day25 pick html', category: '论文', url: 'https://arxiv.org/html/2612.22222v1', topic: 'AI', body: 'B reason' },
+      { title: 'Cross review of same paper', category: '研究', url: 'https://arxiv.org/pdf/2612.22222.pdf', topic: 'AI', body: 'CR body', about: 'Q1' },
+    ],
+  };
+  const store = createMemoryLocalStore({ state: ws });
+  const actions = createActions({ store, now: () => new Date('2026-12-26T04:00:00.000Z') });
+
+  const f0 = await projectFeed(store.getSnapshot().state);
+  assert.equal(f0.counts.pending, 2, 'folded group + about card = 2 pending cards (3 raw candidates)');
+  assert.equal(f0.items.length, 2);
+  const groupCard = f0.items.find((x) => x.folded);
+  assert.equal(groupCard.folded.length, 2);
+  assert.equal(groupCard.folded.map((f) => f.source).sort().join(','), 'a,b');
+
+  // Dismiss folded main card -> sibling auto-dismisses via feedback key, about cross-review stays pending.
+  await actions.dismiss(groupCard.id, '重复');
+  const f1 = await projectFeed(store.getSnapshot().state);
+  assert.equal(f1.counts.pending, 1, 'whole folded group dismissed together');
+  assert.equal(f1.items.filter((x) => x.status === 'dismissed').length, 2);
+  assert.equal(f1.items.find((x) => x.about).status, 'pending', 'about cross-review untouched by group dismiss');
+
+  // Restore main -> both return to pending and re-fold into one group.
+  await actions.restore(groupCard.id);
+  const f2 = await projectFeed(store.getSnapshot().state);
+  assert.equal(f2.counts.pending, 2);
+  assert.ok(f2.items.find((x) => x.folded && x.folded.length === 2));
 });

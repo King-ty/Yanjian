@@ -40,7 +40,7 @@ Screenshots below use **synthetic demo data**, not a real user's library.
   - Local cross-page filter tabs (`待确认` / `已收录` / `已忽略` / `全部`), task & clean `Agent · <source>` filters, keyword search, and windowed rendering (50 items per page with "Load more") so large libraries stay fast on phones.
 - **Cross-day, cross-agent URL/DOI strong deduplication**:
   - Canonical keys normalize tracking parameters (`utm_*`), `www`/trailing slashes, arXiv `abs`/`pdf`/`html` and version URLs (all mapped to `/abs/<id>`), and DOIs (`doi:` / `doi.org`, case-insensitive).
-  - Deduplicated status projection: re-submissions of an already-accepted source resolve to `accepted` (pointing to the existing record), and re-submissions of a dismissed source resolve to `dismissed` with saved reason (legacy stored feedback keys are also bridged to the current canonical key). Only strong URL/DOI keys deduplicate — similar titles with different URLs are never auto-merged. Accepting a non-`about` candidate whose strong key already exists in the library reuses the existing record instead of creating a duplicate (unless an explicit different `kind` is chosen).
+  - Deduplicated status projection: re-submissions of an already-accepted source resolve to `accepted` (pointing to the existing record), and re-submissions of a dismissed source resolve to `dismissed` with saved reason (legacy stored feedback keys are also bridged to the current canonical key). Only strong URL/DOI keys deduplicate — similar titles with different URLs are never auto-merged. Accepting a non-`about` candidate whose strong key already exists in the library reuses the existing record instead of creating a duplicate (unless an explicit different `kind` is chosen). In the web/plugin triage inbox, pending non-`about` candidates sharing the same strong key fold into one card listing each source's rationale (accept/dismiss settles the group together); `about` reviews never fold, and the agent-facing `/inbox` whiteboard stays un-folded.
   - Cross-review candidates carrying `about` are **not** auto-swallowed by URL-level dedup: they stay `pending` until reviewed by their own candidate ID, and dismissing one never writes URL-level negative feedback (`key: ""`) that would suppress the original source. Pre-submit dedup checks via `check` tool or `POST /api/agent/v1/check` (scans formal library, negative feedback, and the latest 12 inbox report files across days — not just UTC today or the first 50 items).
 - **Negative feedback ledger**: non-`about` dismissals write `data/feedback.json` (with optional reason tags and URL key) alongside `data/state.json` / decisions; restoring removes negative feedback. Agents read it via `feedback` CLI/MCP tool (`yanjian_feedback`) or `GET /api/agent/v1/feedback`.
 - **Multi-agent whiteboard & collaboration hints**:
@@ -189,7 +189,7 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 206 unit + component tests (node:test + jsdom, no Vitest)
+npm test              # 208 unit + component tests (node:test + jsdom, no Vitest)
 npm run test:coverage # V8 coverage gate: >=99.5% lines, >=96% functions
 npm run verify        # full local gate (privacy, arch, lint, format, tsc, coverage, build, smoke, plugin, dry-run)
 npm run check:worker  # wrangler deploy --dry-run against safe preview config in wrangler.jsonc

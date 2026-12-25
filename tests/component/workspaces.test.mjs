@@ -288,3 +288,66 @@ test('LibraryWorkspace initialRecordId opens editor on mount and works without o
   });
   assert.ok(document.body.textContent.includes('没有可恢复的已删除记录。'));
 });
+
+test('InboxWorkspace renders folded source badge, searches/filters folded metadata and opens folded detail via about', async (t) => {
+  t.after(cleanupDom);
+  const folded = [
+    { id: 'G_MAIN', source: 'kimi', date: '2026-12-25', task: 'agent-kimi', title: 'Shared paper', body: 'Main body text' },
+    { id: 'G_SUB', source: 'claude', date: '2026-12-24', task: 'agent-claude', title: 'Alt paper title', body: 'SpecialFoldedKeyword 来自 Claude 的理由' },
+  ];
+  const items = [
+    cand('G_MAIN', { title: 'Shared paper', source: 'kimi', dedupKey: 'url:https://example.com/p', folded }),
+    cand('ABOUT_ON_FOLDED', { title: 'Cross review pointing to folded sibling', about: 'G_SUB', source: 'other-src' }),
+    cand('PLAIN1', { title: 'Plain candidate', source: 'solo-src' }),
+  ];
+  const feed = {
+    items,
+    records: [],
+    counts: { pending: 3, accepted: 0, dismissed: 0, total: 3 },
+  };
+  const { controller } = createMockController({ feed, githubConnected: true });
+  await renderInDom(wrap(controller, React.createElement(InboxWorkspace, {
+    goSettings: () => {},
+    onOpenRecord: () => {},
+  })));
+
+  const listCards = () => [...document.querySelectorAll('[data-testid="candidate-list"] > li')];
+  assert.equal(listCards().length, 3);
+
+  const gCard = document.querySelector('[data-candidate-id="G_MAIN"]');
+  const badge = gCard.querySelector('[data-testid="folded-sources"]');
+  assert.ok(badge, 'folded group badge rendered');
+  assert.ok(badge.textContent.includes('同源合并 2 条') && badge.textContent.includes('kimi、claude'));
+  assert.equal(document.querySelector('[data-candidate-id="PLAIN1"] [data-testid="folded-sources"]'), null, 'non-folded card has no badge');
+
+  // Source filter includes folded sources from useMemo and matches via folded summary.
+  const srcSel = document.querySelector('select[aria-label="按来源筛选"]');
+  assert.ok([...srcSel.options].some((o) => o.value === 'claude'), 'folded source appears in dropdown options');
+  await changeSelect(srcSel, 'claude');
+  assert.equal(listCards().length, 1);
+  assert.equal(listCards()[0].getAttribute('data-candidate-id'), 'G_MAIN');
+  await changeSelect(srcSel, 'solo-src');
+  assert.equal(listCards().length, 1);
+  assert.equal(listCards()[0].getAttribute('data-candidate-id'), 'PLAIN1');
+  await changeSelect(srcSel, '');
+
+  // Keyword search reaches inside folded candidates' body, and can miss cleanly.
+  const searchInput = document.querySelector('input[aria-label="搜索候选"]');
+  await typeInto(searchInput, 'SpecialFoldedKeyword');
+  assert.equal(listCards().length, 1);
+  assert.equal(listCards()[0].getAttribute('data-candidate-id'), 'G_MAIN');
+  await typeInto(searchInput, 'no-match-at-all-xyz');
+  assert.equal(listCards().length, 0);
+  await typeInto(searchInput, '');
+
+  // about pointing to a folded sibling id opens the group detail dialog showing other rationales.
+  const aboutCard = document.querySelector('[data-candidate-id="ABOUT_ON_FOLDED"]');
+  await clickEl(aboutCard.querySelector('[data-action="about"]'));
+  const dialog = document.querySelector('[role="dialog"]');
+  assert.ok(dialog, 'detail dialog opened from about pointing into folded summary');
+  assert.ok(dialog.textContent.includes('同源合并共 2 条'));
+  assert.ok(dialog.textContent.includes('SpecialFoldedKeyword 来自 Claude 的理由'));
+  assert.ok(dialog.textContent.includes('Alt paper title'));
+
+  await clickEl(document.querySelector('button[aria-label="关闭弹窗"]'));
+});

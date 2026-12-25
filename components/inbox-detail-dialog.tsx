@@ -127,6 +127,24 @@ function DetailBody({
         {detail.body}
       </div>
 
+      {detail.folded && detail.folded.length > 1 && (
+        <div className="mt-3 space-y-2 rounded-xl border border-yj-line bg-white p-3 text-sm">
+          <div className="font-medium text-yj-muted">
+            同源合并共 {detail.folded.length}{' '}
+            条（收录或忽略将一并结算这组普通候选；交叉评议不受影响）
+          </div>
+          {detail.folded.slice(1).map((f) => (
+            <div key={f.id} className="rounded-lg bg-[#f8faff] p-2.5">
+              <div className="text-xs text-yj-muted">
+                {f.source} · {f.date}
+              </div>
+              <div className="font-medium text-yj-ink">{f.title}</div>
+              <div className="mt-1 whitespace-pre-wrap text-[#3d4c63]">{f.body}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="mt-4 space-y-3 rounded-xl border border-yj-line p-3.5">
         <div className="text-sm font-medium">收录到正式库（可调整字段）</div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
