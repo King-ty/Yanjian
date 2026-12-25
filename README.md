@@ -63,11 +63,16 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 - **No PDF reader, PDF storage, or LaTeX writing environment.** Yanjian stores links, structured notes, and your judgments; deep reading and writing belong in Zotero, Obsidian, or your reader of choice.
 - **No built-in scheduler engine.** Schedules run on an external platform; task cards in the UI are display snapshots configured in `config/tasks.json`.
 
-## Roadmap / open questions
+## Version `0.5.0` scope and roadmap
 
-- **Native mobile App (mobile-only packaging)**: wrap the V2 local-first core for push notifications and OS share-sheet link capture (mobile web is already fully functional today).
-- **Desktop power-user polish**: side-by-side rationale comparison across agents and explicitly controlled batch organization actions.
-- **Open product question**: whether to generalize recommendations beyond interest profile + feedback (tracked as a design question, not fixed behavior).
+`0.5.0` is a pre-1.0 release: the **local-first web app on GitHub Pages + slim compatibility gateway** topology is live and verified in production, and legacy monolithic Worker code has been retired from the repo (v1 data format stays compatible). Data contracts (`records/*.md` 8-key format, immutable `inbox/*.json`, `library.mjs verify`) are kept stable; final 1.0 stable-API commitment is reserved for after real-world usage of this topology.
+
+Deferred to post-`0.5.0` (explicit owner decisions):
+
+- **Native mobile App (mobile-only packaging)**: wrap the V2 local-first core for push notifications and OS share-sheet link capture (mobile web is fully functional today).
+- **Broader / recommender-style recommendation mechanisms**: whether to generalize discovery beyond external-agent sourcing + interest profile + feedback ledger. Yanjian remains an LLM-free middle layer.
+- **Zotero desktop client internal plugin**: current Zotero integration is the verified **browser-direct push** (collections, dedup, autoPush, deep links), not an add-on running inside Zotero's UI.
+- **Desktop power-user polish**: side-by-side rationale comparison across agents and explicitly controlled batch organization actions. Cross-paper evidence conflict computation itself runs in external agents (Yanjian surfaces their `about` hints and links).
 
 ## Architecture
 

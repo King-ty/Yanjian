@@ -55,7 +55,7 @@ const specs = {
   validate:['Validate one candidate report offline (supports optional batch, source and item about), without saving it.',report],
   submit:['Create one review-only immutable report. Optional batch allows multiple submissions per day from the same agent; retries with same key and content are idempotent.',report]
 };
-export const VERSION='0.4.0';
+export const VERSION='0.5.0';
 export function tools(env) {
   return Object.entries(specs)
     .filter(([key])=>key!=='submit'||env.YANJIAN_ALLOW_SUBMIT==='1')
