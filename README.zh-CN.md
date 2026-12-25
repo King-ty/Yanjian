@@ -26,9 +26,9 @@
 | --- | --- |
 | ![手机端收件箱（虚构数据）](docs/assets/mobile-inbox.png) | ![桌面端文献库（虚构数据）](docs/assets/desktop-library.png) |
 
-## 新一代 Local-first 架构（V2，代码已包含在仓库中，尚未切换线上）
+## 当前线上架构：Local-first 网页端（V2，已部署在 GitHub Pages + 极简兼容网关）
 
-在下方介绍的传统 Cloudflare Worker 版本之外，仓库现已包含一套 **完全跑在 GitHub Pages 上的 Local-first 网页端**，外加一个**极简兼容网关**（只负责 OAuth 换码和受限 Agent HTTP 接口）：
+研笺线上网页端现在是 **跑在 GitHub Pages 上的 Local-first 网页应用**（`https://king-ty.github.io/Yanjian/`，浏览与筛选完全不依赖业务后端），配一个跑在 Cloudflare Workers 上的**极简兼容网关**（`research-desk` 槽位运行 `gateway/cutover-entry.ts`，只负责 OAuth 换码和受限 Agent HTTP 接口）。旧版 Cloudflare Worker 与旧前端保留在 `legacy/` 仅供回滚参考：
 
 - **本机优先（IndexedDB），私有 GitHub 仓库做唯一持久事实源**：点击瞬间生效、离线可用；后台把多次操作合并成少量批量 Git commit（GraphQL `createCommitOnBranch` + `expectedHeadOid` 原子 CAS，绝不强推）。外部 ChatGPT 定时任务继续按原格式写不可变 `inbox/*.json`，现有 Markdown 记录格式与 `library.mjs verify` 完全兼容。
 - **三方合并与冲突审阅**：多设备无冲突改动自动合并（字段级与集合并集）；真冲突（删改冲突、正文并发冲突、收录与忽略冲突）进入持久「冲突」列表供你裁决，未裁决前绝不静默覆盖或推上远端。删除用墓碑（`data/tombstones.json`）防旧缓存复活已删记录。
@@ -41,7 +41,7 @@
 ```bash
 npm run dev             # 本地 Vite 开发服务器
 npm run verify          # 总闸：隐私扫描、架构门禁、lint、格式、5 套隔离 tsc、覆盖率门禁测试、构建冒烟、双 Worker dry-run
-npm test                # 236 个测试（142 纯逻辑单测 + 22 jsdom 组件测试 + 72 旧 Worker 测试，node:test，无需 Vitest）
+npm test                # 237 个测试（143 纯逻辑单测 + 22 jsdom 组件测试 + 72 旧 Worker 测试，node:test，无需 Vitest）
 npm run test:component  # jsdom + React act 组件与 hook 交互测试（esbuild 处理 tsx）
 npm run test:coverage   # 全量测试 V8 覆盖率汇总，强制行覆盖 >=96%、函数覆盖 >=96%
 npm run test:e2e        # 12 套 Playwright：Chromium/WebKit 筛选收录、OAuth、Agent 口令、编辑与冲突裁决、Zotero/Obsidian 直连、深链分页与 320px 溢出、SW 离线、双标签并发、2000 条大库窗口渲染、无障碍与键盘、布局不变量（可用 E2E_ONLY 单跑或多选）
@@ -55,7 +55,7 @@ V2 基础上的最新补齐：
 - **内置 Obsidian 轻量插件**：`obsidian-plugin/`（支持桌面与手机版 Obsidian，已附带构建好的 `main.js` 可直接手动安装）在侧边栏刷收件箱、收录/忽略/恢复、打开本地笔记、把当前笔记投回研笺，与网页共用 `lib/` 核心代码。见 [`obsidian-plugin/README.md`](obsidian-plugin/README.md)。
 - **持久化双保险与单一源码**：未同步改动双写一份到 `localStorage` 日志（即使 Safari 清掉 IndexedDB 也能找回）+ 申请持久化存储 + 离线 Service Worker 外壳与手动更新提示；旧 `legacy/src/` 纯模块已改为 `lib/domain` 的薄壳 re-export，规则只维护一份。
 
-完整技术说明与**需所有者明确授权的部署/切换手册**（KV 命名空间、Secret、GitHub App 回调地址、Pages 工作流 `pages.yml`、`wrangler rollback` 回滚）见 [`docs/architecture-v2.md`](docs/architecture-v2.md)。**仅入库代码不会改变线上运行版本**，在执行手册中的切换步骤前，线上仍运行原有 Worker。许可证保持 **MITNC-1.1**。
+完整技术说明与**部署/切换及回滚手册**（KV 命名空间、Secret、GitHub App 回调地址、Pages 工作流 `pages.yml`、`wrangler rollback` 回滚）见 [`docs/architecture-v2.md`](docs/architecture-v2.md)。正式切槽已于 2026-12-25 由所有者执行完成。**部署注意**：仓库默认的 `wrangler.jsonc` 刻意保留指向 `legacy/src/entry.mjs`（Worker 名 `yanjian`）作为安全 dry-run 默认值——对线上 `research-desk` 部署必须显式传 `--config wrangler.cutover-prod.local.jsonc`，切勿用默认配置覆盖线上。许可证保持 **MITNC-1.1**。
 
 ## 当前版本（`v0.4.0`）已实现
 
@@ -107,6 +107,36 @@ V2 基础上的最新补齐：
 
 ## 架构与目录分工
 
+当前线上运行的是 **GitHub Pages 上的 local-first 网页 + 极简兼容网关**（2026-12-25 起正式生效；架构与回滚手册见 [`docs/architecture-v2.md`](docs/architecture-v2.md)）：
+
+```text
+ 外部 Agent（CLI/MCP 或 HTTP）                     你（手机或电脑浏览器）
+             |                                                 |
+      agents/（CLI/MCP）                                  web/ React 19 应用
+   gateway/（极简 Cloudflare Worker：                        |  （静态托管在 GitHub Pages）
+    OAuth 换码 + /api/agent/v1 + 口令管理）                  v
+             |                                      lib/（领域规则、应用门面、
+             v                                       同步引擎、IndexedDB 本地存储）
+ 私有 GitHub 数据仓库  <--- 非强推 Git CAS 提交 -------+  （浏览器直连 GitHub CAS 同步、
+ （你自己的独立私有仓库）       expectedHeadOid CAS    |   直连 Zotero/Obsidian 推送）
+   inbox/*.json（不可变候选报告）
+   records/*.md（正式 Markdown 记录，固定 8 键头部）
+   data/decisions/、data/tombstones.json、data/feedback.json
+   data/integrations.json、interests.md、data/state.json
+```
+
+| 位置 | 责任 |
+| --- | --- |
+| `lib/` | 单一事实源：`domain/` 纯领域规则、`app/` 无界面应用门面、`platform/` 端口与适配器（IndexedDB 等）、`sync/` 拉取/三方合并/非强推 CAS 提交、`usecases.ts` 与 `external-push.ts`（Zotero/Obsidian 浏览器直连） |
+| `web/`、`components/`、`hooks/` | 手机优先的 React 19 + Vite 静态前端（hash 路由、严格 meta CSP、离线 Service Worker 外壳）。`web/main.tsx` 是唯一组合根；OAuth 登录成功后固定回到收件箱 `#inbox` |
+| `gateway/` | 极简 Cloudflare Worker 兼容层（`worker.ts` 纯路由、`cutover-entry.ts` 供已含 `DeskVault` DO 槽位切槽使用的包装入口、KV 哈希 Agent Token、OAuth 换码与自助口令接口） |
+| `obsidian-plugin/` | 复用 `lib/` 同步与领域代码的 Obsidian 轻量插件（构建到 `dist-obsidian/`） |
+| `agents/` 与 `scripts/` | 直接复用 `lib/domain/*.ts` 的 CLI / MCP stdio（`agents/`）、离线维护（`scripts/library.mjs`）、校验和备份（`scripts/backup.mjs`） |
+| 冻结旧代码 `legacy/`（仅供回滚参考） | `legacy/src/` 旧 Worker 与 `legacy/public/` 旧静态前端。默认 `wrangler.jsonc` 刻意保留指向它（Worker 名 `yanjian`）做安全 dry-run；线上 `research-desk` 切槽部署使用 `gateway/cutover-entry.ts` + gitignored 本地配置 |
+
+<details>
+<summary>展开历史旧 Worker 拓扑（已被 Pages + 极简网关取代，仅存档参考）</summary>
+
 ```text
  外部 Agent / 定时任务                                 你（手机或电脑浏览器）
            |                                                  |
@@ -123,13 +153,9 @@ V2 基础上的最新补齐：
    interests.md、config/tasks.json
 ```
 
-| 位置 | 责任 |
-| --- | --- |
-| 冻结旧前端 `legacy/public/`（切槽前线上仍在用） | 零构建原生 ES modules 前端（`app.js` + `js/*.js`）：基于 `/api/v1` 的收件箱筛选/审核/反馈标签、单条记录星标编辑、收录与 Zotero 同步面板、外部库与 Token 管理弹窗 |
-| 冻结旧 Worker `legacy/src/`（切槽前线上仍在用） | 登录与 Token 鉴权（`auth.mjs`）、人用 `/api/v1`（`v1.mjs`）与受限 Agent `/api/agent/v1`（`agent-api.mjs`）、Zotero/Obsidian 集成（`integrations-*.mjs`、`zotero.mjs`、`obsidian.mjs`）、Git 非强推提交（`storage.mjs`）、共享候选/去重/投递/负反馈校验逻辑，入口 `legacy/src/entry.mjs` |
-| 目录 `scripts/`、`agents/` 和 `lib/domain/` | 本地维护与备份（`scripts/library.mjs`、`scripts/backup.mjs`）、CLI/MCP（直接复用 `lib/domain/*.ts`）。新架构主代码在 `lib/`、`gateway/`、`web/`、`components/`（详见 README.md Architecture 与 `docs/architecture-v2.md`） |
+旧网页收件箱调用 `/api/v1/inbox`，审核与星标调用 `/api/v1/inbox/decisions` 与 `/api/v1/records`（每次单条变更，409 自动刷新重试一次并保留草稿）。V2 网页端则改为浏览器 IndexedDB 本地优先 + 三方合并 + GraphQL `createCommitOnBranch` CAS 非强推同步，与 `inbox/*.json` 和 `records/*.md` 数据格式完全兼容。
 
-网页收件箱直接调用 `/api/v1/inbox`（按条目分页、服务端跨页筛选），审核动作和星标分别调用 `/api/v1/inbox/decisions` 与 `/api/v1/records`（每次只提交单条变更）。正式库索引在浏览器本地筛选，长文打开详情或编辑时按当前版本读取全文。所有写入仍以读取时的 Git commit SHA 乐观锁走非强推提交：若外部任务并发推进了分支导致 409，前端会自动重新拉取最新索引并无感重试一次（最多一次），仍失败则保留弹窗中的草稿供复制重试。旧的 `PUT /api/desk` 整库提交接口仍保留兼容，供旧客户端使用。
+</details>
 
 测试分层设计、覆盖率口径、踩坑清单与当前未测边界说明见 [`docs/testing.md`](docs/testing.md)。
 
@@ -148,6 +174,32 @@ node scripts/library.mjs verify "$YANJIAN_DIR"
 打开 `../demo-desk/inbox/` 可看到生成的候选文件。重复原样投递会返回 `unchanged`。支持 MCP 的客户端可把 `node agents/mcp.mjs` 配进 `mcpServers`（环境变量设 `YANJIAN_DIR`），也可直接用 CLI 读兴趣、搜索、取全文、校验候选。只在可信进程里按需开启写入。详见 [Agent 接入指南](agents/README.md)。
 
 ## 独立部署
+
+推荐拓扑为 **V2：GitHub Pages 静态网页 + 极简 Cloudflare 网关**（与当前线上部署一致）。完整手册、GitHub App Manifest 创建与回滚步骤见 [`docs/architecture-v2.md`](docs/architecture-v2.md) §6。
+
+### V2 自部署（GitHub Pages + 极简网关）
+
+1. **建私有数据仓库**（可用 `node scripts/library.mjs init ../my-research-data` 初始化后推到本人账号下的新建**私有** GitHub 仓库；命令示例见下方折叠的旧部署第 1 步）。记下你的 GitHub 数字用户 ID、仓库规范全名 `owner/repo` 与仓库数字 ID。
+2. **创建 Workers KV 命名空间**（存 Agent Token 哈希），并基于模板复制一份 **gitignored** 本地配置：
+   ```sh
+   npx wrangler kv namespace create AGT_KV
+   cp wrangler.gateway.jsonc wrangler.gateway.local.jsonc
+   ```
+   修改 `wrangler.gateway.local.jsonc`：填入真实 `kv_namespaces[0].id`，在 `vars` 里填 `OWNER_ID`、`DATA_REPO`、`DATA_BRANCH`（`main`）、`ALLOWED_ORIGINS`（`https://<你的用户名>.github.io`）和 `GITHUB_CLIENT_ID`；不要设置 `ALLOW_LOCAL_HTTP`。**全新 Worker 名**（从未部署过 Durable Object）可直接用默认 `main: "gateway/worker.ts"`（不写 `durable_objects`/`migrations`）。若要切到**已有 legacy `DeskVault` DO** 的槽位，必须改用 `main: "gateway/cutover-entry.ts"`、保留 `VAULT` 绑定并去掉 `assets`/`migrations`（绝不用 `deleted_classes`）。
+3. **创建私有 GitHub App**：通过 Manifest 流程创建（权限仅 `Contents: Read and write`，关闭 webhook），`callback_urls` 填你的 Pages 回调地址 `https://<你的用户名>.github.io/<你的代码仓库名>/auth/callback`（网关按精确列表校验回调地址）。**Install** 时选 *Only select repositories* → 只勾选你的私有数据仓库。把生成的 `client_secret` 和一把仅授权该数据仓库 `Contents` 读写的 fine-grained PAT 直接通过 stdin 管道写入 Worker secret（不落盘）：
+   ```sh
+   npx wrangler secret put GITHUB_CLIENT_SECRET --config wrangler.gateway.local.jsonc --name <你的Worker名>
+   npx wrangler secret put GITHUB_VAULT_TOKEN --config wrangler.gateway.local.jsonc --name <你的Worker名>
+   ```
+4. **部署网关与 Pages 网页**：
+   - 部署网关：`npx wrangler deploy --config wrangler.gateway.local.jsonc`（建议先用默认的 `yanjian-gateway-preview` 名称验证，别直接覆盖已有槽位）。
+   - 在你的代码仓库 GitHub 页面：**Settings → Pages → Build and deployment → Source: GitHub Actions**。把 `.github/workflows/pages.yml` 里的 `VITE_GATEWAY_URL` 改成你的网关源（如 `https://<你的Worker>.<子域>.workers.dev`），`VITE_DEFAULT_REPO` 可选填 `owner/private-data`（留空则让用户在设置页填）。手动运行 **Actions → "Deploy static web app to GitHub Pages"**。
+   - 打开 Pages 站点 → 底部「设置」→ 确认网关地址 → 点 **「使用 GitHub 一键登录」**（或粘贴 fine-grained PAT）。登录成功固定落回收件箱（`#inbox`）。
+
+### 历史旧版部署（冻结的 `legacy/` Worker 拓扑，仅供参考）
+
+<details>
+<summary>展开旧版自部署步骤（仅在明确需要 v0.4.0 单体 Worker 拓扑时使用）</summary>
 
 1. **建私有数据仓库**。用一个全新空目录初始化，提交到你本人 GitHub 账号下的新建**私有**仓库：
 
@@ -184,6 +236,8 @@ node scripts/library.mjs verify "$YANJIAN_DIR"
    匿名访问私有静态脚本、正式库、详情、候选和 `/schedule.js` 均返回 401。每次写入前服务端还会再次向 GitHub 核对仓库私有性、ID 和全名。
 
 5. **可选任务卡片**。在数据仓库里配置 `config/tasks.json`：可选 `period` 字符串，以及 `daily`、`weekly` 两个对象（各含 `label`、`title`、`summary`、`url`）。`url` 允许任意合法 HTTPS 链接（无用户名密码），非 HTTPS 或带账号密码的链接会被忽略。真实调度由外部平台负责，页面只展示配置快照。
+
+</details>
 
 ## 数据格式与容量细节
 

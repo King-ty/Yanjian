@@ -62,6 +62,57 @@ test('validZoteroApiKey and listZoteroCollections validation and format filterin
   await assert.rejects(listZoteroCollections(async () => json(200, { nope: 1 }), '123', KEY), /返回格式异常/);
 });
 
+test('listZoteroCollections paginates with total-results header and without header', async () => {
+  const makeCols = (from, count) =>
+    Array.from({ length: count }, (_, i) => ({
+      key: 'C' + String(from + i + 1).padStart(7, '0'),
+      data: { name: 'Col ' + (from + i + 1) },
+    }));
+
+  const all151 = makeCols(0, 151);
+  const seenStarts = [];
+  const cols = await listZoteroCollections(
+    async (url) => {
+      const u = new URL(url);
+      const start = Number(u.searchParams.get('start') || '0');
+      seenStarts.push(start);
+      const page = all151.slice(start, start + Number(u.searchParams.get('limit')));
+      return json(200, page, { 'total-results': String(all151.length) });
+    },
+    '123',
+    KEY,
+  );
+  assert.equal(cols.length, 151);
+  assert.deepEqual(seenStarts, [0, 100]);
+  assert.equal(cols[100].name, 'Col 101');
+
+  const startsNoHeader = [];
+  const colsNoHeader = await listZoteroCollections(
+    async (url) => {
+      const u = new URL(url);
+      const start = Number(u.searchParams.get('start') || '0');
+      startsNoHeader.push(start);
+      const all = makeCols(0, 200);
+      return json(200, all.slice(start, start + 100));
+    },
+    '123',
+    KEY,
+  );
+  assert.equal(colsNoHeader.length, 200);
+  assert.deepEqual(startsNoHeader, [0, 100, 200]);
+
+  let callsEmptyPage = 0;
+  await listZoteroCollections(
+    async () => {
+      callsEmptyPage++;
+      return json(200, callsEmptyPage === 1 ? makeCols(0, 100) : [], { 'total-results': '250' });
+    },
+    '123',
+    KEY,
+  );
+  assert.equal(callsEmptyPage, 2);
+});
+
 test('zFetch error mapping covers network, auth, 404, conflict, backoff variants and generic status', async () => {
   const cases = [
     [() => { throw new TypeError('offline'); }, (e) => e.status === 502 && /无法连接 Zotero/.test(e.message)],

@@ -82,16 +82,35 @@ export async function listZoteroCollections(
   if (!/^[1-9]\d*$/.test(userId) || !validZoteroApiKey(apiKey)) {
     throw new ExternalPushError('用户 ID 应为数字，API Key 格式不正确。', 400);
   }
-  const res = await zFetch(
-    fetchImpl,
-    apiKey,
-    `/users/${userId}/collections?limit=100&format=json`,
-  );
-  const rows = (await res.json()) as Array<{ key?: string; data?: { name?: string } }>;
-  if (!Array.isArray(rows)) throw new ExternalPushError('Zotero 返回格式异常。');
-  return rows
-    .filter((c) => typeof c.key === 'string' && /^[A-Z0-9]{8}$/.test(c.key))
-    .map((c) => ({ key: c.key!, name: String(c.data?.name || '').slice(0, 120) }));
+  const pageSize = 100;
+  const result: Array<{ key: string; name: string }> = [];
+  for (let page = 0; page < 20; page++) {
+    const start = page * pageSize;
+    const offset = start > 0 ? `&start=${start}` : '';
+    const res = await zFetch(
+      fetchImpl,
+      apiKey,
+      `/users/${userId}/collections?limit=${pageSize}${offset}&format=json`,
+    );
+    const rows = (await res.json()) as Array<{
+      key?: string;
+      data?: { name?: string };
+    }>;
+    if (!Array.isArray(rows)) throw new ExternalPushError('Zotero 返回格式异常。');
+    result.push(
+      ...rows
+        .filter((c) => typeof c.key === 'string' && /^[A-Z0-9]{8}$/.test(c.key))
+        .map((c) => ({ key: c.key!, name: String(c.data?.name || '').slice(0, 120) })),
+    );
+    const totalRaw = res.headers.get('total-results');
+    const total = totalRaw === null ? NaN : Number(totalRaw);
+    if (Number.isFinite(total)) {
+      if (start + rows.length >= total || rows.length === 0) break;
+    } else if (rows.length < pageSize) {
+      break;
+    }
+  }
+  return result;
 }
 
 // Web API q is phrase-search over titles/creators (not DOI/extra/url even with qmode=everything).

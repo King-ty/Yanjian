@@ -1,7 +1,9 @@
 # Yanjian V2 Architecture: Local-first Web on GitHub Pages + Slim Compatibility Gateway
 
-Status: **implemented and tested in code; production deployment cutover is NOT performed automatically.**
-Until the owner explicitly executes the cutover runbook below, the live Worker at `https://research-desk.yanjian-lab.workers.dev` continues to run the legacy Worker (`legacy/src/entry.mjs`); `wrangler.jsonc` `main` points to `legacy/src/entry.mjs` and assets to `./legacy/public`.
+Status: **production cutover completed on 2026-12-25 under explicit owner authorization.**
+- Live web app: **GitHub Pages** at `https://king-ty.github.io/Yanjian/` (built and deployed by `.github/workflows/pages.yml` with `VITE_GATEWAY_URL=https://research-desk.yanjian-lab.workers.dev`).
+- Live `research-desk` Worker at `https://research-desk.yanjian-lab.workers.dev`: runs the **slim gateway** (`gateway/worker.ts` router wrapped by `gateway/cutover-entry.ts`) on the existing slot, keeping the `VAULT` Durable Object binding and DO data intact (never deleted).
+- **Default `wrangler.jsonc` warning**: committed `wrangler.jsonc` intentionally still has `main: "legacy/src/entry.mjs"`, `assets: ./legacy/public` and Worker name `yanjian` for safe local dry-runs (`npm run check:worker`). **Never run a bare `wrangler deploy` against `research-desk` with default `wrangler.jsonc`** — production deploys for `research-desk` must pass the gitignored local cutover config (`--config wrangler.cutover-prod.local.jsonc`, mirrored to gitignored `wrangler.local.jsonc`).
 
 License remains **MITNC-1.1** (`LICENSE`).
 
@@ -156,15 +158,17 @@ Migration note for existing DO `agt:` tokens: hashes are identical (`SHA-256(tok
 
 ---
 
-## 6. Owner-authorized cutover runbook (NOT executed yet)
+## 6. Owner-authorized cutover runbook (executed on production 2026-12-25 — kept as reference and rollback guide)
 
 All commands below require **owner approval**. Rehearse on a temporary test data repo first; never rotate secrets during routine updates.
+
+> **Never deploy default `wrangler.jsonc` to `research-desk`**: it still targets `legacy/src/entry.mjs` + `./legacy/public` (name `yanjian`) as a safe dry-run default. Always pass `--config wrangler.cutover-prod.local.jsonc` (or the synced gitignored `wrangler.local.jsonc`) when deploying the live `research-desk` slot.
 
 ### Step A. Pre-checks (local, safe)
 ```bash
 npm ci
 npm run verify          # privacy, arch:check, lint, format, 5-target tsc, coverage-gated tests, build, smoke, plugin, dry-runs
-npm test                # 233 unit + jsdom component + legacy tests (node:test, no Vitest)
+npm test                # 237 unit + jsdom component + legacy tests (node:test, no Vitest)
 npm run test:coverage    # V8 coverage gate: >=96% lines, >=96% functions (scripts/coverage-gate.mjs)
 npm run test:e2e        # 12 Playwright suites incl offline SW, concurrency, scale, a11y & layout (E2E_ONLY filter supported)
 ```
@@ -176,6 +180,8 @@ npm run test:e2e        # 12 Playwright suites incl offline SW, concurrency, sca
    # copy printed namespace id
    ```
 2. Create a **gitignored** local deploy override file `wrangler.gateway.local.jsonc` (or edit `wrangler.gateway.jsonc` `kv_namespaces[0].id` and `vars` locally without committing real values). Use `wrangler.local.jsonc` values for `OWNER_ID`, `DATA_REPO`, `DATA_BRANCH`, and `ALLOWED_ORIGINS: "https://king-ty.github.io"`.
+   - **Brand-new Worker slot (never hosted `DeskVault`)**: keep `main: "gateway/worker.ts"` from `wrangler.gateway.jsonc` and omit `durable_objects`, `assets` and `migrations` — a clean slot with no prior DO classes accepts the pure slim Worker directly.
+   - **Existing slot that already hosts `DeskVault` DOs (like `research-desk`)**: you must set `main: "gateway/cutover-entry.ts"`, keep the existing `durable_objects` `VAULT` binding, and omit `assets` and `migrations` (see Step D below).
 3. Put secrets (interactive prompt):
    ```bash
    # Reuse the existing private GitHub App's client secret (from DO `app` record or GitHub App settings):
@@ -205,22 +211,26 @@ You can rehearse the real GitHub OAuth round-trip on `http://127.0.0.1:<port>` w
 5. In Pages Settings, configure gateway URL + repo and test with a fine-grained PAT first (read-only / test repo first, then real `research-desk` once confident). Old Worker remains untouched and usable as fallback.
 
 ### Step D. Verify OAuth one-click login on preview gateway, then cut over `research-desk` slot
-1. Test one-click OAuth against the preview gateway URL from Settings on `https://king-ty.github.io/Yanjian/` (temporarily allow preview URL in CSP via `VITE_GATEWAY_URL` build env when deploying Pages, or deploy after final gateway URL is known). Confirm `https://king-ty.github.io/Yanjian/auth/callback` exchange succeeds and token works on `research-desk`.
-2. **Final cutover of the `research-desk` Worker slot** (owner-approved, prepared as its own dedicated tested PR):
-   - Backup current deployment info: `npx wrangler deployments list --name research-desk` (record the current Version ID for `wrangler rollback`).
-   - Do **not** delete `DeskVault` via `deleted_classes` migrations (that deletes stored DO data). The cutover PR must explicitly verify on a staging slot how `VAULT` binding/class exports and `ASSETS` are handled so `gateway/worker.ts` deploys cleanly and `wrangler rollback` restores the exact v0.4.0 bundle with `DeskVault` intact. This cutover config will be tested with `wrangler deploy --dry-run` and a staging deployment before touching the live slot.
-   - Update KV namespace ID in the final deploy config (`AGT_KV` same KV namespace as preview so minted tokens carry over), set `name: "research-desk"` via owner-approved local config (`wrangler.gateway.local.jsonc`), and deploy:
-     ```bash
-     npx wrangler deploy --config wrangler.gateway.local.jsonc
-     ```
-   - Rollback if anything fails: `npx wrangler rollback <previous-version-id> --name research-desk` (restores v0.4.0 Worker immediately; Web V2 pages with PAT or local data remain usable during rollback).
-- **Staging rehearsal result (verified on real Cloudflare)**:
-  - Deploying a Worker without the `DeskVault` class export over a slot with existing `DeskVault` DOs **fails with Cloudflare code 10064** (`New version of script does not export class 'DeskVault'...`). Therefore cutover configs on existing slots must use `main: "gateway/cutover-entry.ts"` (exports default slim router + inert `DeskVault extends DurableObject` shell, routes never touch `VAULT`) and **keep** the legacy `durable_objects` `VAULT` binding, omit `assets` and omit `migrations` (never `deleted_classes`). `gateway/worker.ts` stays pure (no `cloudflare:workers` import) so Node unit tests can import it.
-  - Rehearsed on isolated staging Worker: legacy+DO+assets -> slim cutover-entry (root 404 gateway, `/auth/config` 200) -> `npx wrangler rollback <preCutoverVersionId> --name <slot> -y` restored legacy login/pending page and DO decrypt in ~12s. Staging Worker and KV deleted after rehearsal.
-  - Agent Tokens: legacy DO keys `agt:<sha256 base64url>` and `{agent, createdAt, expiresAt(ms)}` map 1:1 to `AGT_KV` keys/values (`0` = non-expiring). Use `node scripts/migrate-agent-tokens.mjs <legacy-tokens.json> --namespace-id <KV_ID>` (dry-run default) then add `--apply` (uses remote `wrangler kv bulk put`, never `--local`, then verifies keys via `--remote` list/get). Conversion whitelists only `agent`, `createdAt`, `expiresAt` — legacy DO's embedded `githubToken` is never copied.
-  - Secrets on cutover slot: `GITHUB_CLIENT_SECRET` (generate a **new** client secret on the existing GitHub App — GitHub Apps allow multiple active secrets simultaneously so the legacy DO's old secret stays valid for `wrangler rollback`), `GITHUB_VAULT_TOKEN` (fine-grained PAT scoped only to `DATA_REPO` with Contents read/write, set via `wrangler secret put` stdin). Both `wrangler secret put` on legacy and later `wrangler deploy` preserve existing secrets (`SESSION_KEY`, `OWNER_EMAIL`), verified on staging.
-  - Cutover config `vars` must include `OWNER_ID`, `DATA_REPO`, `DATA_BRANCH`, `ALLOWED_ORIGINS: "https://king-ty.github.io"`, `GITHUB_CLIENT_ID`; leave `ALLOW_LOCAL_HTTP` unset (not `'1'`) on production. Keep `compatibility_date` and `workers_dev` from legacy local config.
-3. After 1–2 weeks of stable parallel operation, owner may decide whether to retire legacy assets/DO routes. `research-desk` repository and external ChatGPT cron tasks require **zero changes** throughout.
+1. Test one-click OAuth against the preview gateway URL from Settings on `https://king-ty.github.io/Yanjian/` (or deploy Pages once final `VITE_GATEWAY_URL` is known so CSP `connect-src` already contains the final gateway origin). Confirm `https://king-ty.github.io/Yanjian/auth/callback` exchange succeeds and token works on `research-desk`.
+2. **Final cutover of the `research-desk` Worker slot** (owner-approved):
+   - Backup current deployment info: `npx wrangler deployments list --name research-desk` (record the current 100% Version ID for `wrangler rollback`).
+   - Do **not** delete `DeskVault` via `deleted_classes` migrations (that deletes stored DO data). Use `gateway/cutover-entry.ts` on existing DO slots as verified below.
+   - Set `name: "research-desk"`, `main: "gateway/cutover-entry.ts"`, `AGT_KV` namespace ID and `vars` in your gitignored `wrangler.cutover-prod.local.jsonc` (and sync `wrangler.local.jsonc` to the same content so a later local deploy using `wrangler.local.jsonc` does not silently revert to legacy). Verify with `wrangler deploy --dry-run` then deploy with `npx wrangler deploy --config wrangler.cutover-prod.local.jsonc --message "<label>"` (note: `wrangler deploy` supports `--message`, **not** `-m`).
+   - Rollback if anything fails: `npx wrangler rollback <previous-version-id> --name research-desk -y` (restores legacy Worker immediately; Pages V2 pages with local data remain usable during rollback).
+3. After 1–2 weeks of stable operation, owner may decide whether to retire legacy `legacy/` assets and routes from the repository. The `research-desk` private data repository and external scheduled cron tasks require **zero changes** throughout.
+
+#### Verified staging rehearsal and production cutover facts (2026-12-25)
+
+- **Cloudflare `code: 10064` guard**: deploying a Worker without the `DeskVault` class export over a slot with existing `DeskVault` DOs fails with Cloudflare code `10064` (`does not export class 'DeskVault'`). Therefore cutover configs on existing slots use `main: "gateway/cutover-entry.ts"` (default export = slim router from `gateway/worker.ts` + inert `export class DeskVault extends DurableObject {}` that routes never call), **keep** the legacy `durable_objects` `VAULT` binding, and omit `assets` and `migrations` (never `deleted_classes`). `gateway/worker.ts` itself stays free of `cloudflare:workers` imports so Node unit tests can import it directly.
+- **Staging rehearsal result**: on an isolated staging Worker slot, legacy+DO+assets → slim `cutover-entry` (`/auth/config` 200) → `npx wrangler rollback <preCutoverVersionId> --name <slot> -y` restored legacy login/pending page and DO `SESSION_KEY` decryption in **~12 seconds**. Staging Worker and staging KV were deleted after rehearsal.
+- **Why rollback keeps legacy GitHub login working**: legacy login (`legacy/src/auth.mjs`) reads `app.clientId` and `app.clientSecret` from the encrypted **DO `app` record**, not from Worker `GITHUB_CLIENT_SECRET` env. Production cutover left the old GitHub App, DO `app` record, `SESSION_KEY` and `OWNER_EMAIL` untouched, so rolling back to the pre-cutover legacy version restores legacy OAuth cleanly.
+- **Secrets on production cutover slot** (all 4 verified present via `wrangler secret list`):
+  - `GITHUB_CLIENT_SECRET`: client secret of a **dedicated new GitHub App** created via official Manifest flow for Pages OAuth (permissions only `contents: write`, `callback_urls` for `https://king-ty.github.io/Yanjian/auth/callback` and trailing slash). Manifest flow avoids hunting for the Client secrets UI on the old App and avoids touching the old App's credentials; `client_secret` was piped in memory straight to `wrangler secret put` stdin (never written to disk, printed or sent to chat). Its `client_id` is set in `vars.GITHUB_CLIENT_ID` and served by `/auth/config`.
+  - `GITHUB_VAULT_TOKEN`: GitHub token with `Contents` read/write on `DATA_REPO` used by the gateway to serve `/api/agent/v1/*` and read repo data. Recommended for self-hosters: a fine-grained PAT scoped to **only** the private data repo (`Contents: Read and write`), set via `wrangler secret put GITHUB_VAULT_TOKEN` stdin. (On this owner's deployment it was set from the locally logged-in `gh` CLI OAuth token with `repo` scope, verified for private-repo read and push permission before piping into `wrangler secret put` stdin without printing or persisting it; can be narrowed anytime by piping a fine-grained PAT into `npx wrangler secret put GITHUB_VAULT_TOKEN --config wrangler.cutover-prod.local.jsonc`.)
+  - `SESSION_KEY` and `OWNER_EMAIL` were already on the slot and preserved (both `wrangler secret put` and `wrangler deploy` keep existing secrets).
+  - `vars` on production cutover config: `OWNER_ID`, `DATA_REPO`, `DATA_BRANCH`, `ALLOWED_ORIGINS: "https://king-ty.github.io"`, `GITHUB_CLIENT_ID`; `ALLOW_LOCAL_HTTP` left unset on production. `compatibility_date` and `workers_dev` preserved from legacy local config.
+- **Agent Token KV and migration**: production `AGT_KV` namespace bound to `AGT_KV`. Legacy DO `agt:<sha256 base64url>` keys and `{agent, createdAt, expiresAt(ms)}` map 1:1 to `AGT_KV` (`0` = non-expiring). Use `node scripts/migrate-agent-tokens.mjs <legacy-tokens.json> --namespace-id <KV_ID>` (dry-run default; `--remote` KV list/get verification, `wrangler kv bulk put` for writes — note plain `wrangler kv key put/get/list` default to `--local` and need `--remote`, whereas `kv bulk put` is remote by default and must never be given `--local`). Conversion whitelists only `agent`, `createdAt`, `expiresAt` (never copies legacy `githubToken`). On the owner's live slot, the exported legacy token JSON contained **0 tokens** (`skippedExpired: 0`), so 0 keys needed migration.
+- **Pages OAuth callback**: `https://king-ty.github.io/Yanjian/auth/callback` (no trailing slash) returns HTTP **301** to `/auth/callback/` and preserves `code` and `state` query params; `/auth/callback/` returns the static callback page (200). Pages bundle has strict meta CSP with `connect-src` limited to `'self'`, `https://api.github.com`, `https://api.zotero.org` and `https://research-desk.yanjian-lab.workers.dev`, and `web/main.tsx` `returnHash` is fixed to `'#inbox'` so OAuth login lands in the inbox.
 
 ---
 
@@ -230,7 +240,7 @@ Owner decisions:
 1. Agent Token management: **Web self-service** (option A).
 2. Plugins: **Obsidian lightweight plugin MVP + polished Web Zotero push** (option A).
 3. Public web URL: default **https://king-ty.github.io/Yanjian/** (option A).
-4. Release cadence: **code close-out -> test-repo & preview-gateway real verification -> Pages gray rollout for 1–2 days -> production slot cutover & public release** (option A). Production cutover has still not been executed.
+4. Release cadence: **code close-out -> test-repo & preview-gateway real verification -> Pages gray rollout for 1–2 days -> production slot cutover & public release** (option A). Production slot cutover and Pages deployment were executed on 2026-12-25.
 
 What was completed in this pass:
 - OAuth first-sync breakpoint fixed: gateway `/auth/oauth/exchange` returns non-secret `ownerRepo` and `branch`; static `auth/callback/index.html` script stores them into `localStorage['yanjian.connection.v1']` so the app syncs immediately on landing. Verified end-to-end in `scripts/e2e-web.mjs`.
@@ -262,4 +272,4 @@ What was completed in this pass:
 - **Dismissed reason tags editable**: On dismissed cards, reason chips can be toggled on/off (multi-tag join `、`, <=40 chars) keeping status dismissed — restoring v0.4.0 parity. Verified in Chromium and WebKit E2E.
 - **`about` clickable navigation**: `about` renders as a chip button; if target is a formal record navigates to `#library?record=<id>` which auto-opens that record's editor dialog (via lazy initializer + `hashchange` listener); if target is another candidate opens its detail modal; otherwise searches inbox. Verified in E2E on both browsers.
 - **Obsidian plugin kind selector**: Sidebar cards include a target-kind dropdown (论文/问题/笔记/想法) so accept can write to any `kind`; unit-tested `idea` path creation.
-- Remaining items NOT done by code alone (still real-environment verification): real GitHub App OAuth against live GitHub, real `createCommitOnBranch` against live GitHub, real Cloudflare KV/Worker deployment, real Zotero API key push, loading plugin inside the real Obsidian app, and testing on a physical phone. Also native mobile App and「更广泛推荐机制」remain intentionally deferred per owner decision.
+- Real-environment verification status update (2026-12-25): real GitHub App OAuth against live GitHub (preview loopback environment and production GitHub Pages site, with post-login browser-direct CAS sync commit verified on the live private repo), real `createCommitOnBranch` against a live GitHub private repo, real Cloudflare KV/Worker deployment and production slot cutover, real Zotero cloud API write/dedup/update/412/write-token with exact restore, and loading plugin inside the real Obsidian app (against a local fake GitHub server) have all been executed — details in `docs/testing.md` §5.3. Still not executed in real environments: pushing to a real GitHub Obsidian vault repo from inside the live Obsidian UI, physical phone hardware OS boundaries (PWA install container, iOS Safari eviction, custom scheme system dialogs), and native mobile App packaging /「更广泛推荐机制」(both intentionally deferred per owner decision).
