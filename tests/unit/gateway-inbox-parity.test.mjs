@@ -74,7 +74,8 @@ async function setup() {
   return { call, fake, expiringToken, expiredMigratedToken };
 }
 
-test('Agent /inbox keeps budget-safe default and supports bounded scope=all cross-day whiteboard', async () => {
+test('Agent /inbox keeps budget-safe default and supports bounded scope=all cross-day whiteboard', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T12:00:00.000Z') });
   const { call, fake, expiringToken, expiredMigratedToken } = await setup();
 
   // Default omitted date -> UTC today (subrequest-safe), with top-level date for client compatibility.

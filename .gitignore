@@ -14,3 +14,25 @@ playwright-report/
 test-results/
 dist-obsidian/
 coverage/
+
+# Mobile packaged app build & signing artifacts
+dist-mobile/
+apps/mobile/**/build/
+apps/mobile/harmonyos/.hvigor/
+apps/mobile/harmonyos/**/.hvigor/
+apps/mobile/harmonyos/.idea/
+apps/mobile/harmonyos/**/oh_modules/
+apps/mobile/harmonyos/entry/src/main/resources/rawfile/web/
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+apps/mobile/ios/build/
+apps/mobile/ios/DerivedData/
+*.p12
+*.p7b
+*.jks
+*.keystore
+*.mobileprovision
+*.p8
+*.pfx

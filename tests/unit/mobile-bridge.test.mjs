@@ -1,0 +1,456 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createBridgeClient, MobileBridgeError } from '../../lib/platform/mobile/bridge.ts';
+import { createMobileCredentialStore } from '../../lib/platform/mobile/credentials.ts';
+import { assertQaWriteAllowed, createQaGuardedFetch } from '../../lib/platform/mobile/qa-guard.ts';
+import { createNativeFetch } from '../../lib/platform/mobile/http.ts';
+import { createMobileOAuthRunner, expectedMobileCallbackUrl, MOBILE_CALLBACK_PREFIX } from '../../lib/platform/mobile/oauth.ts';
+import { createMobilePlatform, DEFAULT_GATEWAY_ORIGIN } from '../../lib/platform/mobile/platform.ts';
+import { exchangeOAuthCode, OAUTH_FLOW_KEY, startOAuthFlow } from '../../lib/app/oauth-flow.ts';
+import { createMemoryLocalStore } from '../../lib/platform/memory-store.ts';
+
+function memStorage() {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+    m,
+  };
+}
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((r, j) => { resolve = r; reject = j; });
+  return { promise, resolve, reject };
+}
+
+test('bridge client: resolves, rejects, ignores stray events, timeout, close, invalid args and postMessage throw', async () => {
+  const listeners = new Set();
+  let uuidSeq = 0;
+  const sent = [];
+  const timers = new Map();
+  let timerId = 0;
+  const cleared = [];
+  const client = createBridgeClient({
+    postMessage: (raw) => sent.push(JSON.parse(raw)),
+    subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    randomUUID: () => 'id-' + (++uuidSeq),
+    setTimer: (fn) => { const id = ++timerId; timers.set(id, fn); return id; },
+    clearTimer: (id) => { cleared.push(id); timers.delete(id); },
+    defaultTimeoutMs: 5000,
+  });
+  const emit = (detail) => { for (const fn of [...listeners]) fn(detail); };
+
+  const p1 = client.call('appInfo', {});
+  assert.equal(client.pendingCount(), 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].v, 1);
+  assert.equal(sent[0].command, 'appInfo');
+  emit(null);
+  emit({ noId: 1 });
+  emit({ id: 'unknown-late-id', ok: true, data: 1 });
+  assert.equal(client.pendingCount(), 1);
+  emit({ id: sent[0].id, ok: true, data: { platform: 'harmonyos' } });
+  assert.deepEqual(await p1, { platform: 'harmonyos' });
+  assert.equal(client.pendingCount(), 0);
+  emit({ id: sent[0].id, ok: true, data: 'duplicate' }); // late duplicate ignored
+
+  const p2 = client.call('credentials.remove', { slot: 'github' });
+  const errP2 = assert.rejects(p2, (e) => e instanceof MobileBridgeError && e.code === 'user_denied' && e.message === 'nope');
+  emit({ id: sent[1].id, ok: false, code: 'user_denied', message: 'nope' });
+  await errP2;
+
+  const p3 = client.call('openExternal', { url: 'https://example.com' });
+  const errP3 = assert.rejects(p3, (e) => e.code === 'native_error' && e.message === 'Native bridge call failed');
+  emit({ id: sent[2].id, ok: false, code: '', message: '' });
+  await errP3;
+
+  // Timeout branch + second fire of same timer callback (already deleted)
+  const p4 = client.call('http.request', { url: 'https://api.github.com' }, { timeoutMs: 1234 });
+  const errP4 = assert.rejects(p4, (e) => e.code === 'timeout');
+  const activeTimers = [...timers.entries()];
+  assert.equal(activeTimers.length, 1);
+  assert.equal(activeTimers[0][1] !== undefined, true);
+  const timerEntry = [...timers.entries()][0];
+  timerEntry[1]();
+  await errP4;
+  assert.equal(client.pendingCount(), 0);
+  timerEntry[1](); // !pending.delete(id) -> return branch
+
+  // Invalid args & invalid command
+  await assert.rejects(client.call('BadCommand', {}), (e) => e.code === 'invalid_args');
+  await assert.rejects(client.call('appInfo', null), (e) => e.code === 'invalid_args');
+  await assert.rejects(client.call('appInfo', []), (e) => e.code === 'invalid_args');
+
+  // postMessage throwing synchronously
+  const clientThrow = createBridgeClient({
+    postMessage: () => { throw new Error('boom'); },
+    subscribe: () => () => {},
+  });
+  await assert.rejects(clientThrow.call('appInfo'), (e) => e.code === 'bridge_unavailable' && e.message === 'boom');
+  clientThrow.close();
+
+  // close() rejects all pending and unsubscribes
+  const pendingBeforeClose = client.call('appInfo', {});
+  const errBeforeClose = assert.rejects(pendingBeforeClose, (e) => e.code === 'bridge_closed');
+  client.close();
+  client.close();
+  await errBeforeClose;
+  assert.equal(listeners.size, 0);
+  assert.equal(client.pendingCount(), 0);
+  await assert.rejects(client.call('appInfo'), (e) => e.code === 'bridge_closed');
+
+  // Default postMessage timer fallback path without injected timers runs normally
+  const l2 = new Set();
+  const c2 = createBridgeClient({
+    postMessage: (raw) => {
+      const parsed = JSON.parse(raw);
+      setTimeout(() => {
+        for (const fn of [...l2]) fn({ id: parsed.id, ok: true, data: 42 });
+      }, 1);
+    },
+    subscribe: (fn) => { l2.add(fn); return () => l2.delete(fn); },
+  });
+  assert.equal(await c2.call('appInfo', {}, { timeoutMs: 0 }), 42); // timeoutMs <=0 falls back to default
+  c2.close();
+});
+
+test('mobile credentials: bootstrap validation, remembered vs session-only persistence and serial write queue', async () => {
+  await assert.rejects(createMobileCredentialStore({ bridgeCall: async () => null }), (e) => e.code === 'storage_unavailable');
+  await assert.rejects(createMobileCredentialStore({ bridgeCall: async () => ({ slots: [] }) }), (e) => e.code === 'storage_unavailable');
+
+  let idc = 0;
+  const calls = [];
+  const gateFirstWrite = deferred();
+  const creds = await createMobileCredentialStore({
+    randomUUID: () => 'g-' + (++idc),
+    bridgeCall: async (cmd, args) => {
+      calls.push({ cmd, args });
+      if (cmd === 'credentials.readAll') {
+        return { slots: {
+          github: { token: 'tokG', remembered: true, generation: 'g-init', expiresAt: 999 },
+          zotero: { token: 'tokZ', remembered: false, generation: '' },
+          obsidianVault: { bad: 1 },
+        } };
+      }
+      if (cmd === 'credentials.write' && args.value.token === 'A') {
+        await gateFirstWrite.promise;
+      }
+      if (cmd === 'credentials.write' && args.value.token === 'BAD_FAIL') throw new Error('disk full');
+      return { ok: true };
+    },
+  });
+
+  assert.deepEqual(creds.read('github'), { token: 'tokG', remembered: true, generation: 'g-init', expiresAt: 999 });
+  assert.equal(creds.read('zotero').token, 'tokZ');
+  assert.equal(creds.read('zotero').remembered, false);
+  assert.equal(typeof creds.revision('zotero'), 'string');
+  assert.equal(creds.revision('obsidianVault'), '');
+  assert.equal(creds.read('obsidianVault').token, '');
+  assert.equal(creds.isCurrent('obsidianVault', ''), false);
+
+  const events = [];
+  const unobs = creds.observe((slot) => events.push(slot));
+  creds.save('github', { token: 'A', remembered: true, expiresAt: 555 });
+  creds.save('github', { token: 'B', remembered: true });
+  // B's native write must not have started while A is blocked on gate.
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(calls.filter((c) => c.cmd === 'credentials.write').length, 1);
+  gateFirstWrite.resolve();
+  await creds.flush();
+  const writeTokens = calls.filter((c) => c.cmd === 'credentials.write').map((c) => c.args.value.token);
+  assert.deepEqual(writeTokens, ['A', 'B'], 'writes strictly serialized in call order');
+  assert.equal(creds.read('github').token, 'B');
+  assert.ok(creds.isCurrent('github', creds.revision('github')));
+
+  // Unremembered save keeps token in memory only and enqueues remove on native store
+  calls.length = 0;
+  creds.save('github', { token: 'SESSION_ONLY', remembered: false });
+  assert.equal(creds.read('github').token, 'SESSION_ONLY');
+  assert.equal(creds.read('github').remembered, false);
+  await creds.flush();
+  assert.equal(calls.some((c) => c.cmd === 'credentials.write'), false);
+  assert.ok(calls.some((c) => c.cmd === 'credentials.remove'));
+
+  // Failure on last write surfaces in flush; subsequent success clears lastError
+  creds.save('github', { token: 'BAD_FAIL', remembered: true });
+  await assert.rejects(creds.flush(), /disk full/);
+  creds.save('github', { token: 'GOOD', remembered: true, expiresAt: 'not-a-number' });
+  assert.equal(creds.read('github').expiresAt, undefined);
+  await creds.flush();
+
+  // clear + observe unsubscribe
+  const beforeClearRev = creds.revision('github');
+  creds.clear('github');
+  assert.equal(creds.read('github').token, '');
+  assert.notEqual(creds.revision('github'), beforeClearRev);
+  assert.equal(creds.isCurrent('github', creds.revision('github')), false);
+  assert.ok(events.includes('github'));
+  unobs();
+  const lenBefore = events.length;
+  creds.save('zotero', { token: 'Z2', remembered: true });
+  assert.equal(events.length, lenBefore, 'unsubscribed listener not called');
+  await creds.flush();
+});
+
+test('QA write guard blocks every non-test-repo write shape and passes allowed ones', async () => {
+  assert.throws(() => assertQaWriteAllowed('https://api.github.com/x', {}, 'bad-format'), /QA 写保护未配置/);
+  assert.equal(assertQaWriteAllowed('https://api.github.com/x', { method: 'get' }, 'owner/qa'), undefined);
+  assert.equal(assertQaWriteAllowed('https://api.github.com/x', { method: 'HEAD' }, 'owner/qa'), undefined);
+  assert.equal(assertQaWriteAllowed({ url: 'https://api.github.com/x', method: 'GET' }, undefined, 'owner/qa'), undefined);
+  assert.equal(assertQaWriteAllowed({ url: 'https://api.github.com/x', method: '' }, undefined, 'owner/qa'), undefined);
+  assert.throws(() => assertQaWriteAllowed(null, { method: 'POST' }, 'owner/qa'), /非法请求 URL/);
+  assert.throws(() => assertQaWriteAllowed({ url: 123 }, { method: 'POST' }, 'owner/qa'), /非法请求 URL/);
+
+  // non-GET branches
+  await assert.rejects((async () => assertQaWriteAllowed('not a url', { method: 'POST' }, 'owner/qa'))(), /非法请求 URL/);
+  assert.throws(() => assertQaWriteAllowed('https://other.example/x', { method: 'POST' }, 'owner/qa'), /禁止向非 GitHub 主机/);
+  // GraphQL cases
+  const gqlOk = JSON.stringify({ variables: { input: { branch: { repositoryNameWithOwner: 'Owner/QA' } } } });
+  assert.equal(assertQaWriteAllowed('https://api.github.com/graphql', { method: 'POST', body: gqlOk }, 'owner/qa'), undefined);
+  assert.throws(() => assertQaWriteAllowed('https://api.github.com/graphql', { method: 'POST', body: JSON.stringify({ variables: { input: { branch: { repositoryNameWithOwner: 'owner/prod' } } } }) }, 'owner/qa'), /GraphQL 写目标不是测试仓库/);
+  assert.throws(() => assertQaWriteAllowed('https://api.github.com/graphql', { method: 'POST', body: '{bad json' }, 'owner/qa'), /GraphQL 写目标/);
+  assert.throws(() => assertQaWriteAllowed('https://api.github.com/graphql', { method: 'POST', body: 123 }, 'owner/qa'), /GraphQL 写目标/);
+  assert.throws(() => assertQaWriteAllowed('https://api.github.com/graphql', { method: 'POST', body: '123' }, 'owner/qa'), /GraphQL 写目标/);
+  // REST paths
+  assert.equal(assertQaWriteAllowed('https://api.github.com/repos/owner/qa/contents/inbox/x.json', { method: 'PUT' }, 'owner/qa'), undefined);
+  assert.throws(() => assertQaWriteAllowed('https://api.github.com/repos/owner/qa2/contents/x', { method: 'PUT' }, 'owner/qa'), /禁止写非测试仓库路径/);
+  assert.throws(() => assertQaWriteAllowed('https://api.github.com/repos', { method: 'POST' }, 'owner/qa'), /禁止写非测试仓库路径/);
+
+  let innerCalls = 0;
+  const guarded = createQaGuardedFetch(async () => { innerCalls++; return new Response('{}', { status: 200 }); }, () => 'owner/qa');
+  assert.equal((await guarded('https://api.github.com/repos/owner/qa')).status, 200);
+  await assert.rejects(guarded('https://api.github.com/repos/owner/prod/x', { method: 'DELETE' }), /QA 写保护/);
+  assert.equal(innerCalls, 1, 'blocked write never reached inner fetch');
+});
+
+test('native http fetch adapter: origins, headers, body and Response conversion edge cases', async () => {
+  const bridgeCalls = [];
+  const f = createNativeFetch({
+    bridgeCall: async (cmd, args) => {
+      bridgeCalls.push({ cmd, args });
+      return {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'set-cookie': 'a=b', 'content-encoding': 'gzip', 'content-length': '99', 'x-ok': '1', 'x-num': 7 },
+        bodyBase64: Buffer.from('{"ok":true}').toString('base64'),
+      };
+    },
+    getAllowedOrigins: () => ['https://api.github.com', 'not a url origin', 'https://research-desk.yanjian-lab.workers.dev/'],
+  });
+
+  const r1 = await f('https://api.github.com/repos/a/b', { method: 'POST', headers: new Headers({ Authorization: 'Bearer t', Origin: 'https://evil', Host: 'evil' }), body: '{"x":1}' });
+  assert.equal(r1.status, 200);
+  assert.deepEqual(await r1.json(), { ok: true });
+  assert.equal(r1.headers.get('set-cookie'), null);
+  assert.equal(r1.headers.get('content-encoding'), null);
+  assert.equal(r1.headers.get('x-ok'), '1');
+  const sentH = bridgeCalls[0].args.headers;
+  assert.equal(sentH.authorization, 'Bearer t');
+  assert.equal(sentH.origin, undefined);
+  assert.equal(sentH.host, undefined);
+  assert.equal(sentH['content-length'], undefined);
+  assert.equal(bridgeCalls[0].args.body, '{"x":1}');
+
+  // URL object input + array tuple headers
+  await f(new URL('https://api.github.com/x'), { headers: [['X-Two', '2'], ['X-Dup', 'a'], ['X-Dup', 'b']] });
+  // Request-like object input + plain headers with non-string value (filtered) + empty bodyBase64 + status 204
+  const f204 = createNativeFetch({
+    bridgeCall: async () => ({ status: 204, headers: {}, bodyBase64: '' }),
+    getAllowedOrigins: () => ['https://api.zotero.org'],
+  });
+  const r204 = await f204({ url: 'https://api.zotero.org/users/1/items' }, { headers: { 'Zotero-API-Key': 'K', 'x-bad': 123 }, body: null });
+  assert.equal(r204.status, 204);
+  assert.equal(await r204.text(), '');
+
+  // status <200 normalized to 502, bodyBase64 non-string
+  const f150 = createNativeFetch({ bridgeCall: async () => ({ status: 150, bodyBase64: 99 }), getAllowedOrigins: () => ['https://api.github.com'] });
+  assert.equal((await f150('https://api.github.com/')).status, 502);
+
+  await assert.rejects(f('not a url'), (e) => e.code === 'invalid_args');
+  await assert.rejects(f('https://evil.example/x'), (e) => e.code === 'blocked_host');
+  await assert.rejects(f('https://user:pw@api.github.com/x'), (e) => e.code === 'invalid_args');
+  await assert.rejects(f('https://api.github.com/x', { body: new Uint8Array([1]) }), (e) => e.code === 'invalid_args');
+
+  const badResp = createNativeFetch({ bridgeCall: async () => 'not obj', getAllowedOrigins: () => ['https://api.github.com'] });
+  await assert.rejects(badResp('https://api.github.com/'), (e) => e.code === 'network_failed');
+});
+
+test('exchangeOAuthCode covers validation matrix and clean success results', async () => {
+  const goodFlow = { state: 'st1', codeVerifier: 'cv_' + 'a'.repeat(43), redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback', remembered: false, gatewayUrl: 'https://gw.example', returnHash: '#library' };
+  const mkStore = (val) => {
+    const s = memStorage();
+    if (val !== undefined) s.setItem(OAUTH_FLOW_KEY, typeof val === 'string' ? val : JSON.stringify(val));
+    return s;
+  };
+  const okRes = { status: 200, body: { access_token: 'tok_valid_123456789', expires_in: 3600, ownerRepo: 'o/r', branch: 'main' } };
+  const fetchOk = async () => okRes;
+
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'http://[', storage: mkStore(goodFlow), fetchExchange: fetchOk }), /回调地址无效/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?error=' + 'x'.repeat(80), storage: mkStore(goodFlow), fetchExchange: fetchOk }), (e) => e.message.startsWith('GitHub 授权被取消或未通过（') && e.message.includes('x'.repeat(60)) && !e.message.includes('x'.repeat(61)));
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=a&code=b&state=st1', storage: mkStore(goodFlow), fetchExchange: fetchOk }), /回调参数不完整/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=&state=st1', storage: mkStore(goodFlow), fetchExchange: fetchOk }), /回调参数不完整/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1', storage: mkStore(goodFlow), fetchExchange: fetchOk }), /回调参数不完整/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=st1', storage: mkStore(undefined), fetchExchange: fetchOk }), /未找到登录会话/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=st1', storage: mkStore('{bad'), fetchExchange: fetchOk }), /登录会话数据损坏/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=st1', storage: mkStore('null'), fetchExchange: fetchOk }), /登录 state 校验失败/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=WRONG', storage: mkStore(goodFlow), fetchExchange: fetchOk }), /登录 state 校验失败/);
+  for (const patch of [{ codeVerifier: '' }, { redirectUri: 123 }, { gatewayUrl: '' }, { redirectUri: 'not a url' }]) {
+    const bad = { ...goodFlow, ...patch };
+    await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=st1', storage: mkStore(bad), fetchExchange: fetchOk }), /登录 state 校验失败|回调地址无效/);
+  }
+
+  // Origin / path mismatch with trailing slash tolerance on valid one
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://evil.example/Yanjian/auth/callback?code=c1&state=st1', storage: mkStore(goodFlow), fetchExchange: fetchOk }), /回调地址与发起时不一致/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Other/auth/callback?code=c1&state=st1', storage: mkStore(goodFlow), fetchExchange: fetchOk }), /回调地址与发起时不一致/);
+
+  // Failure branches of exchange response
+  for (const [status, body, re] of [
+    [400, { error: 'denied_reason' }, /换取令牌失败：denied_reason/],
+    [502, {}, /换取令牌失败：HTTP 502/],
+    [500, null, /换取令牌失败：HTTP 500/],
+    [200, { access_token: 123 }, /换取令牌失败：HTTP 200/],
+    [200.5, { access_token: 'tok_valid_123' }, /换取令牌失败/],
+  ]) {
+    await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=st1', storage: mkStore(goodFlow), fetchExchange: async () => ({ status, body }) }), re);
+  }
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=st1', storage: mkStore(goodFlow), fetchExchange: async () => ({ status: 200, body: { access_token: 'has space' } }) }), /返回的令牌格式异常/);
+  await assert.rejects(exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=st1', storage: mkStore(goodFlow), fetchExchange: async () => ({ status: 200, body: { access_token: 'a'.repeat(513) } }) }), /返回的令牌格式异常/);
+
+  // Success trailing slash, remembered false, invalid returnHash fallback, optional omissions & no expiresIn
+  const storeOk = mkStore(goodFlow);
+  const res1 = await exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback/?code=c1&state=st1', storage: storeOk, fetchExchange: async (p) => {
+    assert.equal(p.redirect_uri, goodFlow.redirectUri);
+    return { status: 200, body: { access_token: 'tok_ok_1' } };
+  } });
+  assert.equal(res1.remembered, false);
+  assert.equal(res1.returnHash, '#library');
+  assert.equal(res1.branch, 'main');
+  assert.equal(res1.expiresIn, undefined);
+  assert.equal(res1.ownerRepo, undefined);
+  assert.equal(storeOk.getItem(OAUTH_FLOW_KEY), null, 'flow key removed after exchange');
+
+  // remember true & valid returnHash & expiresIn & ownerRepo when returnHash is custom invalid
+  const storeOk2 = mkStore({ ...goodFlow, remembered: true, returnHash: 'javascript:bad' });
+  const res2 = await exchangeOAuthCode({ callbackUrl: 'https://king-ty.github.io/Yanjian/auth/callback?code=c1&state=st1', storage: storeOk2, fetchExchange: async () => ({ status: 200, body: { access_token: 'tok_ok_2', expires_in: Number.NaN, ownerRepo: 'bad repo', branch: '' } }) });
+  assert.equal(res2.remembered, true);
+  assert.equal(res2.returnHash, '#inbox');
+  assert.equal(res2.expiresIn, undefined);
+  assert.equal(res2.ownerRepo, undefined);
+  assert.equal(res2.branch, 'main');
+});
+
+test('mobile oauth runner with real startFlow, mocked bridge callbacks and edge failures', async () => {
+  const session = memStorage();
+  const store = memStorage();
+  const gw = 'https://gw.example';
+  const fetchImpl = async (url) => {
+    assert.ok(String(url).includes('/auth/config'));
+    return new Response(JSON.stringify({ clientId: 'Iv1.testclient' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const flushed = [];
+  const applied = [];
+  const bridgeCall = async (cmd, args) => {
+    if (cmd === 'oauth.authorize') {
+      assert.ok(args.authorizeUrl.startsWith('https://github.com/login/oauth/authorize?'));
+      const flow = JSON.parse(session.getItem(OAUTH_FLOW_KEY));
+      return { callbackUrl: args.callbackUrlPrefix + '?code=CODE123&state=' + flow.state };
+    }
+    if (cmd === 'oauth.exchange') {
+      assert.equal(args.code, 'CODE123');
+      assert.equal(args.redirectUri, expectedMobileCallbackUrl());
+      return { status: 200, body: { access_token: 'tok_from_oauth_123456', expires_in: 600, ownerRepo: 'owner/qa', branch: 'main' } };
+    }
+    throw new Error('unexpected command ' + cmd);
+  };
+  const runner = createMobileOAuthRunner({ bridgeCall, fetchImpl, flushCredentials: async () => { flushed.push(1); } });
+  await runner({ gatewayUrl: gw, remembered: true, returnHash: '#inbox', sessionStorage: session, storage: store, applyResult: async (r) => { applied.push(r); } });
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0].token, 'tok_from_oauth_123456');
+  assert.equal(flushed.length, 1);
+
+  // Without flushCredentials callback and custom startFlow returning without navigate -> throws
+  const runnerNoNav = createMobileOAuthRunner({ bridgeCall, fetchImpl, startFlow: async () => {} });
+  await assert.rejects(runnerNoNav({ gatewayUrl: gw, remembered: false, returnHash: '#inbox', sessionStorage: session, storage: store, applyResult: async () => {} }), /OAuth authorize URL missing/);
+
+  // Bad oauth.authorize response
+  const runnerBadAuth = createMobileOAuthRunner({
+    bridgeCall: async (cmd) => (cmd === 'oauth.authorize' ? { callbackUrl: '' } : { status: 200, body: {} }),
+    fetchImpl,
+  });
+  await assert.rejects(runnerBadAuth({ gatewayUrl: gw, remembered: true, returnHash: '#inbox', sessionStorage: session, storage: store, applyResult: async () => {} }), /OAuth bridge returned invalid callback/);
+
+  // Bad oauth.exchange response
+  const runnerBadEx = createMobileOAuthRunner({
+    bridgeCall: async (cmd, args) => {
+      if (cmd === 'oauth.authorize') {
+        const flow = JSON.parse(session.getItem(OAUTH_FLOW_KEY));
+        return { callbackUrl: MOBILE_CALLBACK_PREFIX + '?code=C1&state=' + flow.state };
+      }
+      return { wrong: true };
+    },
+    fetchImpl,
+  });
+  await assert.rejects(runnerBadEx({ gatewayUrl: gw, remembered: true, returnHash: '#inbox', sessionStorage: session, storage: store, applyResult: async () => {} }), /Malformed oauth.exchange response/);
+});
+
+test('createMobilePlatform: kind mobile, syncLock serialization, openExternal scheme filter, downloadFile and QA fetch integration', async () => {
+  const calls = [];
+  const bridgeCall = async (cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === 'credentials.readAll') return { slots: {} };
+    if (cmd === 'http.request') return { status: 200, bodyBase64: '', headers: {} };
+    return { ok: true };
+  };
+  const storage = memStorage();
+  storage.setItem('yanjian.gateway.url.v1', gwCustom());
+  const { platform, flushCredentials } = await createMobilePlatform({
+    workspace: createMemoryLocalStore(),
+    bridgeCall,
+    storage,
+    configDefaults: { gatewayUrl: DEFAULT_GATEWAY_ORIGIN },
+    qaAllowedRepo: 'owner/qa-mobile',
+  });
+  assert.equal(platform.kind, 'mobile');
+  assert.equal(platform.now() <= Date.now(), true);
+
+  // syncLock executes sequentially even on failure
+  const order = [];
+  await Promise.all([
+    platform.syncLock.run(async () => { order.push(1); await new Promise((r) => setTimeout(r, 10)); order.push(2); }),
+    platform.syncLock.run(async () => { order.push(3); throw new Error('inside lock'); }).catch(() => {}),
+  ]);
+  assert.deepEqual(order, [1, 2, 3]);
+
+  platform.openExternal('javascript:alert(1)');
+  platform.openExternal('not a url');
+  platform.openExternal('zotero://select/library/items/ABCD1234');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(calls.filter((c) => c.cmd === 'openExternal').length, 1);
+
+  platform.downloadFile('../../../bad name.json', '{"a":1}');
+  platform.downloadFile('', 'x');
+  await new Promise((r) => setTimeout(r, 5));
+  const exp = calls.filter((c) => c.cmd === 'exportText');
+  assert.equal(exp.length, 2);
+  assert.ok(!exp[0].args.filename.includes('/'));
+  assert.equal(exp[1].args.filename, 'yanjian-export.json');
+
+  // QA guard wired into platform.fetch (write to non-QA host blocked before bridge)
+  await assert.rejects(platform.fetch('https://api.github.com/repos/other/repo/contents/x', { method: 'PUT' }), /QA 写保护/);
+  const gw = DEFAULT_GATEWAY_ORIGIN;
+  assert.equal(gw, 'https://research-desk.yanjian-lab.workers.dev');
+  await assert.rejects(platform.fetch(gw + '/api/agent/v1/submissions', { method: 'POST' }), /QA 写保护/);
+  // GET to gateway allowed through native fetch
+  const res = await platform.fetch(gwCustom() + '/auth/config');
+  assert.equal(res.status, 200);
+  await flushCredentials();
+
+  // Without qaAllowedRepo (normal production mobile platform)
+  const prodP = await createMobilePlatform({ workspace: createMemoryLocalStore(), bridgeCall, storage: memStorage() });
+  await prodP.platform.fetch(gw + '/auth/config', { method: 'POST', body: '{}' });
+  assert.ok(calls.some((c) => c.cmd === 'http.request' && c.args.method === 'POST'));
+});
+
+function gwCustom() { return 'https://custom-gw.example.com'; }

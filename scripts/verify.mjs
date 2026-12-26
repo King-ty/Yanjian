@@ -10,6 +10,8 @@ const steps = [
   ['test:coverage'],
   ['build'],
   ['build:check'],
+  ['mobile:web:build'],
+  ['mobile:smoke'],
   ['build:obsidian'],
   ['check:worker'],
 ];

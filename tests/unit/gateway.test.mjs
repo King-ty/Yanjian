@@ -274,7 +274,8 @@ test('Agent tokens: KV hash auth, forced source, strict inbox/agent-*.json scope
   assert.equal((await call('/api/agent/v1/tokens', 'POST', { agent: 'x' })).status, 404);
 });
 
-test('Agent inbox GET is strictly date-bounded and stays well below 50 subrequests', async () => {
+test('Agent inbox GET is strictly date-bounded and stays well below 50 subrequests', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T12:00:00.000Z') });
   // 50 historical report files across 10 past dates -> old Worker scanned up to 60 reports (57+ subrequests).
   const historical = {};
   for (let d = 1; d <= 10; d++) {
@@ -323,7 +324,8 @@ test('Agent inbox GET is strictly date-bounded and stays well below 50 subreques
 });
 
 
-test('Agent inbox reflects strong URL dedup against accepted formal records', async () => {
+test('Agent inbox reflects strong URL dedup against accepted formal records', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T12:00:00.000Z') });
   const { kv, env, customFetch } = setup({
     files: {
       'data/desk.json':
