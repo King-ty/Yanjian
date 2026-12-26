@@ -7,6 +7,8 @@ import { createBridgeClient } from '../lib/platform/mobile/bridge.ts';
 import { createMobilePlatform } from '../lib/platform/mobile/platform.ts';
 import { createMobileOAuthRunner } from '../lib/platform/mobile/oauth.ts';
 import { createAppFacade } from '../lib/app/app-facade.ts';
+import { createGitHubTransport } from '../lib/sync/github-transport.ts';
+import { buildShareCandidate, extractSharedUrls } from '../lib/app/share-submit.ts';
 import { createConnectionConfigStore } from '../lib/app/connection-config.ts';
 import type { LifecyclePort } from '../lib/app/types.ts';
 import YanjianApp from '../components/yj-app.tsx';
@@ -121,6 +123,42 @@ async function main() {
     oauthFlowRunner,
     lifecycle: appLifecycle,
     returnHash: () => '#inbox',
+    consumeSharedRunner: async () =>
+      extractSharedUrls(await bridgeCall('share.consume', {})),
+    shareSubmitRunner: async (urlRaw: string, note = '') => {
+      const token = platform.credentials.read('github').token;
+      if (!token) throw new Error('请先登录 GitHub 后再投递链接');
+      const cs = createConnectionConfigStore(window.localStorage);
+      const conn = cs.getConnection();
+      if (!conn.ownerRepo) throw new Error('尚未配置数据仓库');
+      const transport = createGitHubTransport({
+        ownerRepo: conn.ownerRepo,
+        token,
+        fetchImpl: (input, init) => platform.fetch(input, init),
+      });
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const built = buildShareCandidate(urlRaw, note);
+        try {
+          await transport.createImmutableInboxFile({
+            branch: conn.branch || 'main',
+            path: built.path,
+            text: built.text,
+            opId: crypto.randomUUID(),
+          });
+          return;
+        } catch (err) {
+          lastErr = err;
+          if (
+            !err ||
+            typeof err !== 'object' ||
+            (err as { status?: number }).status !== 409
+          )
+            throw err;
+        }
+      }
+      throw lastErr;
+    },
   });
 
   await facade.start();

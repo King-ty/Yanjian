@@ -7,6 +7,7 @@ import { Button } from './ui/button.tsx';
 import { Select } from './ui/select.tsx';
 import { CandidateCard } from './candidate-card.tsx';
 import { InboxDetailDialog } from './inbox-detail-dialog.tsx';
+import MobileLinkDock from './mobile-link-dock.tsx';
 
 type Tab = 'pending' | 'dismissed' | 'all';
 
@@ -133,6 +134,8 @@ export default function InboxWorkspace(props: {
           </Button>
         )}
       </div>
+
+      <MobileLinkDock />
 
       <div className="space-y-2.5 rounded-xl border border-yj-line bg-[#fafcff] p-3">
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="收件箱筛选">

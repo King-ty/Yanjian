@@ -89,6 +89,9 @@ export function createMockController(initialState = {}, overrides = {}) {
     fetchGitHubRepoMeta: record('fetchGitHubRepoMeta', { id: 123456, private: true }),
     openObsidianLink: syncRecord('openObsidianLink', undefined),
     openExternalUrl: syncRecord('openExternalUrl', undefined),
+    supportsShareInbox: false,
+    submitSharedUrl: record('submitSharedUrl', undefined),
+    consumeSharedUrls: record('consumeSharedUrls', []),
     exportLocalBackup: syncRecord('exportLocalBackup', undefined),
     clearExternalNotice: syncRecord('clearExternalNotice', undefined),
   };

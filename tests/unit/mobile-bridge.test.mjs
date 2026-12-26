@@ -454,3 +454,59 @@ test('createMobilePlatform: kind mobile, syncLock serialization, openExternal sc
 });
 
 function gwCustom() { return 'https://custom-gw.example.com'; }
+
+test('share-submit pure builders: URL extraction, sanitization, schema-valid candidate output', async () => {
+  const { extractSharedUrls, buildShareCandidate, makeShareBatch } = await import('../../lib/app/share-submit.ts');
+  const { validateReport } = await import('../../lib/domain/reports.ts');
+  assert.deepEqual(extractSharedUrls(null), []);
+  assert.deepEqual(extractSharedUrls({ urls: 'not-array', texts: [] }), []);
+  const ex = extractSharedUrls({ urls: ['https://example.com/a.', 'not-url', 'https://example.com/a', 42], texts: ['看看这个 https://arxiv.org/abs/2612.12345v2，谢谢', 'https://example.com/a,'] });
+  assert.deepEqual(ex, ['https://example.com/a', 'https://arxiv.org/abs/2612.12345v2']);
+  assert.equal(extractSharedUrls({ urls: Array.from({ length: 12 }, (_, i) => 'https://example.com/' + i) }).length, 8);
+
+  const batch = makeShareBatch();
+  assert.match(batch, /^s[a-f0-9]{6}$/);
+  const built = buildShareCandidate('https://example.com/item.', '第一行标题\n详细说明', { now: new Date('2026-12-26T08:00:00.000Z'), batch: 'fixed1' });
+  assert.equal(built.path, 'inbox/2026-12-26-agent-share-fixed1.json');
+  assert.equal(validateReport(JSON.parse(built.text), built.path), true);
+  const parsed = JSON.parse(built.text);
+  assert.equal(parsed.source, 'share');
+  assert.equal(parsed.items[0].title, '第一行标题');
+
+  const bDefault = buildShareCandidate('https://example.com/no-note');
+  assert.equal(bDefault.path.startsWith('inbox/'), true);
+  assert.throws(() => buildShareCandidate('http://insecure.example/x'), /https:\/\//);
+  assert.throws(() => buildShareCandidate('   '), /https:\/\//);
+});
+
+test('AppFacade share methods cover missing runner and injected runner branches', async () => {
+  const { facade } = await (async () => {
+    const { createAppFacade } = await import('../../lib/app/app-facade.ts');
+    const { createMemoryLocalStore } = await import('../../lib/platform/memory-store.ts');
+    const { createCredentialStore } = await import('../../lib/platform/credentials.ts');
+    const st = memStorage();
+    return { facade: createAppFacade({
+      platform: { kind: 'mobile', workspace: createMemoryLocalStore(), credentials: createCredentialStore({ local: st, session: st }), fetch: async () => new Response('{}'), openExternal: () => {}, downloadFile: () => {}, syncLock: { run: (w) => w() }, now: () => Date.now() },
+      storage: st,
+    }) };
+  })();
+  assert.equal(facade.supportsShareInbox, false);
+  assert.deepEqual(await facade.consumeSharedUrls(), []);
+  await assert.rejects(facade.submitSharedUrl('https://example.com/x'), /不支持链接投递/);
+
+  const { createAppFacade } = await import('../../lib/app/app-facade.ts');
+  const { createMemoryLocalStore } = await import('../../lib/platform/memory-store.ts');
+  const { createCredentialStore } = await import('../../lib/platform/credentials.ts');
+  const st = memStorage();
+  const got = [];
+  const facade2 = createAppFacade({
+    platform: { kind: 'mobile', workspace: createMemoryLocalStore(), credentials: createCredentialStore({ local: st, session: st }), fetch: async () => new Response('{}'), openExternal: () => {}, downloadFile: () => {}, syncLock: { run: (w) => w() }, now: () => Date.now() },
+    storage: st,
+    shareSubmitRunner: async (url, note) => { got.push([url, note]); },
+    consumeSharedRunner: async () => ['https://example.com/s1'],
+  });
+  assert.equal(facade2.supportsShareInbox, true);
+  await facade2.submitSharedUrl('https://example.com/ok', '备注');
+  assert.deepEqual(got, [['https://example.com/ok', '备注']]);
+  assert.deepEqual(await facade2.consumeSharedUrls(), ['https://example.com/s1']);
+});
