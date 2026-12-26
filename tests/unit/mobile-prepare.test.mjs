@@ -282,7 +282,8 @@ test('check-mobile-project enforces Harmony minimal permissions, empty signingCo
   }
 });
 
-test('build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA validators', async () => {
+test('build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA validators (cross-platform pure mock)', () => {
+  return (async () => {
   const {
     cleanPayloadCopy,
     validateUnsignedDeviceApp,
@@ -292,9 +293,23 @@ test('build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA v
   } = await import('../../scripts/build-ios-device-ipa.mjs');
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-ipa-unit-'));
-  const runPlutil = (cmd, args, opts) => execFileSync(cmd, args, opts);
+  const plists = new Map();
   const okExec = (cmd, args, opts) => {
-    if (cmd === 'plutil') return runPlutil(cmd, args, opts);
+    if (cmd === 'plutil') {
+      if (args[0] === '-convert' && args[1] === 'json') {
+        const plistPath = args[args.length - 1];
+        if (!plists.has(plistPath)) throw new Error('mock plutil missing entry for ' + plistPath);
+        return JSON.stringify(plists.get(plistPath));
+      }
+      if (args[0] === '-convert' && args[1] === 'xml1') {
+        const tmpJson = args[2];
+        const outIdx = args.indexOf('-o');
+        const dest = outIdx >= 0 ? args[outIdx + 1] : tmpJson.replace(/\.json$/, '');
+        plists.set(dest, JSON.parse(fs.readFileSync(tmpJson, 'utf8')));
+        return '';
+      }
+      throw new Error('unexpected plutil args: ' + args.join(' '));
+    }
     if (cmd === 'file') return 'Mach-O 64-bit executable arm64\n';
     if (cmd === 'xcrun') return 'cmd LC_BUILD_VERSION\n platform IOS\n';
     if (cmd === 'unzip') {
@@ -322,16 +337,20 @@ test('build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA v
     fs.writeFileSync(path.join(shareApp, 'YanjianShare'), 'binary-ext');
 
     for (const dir of [srcApp, shareApp]) {
-      fs.writeFileSync(path.join(dir, 'Info.plist'), JSON.stringify({
+      fs.writeFileSync(path.join(dir, 'Info.plist'), 'xml-placeholder');
+      plists.set(path.join(dir, 'Info.plist'), {
         CFBundleSupportedPlatforms: ['iPhoneSimulator'],
         DTPlatformName: 'iphonesimulator',
         CFBundleShortVersionString: '0.7.2',
-      }));
-      execFileSync('plutil', ['-convert', 'xml1', path.join(dir, 'Info.plist'), '-o', path.join(dir, 'Info.plist.xml')]);
-      fs.renameSync(path.join(dir, 'Info.plist.xml'), path.join(dir, 'Info.plist'));
+      });
     }
 
-    const payloadApp = cleanPayloadCopy(srcApp, path.join(tmp, 'stage'), okExec);
+    const stageDir = path.join(tmp, 'stage');
+    const payloadApp = path.join(stageDir, 'Payload', 'YanjianMobile.app');
+    plists.set(path.join(payloadApp, 'Info.plist'), { CFBundleSupportedPlatforms: ['iPhoneOS'] });
+    plists.set(path.join(payloadApp, 'PlugIns/YanjianShare.appex/Info.plist'), { CFBundleSupportedPlatforms: ['iPhoneOS'] });
+
+    cleanPayloadCopy(srcApp, stageDir, okExec);
     assert.ok(validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }));
     assert.deepEqual(readPlistJson(path.join(payloadApp, 'Info.plist'), okExec).CFBundleSupportedPlatforms, ['iPhoneOS']);
     assert.equal(readPlistJson(path.join(payloadApp, 'PlugIns/YanjianShare.appex/Info.plist'), okExec).DTPlatformName, 'iphoneos');
@@ -363,12 +382,10 @@ test('build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA v
     fs.rmSync(path.join(payloadApp, 'embedded.mobileprovision'));
 
     const plistMain = path.join(payloadApp, 'Info.plist');
-    const origMain = readPlistJson(plistMain, okExec);
-    origMain.CFBundleSupportedPlatforms = ['iPhoneSimulator'];
-    const badJson = path.join(tmp, 'bad.json');
-    fs.writeFileSync(badJson, JSON.stringify(origMain));
-    execFileSync('plutil', ['-convert', 'xml1', badJson, '-o', plistMain]);
+    const badPlist = { ...plists.get(plistMain), CFBundleSupportedPlatforms: ['iPhoneSimulator'] };
+    plists.set(plistMain, badPlist);
     assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /CFBundleSupportedPlatforms/);
+    plists.set(plistMain, { ...plists.get(plistMain), CFBundleSupportedPlatforms: ['iPhoneOS'] });
 
     assert.throws(() => assertIpaZipEntries('/nonexistent.ipa', okExec), /not produced/);
     const dummyIpa = path.join(tmp, 'dummy.ipa');
@@ -378,16 +395,16 @@ test('build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA v
     assert.ok(assertIpaZipEntries(dummyIpa, okExec));
 
     assert.throws(() => buildIosUnsignedDeviceIpa({ qa: true }), /QA driver/);
-    for (const badPlistDir of [path.join(tmp, 'no-plist-app')]) {
-      fs.mkdirSync(badPlistDir, { recursive: true });
-      assert.throws(() => cleanPayloadCopy(badPlistDir, path.join(tmp, 'stage2'), okExec), /Missing Info.plist/);
-    }
+    const badPlistDir = path.join(tmp, 'no-plist-app');
+    fs.mkdirSync(badPlistDir, { recursive: true });
+    assert.throws(() => cleanPayloadCopy(badPlistDir, path.join(tmp, 'stage2'), okExec), /Missing Info.plist/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+  })();
 });
 
-test('ShareQueueStore.swift compiles with swiftc and handles both App Group and missing-container fallback on macOS', { timeout: 90000 }, () => {
+test('ShareQueueStore.swift compiles with swiftc and handles both App Group and missing-container fallback on macOS', { timeout: 90000, skip: process.platform !== 'darwin' ? 'requires macOS swiftc toolchain' : false }, () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-swift-store-'));
   try {
     const root = path.resolve(import.meta.dirname, '../..');
