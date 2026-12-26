@@ -14,6 +14,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
         "appInfo", "credentials.readAll", "credentials.write", "credentials.remove",
         "http.request", "oauth.authorize", "oauth.exchange", "openExternal",
         "share.consume", "exportText",
+        "notifications.status", "notifications.requestPermission", "notifications.postLocal", "notifications.setDailyReminder",
     ]
 
     weak var mainWebView: WKWebView?
@@ -87,7 +88,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
     private func execute(command: String, args: [String: Any]) async throws -> Any {
         switch command {
         case "appInfo":
-            return ["platform": "ios", "version": "0.6.0", "protocolVersion": 1]
+            return ["platform": "ios", "version": "0.7.0", "protocolVersion": 1]
         case "credentials.readAll":
             return try KeychainStore.readAll()
         case "credentials.write":
@@ -117,6 +118,14 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             }
             await MainActor.run { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
             return ["ok": true]
+        case "notifications.status":
+            return await NotificationBridge.shared.status()
+        case "notifications.requestPermission":
+            return await NotificationBridge.shared.requestPermission()
+        case "notifications.postLocal":
+            return try await NotificationBridge.shared.postLocal(args: args)
+        case "notifications.setDailyReminder":
+            return try await NotificationBridge.shared.setDailyReminder(args: args)
         case "share.consume":
             let drained: [String] = lock.withLock {
                 let current = sharedUrls

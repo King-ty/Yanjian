@@ -66,6 +66,8 @@
 
 `0.6.0` 在同一数据契约上新增鸿蒙 NEXT、Android、iOS 三端只做手机版的原生薄壳：离线内置 Vite 包 + 10 命令原生桥、原生安全存储凭证（Asset Store / Keystore / iOS Keychain，Token 不落 WebView `localStorage`）、原生模态 OAuth 与共享 `exchangeOAuthCode`（网关零改动）、本机优先 IndexedDB 同步，以及手动贴链接 + 系统分享投递 `agent-share` 候选进收件箱。已在三台模拟器实测通过（真实 OAuth 登录、分拣提交、链接分享、持久化及鸿蒙/Android 真断网离线冷启动）；物理真机刻意不测（真机问题后续按用户反馈 issue 跟进）。网页行为与 Worker 无变化。
 
+`0.7.0`（当前本地源码版本；已在三端模拟器实测，**仅本地 git commit，尚未 push 或发布新 GitHub Release**）在手机原生壳上新增第一阶段**本地通知提醒**：桥从 10 个扩到 **14 个命令**（新增 `notifications.status`、`notifications.requestPermission`、`notifications.postLocal`、`notifications.setDailyReminder`）。新候选提醒在同步完成后对比持久化基线发现待审净增时触发（60s 冷却、固定通知 id 防刷屏、需系统权限）；**锁屏/通知栏默认只显示数量摘要**（不含论文标题或私人兴趣词，显示标题开关默认关闭需手动开启）。每日定时本地提醒默认关闭，小时/分钟严格校验（0–23 / 0–59）。点击通知深链跳转收件箱 `#inbox`。网页端 `supportsNotifications: false` 完全不显示通知卡、零行为变化。**未做服务端远程推送（APNs / FCM / Push Kit）**，全部为设备本地通知。
+
 `0.5.2` 在同一数据契约上增加分拣体验改进：网页/插件收件箱里同源未审普通候选（无 `about`）折叠为一张主卡（保留各家推荐理由、收录/忽略一并结算），新增纯本地计算的**「统计」页**（`#stats`、底部第 5 个 tab：各来源已审收录率、理由分布、忽略间隔与正向信号池，不联网不打分），并修正本地 MCP/CLI 的 `feedback`/`check` 工具描述以对齐 `key: ""` 与 `about` 语义。
 
 以下项目按 owner 拍板**放到 `0.5.0` 之后（暂缓）**：
@@ -78,16 +80,21 @@
 
 三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**未上架任何应用商店**，iOS `.app` 仅为模拟器包（不提供 iOS 真机/TestFlight 安装包）。GitHub Pages 上的手机网页版本身仍完整可用。
 
-- **共享 UI + 原生薄壳**：直接复用现有 React 19 组件、`AppFacade`、`SyncEngine` 与 IndexedDB 本地库，打成离线内置包 `dist-mobile/`（`mobile/` 入口 + `vite.mobile.config.ts`，严格 CSP `connect-src 'self'`、无内联脚本）。各端原生壳（`apps/mobile/`）只负责宿主与一套 JS↔原生桥（`window.YanjianNative.postMessage` + `yanjian-native-result` 事件，共 10 个窄命令）：
-  - **鸿蒙 NEXT**（`apps/mobile/harmonyos/`）：ArkTS Stage 模型 ArkWeb 壳，虚拟源 `https://yanjian.local` 经 `onInterceptRequest` 从 `rawfile/web` 本地回包；Token 存 **Asset Store**。
-  - **Android**（`apps/mobile/android/`）：纯 Java WebView 壳（包名 `app.yanjian.mobile`，`minSdk 26` / `targetSdk 36`，仅声明 `INTERNET` 权限、禁明文流量），虚拟源 `https://yanjian.local` 经 `shouldInterceptRequest` 从 App assets 本地回包；Token 用 **Android Keystore（AES/GCM）** 加密存储；支持真实 `ACTION_SEND` 系统分享 Intent。
+- **共享 UI + 原生薄壳**：直接复用现有 React 19 组件、`AppFacade`、`SyncEngine` 与 IndexedDB 本地库，打成离线内置包 `dist-mobile/`（`mobile/` 入口 + `vite.mobile.config.ts`，严格 CSP `connect-src 'self'`、无内联脚本）。各端原生壳（`apps/mobile/`）只负责宿主与一套 JS↔原生桥（`window.YanjianNative.postMessage` + `yanjian-native-result` 事件，当前源码共 14 个窄命令——原 10 个加 `0.7.0` 新增 4 个 `notifications.*`）：
+  - **鸿蒙 NEXT**（`apps/mobile/harmonyos/`）：ArkTS Stage 模型 ArkWeb 壳，虚拟源 `https://yanjian.local` 经 `onInterceptRequest` 从 `rawfile/web` 本地回包；Token 存 **Asset Store**；仅声明 `INTERNET` 与 `ohos.permission.PUBLISH_AGENT_REMINDER` 权限。
+  - **Android**（`apps/mobile/android/`）：纯 Java WebView 壳（包名 `app.yanjian.mobile`，`minSdk 26` / `targetSdk 36`，仅声明 `INTERNET`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED` 权限，禁明文流量），虚拟源 `https://yanjian.local` 经 `shouldInterceptRequest` 从 App assets 本地回包；Token 用 **Android Keystore（AES/GCM）** 加密存储；支持真实 `ACTION_SEND` 系统分享 Intent。
   - **iOS**（`apps/mobile/ios/`）：Swift WKWebView 壳（已提交标准工程 `YanjianMobile.xcodeproj`，`SceneDelegate` 场景生命周期），由 App 内本地静态服务在 **BSD socket 内核层绑定 `127.0.0.1`** 的固定端口提供包内资源（`http://127.0.0.1:48217` 属安全上下文且 origin 固定，IndexedDB 跨重启稳定；已实测局域网 IP 访问被拒）；Token 存 **iOS Keychain**。
 - **本机优先与凭证安全**：首屏采用 `void facade.start()` 立即渲染 IndexedDB 缓存收件箱、后台执行同步。同步 `CredentialPort` 通过「启动预读内存 + 串行写穿透队列」包装原生安全存储（`remembered: false` 只存内存，重启后需重登并清除原生槽位）。任何 Token 都不写入 WebView `localStorage`。
 - **OAuth 登录（网关与 GitHub App 零改动）**：全屏原生模态 WebView 加载 GitHub 授权，原生拦截现有 Pages 回调 URL（`https://king-ty.github.io/Yanjian/auth/callback`）而不加载 Pages，再由原生 HTTP 携带固定 `Origin: https://king-ty.github.io` 请求 `/auth/oauth/exchange`（窄命令 `oauth.exchange`）。与网页回调页共用纯函数 `exchangeOAuthCode`（PKCE/state 严格校验保留）。要让 `ghu_` OAuth 令牌能访问你的私有数据仓库，需把该 OAuth GitHub App 安装到对应私有仓库（GitHub App 按仓库安装的平台规则；也可改用粘贴 PAT 连接）。
-- **分享进收件箱（绝不直写正式库）**：App 内「链接快速投递」输入链接经 `createImmutableInboxFile` 写入 `agent-share` 不可变 `inbox/*` 候选报告（`source: "share"`）。系统分享接收：Android `ACTION_SEND`（`text/plain`）与 iOS 自定义 URL scheme `yanjian://`（iOS 原生 Share Extension 与鸿蒙第三方分享面板真实拉起尚未接入本期验收范围）。后台推送通知与定时本地提醒留到后续阶段。
-- **模拟器已验证范围与诚实边界（详见 [`docs/testing.md`](docs/testing.md) §6）**：
+- **分享进收件箱（绝不直写正式库）**：App 内「链接快速投递」输入链接经 `createImmutableInboxFile` 写入 `agent-share` 不可变 `inbox/*` 候选报告（`source: "share"`）。系统分享接收：Android `ACTION_SEND`（`text/plain`）与 iOS 自定义 URL scheme `yanjian://`（iOS 原生 Share Extension 与鸿蒙第三方分享面板真实拉起尚未接入本期验收范围）。
+- **本地通知（第一阶段，仅手机原生 App；本机通知而非服务器远程推送）**：
+  - 设置页「通知与提醒」卡片**只在原生手机壳显示**（`supportsNotifications` 为 true 时渲染，网页端完全隐藏）。包含系统通知权限状态与开启按钮、新候选提醒开关（默认开）、每日提醒开关（默认关）与小时/分钟输入、可选显示标题开关（默认关，保护锁屏隐私）、定时状态（`reminderMode`）与最近提醒/错误提示。
+  - **Android**：通知渠道 `yanjian_inbox`，用 `AlarmManager.setAndAllowWhileIdle`（无需 exact-alarm 特殊权限）+ `BOOT_COMPLETED` 开机重排 + 启动幂等恢复；杀后台后闹钟保留，系统 `force-stop` 按 Android 语义清闹钟（重开 App 自动恢复）。
+  - **iOS**：`UNUserNotificationCenter`（新候选用 `UNTimeIntervalNotificationTrigger`，每日用 `UNCalendarNotificationTrigger(repeats: true)`，App 终止后仍由系统触发）；前台 delegate 展示 banner，点击经 `didReceive` 路由到 `#inbox`。
+  - **鸿蒙 NEXT**：`notificationManager` 本地通知与 `requestEnableNotification` 可用且已在系统通知中心实测到数量文案与 `#inbox` 点击跳转；但 `reminderAgentManager.publishReminder` 被鸿蒙 **`ReminderControl` 策略以 `1700002`、`limit[0]` 配额拒绝**（即使 `PUBLISH_AGENT_REMINDER` 权限已授予，非官方白名单三方应用代理提醒配额为 0），因此自动降级为**应用存活期内的进程内定时器**（`reminderMode: 'app-timer-fallback'`），在进程存活时真实触发本地通知并支持点击跳 `#inbox`（启动/回前台幂等恢复）。进程被杀后仍需保证唤醒的代理提醒需向华为申请官方白名单。
+  - 三端均已在专用模拟器实测（详见 [`docs/testing.md`](docs/testing.md) §8），点击通知均路由 `#inbox`。服务端远程推送（APNs/FCM/Push Kit）不在本期范围。
   - 已验证：在三台专用模拟器/仿真器（鸿蒙 NEXT API 26、Android API 36、iOS 27.0）配合独立合成测试私库完成真编译安装、真实 GitHub 一键 OAuth 登录入原生安全存储并强杀重启保留、PAT 连测试仓同步与交叉评议可见、忽略分拣只提交 `data/decisions`/`data/feedback.json`（不动 `inbox/`、`records/`、`desk.json`）、链接投递产生 `agent-share`、杀进程重开本地与凭证持久化；鸿蒙与 Android 真断网离线冷启动已实测闭合。iOS 非 QA 包经断言确认不含 QA 测试端点（实测返回 HTTP 405）。
-  - 未测 / 未闭合：**全程未触碰任何物理手机**——按 owner 拍板不做专项真机测试阶段，真机兼容问题交由用户提 GitHub issue 后跟进。iOS 模拟器 OS 层真断网离线冷启动**未闭合**（iOS 模拟器飞行模式不切断模拟器 `URLSession` 网络，且刻意未关闭 Mac 主机 Wi-Fi 以保护主机网络）；iOS TestFlight / App Store、鸿蒙应用市场公开分发不在本期范围。
+  - 未测 / 未闭合：**全程未触碰任何物理手机**（含真机上的通知权限弹窗、送达与后台拉起）——按 owner 拍板不做专项真机测试阶段，真机兼容问题交由用户提 GitHub issue 后跟进。服务端远程推送（APNs / FCM / Push Kit）未实现。鸿蒙代理提醒受系统 `ReminderControl` 配额限制（见上方兜底边界）。iOS 模拟器 OS 层真断网离线冷启动**未闭合**（iOS 模拟器飞行模式不切断模拟器 `URLSession` 网络，且刻意未关闭 Mac 主机 Wi-Fi 以保护主机网络）；iOS TestFlight / App Store、鸿蒙应用市场公开分发不在本期范围。GitHub 上公开 Release 安装包在 owner 发布 `v0.7.0` 前仍为 `v0.6.0` 版本（不含通知）。
   - 签名说明：Android release APK 用仓库外的本地自签 keystore 免费签名（`~/.config/yanjian-signing/android/`）。鸿蒙本地 OpenHarmony 调试 CA 签名只适用于模拟器；**华为鸿蒙商用真机需要华为开发者账号**用开发者调试证书 + 绑定真机 UDID 的 `.p7b` 描述文件签名（正式上架另需华为发布证书审核与备案）。
 
 构建与静态检查命令（在仓库根目录运行；不会部署或 push）：
@@ -95,7 +102,7 @@
 ```sh
 npm run mobile:web:build     # 打 dist-mobile/（严格 CSP、相对资源路径）
 npm run mobile:smoke         # 校验移动端包 CSP 与安全拷贝逻辑
-npm run mobile:project:check # 检查三端原生壳：10 桥命令一致、最小权限、签名/个人 ID 隐私
+npm run mobile:project:check # 检查三端原生壳：14 桥命令一致、最小权限、Swift 文件工程登记、签名/个人 ID 隐私
 npm run mobile:harmony:build # DevEco hvigorw 打未签名鸿蒙 HAP
 npm run mobile:harmony:sign  # 离线本地调试签名（签名材料只放仓库外 ~/.config/yanjian-signing/）
 npm run mobile:android:build # Gradle 打 Android 调试 APK（app-debug.apk）
@@ -211,7 +218,7 @@ node scripts/library.mjs verify ../my-data
 
 ```sh
 npm ci
-npm test              # 231 个 node:test + jsdom 测试（无 Vitest）
+npm test              # 244 个 node:test + jsdom 测试（无 Vitest）
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）

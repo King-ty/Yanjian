@@ -21,6 +21,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil)
         NativeBridge.shared.mainWebView = webView
         NativeBridge.shared.presenter = self
+        NotificationBridge.shared.mainWebView = webView
     }
 
     required init?(coder: NSCoder) {
@@ -30,6 +31,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .white
+        NotificationBridge.shared.register()
         LoopbackServer.shared.start()
         webView.backgroundColor = .white
         webView.isOpaque = true
@@ -99,6 +101,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         didInitialLoad = true
+        NotificationBridge.shared.applyPendingTarget()
     }
 
     func presentOAuth(authorizeUrl: String, callbackUrlPrefix: String) async throws -> [String: Any] {

@@ -35,6 +35,9 @@ struct Index {
         .onPageBegin(() => {
           MobileHost.current?.attach(this.controller);
         })
+        .onPageEnd(() => {
+          MobileHost.current?.applyPendingTarget();
+        })
         .onLoadIntercept((event) => {
           if (!event) return true;
           const url = event.data.getRequestUrl();

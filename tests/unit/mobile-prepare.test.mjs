@@ -168,10 +168,10 @@ test('checkAndroidProject enforces minimal permissions, no passwords, command pa
 });
 
 test('checkIosProject enforces bridge command parity, loopback kernel bind, plist/scene config and no personal team IDs', async () => {
-  const { checkIosProject } = await import('../../scripts/check-mobile-project.mjs');
+  const { checkIosProject, readTsBridgeCommands } = await import('../../scripts/check-mobile-project.mjs');
   const clean = checkIosProject();
   assert.deepEqual(clean.errors, []);
-  assert.equal(clean.checkedCommands, 10);
+  assert.equal(clean.checkedCommands, readTsBridgeCommands().length);
 
   const projSrc = path.resolve(import.meta.dirname, '../../apps/mobile/ios');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-ios-proj-'));
@@ -204,6 +204,8 @@ test('checkIosProject enforces bridge command parity, loopback kernel bind, plis
     assert.ok(bad.errors.some((e) => e.includes('bind explicitly to 127.0.0.1')));
     assert.ok(bad.errors.some((e) => e.includes('proxy name mismatch')));
     assert.ok(bad.errors.some((e) => e.includes('NSAllowsArbitraryLoads')));
+    fs.writeFileSync(path.join(dst, 'Sources/UnlistedNew.swift'), 'let x = 1;\n');
+    assert.ok(checkIosProject(dst).errors.some((e) => e.includes('missing from project.pbxproj')));
 
     const tsScripts = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../package.json'), 'utf8')).scripts;
     assert.equal(tsScripts['mobile:ios:build'], 'node scripts/build-ios-sim.mjs');

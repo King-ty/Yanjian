@@ -8,7 +8,7 @@ import {
   AlertTriangle,
   X,
 } from 'lucide-react';
-import type { AppFacade } from '@/lib/app/app-facade.ts';
+import type { Controller } from '@/lib/app/notification-coordinator.ts';
 import {
   useController,
   useControllerState,
@@ -22,7 +22,7 @@ const StatsWorkspace = React.lazy(() => import('./stats-workspace.tsx'));
 const ConflictsWorkspace = React.lazy(() => import('./conflicts-workspace.tsx'));
 const SettingsWorkspace = React.lazy(() => import('./settings-workspace.tsx'));
 
-export default function YanjianApp({ controller }: { controller: AppFacade }) {
+export default function YanjianApp({ controller }: { controller: Controller }) {
   const { route, navigate } = useHashRoute();
   return (
     <ControllerContext.Provider value={controller}>

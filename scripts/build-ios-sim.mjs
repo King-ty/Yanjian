@@ -21,7 +21,9 @@ export function buildIosSimulatorApp(opts = {}) {
   const buildDir = opts.buildDir || path.join(iosDir, 'build');
   const derivedData = path.join(buildDir, 'DerivedData');
   const qa = opts.qa === true;
-  const res = execFileSync('xcodebuild', [
+  let res = '';
+  try {
+    res = execFileSync('xcodebuild', [
     '-project', path.join(iosDir, 'YanjianMobile.xcodeproj'),
     '-scheme', 'YanjianMobile',
     '-sdk', 'iphonesimulator',
@@ -32,6 +34,15 @@ export function buildIosSimulatorApp(opts = {}) {
     'SWIFT_ACTIVE_COMPILATION_CONDITIONS=' + (qa ? 'DEBUG YANJIAN_QA_DRIVER' : 'DEBUG'),
     'CODE_SIGNING_ALLOWED=YES',
   ], { env, cwd: iosDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024 }).toString();
+  } catch (err) {
+    const tail = (s) => { const ls = String(s || '').trim().split('\n'); const es = ls.filter((l) => l.includes('error:')); return (es.length ? es.slice(0, 15) : ls.slice(-30)).join('\n'); };
+    if (err && typeof err === 'object') {
+      const e = err;
+      console.error('xcodebuild failed. Last stdout lines:\n' + tail(e.stdout));
+      console.error('Last stderr lines:\n' + tail(e.stderr));
+    }
+    throw err;
+  }
   if (opts.verbose) console.log(res.trim().split('\n').slice(-25).join('\n'));
 
   const appDir = path.join(derivedData, 'Build/Products/Debug-iphonesimulator/YanjianMobile.app');

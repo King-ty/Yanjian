@@ -5,6 +5,7 @@ import type { StorageLike, AppConfigDefaults } from '../../app/types.ts';
 import { createNativeFetch } from './http.ts';
 import type { BridgeCallFn } from './bridge.ts';
 import { createQaGuardedFetch } from './qa-guard.ts';
+import { createMobileNotificationPort } from './notifications.ts';
 import {
   createMobileCredentialStore,
   type MobileCredentialStore,
@@ -86,6 +87,7 @@ export async function createMobilePlatform(deps: {
     },
     syncLock: createMobileSyncLock(),
     now: () => Date.now(),
+    notifications: createMobileNotificationPort(deps.bridgeCall),
   };
 
   return { platform, credentials, flushCredentials: () => credentials.flush() };
