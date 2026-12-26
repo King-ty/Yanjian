@@ -1,6 +1,6 @@
 # 研笺手机 App 实施方案（先鸿蒙 → 再 Android → 最后 iOS）
 
-状态：**已实施完成（M0 + 三端原生薄壳均已落地并在模拟器实测，代码本地提交未 push、未分发公开原生安装包）**。三端模拟器实测证据、QA 测试私库隔离与未测边界详见 [`docs/testing.md`](testing.md) §6（§6.0–6.3）。本文正文保留方案评审时的设计记录。
+状态：**已实施完成（M0 + 三端原生薄壳均已落地并在模拟器实测；后续 `0.7.0` 本地通知与 iOS Share Extension 也已落地并在模拟器实测，随 `v0.7.0` 提交发布）**。三端模拟器实测证据、QA 测试私库隔离与未测边界详见 [`docs/testing.md`](testing.md) §6（§6.0–6.3）。本文正文保留方案评审时的设计记录。
 
 ### 实施结果与方案正文的差异说明（2026-12-26 如实对照）
 - **共享换码函数名**：从 `web/auth/callback/callback.ts` 抽取并被网页回调页与移动端共用的纯函数实际命名为 `exchangeOAuthCode`（位于 `lib/app/oauth-flow.ts`，与 `startOAuthFlow` 同文件；Goal 文本中提及的 `exchangeOAuthCallback` 即指该共享回调换码函数）。网页 OAuth E2E 与全量 E2E 零回归通过。

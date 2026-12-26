@@ -621,7 +621,7 @@ test('example', async (t) => {
 
 ## 8. 第一阶段本地通知实测记录与踩坑（`0.7.0` 本地源码版本）
 
-> 版本与发布状态说明：本节通知能力在源码中版本号为 **`0.7.0`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode` 与 `CFBundleVersion` 均为 `700`、三端 `appInfo.version` 均已对齐）。**本节完成时全部成果只做本地 git commit，未 push、未发布新 GitHub Release、未部署 Pages/Worker**（GitHub 上 `v0.6.0` Release 附带的原生安装包不含本节通知能力，需 owner 拍板发 `v0.7.0` 后才会更新公开安装包）。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
+> 版本与发布状态说明：本节通知能力在源码中版本号为 **`0.7.0`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode` 与 `CFBundleVersion` 均为 `700`、三端 `appInfo.version` 均已对齐）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
 
 ### 8.0 桥协议、协调器与门禁范围
 
@@ -741,7 +741,7 @@ test('example', async (t) => {
 
 ## 9. 三端跨 App 分享面板与本地通知补齐实测（`0.7.0` 本地源码，2026-12-26）
 
-> 本节全部为本地实现与专用模拟器实测，**只本地 git commit，未 push、未发新 Release、未部署 Pages/Worker**。三端投递测试只写长期保留的 QA 测试私库 `King-ty/yanjian-mobile-qa-20261226`（`repoId = 1512160436`，三重 QA 护栏），正式私库 `King-ty/research-desk` 前后 HEAD 保持 `96b752d593293b1799d9c47c92db8250ddebd6e2` 零写入。全程物理手机零命令零触碰、零 Mac 鼠标移动/点击或键盘模拟事件。
+> 本节全部为本地实现与专用模拟器实测，测试在本地完成，随后经 owner 拍板随 `v0.7.0` 提交发布（Pages 与 Worker 未部署更新）。三端投递测试只写长期保留的 QA 测试私库 `King-ty/yanjian-mobile-qa-20261226`（`repoId = 1512160436`，三重 QA 护栏），正式私库 `King-ty/research-desk` 前后 HEAD 保持 `96b752d593293b1799d9c47c92db8250ddebd6e2` 零写入。全程物理手机零命令零触碰、零 Mac 鼠标移动/点击或键盘模拟事件。
 
 ### 9.1 iOS 原生 Share Extension（`YanjianShare`）实现与 Safari 分享面板端到端实测
 
