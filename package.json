@@ -42,6 +42,7 @@
     "mobile:harmony:build": "node scripts/build-harmony-hap.mjs",
     "mobile:harmony:sign": "node scripts/sign-harmony-local.mjs",
     "mobile:android:build": "node scripts/build-android-apk.mjs",
+    "mobile:ios:build": "node scripts/build-ios-sim.mjs",
     "mobile:project:check": "node scripts/check-mobile-project.mjs"
   },
   "devDependencies": {

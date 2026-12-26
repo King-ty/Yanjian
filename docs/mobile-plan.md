@@ -1,6 +1,15 @@
 # 研笺手机 App 实施方案（先鸿蒙 → 再 Android → 最后 iOS）
 
-状态：方案评审稿（本文档只写方案，未开始写移动端代码）。
+状态：**已实施完成（M0 + 三端原生薄壳均已落地并在模拟器实测，代码本地提交未 push、未分发公开原生安装包）**。三端模拟器实测证据、QA 测试私库隔离与未测边界详见 [`docs/testing.md`](testing.md) §6（§6.0–6.3）。本文正文保留方案评审时的设计记录。
+
+### 实施结果与方案正文的差异说明（2026-12-26 如实对照）
+- **共享换码函数名**：从 `web/auth/callback/callback.ts` 抽取并被网页回调页与移动端共用的纯函数实际命名为 `exchangeOAuthCode`（位于 `lib/app/oauth-flow.ts`，与 `startOAuthFlow` 同文件；Goal 文本中提及的 `exchangeOAuthCallback` 即指该共享回调换码函数）。网页 OAuth E2E 与全量 E2E 零回归通过。
+- **Android 原生语言**：正文 §9.2 原写 Kotlin，实际落地为**纯 Java**（`MainActivity.java`、`NativeBridge.java`、`NativeHttp.java`、`SecureStore.java`），刻意避免引入 Kotlin 编译器插件与 Kotlin/AndroidX 依赖、减小 APK 体积与构建脆弱面；桥协议、Keystore AES/GCM、禁重定向 HTTP、OAuth 模态拦截、分享 Intent 与 IndexedDB 行为与方案完全一致。
+- **iOS 本地源与原生工程**：正文设想的 iOS 虚拟域未采用 `WKURLSchemeHandler`（它不能接管 `http/https` scheme），实际用 App 内 BSD socket 本地静态服务，**内核 `bind()` 显式绑定 `127.0.0.1:48217`** 提供包内 `.app/web`（`http://127.0.0.1` 是安全上下文且固定端口保证 IndexedDB origin 跨重启稳定；实测初版 `NWListener` 绑了 `*:48217` 通配地址会导致局域网可访问，已修复并实测局域网 IP 访问被拒）。工程为标准提交的 `YanjianMobile.xcodeproj`（附 `project.yml` 可由 `xcodegen` 重新生成），`npm run mobile:ios:build` 调 `xcodebuild` 原生 `"Sign to Run Locally"` 构建签名，Keychain 调用无 `-34018`（手工 `swiftc`+自定义 entitlements 会踩 AMFI `-424` 或 `-413` 导致 163 启动失败，已在 `docs/testing.md` §6.3 详记）。
+- **桥协议**：统一 `window.YanjianNative` 单 `postMessage` + `yanjian-native-result` 事件回包，命令共 **10 个**（`appInfo`、`credentials.readAll`、`credentials.write`、`credentials.remove`、`http.request`、`oauth.authorize`、`oauth.exchange`、`openExternal`、`share.consume`、`exportText`），三端原生处理集合与 TS `MOBILE_BRIDGE_COMMANDS` 由 `npm run mobile:project:check` 强制双向一致。超时由 TS 显式传参：`oauth.authorize` 300s、`oauth.exchange` 60s、`http.request` 45s。
+- **分享与投递落地范围**：三端均有「链接快速投递」区（`MobileLinkDock` 手动贴链接）并经 `transport.createImmutableInboxFile` 写 `agent-share` 不可变候选进收件箱（`source: 'share'`），不写正式库。系统分享接收：Android 声明并实现 `ACTION_SEND text/plain`（`MainActivity` `onCreate`/`onNewIntent` → `share.consume`，已在模拟器用真实 Intent 实测落库）；iOS 实现自定义 URL scheme `yanjian://` 经 `SceneDelegate.openURLContexts` 分享（已在模拟器经真实系统「在研笺中打开？」弹窗确认后实测落库），原生 Share Extension 未在一期实现；鸿蒙 `sendData` Want 路由代码已实现但第三方 App 分享面板真实触发未做触控验收。
+- **通知**：按方案一期范围未做后台代理提醒/定时本地通知（仅保留前台/打开同步）。
+- **QA 隔离与编译期测试开关**：专用私有测试仓 `King-ty/yanjian-mobile-qa-20261226`（`repoId = 1512160436`）配合三重护栏（编译期 `ownerRepo`/`expectedRepoId` 覆盖、`expectedRepoId` 数字校验、`qa-guard.ts` 非测试仓写请求本地拦截）。iOS 自动化驱动另用 `YANJIAN_QA_DRIVER` 条件编译宏提供回环 JS 求值接口——**默认 `npm run mobile:ios:build` 不编译该宏**（构建脚本断言二进制不含 QA 端点且非 QA 实包返回 405）。
 目标读者：维护者与实施 Agent。所有引用的现有接口、网关校验规则均已对照当前 `main` 源码核实。
 
 ---

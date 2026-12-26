@@ -154,6 +154,51 @@ test('checkAndroidProject enforces minimal permissions, no passwords, command pa
   }
 });
 
+test('checkIosProject enforces bridge command parity, loopback kernel bind, plist/scene config and no personal team IDs', async () => {
+  const { checkIosProject } = await import('../../scripts/check-mobile-project.mjs');
+  const clean = checkIosProject();
+  assert.deepEqual(clean.errors, []);
+  assert.equal(clean.checkedCommands, 10);
+
+  const projSrc = path.resolve(import.meta.dirname, '../../apps/mobile/ios');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-ios-proj-'));
+  try {
+    const dst = path.join(tmp, 'ios');
+    fs.cpSync(projSrc, dst, {
+      recursive: true,
+      filter: (s) => !s.includes('/build') && !s.includes('DerivedData') && !s.includes('/Resources/web') && !s.includes('xcuserdata'),
+    });
+    const pbxP = path.join(dst, 'YanjianMobile.xcodeproj/project.pbxproj');
+    fs.writeFileSync(pbxP, fs.readFileSync(pbxP, 'utf8') + '\n// DEVELOPMENT_TEAM = ABCD123456;\n');
+    // Test exact DEVELOPMENT_TEAM assignment regex match
+    fs.writeFileSync(pbxP, 'DEVELOPMENT_TEAM = ABCD123456;\n1234567890.app.yanjian.mobile');
+    const nbP = path.join(dst, 'Sources/NativeBridge.swift');
+    const nbOrig = fs.readFileSync(nbP, 'utf8');
+    fs.writeFileSync(nbP, nbOrig.replace('"exportText"', '"extraCmd"').replace('case "exportText":', 'case "removedHandler":').replace('yanjian-native-result', 'bad-evt'));
+    const lbP = path.join(dst, 'Sources/LoopbackServer.swift');
+    fs.writeFileSync(lbP, fs.readFileSync(lbP, 'utf8').replace('inet_addr("127.0.0.1")', 'INADDR_ANY'));
+    const vcP = path.join(dst, 'Sources/ViewController.swift');
+    fs.writeFileSync(vcP, fs.readFileSync(vcP, 'utf8').replace('window.YanjianNative', 'window.OtherNative'));
+    const plP = path.join(dst, 'Info.plist');
+    fs.writeFileSync(plP, fs.readFileSync(plP, 'utf8').replace('<key>NSAllowsArbitraryLoads</key>\n        <false/>', '<key>NSAllowsArbitraryLoads</key>\n        <true/>'));
+
+    const bad = checkIosProject(dst);
+    assert.ok(bad.errors.some((e) => e.includes('DEVELOPMENT_TEAM')));
+    assert.ok(bad.errors.some((e) => e.includes('personal team-prefixed') || e.includes('personal')));
+    assert.ok(bad.errors.some((e) => e.includes('missing in iOS NativeBridge')));
+    assert.ok(bad.errors.some((e) => e.includes('extra unknown command')));
+    assert.ok(bad.errors.some((e) => e.includes('result event name mismatch')));
+    assert.ok(bad.errors.some((e) => e.includes('bind explicitly to 127.0.0.1')));
+    assert.ok(bad.errors.some((e) => e.includes('proxy name mismatch')));
+    assert.ok(bad.errors.some((e) => e.includes('NSAllowsArbitraryLoads')));
+
+    const tsScripts = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../package.json'), 'utf8')).scripts;
+    assert.equal(tsScripts['mobile:ios:build'], 'node scripts/build-ios-sim.mjs');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('check-mobile-project enforces Harmony minimal permissions, empty signingConfigs and TS/native command parity', async () => {
   const { checkHarmonyProject, stripJson5 } = await import('../../scripts/check-mobile-project.mjs');
   const clean = checkHarmonyProject();

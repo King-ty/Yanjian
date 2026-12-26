@@ -8,8 +8,8 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换 | 44 个文件，194 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏 | 8 个文件，34 个用例（合计 Node 测试 **228** 个用例） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换 | 44 个文件，196 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏 | 8 个文件，35 个用例（合计 Node 测试 **231** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -31,12 +31,12 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 228 个用例全部通过）
+# 全量 Node 测试（unit + component，共 231 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 194 个用例（纯 Node，禁止引入 jsdom）
-npm run test:component   # 28 个用例（自动带 register-tsx）
+npm run test:unit        # 196 个用例（纯 Node，禁止引入 jsdom）
+npm run test:component   # 35 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
 node --test tests/unit/merge.test.mjs
@@ -53,6 +53,16 @@ npm run verify
 
 # 大库结构基准报告（1k / 5k 规模，只卡结构指标）
 npm run bench
+
+# 手机原生 App 构建与静态/打包门禁（不部署、不上线）
+npm run mobile:web:build     # Vite 打 dist-mobile/（严格 CSP、相对路径、无内联脚本）
+npm run mobile:smoke         # 冒烟校验 dist-mobile 严格 CSP 与安全拷贝逻辑
+npm run mobile:project:check # 三端原生桥 10 命令对齐、最小权限、plist/签名隐私/个人 ID 检查
+npm run mobile:harmony:build # DevEco hvigorw 打未签名 HAP
+npm run mobile:harmony:sign  # 离线本地调试证书签名 HAP（材料存仓库外）
+npm run mobile:android:build # Gradle assembleDebug 打 APK
+npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（非 QA，无 QA eval 端点）
+# 仅供自动化 QA 驱动：node scripts/build-ios-sim.mjs --qa（编出 YANJIAN_QA_DRIVER 宏）
 
 # 全部 12 套 Playwright E2E（自动先以 YANJIAN_WEB_BASE=/Yanjian/ 重新构建）
 npm run test:e2e
@@ -90,7 +100,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
 - **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前实测（在 **Node 22.22.2 与 Node 24.24.0** 下分别跑 `test:coverage` 结果完全相同）：
-  - **行覆盖率 99.92%（11088 / 11097，仅剩 9 行未覆盖）**
+  - **行覆盖率 99.92%（11100 / 11109，仅剩 9 行未覆盖）**
   - **函数覆盖率 97.29%（1078 / 1108）**
 - **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
 - **纳入分母的代码**：
@@ -100,6 +110,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 - **不纳入分母的代码**：
   - `tests/`、`scripts/`（测试与工具脚本本身）、`web/main.tsx`（构建期 `import.meta.env` 组合根，由 E2E 与真环境构建间接执行）
   - `obsidian-plugin/src/main.ts`（Obsidian 宿主 UI 壳；已在真 Obsidian CDP 中测过核心交互，见 5.3，但不进 Node 覆盖率分母）
+  - `mobile/main.tsx`（移动端组合根，不在 `tests/unit`/`tests/component` 导入图内；已在三端原生模拟器安装包启动中实测）与 `mobile/index.html`、`vite.mobile.config.ts`、`scripts/` 下构建脚本（脚本由 `mobile-prepare.test.mjs` 覆盖纯函数与 CLI 分支、由 `mobile:smoke` / `mobile:project:check` 直接执行验证）
   - 纯类型声明文件（无运行时代码的模块没有可执行行）
 - **产物**：`coverage/summary.json`（已 gitignore），含总体与逐文件的行/函数覆盖率和 `uncoveredLines` 行号列表。查当前未覆盖行最准的命令：
 
@@ -167,11 +178,11 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（**228/228**）、`npm run test:coverage`（**99.92% 行：11088/11097，97.29% 函数：1078/1108**）、`npm run verify`（含 `mobile:web:build` 与 `mobile:smoke` 移动端打包冒烟）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（**231/231**：unit 196 + component 35）、`npm run test:coverage`（**99.92% 行：11100/11109，97.29% 函数：1078/1108**，Node 22.22.2 与 Node 24.24.0 实测完全一致）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
-全项目 **78 个纳入统计的文件中，74 个达到 100% 行覆盖**（包括全部 20 个组件文件和 `lib/domain` 全部文件、全部 `lib/sync` 文件）；仅剩 **4 个文件共 9 行**未覆盖，逐行列明如下：
+全项目 **90 个纳入统计的文件中，86 个达到 100% 行覆盖**（包括全部 20 个组件文件和 `lib/domain` 全部文件、全部 `lib/sync` 文件）；仅剩 **4 个文件共 9 行**未覆盖，逐行列明如下：
 
 | 位置 | 实测行覆盖与未覆盖行号 | 剩余性质与刻意保留原因 |
 | --- | --- | --- |
@@ -184,7 +195,9 @@ test('example', async (t) => {
 - **函数覆盖率为 97.29%**：`coverage-gate` 统计的函数分母来自 V8 每个脚本区间里的函数条目，其中包含大量空箭头回调（如 `req.onerror = () => {}`、`prev.catch(() => {})` 作用于已 catch 的 Promise）以及内部从未触发的防御性 `.catch` 回调。主业务方法与组件回调已由 Node 单测与组件测试广泛覆盖（组件函数覆盖 **100%**）。
 - **维护与门禁脚本自身不在分母**：`verify.mjs`、`typecheck.mjs`、`check-architecture.mjs`、`coverage-gate.mjs`、`smoke-web.mjs` 在每次 `npm run verify` 中直接自举执行验证。`scripts/library.mjs` 与 `scripts/backup.mjs` 已各有 `library-script.test.mjs` 和 `backup-script.test.mjs` 专项单测（含子进程真实调用）。
 
-### 5.2 不在 Node 覆盖率分母里的前端入口与插件壳
+### 5.2 不在 Node 覆盖率分母里的前端入口、移动端组合根与原生壳
+
+- **`mobile/main.tsx`（原生 App 内组合根）与 `apps/mobile/` 三端原生宿主代码**：不纳入 Node `test:coverage` 分母。`mobile/main.tsx` 的桥客户端/`CredentialPort`/HTTP/OAuth 适配全部来自 `lib/platform/mobile/`（100% 行覆盖，单测含超时透传断言），入口本身已在鸿蒙/Android/iOS 三端模拟器真实安装包启动中实测（见 §6.1–6.3）；Swift/Java/ArkTS 原生代码由 `check-mobile-project.mjs` 静态门禁与 §6 模拟器实测覆盖。
 
 - **`web/main.tsx`（浏览器组合根）**：
   - 顶层读编译期 `import.meta.env`（`VITE_DEFAULT_REPO`、`VITE_GATEWAY_URL`、`BASE_URL`），因此不纳入 Node `test:coverage` 分母。
@@ -388,13 +401,14 @@ test('example', async (t) => {
 
 以下边界是**当前真实剩余未闭合**的项（已完成项如正式切槽、Zotero 云端真实写入无痕恢复、`zotero://` 隔离拉起、真 GitHub vault 推送与真 Obsidian 渲染等不再列入）：
 
-1. **ArkWeb 内以 GitHub App OAuth 用户令牌完成私库候选拉取同步**：ArkWeb 换码 `200`、token 真实有效与跨重启持久化均已验证（5.3.L.2），但 OAuth token 首次拉私库内容在 ArkWeb 内 120s 内未完成（停在 `listing`）；Android WebView 内输入真实 GitHub 密码走完整授权也未自动执行（已验证跳 GitHub 登录页且 PKCE 参数完整保留，5.3.L.1）。
+1. **OAuth GitHub App 安装范围（非代码缺陷的平台规则）**：三端原生 App 壳的真实 OAuth 登录与同步分拣均已在模拟器打通（见 §6.1–6.3：鸿蒙与 iOS 由用户在模拟器模态 WebView 亲手登录，Android 模态 WebView 登录一次后凭 Cookie 秒过；三端 `oauth.exchange` 经生产网关真实换码 `200` 且 token 入原生安全存储）。此前 5.3.L 中「ArkWeb 换码后拉取超时/Android 未自动走完 OAuth」已随原生模态 + 共享 `exchangeOAuthCode` + 超时参数透传修复而解决。**仍存在的边界**：正式 GitHub App `yanjian-pages-oauth-8df0` 仅安装在 owner 正式私库等已授权仓库，未安装到新建的独立测试私库 `King-ty/yanjian-mobile-qa-20261226`，因此 OAuth 换到的 `ghu_` token 请求测试私库元数据按 GitHub 规则返回 404（目标确为测试仓，未触碰正式私库）。实际自用只需把 OAuth GitHub App 安装到对应私有数据仓库（或用 PAT 连接）即可用 OAuth 直连同步。
 2. **`zotero://` 系统原生确认框自动点击与 Zotero UI 选中高亮态**：协议经 LaunchServices 与 Chromium 触达隔离实例且不串真实 profile 已验证（5.3.J）；macOS 原生确认框自动点击需辅助功能 TCC 权限（刻意未申请），UI 内部选中高亮未断言。另 `external-push.ts` 面向云端 `api.zotero.org`，原生直连 Zotero Local API（`userID=0` / `Zotero-Server-ID`）需产品决定是否加适配器（5.3.D 用桥接 `fetchImpl` 测的）。
-3. **物理手机真机 OS 边界（iOS 真机 Safari、物理 Android/HarmonyOS Chrome/ArkWeb 硬件）**：模拟器层已覆盖 Android WebView、HarmonyOS ArkWeb 的真触摸、锁屏处理、杀进程持久化、离线冷启与 OAuth 换码；物理真机上的 OS 存储压力驱逐 IndexedDB、PWA 主屏安装容器、自定义 scheme 系统权限确认仍未测（连接在 `adb`/`hdc` 上的物理手机全程零命令、零触碰）。
+3. **物理手机真机 OS 边界与三端原生 App 真机安装（iOS/Android/HarmonyOS 物理设备）**：模拟器层已覆盖手机 WebView（系统浏览器）与三端独立原生 App 安装包（`apps/mobile/`，见 §6）的 OAuth、同步分拣、分享投递、杀进程持久化与离线（鸿蒙/Android 真断网已测；iOS 模拟器断网边界见 §6.3）；物理真机上的自签/开发者签名安装、OS 存储压力驱逐 IndexedDB、PWA 主屏安装容器、自定义 scheme 系统权限确认仍未测（连接在 `adb`/`hdc` 上的物理手机全程零命令、零触碰）。
 4. **Obsidian 插件自身在真宿主里向真实 GitHub 数据私库推送审核/投递**：真 vault 推送（Web `pushRecordToObsidian`）+ 真 Obsidian 打开渲染已完整真测通过（5.3.K）；插件侧边栏数据层 `obsidian-plugin/src/github-store.ts` 在真 Obsidian 加载点按时对端为本机假 GitHub server（5.3.C），插件内 `SyncEngine` 直连真 GitHub 仓库推送未在宿主里单独跑（共用同一 `SyncEngine` 与非强推 CAS，已在浏览器与单测覆盖）。
 5. **`scripts/agt-token.mjs` 无 `--dry-run` 的 CLI `spawnSync` 子进程未在单测打桩**：底层远端 KV 写删与鉴权语义已在真 Wrangler/边缘实测；网页自助口令管理 `/auth/agent-tokens` 也已在 E2E 与 5.3.G 真测通过。
 6. **残余 9 行未覆盖代码与未入门禁的分支覆盖率**：行/函数门禁为 **≥99.5% 行 / ≥96% 函数**（实测 **99.92% 行、97.29% 函数**，Node 22 与 24 数值一致）。仅剩 4 个文件共 9 行（全部性质与刻意保留原因见 5.1 表：workerd DO 壳 2 行、fail-closed 路径正则守卫 2 行、不可达默认值/异常兜底 4 行、适配器非字符串 body 兜底 1 行），均为有理由保留的防御代码或运行时专属壳。分支覆盖率未纳入 `test:coverage` 门禁。
-7. **跨 OS 像素级截图 diff 基线**：**刻意不纳入门禁**，改用确定性布局不变量断言与各平台真环境截图人工抽检（已人工查看 Obsidian 属性面板截图、Android WebView 登录页截图、鸿蒙 ArkWeb 页面截图）。
+7. **跨 OS 像素级截图 diff 基线**：**刻意不纳入门禁**，改用确定性布局不变量断言与各平台真环境截图人工抽检（已人工查看 Obsidian 属性面板截图、Android WebView 登录页截图、鸿蒙 ArkWeb 页面截图及三端原生 App 模拟器收件箱/分享/重启截图）。
+8. **三端原生 App 专属未测边界（详见 §6 各小节末尾清单）**：真机未安装任何原生包；后台推送通知与本地定时提醒未在一期实现；iOS 模拟器真断网（OS 层网络切断）冷启动未闭合（模拟器飞行模式不阻断 `URLSession`，为保护 Mac 主机网络未断 Mac Wi-Fi，详见 §6.3）；鸿蒙第三方 App 系统分享面板拉起研笺 Want 未做真实跨 App 触控点击（手动贴链接与路由代码已验证）；iOS Share Extension（系统分享面板独立扩展）未实现（已用自定义 URL scheme `yanjian://` 分享实测替代路径）；Android 未生成对外发布的自有正式签名 release APK；iOS 未做真机/TestFlight 分发；三端 QA 验收用 OAuth App 未安装到独立 QA 测试私库（见第 1 条）。
 
 ### 5.5 如果要继续补，性价比最高的顺序
 
@@ -492,3 +506,37 @@ test('example', async (t) => {
   - **原生桥超时参数丢失（跨端共享 TS 入口 bug）**：`mobile/main.tsx` 里 `bridgeCall` 箭头函数只写了 `(command, args) => client.call(command, args)`，把 `oauth.authorize` 传入的 `{ timeoutMs: 300_000 }` 和 `http.request` 的 `{ timeoutMs: 45_000 }` 吞掉，导致模态授权等用户输密码时前端 30 秒就先超时。修复为 `(command, args, opts) => client.call(command, args, opts)` 后实测通过（修复前鸿蒙/安卓首次 OAuth 均因等用户输入超过 30 秒触发过一次前端超时）。
   - **Android 原生 HTTP 异常被误分类为 `auth_failed`**：`NativeBridge.java` 把不在 `ALLOWED_CODES` 里的 `Exception.getMessage()` 一律兜底为 `auth_failed`，而 `HttpURLConnection` 断网抛出的 `UnknownHostException`/`ConnectException` 的 message 是主机名等普通文本，导致断网时原生桥返回 `auth_failed` 而非 `network_failed`。修复：`NativeHttp.java` 显式把 `SocketTimeoutException` 映射为 `timeout`、`UnknownHostException`/`ConnectException`/`IOException` 映射为 `network_failed`、超大响应映射为 `invalid_response`，未知兜底码改为 `native_error`；重跑真离线验收确认返回 `code: 'network_failed'`。
 - **Android 未测边界（如实记录，未冒充已测）**：未在物理 Android 手机上安装测试（全程零触碰）；未生成公开发布用的自有正式签名 release APK（本次为 debug keystore 签名的 QA 构建）；从另一真实第三方 App（如 Chrome/浏览器分享菜单）手动点「分享到研笺」未做纯触控点击验证（已用系统真实 `ACTION_SEND` Intent 投递到 `onNewIntent` 验证接收链路，分享过滤器与 `module` Manifest 已声明）；后台定时本地通知未在一期实现。
+
+### 6.3 阶段 3：iOS Swift 原生壳（模拟器实测通过，真断网与分发边界如实记录）
+
+- **工程与构建**：`apps/mobile/ios/` 为标准 Xcode 工程（`project.yml` 用 `xcodegen` 生成并提交 `YanjianMobile.xcodeproj`，普通用户构建只需 `xcodebuild` 无需 `xcodegen`），纯 Swift 源码（`Sources/*.swift`，零第三方依赖）：
+  - 入口与生命周期：`main.swift` + `AppDelegate` + `SceneDelegate`（**必须实现 UIScene 生命周期**——用 iOS 27 SDK 编译时若无 `UIApplicationSceneManifest`，UIKitCore 报 `UIScene life cycle is required` 并被 SpringBoard 收回主屏，已补 `Info.plist` 场景清单与 `SceneDelegate` 后正常常驻前台）。
+  - 包加载与本地源：`LoopbackServer.swift` 用 **BSD socket 直接 `bind()` 到 `inet_addr("127.0.0.1")`** 在固定回环端口 `48217` 伺服 `.app/web` 内的 `index.html` 与白名单 `/assets/<安全文件名>`（只读本地文件、正确 MIME、`Cache-Control: no-store`、`X-Content-Type-Options: nosniff`，其余路径 `403`/`404`/`405`）。选 `http://127.0.0.1:48217` 而非虚拟 `https://` 域是因为 iOS `WKURLSchemeHandler` 不支持接管 `http/https` scheme；`127.0.0.1` 属安全上下文（IndexedDB、`crypto.subtle` 可用）且固定端口保证重启前后 origin 不变，IndexedDB 数据跨冷启动保留。
+  - 原生桥与存储：`NativeBridge.swift` 通过 `WKScriptMessageHandler` 名 `yanjianNative`（注入 JS 定义 `window.YanjianNative.postMessage`）接收 10 个白名单命令（`appInfo`、`credentials.readAll/write/remove`、`http.request`、`oauth.authorize/exchange`、`openExternal`、`share.consume`、`exportText`），校验主 frame、可信 URL 前缀与请求 ID 格式后处理，结果 JSON 经 base64 编码后以 `yanjian-native-result` CustomEvent 回派（防引号/换行转义问题）。Keychain 用标准 `SecItem*` 通用密码（service `app.yanjian.mobile.creds`、三个槽位白名单、`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`、不落明文日志）；HTTP 用 `URLSession`（`NoRedirectSessionDelegate` 拒绝一切重定向、禁 Cookie 持久化、仅 `https:`、非 `api.github.com`/`api.zotero.org` 拒绝 `Authorization` 头、响应上限 16MB，`URLError.timedOut` 映射 `timeout`、其余 `URLError` 映射 `network_failed`）；`oauth.exchange` 固定携带 `Origin: https://king-ty.github.io` 请求生产网关；OAuth 模态为全屏原生 VC + 顶部「登录 GitHub 授权 / 取消」栏 + `WKWebView`，`decidePolicyFor` 边界匹配拦截现有 Pages 回调 URL（不加载 Pages）后 dismiss 并回传 URL，仅放行 `github.com` 顶层导航，其余取消并交系统浏览器（285s 原生超时 < JS 300s 超时）。
+- **iOS 签名与 Keychain `-34018` 踩坑实录（真实根因与最终正确做法）**：
+  - 最初用裸 `swiftc` + 自定义 entitlements 手工 `codesign` 踩到三层连环限制（均经日志实锤）：① ad-hoc 签名带任何非空 entitlements（包括仅 `get-task-allow`、`application-identifier` 或 `keychain-access-groups`）会被 AMFI 判为「restricted entitlements」拒绝启动（Mac 主机 `amfid` 报 `-424 "The file is adhoc signed but contains restricted entitlements"`，launchd 报 `163: Security policy issue`）；② 用本机 Apple Development 证书签名但包内无 `embedded.mobileprovision` 时被 `amfid` 判 `-413 "No matching profile found"` 拒启动；③ 纯 ad-hoc 不带 entitlements（或仅空 `<dict/>`）虽能启动，但 Keychain `SecItemAdd/CopyMatching` 全部返回 **`-34018`**（`securityd` 要求 `application-identifier` 或 `keychain-access-groups` entitlement），导致 `credentials.readAll` 失败并触发 `mobile/main.tsx` fail-closed 安全提示（绝不在 Token 不可用时报错覆盖本地数据）。
+  - **最终正确方案**：完全交给 `xcodebuild` 对提交的标准 `.xcodeproj` 做模拟器 `"Sign to Run Locally"`（ad-hoc）构建与签名——Xcode 的 `ProcessProductPackaging` 生成 `app-Simulated.xcent`（含合法的 `application-identifier` entitlement），链接器带 `-no_adhoc_codesign` 并嵌入 `__TEXT,__entitlements` 与 `__entitlements` DER 段，`codesign` **不传 `--entitlements` 参数**直接读取段签名。**不要构建后手动重签或传自定义 entitlements**。此配置下实测 Keychain `credentials.readAll`、`write`→`readAll` 读回一致→`remove`→`readAll` 清空往返全部成功，`securityd`/`trustd` **零 `-34018` 日志**。`project.pbxproj` 无 `DEVELOPMENT_TEAM`、无个人证书哈希/邮箱/个人 Team ID（`check-mobile-project.mjs` 强制检查）。
+- **QA 驱动编译期隔离（正常包零测试后门）**：
+  - 模拟器内无 CDP（WKWebView 调试走 Safari 远程协议），自动化验收通过 `LoopbackServer` 中的 `/__qa_eval__` 回环接口 + `callAsyncJavaScript(..., in: .page)` 执行页面主世界 JS（注意：普通 `evaluateJavaScript` 不支持 Promise 返回，且 `.defaultClient` 隔离世界访问不到页面 `window.YanjianNative`，必须用 `callAsyncJavaScript` + `WKContentWorld.page`）。
+  - 该接口代码整段包在 `#if YANJIAN_QA_DRIVER` 条件编译内，仅 `node scripts/build-ios-sim.mjs --qa` 传入 `SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG YANJIAN_QA_DRIVER"` 时才编译（`build-ios-sim.mjs` 每次构建后自动断言二进制中存在/不存在长字符串常量 `"invalid qa eval header"` 与目标模式一致——注意短字符串 `"/__qa_eval__"` 会被 `-O` 优化成立即数指令字节、不能作为检索标记）。
+  - **非 QA 包实测**：默认 `npm run mobile:ios:build` 产出的 `.app` 二进制断言 `hasQaEndpoint=false`，安装启动后 `POST /__qa_eval__` 实测返回 **405 Method Not Allowed**，同时 `appInfo`、`credentials.readAll`（Keychain）正常返回、收件箱正常渲染（截图 `ios-nonqa-verify.png` 已人工核对）。普通 `index.html` 的 `web/main.tsx` 式构建校验无内联脚本。
+- **回环服务网络安全修复（模拟器与 Mac 共用网络栈的重要发现）**：初版用 `NWListener` + `requiredInterfaceType = .loopback` 时，`lsof` 显示监听在 `*:48217`（IPv6 通配），实测从 Mac 局域网 IP 访问 `http://<Mac局域网IP>:48217/index.html` 返回 **200**（`requiredInterfaceType` 只是选路提示，不在内核 socket 层过滤来源接口）。已重写 `LoopbackServer` 为 BSD socket 并显式 `bind` 到 `127.0.0.1`：修复后 `lsof` 显示 **`TCP 127.0.0.1:48217 (LISTEN)`**，`curl http://127.0.0.1:48217/index.html` 返回 `200`，而 `curl http://<LAN_IP>:48217/index.html` 返回 **`000` 且 `curl` 退出码 7（连接拒绝）**。QA 包与非 QA 包修复后均复测通过。
+- **专用模拟器与隔离纪律**：专用模拟器 `YanjianMobileQA-iPhone`（`iPhone 17` 设备型号、`iOS 27.0 (24A434)` runtime、UDID `AE8BC196-BD52-4EAB-B7CB-234FB7531807`）。所有 `simctl`/`simctl spawn` 命令均显式传该 UDID（`scripts/qa/ios-sim.mjs` 校验 36 位 UDID 格式）；用户原有模拟器（`iPhone 18 Pro`、`LifeLog QA iOS` 等）全程 Shutdown 未动。测试结束后已 `simctl shutdown` 并退出 `DeviceHub`（保留该 Shutdown 状态专用模拟器便于日后复测，未删）。Xcode 27 已移除旧 `Simulator.app`（模拟器窗口由 `DeviceHub.app` 承载），真实 OAuth 登录请用户在桌面可见的 `DeviceHub` 窗口亲手完成；**后期所有命令均改为纯 `simctl` + 本地回环接口的无头操作，不再发送任何鼠标移动/点击事件或键盘事件（不打扰 owner 桌面光标）**。
+- **实测通过与证据**（证据 JSON 在 gitignored `test-results/mobile-qa/` 下，截图均已人工查看非空白/非报错页）：
+  1. **真实编译、安装与首屏离线包/本地优先渲染**：`xcodebuild` 真编译产出 `.app` 并用 `simctl install` 安装启动成功；`YanjianBridge command=appInfo result=ok`、`credentials.readAll result=ok`。收件箱标题、5 个底栏 tab 与「链接快速投递」区正常渲染（`ios-01-inbox-initial.png`）。手动投递链接经页面内 `input` + `dispatchEvent` 触发 React `onChange` 点击投递（非外部鼠标事件）。
+  2. **真实一键 OAuth 登录（用户在模拟器亲手登录 + 生产网关真实换码 + Keychain 持久化）**：设置页拉起原生模态 `WKWebView` 加载 `https://github.com/login/oauth/authorize?...`（截图 `ios-02-oauth-modal.png` 确认完整渲染官方「Sign in to GitHub to continue to Yanjian Pages OAuth 8df0」页面）。owner 在 `DeviceHub` 模拟器窗口亲手完成 GitHub 登录；首次登录后原生模态 `onLoad` 拦截 Pages 回调未请求 Pages（`oauth.authorize result=ok`），但因共享 `lib/platform/mobile/oauth.ts` 当时 `oauth.authorize` 调用漏传第 3 参 `{ timeoutMs: 300_000 }`（`http.request` 同样漏传 `45_000`），导致 `bridgeCall` 按默认 30s 先超时（UI 明确报 `Bridge command timed out: oauth.authorize`，`OAUTH_FLOW_KEY` 保留在 `sessionStorage`）。**修复 `oauth.ts`/`http.ts` 透传 `{ timeoutMs }`（并补单测断言 `300_000`/`60_000`/`45_000`）后**，重新发起一键登录，凭 WKWebView 默认 Data Store Cookie **约 1.6 秒自动完成授权回调与换码**：unified log 顺序出现 `oauth.authorize result=ok` → `oauth.exchange result=ok`（生产网关真实换码成功）→ `credentials.write result=ok`（写入 iOS Keychain）。
+  3. **OAuth Token Keychain 存储、localStorage 零泄漏与杀进程重启保留**：桥 `credentials.readAll` 实测 `tokenPrefix = 'ghu_'`、长度 `40`、`remembered: true`、`tokenInLocalStorage: false`（把真实 token 字符串与全部 `localStorage` 值逐一比对确认不含；`localStorage` 只有非敏感键 `yanjian.connection.v1`、`yanjian.gateway.url.v1`）。`simctl terminate` 强杀后重新 `simctl launch` 冷启动，`credentials.readAll` 再次从 Keychain 读回相同 `ghu_` token（长度 40，`tokenInLs` 仍为 `false`）。**页面内 WebView 直接 `fetch('https://api.github.com/rate_limit')` 被严格 CSP `connect-src 'self'` 拦截失败（`directWebViewFetchBlockedByCSP: true`）**——证明 UI 不依赖任何远端前端资源/直连，全部外网请求只经原生桥。OAuth token 请求测试私库元数据返回 HTTP `404`（原因同鸿蒙/Android：正式 GitHub App 未安装到独立测试私库，非代码 bug）。完整证据在 `test-results/mobile-qa/ios-oauth-keychain-evidence.json`（`beforeRestart` 与 `afterTerminateAndLaunch` 两组字段一致），截图 `ios-03-oauth-keychain-verified.png` 已人工查看。
+  4. **QA 仓库数字 `repoId` 锁 + PAT 连接与同步分拣**：自动化脚本 `scripts/qa/ios-sim-verify.mjs`（可重复全绿运行，无鼠标/键盘操作）在设置页填入 PAT（进程内存注入 React 受控输入框，不打印不落盘）点「验证并保存连接」→ 显示「已验证仓库权限并连接成功！」，且 `localStorage['yanjian.connection.v1']` 精确为 `ownerRepo = 'King-ty/yanjian-mobile-qa-20261226'`、`expectedRepoId = 1512160436`、`branch = 'main'`（结果 JSON 中 `connectionLock` 断言通过）。
+  5. **首次同步与交叉评议可见**：收件箱同步测试私库候选，多次完整重跑初始计数分别为 `[5,0,3]`、`[6,0,5]`、`[6,0,6]`、`[6,0,7]`（随多轮测试投递累积自然增长，状态与远端裁决账本一致），交叉评议卡 `QA Cross Review On Alpha` 在待审可见（`crossReviewVisible: true`），远端分享卡亦在列表可见（跨平台共享同一测试私库白板成立）。截图 `ios-04-inbox-synced.png` 已人工查看。
+  6. **忽略分拣不触碰 `inbox/`/`records/`/`desk.json`**：忽略非 `about` 候选后等待远端新 commit，`dismissChangedFiles` 精确为 `['data/decisions/2026-12.json', 'data/feedback.json']`；`inboxRecordsUnchangedOnDismiss: true`；计数精确收敛（如最终完整轮 `(6,0,7) → (5,0,8)`，`afterRestartStats` 与远端一致）。结果 JSON `test-results/mobile-qa/ios-qa-results.json` 已生成并断言通过。
+  7. **手动贴链接投递 `agent-share`**：在「链接快速投递」输入框填合成链接点「投递」→ 测试私库生成新的 `inbox/2026-12-26-agent-share-*.json`（最终完整轮 `inbox/2026-12-26-agent-share-sb07c70.json`，`source: 'share'`、`task` 前缀 `agent-share-`、item URL 精确匹配），`records/` 文件集合前后不变（`recordsUnchanged: true`）。截图 `ios-05-after-manual-share.png`。
+  8. **iOS 系统 URL Scheme 分享接收（`simctl openurl` → 真实系统确认框 → `SceneDelegate` `openURLContexts` → `share.consume`）**：执行 `simctl openurl <UDID> "yanjian://share?url=..."` 后 iOS 弹出真实系统确认弹窗「在“研笺”中打开？」（`取消` / `打开`，截图实证该安全弹窗存在）——用户确认「打开」后 URL 经 `SceneDelegate.scene(_:openURLContexts:)` → `AppDelegate.handleIncomingURL` → `NativeBridge.enqueueSharedText` → `MobileLinkDock` 轮询 `share.consume` → `submitSharedUrl` 投递到测试私库 `inbox/2026-12-26-agent-share-s685c22.json`（`source: 'share'`，`url` 精确为 `https://example.com/qa-ios-scheme-1798270739064`）。自动化脚本默认无头模式跳过需人工点弹窗的步骤并记录该已验证文件坐标（`schemeShare.verifiedSeparatelyOnRemote`），带 `--scheme` 参数时可在有人确认弹窗环境下完整跑该项。
+  9. **强杀重开持久化（Keychain + IndexedDB）**：`simctl terminate` 强杀后冷启动，Keychain 读回 token（`credLen: 40`、`remembered: true`、`tokenInLs: false`），IndexedDB 本地裁决完整保留（最终轮重启后 `afterRestartStats` 为 `[5, 0, 8]`，其中已忽略数与重启前 `countsAfterDismiss` 完全一致；手动分享带来的新增候选同步合并正常）。截图 `ios-07-restart-persisted.png` 已人工查看（显示本地收件箱数据完整保留）。
+  10. **本阶段实测抓出并已修复的跨端/组合根缺陷**：
+      - **`oauth.authorize`/`oauth.exchange`/`http.request` 超时参数未传给桥**：`lib/platform/mobile/oauth.ts` 与 `http.ts` 调 `bridgeCall` 未传第 3 参 `{ timeoutMs }`，导致任何超过默认 30s 的人工 OAuth 输入在前端先超时（鸿蒙、Android 早期人工登录首次超时与 iOS 本轮首次人工登录超时同根；Android 重试秒过仅因 Cookie 已登录在 30s 内返回）。已补 `{ timeoutMs: 300_000 }`（authorize）、`{ timeoutMs: 60_000 }`（exchange）、`{ timeoutMs: 45_000 }`（http.request），并加单测断言；`mobile/main.tsx` 已确保把 `opts` 透传给 `client.call(command, args, opts)`。
+      - **移动端首屏改为与网页一致的 local-first**：`mobile/main.tsx` 原为 `await facade.start()` 后才挂载 React，而 `facade.start()` 内部 `await syncCoord.start(...)` 会等网络首次同步完成（`web/main.tsx` 为 `void facade.start()` 立即渲染）。弱网/慢网络下首屏长时间白屏。已改为 `void facade.start()`：非 QA 包实测冷启动立即渲染收件箱本地 IndexedDB 数据（截图 `ios-nonqa-verify.png` 显示本地计数 + 顶部「正在检查远端目录…」后台同步横幅）。
+      - **回环 HTTP 监听器通配绑定风险**：已改为 BSD socket 内核 `bind(127.0.0.1)` 并实测局域网 IP 访问拒绝（见上）。
+- **离线冷启动专项（模拟器平台限制与已测/未测边界严格区分，绝不冒充已测）**：
+  - **已实测通过的本地自包含能力**：所有页面 HTML/JS/CSS 分包全部由 `.app/web` 本地文件经 `127.0.0.1` 回环返回（无远端 CDN/字体/脚本），严格 CSP 禁止 WebView 外网直连（实测页面 `fetch('https://api.github.com/...')` 被 CSP 拦截失败），IndexedDB 本地数据跨强杀冷启动完整保留（§6.3.9）。
+  - **iOS 模拟器「OS 层真断网冷启动」未闭合（如实说明原因）**：我们实测在模拟器 `com.apple.springboard.plist` 中写入 `AirplaneMode=true` 并重启 `user/foreground/com.apple.SpringBoard`（`finally` 中已按原始字节精确还原 plist 并确认网络恢复 `200`、状态栏 Wi-Fi 图标恢复），结果**模拟器「飞行模式」状态下原生桥 `http.request` 到 `https://api.github.com/rate_limit` 仍返回 `status: 200`**——iOS 模拟器飞行模式不切断 `URLSession` 网络。进一步核实：`simctl`（及 `CoreSimulator` `SimDevice` 反射方法列表）无单机断网接口、模拟器镜像内不带 `ifconfig`/`ping`/`route`/`cat` 等 Unix 工具、模拟器无独立 `/etc/hosts`（DNS 与 socket 直接共用 macOS 主机网络栈）。要制造模拟器 `URLSession` 真实断网必须关闭 Mac 主机 Wi-Fi 或启主机级 `pf`/Network Link Conditioner——这些都会**影响 Mac 主机网络**（且可能干扰 owner 正在运行的其它会话），违反本任务「模拟器网络开关只作用于模拟器、绝不影响 Mac 主机网络」的硬边界，故未执行。**结论：iOS 模拟器真断网冷启动标记为未闭合边界，留待真机飞行模式实测**（鸿蒙模拟器飞行模式与 Android 模拟器关 Wi-Fi/数据的真断网冷启动已分别闭合）。为执行离线尝试临时写入的 `AirplaneMode` 已完整还原，模拟器与 Mac 网络最终状态正常。
+- **iOS 未测边界（汇总，未冒充已测）**：物理 iPhone 真机未安装未测试（物理手机零触碰）；真机/TestFlight/App Store 分发未做（仅模拟器 ad-hoc `"Sign to Run Locally"` 签名 `.app`）；iOS 模拟器 OS 层真断网冷启动未闭合（原因见上）；原生 Share Extension（iOS 系统分享面板独立扩展 target + App Groups）未实现（当前支持手动贴链接 + 自定义 URL scheme `yanjian://` 分享，第三方 App 系统分享菜单直接出现研笺需后续加 Share Extension）；后台远程推送（APNs）与本地定时通知未在一期实现；`exportText` 写入沙箱 Documents 已走通代码路径但未做导出 UI 按钮逐键触控点击验收（导出功能不涉敏感 Token，仅本地导出 JSON）。其余功能在模拟器上的实测范围见上。

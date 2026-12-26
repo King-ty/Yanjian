@@ -122,13 +122,59 @@ export function checkAndroidProject(projDir = path.join(root, 'apps/mobile/andro
   return { errors, checkedCommands: nativeCmds.length };
 }
 
+export function checkIosProject(projDir = path.join(root, 'apps/mobile/ios')) {
+  const errors = [];
+  const plistXml = fs.readFileSync(path.join(projDir, 'Info.plist'), 'utf8');
+  if (!plistXml.includes('<string>app.yanjian.mobile</string>') || !plistXml.includes('<key>UIApplicationSceneManifest</key>')) {
+    errors.push('iOS Info.plist missing bundle id app.yanjian.mobile or UIScene manifest');
+  }
+  if (plistXml.includes('<key>NSAllowsArbitraryLoads</key>\n        <true/>')) {
+    errors.push('iOS Info.plist must not enable NSAllowsArbitraryLoads');
+  }
+
+  const srcDir = path.join(projDir, 'Sources');
+  const files = fs.readdirSync(srcDir).filter((f) => f.endsWith('.swift'));
+  const readSrc = (name) => fs.readFileSync(path.join(srcDir, name), 'utf8');
+  const bridgeSrc = readSrc('NativeBridge.swift');
+  const vcSrc = readSrc('ViewController.swift');
+  const lbSrc = readSrc('LoopbackServer.swift');
+  const combinedSrc = files.map(readSrc).join('\n');
+
+  const cmdList = readTsBridgeCommands();
+  const allowBlock = bridgeSrc.slice(bridgeSrc.indexOf('allowedCommands: Set<String>'), bridgeSrc.indexOf('weak var mainWebView'));
+  const nativeCmds = [...allowBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  for (const cmd of cmdList) {
+    if (!nativeCmds.includes(cmd) || !bridgeSrc.includes(`case "${cmd}":`)) errors.push('TS bridge command missing in iOS NativeBridge allowedCommands or switch case: ' + cmd);
+  }
+  for (const nc of nativeCmds) {
+    if (!cmdList.includes(nc)) errors.push('iOS allowedCommands has extra unknown command: ' + nc);
+  }
+  if (!vcSrc.includes('window.YanjianNative') || !vcSrc.includes('name: "yanjianNative"') || !bridgeSrc.includes('message.name == "yanjianNative"')) {
+    errors.push('iOS bridge proxy name mismatch with window.YanjianNative contract');
+  }
+  if (!bridgeSrc.includes('yanjian-native-result')) errors.push('iOS bridge result event name mismatch');
+  if (!lbSrc.includes('inet_addr("127.0.0.1")') || !lbSrc.includes('Darwin.bind(')) {
+    errors.push('iOS LoopbackServer must bind explicitly to 127.0.0.1 via kernel socket bind');
+  }
+  if (!lbSrc.includes('#if YANJIAN_QA_DRIVER')) errors.push('iOS QA eval handler must be compile-gated by YANJIAN_QA_DRIVER');
+
+  const pbx = fs.readFileSync(path.join(projDir, 'YanjianMobile.xcodeproj/project.pbxproj'), 'utf8');
+  if (/DEVELOPMENT_TEAM\s*=\s*[^;\s]+;/.test(pbx)) errors.push('iOS project.pbxproj must not hardcode personal DEVELOPMENT_TEAM');
+  if (/\b[A-Z0-9]{10}\.app\.yanjian\.mobile\b/.test(pbx) || /@gmail\.com|@qq\.com|@outlook\.com/.test(combinedSrc + pbx)) {
+    errors.push('iOS source/project contains hardcoded personal team-prefixed app id or email');
+  }
+
+  return { errors, checkedCommands: nativeCmds.length };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const r = checkHarmonyProject();
   const ra = checkAndroidProject();
-  const allErrors = [...r.errors, ...ra.errors];
+  const ri = checkIosProject();
+  const allErrors = [...r.errors, ...ra.errors, ...ri.errors];
   if (allErrors.length) {
     for (const e of allErrors) console.error('mobile-project check failed:', e);
     process.exit(1);
   }
-  console.log(`mobile-project check passed (harmony ${r.checkedCommands} + android ${ra.checkedCommands} bridge commands aligned, minimal permissions, no source signing secrets).`);
+  console.log(`mobile-project check passed (harmony ${r.checkedCommands} + android ${ra.checkedCommands} + ios ${ri.checkedCommands} bridge commands aligned, minimal permissions, no source signing secrets or personal IDs).`);
 }
