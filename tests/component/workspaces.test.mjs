@@ -501,3 +501,13 @@ test('MobileLinkDock hidden by default, consumes system shared links and support
   await clickEl(findDockBtn());
   await waitFor(() => document.body.textContent.includes('链接无效'), 2500, 'manual submit error shown');
 });
+
+test('MobileLinkDock polls bridge consumeSharedUrls on interval for warm shares', async (t) => {
+  t.after(cleanupDom);
+  let consumeCalls = 0;
+  const ctrl = createMockController().controller;
+  ctrl.supportsShareInbox = true;
+  ctrl.consumeSharedUrls = async () => { consumeCalls++; return []; };
+  await renderInDom(wrap(ctrl, React.createElement(MobileLinkDock, { intervalMs: 20 })));
+  await waitFor(() => consumeCalls >= 2, 2000, 'interval poll fired at least twice');
+});

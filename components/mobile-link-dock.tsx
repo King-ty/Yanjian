@@ -4,18 +4,20 @@ import { useController } from '@/hooks/controller-context.tsx';
 import { Button } from './ui/button.tsx';
 import { toErrorMessage } from '@/lib/utils/error.ts';
 
-export default function MobileLinkDock() {
+export default function MobileLinkDock({
+  intervalMs = 3000,
+}: { intervalMs?: number } = {}) {
   const controller = useController();
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
+    if (!controller.supportsShareInbox) return undefined;
     let alive = true;
-    if (!controller.supportsShareInbox) return () => {};
-    controller
-      .consumeSharedUrls()
-      .then(async (urls) => {
+    const poll = async () => {
+      try {
+        const urls = await controller.consumeSharedUrls();
         let count = 0;
         for (const u of urls) {
           try {
@@ -26,12 +28,17 @@ export default function MobileLinkDock() {
           }
         }
         if (alive && count > 0) setMsg(`已把 ${count} 条系统分享链接投入收件箱`);
-      })
-      .catch(() => {});
+      } catch {
+        // Ignore bridge transient errors during polling.
+      }
+    };
+    void poll();
+    const timer = setInterval(poll, intervalMs);
     return () => {
       alive = false;
+      clearInterval(timer);
     };
-  }, [controller]);
+  }, [controller, intervalMs]);
 
   if (!controller.supportsShareInbox) return null;
 

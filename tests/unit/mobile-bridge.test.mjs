@@ -351,6 +351,7 @@ test('mobile oauth runner with real startFlow, mocked bridge callbacks and edge 
   };
   const flushed = [];
   const applied = [];
+  const navs = [];
   const bridgeCall = async (cmd, args) => {
     if (cmd === 'oauth.authorize') {
       assert.ok(args.authorizeUrl.startsWith('https://github.com/login/oauth/authorize?'));
@@ -364,11 +365,12 @@ test('mobile oauth runner with real startFlow, mocked bridge callbacks and edge 
     }
     throw new Error('unexpected command ' + cmd);
   };
-  const runner = createMobileOAuthRunner({ bridgeCall, fetchImpl, flushCredentials: async () => { flushed.push(1); } });
+  const runner = createMobileOAuthRunner({ bridgeCall, fetchImpl, flushCredentials: async () => { flushed.push(1); }, navigateHash: (h) => navs.push(h) });
   await runner({ gatewayUrl: gw, remembered: true, returnHash: '#inbox', sessionStorage: session, storage: store, applyResult: async (r) => { applied.push(r); } });
   assert.equal(applied.length, 1);
   assert.equal(applied[0].token, 'tok_from_oauth_123456');
   assert.equal(flushed.length, 1);
+  assert.deepEqual(navs, ['#inbox']);
 
   // Without flushCredentials callback and custom startFlow returning without navigate -> throws
   const runnerNoNav = createMobileOAuthRunner({ bridgeCall, fetchImpl, startFlow: async () => {} });

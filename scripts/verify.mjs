@@ -12,6 +12,7 @@ const steps = [
   ['build:check'],
   ['mobile:web:build'],
   ['mobile:smoke'],
+  ['mobile:project:check'],
   ['build:obsidian'],
   ['check:worker'],
 ];

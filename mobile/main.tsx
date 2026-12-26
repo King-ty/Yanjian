@@ -3,7 +3,11 @@ import { createRoot } from 'react-dom/client';
 import '../web/style.css';
 import { createIndexedDbStore } from '../lib/platform/web-store.ts';
 import { createWorkspaceEvents } from '../lib/platform/events.ts';
-import { createBridgeClient } from '../lib/platform/mobile/bridge.ts';
+import {
+  createBridgeClient,
+  BRIDGE_PROXY_NAME,
+  BRIDGE_RESULT_EVENT,
+} from '../lib/platform/mobile/bridge.ts';
 import { createMobilePlatform } from '../lib/platform/mobile/platform.ts';
 import { createMobileOAuthRunner } from '../lib/platform/mobile/oauth.ts';
 import { createAppFacade } from '../lib/app/app-facade.ts';
@@ -47,8 +51,8 @@ async function main() {
     postMessage: (raw) => nativeObj.postMessage!(raw),
     subscribe: (fn) => {
       const handler = (e: Event) => fn((e as CustomEvent).detail);
-      window.addEventListener('yanjian-native-result', handler);
-      return () => window.removeEventListener('yanjian-native-result', handler);
+      window.addEventListener(BRIDGE_RESULT_EVENT, handler);
+      return () => window.removeEventListener(BRIDGE_RESULT_EVENT, handler);
     },
   });
   const bridgeCall = (command: string, args: Record<string, unknown> = {}) =>
@@ -98,6 +102,9 @@ async function main() {
     bridgeCall,
     fetchImpl: platform.fetch,
     flushCredentials,
+    navigateHash: (h) => {
+      window.location.hash = h;
+    },
   });
   const oauthFlowRunner = qaRepo
     ? (o: Parameters<typeof baseOAuthRunner>[0]) =>

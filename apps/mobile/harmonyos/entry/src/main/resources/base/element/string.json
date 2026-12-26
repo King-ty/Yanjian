@@ -1,0 +1,6 @@
+{
+  "string": [
+    { "name": "app_name", "value": "研笺" },
+    { "name": "module_desc", "value": "研笺收件箱快速筛选与同步" }
+  ]
+}

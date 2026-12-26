@@ -36,3 +36,4 @@ apps/mobile/ios/DerivedData/
 *.mobileprovision
 *.p8
 *.pfx
+apps/mobile/.stage-*/

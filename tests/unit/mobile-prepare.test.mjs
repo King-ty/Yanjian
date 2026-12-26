@@ -102,3 +102,30 @@ test('privacy scanner blocks signing extensions even for binary files and non-em
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('check-mobile-project enforces Harmony minimal permissions, empty signingConfigs and TS/native command parity', async () => {
+  const { checkHarmonyProject, stripJson5 } = await import('../../scripts/check-mobile-project.mjs');
+  const clean = checkHarmonyProject();
+  assert.deepEqual(clean.errors, []);
+  assert.ok(clean.checkedCommands >= 10);
+  assert.deepEqual(JSON.parse(stripJson5('{ // comment\n "a": 1, /* block */ }')), { a: 1 });
+
+  const projSrc = path.resolve(import.meta.dirname, '../../apps/mobile/harmonyos');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-hm-proj-'));
+  try {
+    const dst = path.join(tmp, 'harmonyos');
+    fs.cpSync(projSrc, dst, { recursive: true, filter: (s) => !s.includes('/build/') && !s.endsWith('/rawfile/web') && !s.includes('/rawfile/web/') });
+    // Inject extra sensitive permission & signing config into temp copy.
+    let mod = fs.readFileSync(path.join(dst, 'entry/src/main/module.json5'), 'utf8');
+    mod = mod.replace('{ "name": "ohos.permission.INTERNET" }', '{ "name": "ohos.permission.INTERNET" }, { "name": "ohos.permission.CAMERA" }');
+    fs.writeFileSync(path.join(dst, 'entry/src/main/module.json5'), mod);
+    let bp = fs.readFileSync(path.join(dst, 'build-profile.json5'), 'utf8');
+    bp = bp.replace('"signingConfigs": []', '"signingConfigs": [{ "name": "bad" }]');
+    fs.writeFileSync(path.join(dst, 'build-profile.json5'), bp);
+    const bad = checkHarmonyProject(dst);
+    assert.ok(bad.errors.some((e) => e.includes('requestPermissions')));
+    assert.ok(bad.errors.some((e) => e.includes('signingConfigs')));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
