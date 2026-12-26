@@ -113,7 +113,7 @@ export class MobileHost {
   private async execute(command: string, args: BridgeArgs): Promise<Object | null> {
     switch (command) {
       case 'appInfo':
-        return { platform: 'harmonyos', version: '0.1.0', protocolVersion: 1 } as AppInfoData;
+        return { platform: 'harmonyos', version: '0.6.0', protocolVersion: 1 } as AppInfoData;
       case 'credentials.readAll': {
         const slots = readAllCreds();
         return { slots } as SlotsData;

@@ -64,6 +64,8 @@
 
 `0.5.1` 是同一数据契约上的去重/分拣加固补丁：arXiv `/html/` 链接归一与历史反馈 key 兼容、带 `about` 的交叉评议保留在待审且不污染 URL 负反馈、`accept` 按强键复用已有正式记录防重复、`/check` 跨天有界扫描收件箱。
 
+`0.6.0` 在同一数据契约上新增鸿蒙 NEXT、Android、iOS 三端只做手机版的原生薄壳：离线内置 Vite 包 + 10 命令原生桥、原生安全存储凭证（Asset Store / Keystore / iOS Keychain，Token 不落 WebView `localStorage`）、原生模态 OAuth 与共享 `exchangeOAuthCode`（网关零改动）、本机优先 IndexedDB 同步，以及手动贴链接 + 系统分享投递 `agent-share` 候选进收件箱。已在三台模拟器实测通过（真实 OAuth 登录、分拣提交、链接分享、持久化及鸿蒙/Android 真断网离线冷启动）；物理真机刻意不测（真机问题后续按用户反馈 issue 跟进）。网页行为与 Worker 无变化。
+
 `0.5.2` 在同一数据契约上增加分拣体验改进：网页/插件收件箱里同源未审普通候选（无 `about`）折叠为一张主卡（保留各家推荐理由、收录/忽略一并结算），新增纯本地计算的**「统计」页**（`#stats`、底部第 5 个 tab：各来源已审收录率、理由分布、忽略间隔与正向信号池，不联网不打分），并修正本地 MCP/CLI 的 `feedback`/`check` 工具描述以对齐 `key: ""` 与 `about` 语义。
 
 以下项目按 owner 拍板**放到 `0.5.0` 之后（暂缓）**：
@@ -74,7 +76,7 @@
 
 ### 手机原生 App（iOS / Android / 鸿蒙 NEXT，只做手机版、不做电脑版）
 
-三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。**尚未上架任何应用商店，也未发布公开的原生安装包**——GitHub Pages 上的手机网页版本身仍完整可用。
+三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**未上架任何应用商店**，iOS `.app` 仅为模拟器包（不提供 iOS 真机/TestFlight 安装包）。GitHub Pages 上的手机网页版本身仍完整可用。
 
 - **共享 UI + 原生薄壳**：直接复用现有 React 19 组件、`AppFacade`、`SyncEngine` 与 IndexedDB 本地库，打成离线内置包 `dist-mobile/`（`mobile/` 入口 + `vite.mobile.config.ts`，严格 CSP `connect-src 'self'`、无内联脚本）。各端原生壳（`apps/mobile/`）只负责宿主与一套 JS↔原生桥（`window.YanjianNative.postMessage` + `yanjian-native-result` 事件，共 10 个窄命令）：
   - **鸿蒙 NEXT**（`apps/mobile/harmonyos/`）：ArkTS Stage 模型 ArkWeb 壳，虚拟源 `https://yanjian.local` 经 `onInterceptRequest` 从 `rawfile/web` 本地回包；Token 存 **Asset Store**。
@@ -85,7 +87,8 @@
 - **分享进收件箱（绝不直写正式库）**：App 内「链接快速投递」输入链接经 `createImmutableInboxFile` 写入 `agent-share` 不可变 `inbox/*` 候选报告（`source: "share"`）。系统分享接收：Android `ACTION_SEND`（`text/plain`）与 iOS 自定义 URL scheme `yanjian://`（iOS 原生 Share Extension 与鸿蒙第三方分享面板真实拉起尚未接入本期验收范围）。后台推送通知与定时本地提醒留到后续阶段。
 - **模拟器已验证范围与诚实边界（详见 [`docs/testing.md`](docs/testing.md) §6）**：
   - 已验证：在三台专用模拟器/仿真器（鸿蒙 NEXT API 26、Android API 36、iOS 27.0）配合独立合成测试私库完成真编译安装、真实 GitHub 一键 OAuth 登录入原生安全存储并强杀重启保留、PAT 连测试仓同步与交叉评议可见、忽略分拣只提交 `data/decisions`/`data/feedback.json`（不动 `inbox/`、`records/`、`desk.json`）、链接投递产生 `agent-share`、杀进程重开本地与凭证持久化；鸿蒙与 Android 真断网离线冷启动已实测闭合。iOS 非 QA 包经断言确认不含 QA 测试端点（实测返回 HTTP 405）。
-  - 未测 / 未闭合：**全程未触碰任何物理手机**（真机安装未测）；iOS 模拟器 OS 层真断网离线冷启动**未闭合**（iOS 模拟器飞行模式不切断模拟器 `URLSession` 网络，且刻意未关闭 Mac 主机 Wi-Fi 以保护主机网络）；公开正式签名 release APK、iOS TestFlight / App Store、鸿蒙应用市场公开分发不在本期范围。
+  - 未测 / 未闭合：**全程未触碰任何物理手机**——按 owner 拍板不做专项真机测试阶段，真机兼容问题交由用户提 GitHub issue 后跟进。iOS 模拟器 OS 层真断网离线冷启动**未闭合**（iOS 模拟器飞行模式不切断模拟器 `URLSession` 网络，且刻意未关闭 Mac 主机 Wi-Fi 以保护主机网络）；iOS TestFlight / App Store、鸿蒙应用市场公开分发不在本期范围。
+  - 签名说明：Android release APK 用仓库外的本地自签 keystore 免费签名（`~/.config/yanjian-signing/android/`）。鸿蒙本地 OpenHarmony 调试 CA 签名只适用于模拟器；**华为鸿蒙商用真机需要华为开发者账号**用开发者调试证书 + 绑定真机 UDID 的 `.p7b` 描述文件签名（正式上架另需华为发布证书审核与备案）。
 
 构建与静态检查命令（在仓库根目录运行；不会部署或 push）：
 
@@ -96,6 +99,7 @@ npm run mobile:project:check # 检查三端原生壳：10 桥命令一致、最�
 npm run mobile:harmony:build # DevEco hvigorw 打未签名鸿蒙 HAP
 npm run mobile:harmony:sign  # 离线本地调试签名（签名材料只放仓库外 ~/.config/yanjian-signing/）
 npm run mobile:android:build # Gradle 打 Android 调试 APK（app-debug.apk）
+npm run mobile:android:release # 打自签 Android release APK（读仓库外 keystore.properties，并用 apksigner 验签）
 npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（非 QA，不编 QA 测试端点）
 ```
 

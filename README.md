@@ -71,6 +71,8 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 
 `0.5.1` is a dedup/triage hardening patch on the same data contracts: arXiv `/html/` canonicalization with legacy feedback-key bridging, `about` cross-review items kept visible in triage without polluting URL-level feedback, strong-key reuse on `accept` to avoid duplicate formal records, and bounded cross-day `/check` inbox scanning.
 
+`0.6.0` adds phone-only native shells for HarmonyOS NEXT, Android, and iOS on the same data contracts: packaged offline Vite bundle + 10-command native bridge, native secure credential storage (Asset Store / Keystore / iOS Keychain, tokens never in WebView `localStorage`), native modal OAuth with shared `exchangeOAuthCode` and zero gateway changes, local-first IndexedDB sync, and manual link + system share intake into `agent-share` inbox candidates. Verified on three simulators (real OAuth login, triage commits, link shares, persistence, and real offline cold start on HarmonyOS/Android); physical devices are intentionally untested (real-device issues are handled via user issue reports). Web behavior and Worker are unchanged.
+
 `0.5.2` adds triage ergonomics on the same data contracts: pending non-`about` candidates for the same canonical source fold into one card in the web/plugin inbox (per-source rationales preserved and settled together on accept/dismiss), a local-only **Statistics** page (`#stats`, fifth bottom-nav tab) computing per-source decided accept rates, dismissal reason distributions, dismissal latency and positive signals without network or LLM, plus aligned MCP/CLI `feedback`/`check` tool descriptions matching `key: ""` and `about` semantics.
 
 Deferred to post-`0.5.0` (explicit owner decisions):
@@ -81,7 +83,7 @@ Deferred to post-`0.5.0` (explicit owner decisions):
 
 ### Phone native apps (iOS / Android / HarmonyOS NEXT — no desktop app)
 
-Native phone shells are implemented and verified on simulators for all three platforms (source in repo). **They have not been published to any app store and no public native release binaries are distributed yet** — the GitHub Pages mobile web app remains fully functional on its own.
+Native phone shells are implemented and verified on simulators for all three platforms (source in repo). Since `v0.6.0`, GitHub Releases attach a **self-signed Android release APK** (installable directly on Android phones after allowing unknown-sources installs; future updates must be signed with the same keystore) and an **unsigned HarmonyOS HAP** (sign locally before installing — see signing notes below). **They are not listed on app stores**, and iOS `.app` builds are simulator-only (no iOS device/TestFlight binary is shipped). The GitHub Pages mobile web app remains fully functional on its own.
 
 - **Shared UI + native thin shells**: reuses the existing React 19 components, `AppFacade`, `SyncEngine` and IndexedDB store, packaged into an offline `dist-mobile/` bundle (`mobile/` entry + `vite.mobile.config.ts`, strict CSP `connect-src 'self'`, no inline scripts). Each native shell (`apps/mobile/`) is a small host + one JS↔native bridge (`window.YanjianNative.postMessage` + `yanjian-native-result` event, 10 narrow commands):
   - **HarmonyOS NEXT** (`apps/mobile/harmonyos/`): ArkTS Stage ArkWeb shell loading virtual `https://yanjian.local` via `onInterceptRequest` from `rawfile/web`; tokens in **Asset Store**.
@@ -92,7 +94,8 @@ Native phone shells are implemented and verified on simulators for all three pla
 - **Sharing into Inbox (never direct formal records)**: in-app link dock accepts pasted URLs and writes `agent-share` immutable `inbox/*` candidate reports (`source: "share"`) via `createImmutableInboxFile`. System share intake: Android `ACTION_SEND` (`text/plain`) and iOS custom URL scheme `yanjian://` (iOS native Share Extension and HarmonyOS third-party share-sheet invocation are not wired into the current release scope). Background push/local scheduled notifications are deferred to a later phase.
 - **Simulator-verified scope vs honest boundaries (details in [`docs/testing.md`](docs/testing.md) §6)**:
   - Verified on dedicated emulators/simulators against an isolated synthetic QA private repo: HarmonyOS NEXT API 26, Android API 36, iOS 27.0 — real compilation & install, real one-click GitHub OAuth login into native secure storage with persistence across force-stop restart, PAT repo sync & cross-review cards, dismiss commits touching only `data/decisions`/`data/feedback.json` (never `inbox/`, `records/`, `desk.json`), link-share `agent-share` creation, and offline cold start with real network cut on HarmonyOS and Android. Non-QA iOS `.app` is asserted to compile out and return HTTP 405 on the QA eval endpoint.
-  - Not tested / not closed yet: **no physical phones were touched** (real-device installation untested); iOS simulator true network-cut offline cold start is **not closed** (iOS Simulator Airplane Mode does not cut simulator `URLSession` traffic, and Mac host Wi-Fi was deliberately left untouched); public signed release APK / iOS TestFlight / App Store / Huawei AppGallery distribution is out of scope for this phase.
+  - Not tested / not closed yet: **no physical phones were touched** — by owner decision there is no dedicated real-device QA phase; real-device compatibility issues are tracked via GitHub issues reported by users. iOS simulator true network-cut offline cold start is **not closed** (iOS Simulator Airplane Mode does not cut simulator `URLSession` traffic, and Mac host Wi-Fi was deliberately left untouched); iOS TestFlight / App Store / Huawei AppGallery store distribution is out of scope.
+  - Signing notes: Android release APKs are signed for free with a local self-signed keystore kept outside the repo (`~/.config/yanjian-signing/android/`). HarmonyOS local OpenHarmony debug CA signing works for simulators; **retail Huawei phones require a Huawei developer account** to sign with a developer debug certificate + a device-UDID-bound `.p7b` profile (or AppGallery release signing/review for distribution).
 
 Build and static check commands (run from repo root; none deploy or push):
 
@@ -103,6 +106,7 @@ npm run mobile:project:check # check 3 native shells: 10 bridge commands, permis
 npm run mobile:harmony:build # build unsigned HarmonyOS HAP via DevEco hvigorw
 npm run mobile:harmony:sign  # offline local debug signing (signing materials stay outside repo in ~/.config/yanjian-signing/)
 npm run mobile:android:build # build Android debug APK via Gradle (app-debug.apk)
+npm run mobile:android:release # build signed Android release APK (external keystore.properties outside repo, apksigner verified)
 npm run mobile:ios:build     # build iOS simulator .app via xcodebuild (non-QA, no QA eval endpoint compiled in)
 ```
 
