@@ -621,7 +621,7 @@ test('example', async (t) => {
 
 ## 8. 第一阶段本地通知实测记录与踩坑（`0.7.0` 本地源码版本）
 
-> 版本与发布状态说明：本节通知能力在源码中版本号为 **`0.7.0`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode` 与 `CFBundleVersion` 均为 `700`、三端 `appInfo.version` 均已对齐）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
+> 版本与发布状态说明：本节通知能力首次实现时源码版本号为 `0.7.0`（`700`）；当前源码已随品牌图标统一升至 **`0.7.1`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode`/`CFBundleVersion`（`701`）与三端 `appInfo.version` 均已对齐为 `0.7.1`/`701`）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
 
 ### 8.0 桥协议、协调器与门禁范围
 
