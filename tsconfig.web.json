@@ -14,6 +14,9 @@
   "include": [
     "web/**/*.ts",
     "web/**/*.tsx",
+    "mobile/**/*.ts",
+    "mobile/**/*.tsx",
+    "vite.mobile.config.ts",
     "components/**/*.ts",
     "components/**/*.tsx",
     "hooks/**/*.ts",

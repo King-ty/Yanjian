@@ -8,8 +8,8 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换 | 42 个文件，181 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏 | 8 个文件，33 个用例（合计 Node 测试 **214** 个用例） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换 | 44 个文件，191 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏 | 8 个文件，33 个用例（合计 Node 测试 **224** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -31,11 +31,11 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 214 个用例全部通过）
+# 全量 Node 测试（unit + component，共 224 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 181 个用例（纯 Node，禁止引入 jsdom）
+npm run test:unit        # 191 个用例（纯 Node，禁止引入 jsdom）
 npm run test:component   # 28 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
@@ -90,8 +90,8 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
 - **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前实测（在 **Node 22.22.2 与 Node 24.24.0** 下分别跑 `test:coverage` 结果完全相同）：
-  - **行覆盖率 99.91%（10186 / 10195，仅剩 9 行未覆盖）**
-  - **函数覆盖率 97.06%（989 / 1019）**
+  - **行覆盖率 99.92%（10921 / 10930，仅剩 9 行未覆盖）**
+  - **函数覆盖率 97.26%（1063 / 1093）**
 - **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
 - **纳入分母的代码**：
   - `lib/**/*.ts`、`gateway/**/*.ts`
@@ -167,7 +167,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（**214/214**）、`npm run test:coverage`（**99.91% 行：10186/10195，97.06% 函数：989/1019**）、`npm run verify` 和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（**224/224**）、`npm run test:coverage`（**99.92% 行：10921/10930，97.26% 函数：1063/1093**）、`npm run verify`（含 `mobile:web:build` 与 `mobile:smoke` 移动端打包冒烟）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
@@ -181,7 +181,7 @@ test('example', async (t) => {
 | `obsidian-plugin/src/github-store.ts` | 1 行：`95` | Obsidian `requestUrl` 桥接适配器中 `init.body` 为非字符串非空对象时的 `String(init.body)` 转换分支：上游 `GitHubTransport` 调用 `fetchImpl` 时 body 恒为 JSON 字符串或 `undefined`，不会传非字符串 body，属通用适配器防御分支 |
 
 补充说明：
-- **函数覆盖率为 97.06%**：`coverage-gate` 统计的函数分母来自 V8 每个脚本区间里的函数条目，其中包含大量空箭头回调（如 `req.onerror = () => {}`、`prev.catch(() => {})` 作用于已 catch 的 Promise）以及内部从未触发的防御性 `.catch` 回调。主业务方法与组件回调已由 Node 单测与组件测试广泛覆盖（组件函数覆盖 **100%**）。
+- **函数覆盖率为 97.26%**：`coverage-gate` 统计的函数分母来自 V8 每个脚本区间里的函数条目，其中包含大量空箭头回调（如 `req.onerror = () => {}`、`prev.catch(() => {})` 作用于已 catch 的 Promise）以及内部从未触发的防御性 `.catch` 回调。主业务方法与组件回调已由 Node 单测与组件测试广泛覆盖（组件函数覆盖 **100%**）。
 - **维护与门禁脚本自身不在分母**：`verify.mjs`、`typecheck.mjs`、`check-architecture.mjs`、`coverage-gate.mjs`、`smoke-web.mjs` 在每次 `npm run verify` 中直接自举执行验证。`scripts/library.mjs` 与 `scripts/backup.mjs` 已各有 `library-script.test.mjs` 和 `backup-script.test.mjs` 专项单测（含子进程真实调用）。
 
 ### 5.2 不在 Node 覆盖率分母里的前端入口与插件壳
@@ -393,12 +393,12 @@ test('example', async (t) => {
 3. **物理手机真机 OS 边界（iOS 真机 Safari、物理 Android/HarmonyOS Chrome/ArkWeb 硬件）**：模拟器层已覆盖 Android WebView、HarmonyOS ArkWeb 的真触摸、锁屏处理、杀进程持久化、离线冷启与 OAuth 换码；物理真机上的 OS 存储压力驱逐 IndexedDB、PWA 主屏安装容器、自定义 scheme 系统权限确认仍未测（连接在 `adb`/`hdc` 上的物理手机全程零命令、零触碰）。
 4. **Obsidian 插件自身在真宿主里向真实 GitHub 数据私库推送审核/投递**：真 vault 推送（Web `pushRecordToObsidian`）+ 真 Obsidian 打开渲染已完整真测通过（5.3.K）；插件侧边栏数据层 `obsidian-plugin/src/github-store.ts` 在真 Obsidian 加载点按时对端为本机假 GitHub server（5.3.C），插件内 `SyncEngine` 直连真 GitHub 仓库推送未在宿主里单独跑（共用同一 `SyncEngine` 与非强推 CAS，已在浏览器与单测覆盖）。
 5. **`scripts/agt-token.mjs` 无 `--dry-run` 的 CLI `spawnSync` 子进程未在单测打桩**：底层远端 KV 写删与鉴权语义已在真 Wrangler/边缘实测；网页自助口令管理 `/auth/agent-tokens` 也已在 E2E 与 5.3.G 真测通过。
-6. **残余 9 行未覆盖代码与未入门禁的分支覆盖率**：行/函数门禁为 **≥99.5% 行 / ≥96% 函数**（实测 **99.91% 行、97.06% 函数**，Node 22 与 24 数值一致）。仅剩 4 个文件共 9 行（全部性质与刻意保留原因见 5.1 表：workerd DO 壳 2 行、fail-closed 路径正则守卫 2 行、不可达默认值/异常兜底 4 行、适配器非字符串 body 兜底 1 行），均为有理由保留的防御代码或运行时专属壳。分支覆盖率未纳入 `test:coverage` 门禁。
+6. **残余 9 行未覆盖代码与未入门禁的分支覆盖率**：行/函数门禁为 **≥99.5% 行 / ≥96% 函数**（实测 **99.92% 行、97.26% 函数**，Node 22 与 24 数值一致）。仅剩 4 个文件共 9 行（全部性质与刻意保留原因见 5.1 表：workerd DO 壳 2 行、fail-closed 路径正则守卫 2 行、不可达默认值/异常兜底 4 行、适配器非字符串 body 兜底 1 行），均为有理由保留的防御代码或运行时专属壳。分支覆盖率未纳入 `test:coverage` 门禁。
 7. **跨 OS 像素级截图 diff 基线**：**刻意不纳入门禁**，改用确定性布局不变量断言与各平台真环境截图人工抽检（已人工查看 Obsidian 属性面板截图、Android WebView 登录页截图、鸿蒙 ArkWeb 页面截图）。
 
 ### 5.5 如果要继续补，性价比最高的顺序
 
-纯代码层可补的已达 99.91% 行覆盖，剩余 9 行均为刻意保留防御代码，**不建议再为提高数字而写破坏封装的 mock 测试**。若继续增强信心，按价值排序：
+纯代码层可补的已达 99.92% 行覆盖，剩余 9 行均为刻意保留防御代码，**不建议再为提高数字而写破坏封装的 mock 测试**。若继续增强信心，按价值排序：
 
 1. **排查并闭合 ArkWeb 私库拉取同步**：在 ArkWeb 测试页注入只记录「请求方法 + 路径名 + 响应状态码（绝不记录 header/token）」的 `fetch` 计数日志，定位 `listing` 阶段停在哪一次 `api.github.com` 调用；或改用经典 OAuth App（非按仓库安装的 GitHub App）做对照验证。
 2. **物理真机轻量手测（手动即可，不用上 TCC）**：在物理 Android Chrome 与（如方便）iPhone Safari 打开 Pages URL 做一次 OAuth 登录、PWA 添加到主屏幕、离线切页签检查。
@@ -425,7 +425,7 @@ test('example', async (t) => {
 | 13 | `lib/platform/web-store.ts` `reload`/`transact` | `reload()` 在 `await loadFromDb()` 后无条件覆盖内存 `snapshot`，并发 `transact` 未串行化 → 迟到 reload 把内存快照回退到旧状态（内存与 IndexedDB 不一致）。修复：新增 store 操作串行 Promise 队列（`storeQueue`），失败不阻断后续队列，调用方仍收到各自结果/异常 | 定向并发单测 |
 | 14 | `lib/sync/auto-sync.ts` `isBlockingError` | GitHub 403 限流在 `http-client` 里映射为 `kind: 'retry'` 且 `status: 403`，通用非 408/429 4xx 规则把它误判为永久 `blocked` → 限流后自动同步永久停摆直到手动 reset。修复：`kind` 为 `retry`/`busy`/`head-moved`/`ambiguous` 一律不判永久阻塞 | 定向队列回归单测 |
 | 15 | `lib/external-push.ts` `listZoteroCollections` | 只请求单页 `?limit=100`，收藏夹超过 100 个的个人库（实测云端账号 151 个）在设置页下拉框中只能看到前 100 个、漏掉第 101–151 个。修复：按 `total-results` 头自动翻页拉全（兼容无该头时按满页/空页终止 + 20 页上限防空页死循环），补多页单测 | **真 Zotero 云端账号写入测试** |
-| 16 | `scripts/coverage-gate.mjs`（测试工具缺陷） | 跨进程先把不同 V8 `ScriptCoverage` 记录里同 `start:end` 的原始区间取 `max` 合并成一棵「杂交区间树」，再按最内层区间查行覆盖：当函数在进程 A 输出了未执行块的窄 `0` 子区间、在进程 B 只输出了已执行的根区间（无该子区间）时，进程 A 的 `0` 区间被保留并作为「最内层」压掉进程 B 的正区间——导致**明明已执行并有断言验证的代码行被误报未覆盖**（连 `candidates.ts` 主循环行都会在多一个测试文件后反向变成「未覆盖」）。修复：每个 `ScriptCoverage` 记录内部各自算最内层覆盖，跨记录对行覆盖取并集、函数入口 count 取最大值；修正后真实行覆盖显为 **99.91%**，Node 22 与 Node 24 数值完全一致 | 代码覆盖审计 + 源码区间定位验证 |
+| 16 | `scripts/coverage-gate.mjs`（测试工具缺陷） | 跨进程先把不同 V8 `ScriptCoverage` 记录里同 `start:end` 的原始区间取 `max` 合并成一棵「杂交区间树」，再按最内层区间查行覆盖：当函数在进程 A 输出了未执行块的窄 `0` 子区间、在进程 B 只输出了已执行的根区间（无该子区间）时，进程 A 的 `0` 区间被保留并作为「最内层」压掉进程 B 的正区间——导致**明明已执行并有断言验证的代码行被误报未覆盖**（连 `candidates.ts` 主循环行都会在多一个测试文件后反向变成「未覆盖」）。修复：每个 `ScriptCoverage` 记录内部各自算最内层覆盖，跨记录对行覆盖取并集、函数入口 count 取最大值；修正后真实行覆盖显为 **99.91%（后续新增模块后当前实测 99.92%）**，Node 22 与 Node 24 数值完全一致 | 代码覆盖审计 + 源码区间定位验证 |
 | 17 | `lib/domain/dedup.ts` `arxivCanonical` + `feedbackKeyMap` | arXiv `/html/2612...v1` 不归一（`/abs/` 和 `/pdf/` 已归一），同一篇论文的 HTML 全文链接与 abs/pdf 链接算出不同 `dedupKey` 绕过查重；仅修正则会让历史已写入 `feedback.json` 的旧 HTML `key` 失配。修复：`abs`/`pdf`/`html`（含 `vN`、`.pdf`、尾斜杠）统一归一到 `/abs/<小写id>`，`feedbackKeyMap` 与 `checkCandidatesAgainst` 按「落盘 `key` + 当前 URL 重算规范化 key」双键索引，无需迁移历史 JSON | `0.5.1` 代码审计 + 回归单测/网关测试 |
 | 18 | `lib/domain/candidates.ts` `evaluateCandidate` + `lib/domain/workspace.ts` `deriveFeedbackLedger` | 带 `about` 的交叉评议/补充证据候选只要 URL 与已收录记录相同就被 `recordKeys` 直接判 `accepted` 从待审池吞掉（实测 `status: 'accepted'`、`pending: 0`）；反向地若忽略一条 `about` 评议，`feedback.json` 会写入该 URL 的规范化 `key` 并经 `feedbackByKey` 扩散误伤原论文或其他重投。修复：带 `about` 候选只按自身候选 ID 的收录/忽略裁决（不被 `recordKeys`/`feedbackByKey` 自动结算），其忽略反馈条目 `key` 写为 `""`（仍保留按 ID 的跨设备恢复与 `/feedback` 可读性） | `0.5.1` 代码审计 + 往返序列化回归测试 |
 | 19 | `lib/usecases.ts` `accept` | `accept` 不查正式库已有强键直接 `putRecord(id = item.id)`，不同候选 ID 的同源链接（如 `/abs/` 与 `/pdf/`）可被分别收录生成两条正式记录；此外 `overrides.links` 未传时无条件把 `item.about` 塞进 `links`，而 `validLinksFor` 只允许关联 `question`，`about` 指向 `paper` 时程序直接调用必抛错。修复：非 `about` 候选 `accept` 前用 `buildRecordKeyIndex` 查强键，已存在且未显式指定不同 `kind` 时复用 `existingId` 不新建记录并清理本候选旧忽略决策（`app-facade` 同步跳过复用场景的重复 `autoPush`）；默认 `links` 仅在 `about` 确为已收录 `question` 时填入 | `0.5.1` 代码审计 + usecase/facade 单测 |

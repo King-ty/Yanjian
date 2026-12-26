@@ -287,3 +287,77 @@ test('fetchGitHubRepoMeta, hasSlotToken, openObsidianLink, openExternalUrl, back
 
   void preCredLocal;
 });
+
+test('AppFacade applyOAuthResult and oauthFlowRunner handle repo switching, expectedRepoId, expiry and no-repo branch', async () => {
+  const files = await fixtureFiles();
+  const fake = createFakeGitHub({ ownerRepo: 'me/data', repoId: 999, initialFiles: files, privateRepo: true });
+  const build = (extraDeps = {}, repoRewrite = null) => {
+    const storage = memStorage();
+    const sessionStorage = memStorage();
+    const { platform } = makePlatform({
+      fake,
+      credsLocal: memStorage(),
+      credsSession: sessionStorage,
+      extraFetch: async (url) => new Response(JSON.stringify({ clientId: 'Iv1.facade' }), { status: 200 }),
+    });
+    const baseFetch = platform.fetch;
+    platform.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (repoRewrite && url.includes(repoRewrite.from)) return fake.fetch(url.replace(repoRewrite.from, repoRewrite.to), init);
+      return baseFetch(input, init);
+    };
+    const facade = createAppFacade({
+      platform,
+      storage,
+      sessionStorage,
+      configDefaults: { gatewayUrl: 'https://gw.example', ownerRepo: '' },
+      oauthBaseUrl: '/Yanjian/',
+      oauthOrigin: 'https://king-ty.github.io',
+      ...extraDeps,
+    });
+    return { facade, platform, storage, sessionStorage };
+  };
+
+  // 1. ownerRepo empty branch -> no syncNow, expiresIn omitted path
+  const fresh = build();
+  await fresh.facade.applyOAuthResult({ token: 'tok_empty_repo_123456', remembered: false, returnHash: '#inbox', branch: '', redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
+  assert.equal(fresh.facade.getState().githubConnected, true);
+  assert.equal(fresh.platform.workspace.getSnapshot().base.headOid, '');
+
+  // 2. oauthFlowRunner branch with returnHash dep omitted and with deps.returnHash
+  let seenHash = '';
+  const ctx1 = build({
+    oauthFlowRunner: async (o) => {
+      seenHash = o.returnHash;
+      await o.applyResult({ token: 'tok_full_oauth_123', remembered: true, expiresIn: 3600, returnHash: o.returnHash, ownerRepo: 'me/data', branch: 'main', expectedRepoId: 999, redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
+    },
+  });
+  await ctx1.facade.startOAuth(true);
+  assert.equal(seenHash, '#inbox');
+  assert.equal(ctx1.platform.workspace.getSnapshot().state.records.Q1.title, 'Q one');
+  assert.equal(ctx1.platform.credentials.read('github').expiresAt, 1735200000000 + 3600 * 1000);
+
+  const ctx2 = build({
+    returnHash: () => '#library',
+    oauthFlowRunner: async (o) => {
+      seenHash = o.returnHash;
+      await o.applyResult({ token: 'tok_second_12345', remembered: true, returnHash: o.returnHash, branch: '', redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
+    },
+  });
+  // Preload connection with expectedRepoId via applyResult once, then re-run with omitted ownerRepo & expectedRepoId
+  await ctx2.facade.applyOAuthResult({ token: 'tok_seed_123456', remembered: true, returnHash: '#inbox', ownerRepo: 'me/data', branch: 'dev', expectedRepoId: 999, redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
+  await ctx2.facade.startOAuth(false);
+  assert.equal(seenHash, '#library');
+  assert.equal(ctx2.platform.credentials.read('github').expiresAt, undefined);
+
+  // 3. Switching ownerRepo without expectedRepoId drops old expectedRepoId (rewrite fetch to serve other repo via fake)
+  const ctx3 = build({
+    oauthFlowRunner: async (o) => {
+      await o.applyResult({ token: 'tok_other_1234567', remembered: true, returnHash: '#inbox', ownerRepo: 'other/repo', branch: 'main', redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
+    },
+  }, { from: 'https://api.github.com/repos/other/repo', to: 'https://api.github.com/repos/me/data' });
+  await ctx3.facade.startOAuth(true);
+  const savedConn = JSON.parse(ctx3.storage.getItem('yanjian.connection.v1'));
+  assert.equal(savedConn.ownerRepo, 'other/repo');
+  assert.equal(savedConn.expectedRepoId, undefined);
+});

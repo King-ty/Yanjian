@@ -1,0 +1,148 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import '../web/style.css';
+import { createIndexedDbStore } from '../lib/platform/web-store.ts';
+import { createWorkspaceEvents } from '../lib/platform/events.ts';
+import { createBridgeClient } from '../lib/platform/mobile/bridge.ts';
+import { createMobilePlatform } from '../lib/platform/mobile/platform.ts';
+import { createMobileOAuthRunner } from '../lib/platform/mobile/oauth.ts';
+import { createAppFacade } from '../lib/app/app-facade.ts';
+import { createConnectionConfigStore } from '../lib/app/connection-config.ts';
+import type { LifecyclePort } from '../lib/app/types.ts';
+import YanjianApp from '../components/yj-app.tsx';
+
+const appLifecycle: LifecyclePort = {
+  onForeground(cb) {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') cb();
+    };
+    window.addEventListener('online', onVisible);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', onVisible);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  },
+  onHidden(cb) {
+    const onHiddenChange = () => {
+      if (document.visibilityState === 'hidden') cb();
+    };
+    document.addEventListener('visibilitychange', onHiddenChange);
+    return () => document.removeEventListener('visibilitychange', onHiddenChange);
+  },
+};
+
+async function main() {
+  const nativeObj = (
+    window as unknown as { YanjianNative?: { postMessage?: (s: string) => void } }
+  ).YanjianNative;
+  if (!nativeObj || typeof nativeObj.postMessage !== 'function') {
+    throw new Error('未检测到原生桥（YanjianNative），请在研笺手机 App 内打开。');
+  }
+  const client = createBridgeClient({
+    postMessage: (raw) => nativeObj.postMessage!(raw),
+    subscribe: (fn) => {
+      const handler = (e: Event) => fn((e as CustomEvent).detail);
+      window.addEventListener('yanjian-native-result', handler);
+      return () => window.removeEventListener('yanjian-native-result', handler);
+    },
+  });
+  const bridgeCall = (command: string, args: Record<string, unknown> = {}) =>
+    client.call(command, args);
+  await bridgeCall('appInfo');
+
+  const events = createWorkspaceEvents();
+  const workspace = createIndexedDbStore({
+    dbName: 'yanjian-mobile-local-v1',
+    events: {
+      announce: () => events.announce(),
+      subscribe: (fn) => events.subscribe(fn),
+    },
+  });
+
+  const qaRepo = (__YANJIAN_QA_REPO__ || '').trim();
+  const qaRepoIdRaw = (__YANJIAN_QA_REPO_ID__ || '').trim();
+  const qaRepoId =
+    qaRepoIdRaw && Number.isSafeInteger(Number(qaRepoIdRaw))
+      ? Number(qaRepoIdRaw)
+      : undefined;
+
+  const configDefaults = {
+    ownerRepo: qaRepo || '',
+    gatewayUrl:
+      import.meta.env.VITE_GATEWAY_URL ||
+      'https://research-desk.yanjian-lab.workers.dev',
+  };
+  if (qaRepo) {
+    const cs = createConnectionConfigStore(window.localStorage, configDefaults);
+    cs.setConnection({
+      ownerRepo: qaRepo,
+      branch: 'main',
+      ...(qaRepoId !== undefined ? { expectedRepoId: qaRepoId } : {}),
+    });
+  }
+
+  const { platform, flushCredentials } = await createMobilePlatform({
+    workspace,
+    bridgeCall,
+    storage: window.localStorage,
+    configDefaults,
+    ...(qaRepo ? { qaAllowedRepo: qaRepo } : {}),
+  });
+
+  const baseOAuthRunner = createMobileOAuthRunner({
+    bridgeCall,
+    fetchImpl: platform.fetch,
+    flushCredentials,
+  });
+  const oauthFlowRunner = qaRepo
+    ? (o: Parameters<typeof baseOAuthRunner>[0]) =>
+        baseOAuthRunner({
+          ...o,
+          applyResult: (r) =>
+            o.applyResult({
+              ...r,
+              ownerRepo: qaRepo,
+              branch: 'main',
+              ...(qaRepoId !== undefined ? { expectedRepoId: qaRepoId } : {}),
+            }),
+        })
+    : baseOAuthRunner;
+
+  const facade = createAppFacade({
+    platform,
+    storage: window.localStorage,
+    sessionStorage: window.sessionStorage,
+    configDefaults,
+    oauthBaseUrl: '/Yanjian/',
+    oauthOrigin: 'https://king-ty.github.io',
+    oauthFlowRunner,
+    lifecycle: appLifecycle,
+    returnHash: () => '#inbox',
+  });
+
+  await facade.start();
+  const rootEl = document.getElementById('root');
+  if (!rootEl) throw new Error('Missing #root');
+  createRoot(rootEl).render(
+    <React.StrictMode>
+      <YanjianApp controller={facade} />
+    </React.StrictMode>,
+  );
+}
+
+void main().catch((err) => {
+  const rootEl = document.getElementById('root');
+  if (!rootEl) return;
+  rootEl.textContent = '';
+  const box = document.createElement('div');
+  box.setAttribute('role', 'alert');
+  box.className =
+    'm-4 rounded-xl border border-yj-line bg-white p-4 text-sm text-yj-ink';
+  box.textContent =
+    '手机接口尚未就绪，未改动任何本地数据：' +
+    (err instanceof Error ? err.message : String(err));
+  rootEl.appendChild(box);
+});

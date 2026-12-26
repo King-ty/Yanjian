@@ -65,7 +65,7 @@ import type { CredentialPort } from './credentials.ts';
 import type { SyncLock } from './locks.ts';
 
 export interface Platform {
-  kind: 'web' | 'node';
+  kind: 'web' | 'node' | 'mobile';
   workspace: LocalStore;
   credentials: CredentialPort;
   fetch: typeof fetch;

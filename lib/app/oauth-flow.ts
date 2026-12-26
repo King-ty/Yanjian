@@ -82,3 +82,126 @@ export async function startOAuthFlow(opts: {
   });
   opts.navigate('https://github.com/login/oauth/authorize?' + params.toString());
 }
+
+export interface OAuthExchangeResult {
+  token: string;
+  remembered: boolean;
+  expiresIn?: number;
+  returnHash: string;
+  ownerRepo?: string;
+  branch: string;
+  redirectUri: string;
+  expectedRepoId?: number;
+}
+
+export type OAuthExchangeTransport = (payload: {
+  code: string;
+  code_verifier: string;
+  redirect_uri: string;
+}) => Promise<{ status: number; body: unknown }>;
+
+export async function exchangeOAuthCode(opts: {
+  callbackUrl: string;
+  storage: StorageLike;
+  fetchExchange: OAuthExchangeTransport;
+}): Promise<OAuthExchangeResult> {
+  let url: URL;
+  try {
+    url = new URL(opts.callbackUrl);
+  } catch {
+    throw new Error('回调地址无效，请重新发起登录。');
+  }
+  const errParam = url.searchParams.get('error');
+  if (errParam)
+    throw new Error(
+      'GitHub 授权被取消或未通过（' + String(errParam).slice(0, 60) + '）',
+    );
+  const codes = url.searchParams.getAll('code');
+  const states = url.searchParams.getAll('state');
+  if (codes.length !== 1 || states.length !== 1 || !codes[0] || !states[0]) {
+    throw new Error('回调参数不完整（缺少 code 或 state），请重新发起登录。');
+  }
+  const rawFlow = opts.storage.getItem(OAUTH_FLOW_KEY);
+  if (!rawFlow)
+    throw new Error(
+      '未找到登录会话（可能已过期或在其他标签页发起），请回到研笺重新点击登录。',
+    );
+  let flow: OAuthFlowStored;
+  try {
+    flow = JSON.parse(rawFlow) as OAuthFlowStored;
+  } catch {
+    throw new Error('登录会话数据损坏，请重新发起登录。');
+  }
+  if (
+    !flow ||
+    typeof flow !== 'object' ||
+    flow.state !== states[0] ||
+    typeof flow.codeVerifier !== 'string' ||
+    !flow.codeVerifier ||
+    typeof flow.redirectUri !== 'string' ||
+    !flow.redirectUri ||
+    typeof flow.gatewayUrl !== 'string' ||
+    !flow.gatewayUrl
+  ) {
+    throw new Error('登录 state 校验失败，为保护账户安全已中止，请重新登录。');
+  }
+  let expected: URL;
+  try {
+    expected = new URL(flow.redirectUri);
+  } catch {
+    throw new Error('登录会话中的回调地址无效，请重新发起登录。');
+  }
+  const gotPath = url.pathname.replace(/\/+$/, '');
+  const wantPath = expected.pathname.replace(/\/+$/, '');
+  if (url.origin !== expected.origin || gotPath !== wantPath) {
+    throw new Error('回调地址与发起时不一致，为保护账户安全已中止。');
+  }
+
+  const res = await opts.fetchExchange({
+    code: codes[0] as string,
+    code_verifier: flow.codeVerifier,
+    redirect_uri: flow.redirectUri,
+  });
+  const body =
+    res.body && typeof res.body === 'object'
+      ? (res.body as Record<string, unknown>)
+      : {};
+  if (
+    !Number.isInteger(res.status) ||
+    res.status < 200 ||
+    res.status >= 300 ||
+    typeof body.access_token !== 'string' ||
+    !body.access_token
+  ) {
+    const reason =
+      typeof body.error === 'string' ? body.error.slice(0, 120) : `HTTP ${res.status}`;
+    throw new Error('换取令牌失败：' + reason);
+  }
+  const token = body.access_token as string;
+  if (/[\s\x00-\x1f]/.test(token) || token.length > 512) {
+    throw new Error('返回的令牌格式异常');
+  }
+
+  const returnHash =
+    typeof flow.returnHash === 'string' && /^#[\w/-]*$/.test(flow.returnHash)
+      ? flow.returnHash
+      : '#inbox';
+  const ownerRepo =
+    typeof body.ownerRepo === 'string' && /^[\w.-]+\/[\w.-]+$/.test(body.ownerRepo)
+      ? body.ownerRepo
+      : undefined;
+  const branch = typeof body.branch === 'string' && body.branch ? body.branch : 'main';
+  opts.storage.removeItem(OAUTH_FLOW_KEY);
+
+  return {
+    token,
+    remembered: flow.remembered !== false,
+    ...(typeof body.expires_in === 'number' && Number.isFinite(body.expires_in)
+      ? { expiresIn: body.expires_in }
+      : {}),
+    returnHash,
+    ...(ownerRepo !== undefined ? { ownerRepo } : {}),
+    branch,
+    redirectUri: flow.redirectUri,
+  };
+}

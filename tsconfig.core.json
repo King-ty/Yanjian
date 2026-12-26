@@ -21,6 +21,7 @@
     "lib/platform/credentials.ts",
     "lib/platform/workspace-tx.ts",
     "lib/platform/unsynced-journal.ts",
-    "lib/platform/locks.ts"
+    "lib/platform/locks.ts",
+    "lib/platform/mobile/**/*.ts"
   ]
 }

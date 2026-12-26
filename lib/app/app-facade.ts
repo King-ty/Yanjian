@@ -9,7 +9,7 @@ import {
 import { createActions } from '../usecases.ts';
 import { projectFeed, type ProjectedFeed } from '../domain/projection.ts';
 import { createConnectionConfigStore } from './connection-config.ts';
-import { startOAuthFlow } from './oauth-flow.ts';
+import { startOAuthFlow, type OAuthExchangeResult } from './oauth-flow.ts';
 import { createGatewayAdminClient } from './gateway-admin-client.ts';
 import { createSyncCoordinator } from './sync-coordinator.ts';
 import { createExternalServices } from './external-services.ts';
@@ -65,6 +65,14 @@ export function createAppFacade(deps: {
   lifecycle?: LifecyclePort;
   watchUpdates?: (onUpdate: (apply: () => void) => void) => () => void;
   navigateTo?: (url: string) => void;
+  oauthFlowRunner?: (opts: {
+    gatewayUrl: string;
+    remembered: boolean;
+    returnHash: string;
+    sessionStorage: StorageLike;
+    storage: StorageLike;
+    applyResult: (result: OAuthExchangeResult) => Promise<void>;
+  }) => Promise<void>;
   persistStorage?: () => Promise<void>;
   returnHash?: () => string;
 }) {
@@ -141,6 +149,38 @@ export function createAppFacade(deps: {
     if (seq !== feedSeq) return;
     cachedFeed = feed;
     rebuild();
+  }
+
+  async function applyOAuthResult(result: OAuthExchangeResult): Promise<void> {
+    const ownerRepo = result.ownerRepo || connection.ownerRepo;
+    const branch = result.branch || connection.branch || 'main';
+    const expectedRepoId =
+      result.expectedRepoId !== undefined
+        ? result.expectedRepoId
+        : result.ownerRepo && result.ownerRepo !== connection.ownerRepo
+          ? undefined
+          : connection.expectedRepoId;
+    connection = {
+      ownerRepo,
+      branch,
+      ...(expectedRepoId !== undefined ? { expectedRepoId } : {}),
+    };
+    configStore.setConnection(connection);
+    credentials.save('github', {
+      token: result.token,
+      remembered: result.remembered,
+      ...(result.expiresIn !== undefined
+        ? { expiresAt: platform.now() + result.expiresIn * 1000 }
+        : {}),
+    });
+    transport = null;
+    transportKey = '';
+    syncCoord.resetConnectionState();
+    rebuild();
+    if (ownerRepo) {
+      await syncCoord.syncNow();
+      await refreshFeed();
+    }
   }
 
   const baseActions = createActions({
@@ -345,6 +385,10 @@ export function createAppFacade(deps: {
       await refreshFeed();
     },
 
+    async applyOAuthResult(result: OAuthExchangeResult) {
+      await applyOAuthResult(result);
+    },
+
     disconnectGitHub() {
       credentials.clear('github');
       syncCoord.resetConnectionState();
@@ -358,6 +402,17 @@ export function createAppFacade(deps: {
     },
 
     async startOAuth(remembered: boolean) {
+      if (deps.oauthFlowRunner) {
+        await deps.oauthFlowRunner({
+          gatewayUrl,
+          remembered,
+          returnHash: deps.returnHash ? deps.returnHash() : '#inbox',
+          sessionStorage: deps.sessionStorage || storage,
+          storage,
+          applyResult: applyOAuthResult,
+        });
+        return;
+      }
       if (!deps.navigateTo) throw new Error('当前环境不支持跳转授权');
       await startOAuthFlow({
         gatewayUrl,

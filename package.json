@@ -19,8 +19,8 @@
     "build": "vite build",
     "check": "node scripts/typecheck.mjs",
     "lint": "oxlint --config .oxlintrc.json lib components hooks web gateway obsidian-plugin/src agents/gateway-client.mjs agents/service.mjs",
-    "format": "oxfmt --config .oxfmtrc.json lib components hooks web gateway",
-    "format:check": "oxfmt --check --config .oxfmtrc.json lib components hooks web gateway",
+    "format": "oxfmt --config .oxfmtrc.json lib components hooks web gateway mobile",
+    "format:check": "oxfmt --check --config .oxfmtrc.json lib components hooks web gateway mobile",
     "test": "node --import ./tests/helpers/register-tsx.mjs --test --test-timeout=30000 tests/unit/*.test.mjs tests/component/*.test.mjs",
     "test:unit": "node --test --test-timeout=30000 tests/unit/*.test.mjs",
     "smoke": "node scripts/smoke-web.mjs",
@@ -35,7 +35,10 @@
     "arch:check": "node scripts/check-architecture.mjs",
     "test:component": "node --import ./tests/helpers/register-tsx.mjs --test --test-timeout=30000 tests/component/*.test.mjs",
     "test:coverage": "node --disable-warning=ExperimentalWarning scripts/coverage-gate.mjs --lines=99.5 --functions=96",
-    "bench": "node scripts/benchmark.mjs"
+    "bench": "node scripts/benchmark.mjs",
+    "mobile:web:build": "vite build --config vite.mobile.config.ts",
+    "mobile:prepare": "node scripts/prepare-mobile.mjs",
+    "mobile:smoke": "node scripts/smoke-mobile.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
