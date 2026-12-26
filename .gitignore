@@ -39,3 +39,7 @@ apps/mobile/ios/DerivedData/
 *.p8
 *.pfx
 apps/mobile/.stage-*/
+
+# Xcode user-specific state
+**/xcuserdata/
+*.xcuserstate

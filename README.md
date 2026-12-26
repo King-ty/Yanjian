@@ -75,10 +75,38 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 
 Deferred to post-`0.5.0` (explicit owner decisions):
 
-- **Native mobile App (mobile-only packaging)**: wrap the V2 local-first core for push notifications and OS share-sheet link capture (mobile web is fully functional today).
 - **Broader / recommender-style recommendation mechanisms**: whether to generalize discovery beyond external-agent sourcing + interest profile + feedback ledger. Yanjian remains an LLM-free middle layer.
 - **Zotero desktop client internal plugin**: current Zotero integration is the verified **browser-direct push** (collections, dedup, autoPush, deep links), not an add-on running inside Zotero's UI.
 - **Desktop power-user polish**: side-by-side rationale comparison across agents and explicitly controlled batch organization actions. Cross-paper evidence conflict computation itself runs in external agents (Yanjian surfaces their `about` hints and links).
+
+### Phone native apps (iOS / Android / HarmonyOS NEXT — no desktop app)
+
+Native phone shells are implemented and verified on simulators for all three platforms (source in repo). **They have not been published to any app store and no public native release binaries are distributed yet** — the GitHub Pages mobile web app remains fully functional on its own.
+
+- **Shared UI + native thin shells**: reuses the existing React 19 components, `AppFacade`, `SyncEngine` and IndexedDB store, packaged into an offline `dist-mobile/` bundle (`mobile/` entry + `vite.mobile.config.ts`, strict CSP `connect-src 'self'`, no inline scripts). Each native shell (`apps/mobile/`) is a small host + one JS↔native bridge (`window.YanjianNative.postMessage` + `yanjian-native-result` event, 10 narrow commands):
+  - **HarmonyOS NEXT** (`apps/mobile/harmonyos/`): ArkTS Stage ArkWeb shell loading virtual `https://yanjian.local` via `onInterceptRequest` from `rawfile/web`; tokens in **Asset Store**.
+  - **Android** (`apps/mobile/android/`): pure Java WebView shell (`app.yanjian.mobile`, minSdk 26, targetSdk 36, only `INTERNET` permission, cleartext disabled) loading `https://yanjian.local` via `shouldInterceptRequest` from app assets; tokens encrypted with **Android Keystore (AES/GCM)**; supports real `ACTION_SEND` share intents.
+  - **iOS** (`apps/mobile/ios/`): Swift WKWebView shell (Xcode project `YanjianMobile.xcodeproj` committed; `SceneDelegate` scene lifecycle) served by an in-app static HTTP server on a BSD socket bound to **`127.0.0.1`** (`http://127.0.0.1:48217`, secure loopback context with stable origin for IndexedDB; kernel-verified unreachable from LAN IPs). Tokens in **iOS Keychain**.
+- **Local-first & credentials**: first render uses `void facade.start()` so cached IndexedDB inbox renders immediately while sync runs in background. Synchronous `CredentialPort` wraps native storage via preload-to-memory + serial write-through queue (`remembered: false` stays in memory only and clears the native slot). Tokens never land in WebView `localStorage`.
+- **OAuth with zero gateway changes**: native full-screen modal WebView loads GitHub OAuth and intercepts the existing Pages callback URL (`https://king-ty.github.io/Yanjian/auth/callback`) without loading Pages, then native HTTP calls `/auth/oauth/exchange` with fixed `Origin: https://king-ty.github.io` (`oauth.exchange` narrow command). Shares pure `exchangeOAuthCode` with the web callback page; PKCE/state validation stays strict. Requires the OAuth GitHub App to be installed on your private data repository for `ghu_` OAuth tokens to access that repo (GitHub App installation scope rule — or connect via PAT).
+- **Sharing into Inbox (never direct formal records)**: in-app link dock accepts pasted URLs and writes `agent-share` immutable `inbox/*` candidate reports (`source: "share"`) via `createImmutableInboxFile`. System share intake: Android `ACTION_SEND` (`text/plain`) and iOS custom URL scheme `yanjian://` (iOS native Share Extension and HarmonyOS third-party share-sheet invocation are not wired into the current release scope). Background push/local scheduled notifications are deferred to a later phase.
+- **Simulator-verified scope vs honest boundaries (details in [`docs/testing.md`](docs/testing.md) §6)**:
+  - Verified on dedicated emulators/simulators against an isolated synthetic QA private repo: HarmonyOS NEXT API 26, Android API 36, iOS 27.0 — real compilation & install, real one-click GitHub OAuth login into native secure storage with persistence across force-stop restart, PAT repo sync & cross-review cards, dismiss commits touching only `data/decisions`/`data/feedback.json` (never `inbox/`, `records/`, `desk.json`), link-share `agent-share` creation, and offline cold start with real network cut on HarmonyOS and Android. Non-QA iOS `.app` is asserted to compile out and return HTTP 405 on the QA eval endpoint.
+  - Not tested / not closed yet: **no physical phones were touched** (real-device installation untested); iOS simulator true network-cut offline cold start is **not closed** (iOS Simulator Airplane Mode does not cut simulator `URLSession` traffic, and Mac host Wi-Fi was deliberately left untouched); public signed release APK / iOS TestFlight / App Store / Huawei AppGallery distribution is out of scope for this phase.
+
+Build and static check commands (run from repo root; none deploy or push):
+
+```sh
+npm run mobile:web:build     # build dist-mobile/ (strict CSP, relative assets)
+npm run mobile:smoke         # smoke-check mobile bundle CSP & safe prepare
+npm run mobile:project:check # check 3 native shells: 10 bridge commands, permissions, signing/personal-ID privacy
+npm run mobile:harmony:build # build unsigned HarmonyOS HAP via DevEco hvigorw
+npm run mobile:harmony:sign  # offline local debug signing (signing materials stay outside repo in ~/.config/yanjian-signing/)
+npm run mobile:android:build # build Android debug APK via Gradle (app-debug.apk)
+npm run mobile:ios:build     # build iOS simulator .app via xcodebuild (non-QA, no QA eval endpoint compiled in)
+```
+
+`scripts/prepare-mobile.mjs` copies only built `dist-mobile` files into gitignored target resource dirs and asserts strict CSP before native builds. Editing iOS native structure: edit `apps/mobile/ios/project.yml` and regenerate `YanjianMobile.xcodeproj` with `xcodegen` (the committed `.pbxproj` works directly with `xcodebuild` without `xcodegen`).
 
 ## Architecture
 
@@ -101,7 +129,8 @@ Deferred to post-`0.5.0` (explicit owner decisions):
 Directory responsibilities:
 
 - **`lib/`**: single-source domain rules (`domain/`), headless app facade (`app/`), platform ports & adapters (`platform/`), sync/merge/transport (`sync/`), human actions (`usecases.ts`) and browser-direct pushes (`external-push.ts`).
-- **`web/`, `components/`, `hooks/`**: mobile-first React 19 + Vite static app (hash routing, strict meta CSP, Service Worker in `web/public/sw.js`). `web/main.tsx` is the sole composition root (OAuth lands back on `#inbox`).
+- **`web/`, `components/`, `hooks/`**: mobile-first React 19 + Vite static app (hash routing, strict meta CSP, Service Worker in `web/public/sw.js`). `web/main.tsx` is the sole web composition root (OAuth lands back on `#inbox`). Mobile packaged entry is `mobile/main.tsx` (composition root for native bridge adapters).
+- **`lib/platform/mobile/` and `apps/mobile/`**: pure-TS native bridge client/platform adapters (`lib/platform/mobile/`, also hosts QA non-test-repo write guard) and the three phone-only native shells (`apps/mobile/{harmonyos,android,ios}/`). `lib/app/share-submit.ts` builds `agent-share` candidates and `components/mobile-link-dock.tsx` renders the native link intake UI (hidden on web).
 - **`gateway/`**: slim Cloudflare Worker (`worker.ts` router, `routes/`, KV-hashed Agent Tokens, OAuth exchange, owner-gated token management). `cutover-entry.ts` wraps `worker.ts` with an inert `DeskVault` export for deploying onto Worker slots that still carry legacy DO bindings (`research-desk` production uses it).
 - **`obsidian-plugin/`**: Obsidian plugin sharing `lib/` code (built into `dist-obsidian/`).
 - **`agents/` and `scripts/`**: CLI / MCP importing `lib/domain/*.ts` directly; offline maintenance (`scripts/library.mjs`), checksummed backup (`scripts/backup.mjs`), Agent Token helper (`scripts/agt-token.mjs`), verification and coverage gates in `scripts/`.
@@ -192,7 +221,7 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 228 unit + component tests (node:test + jsdom, no Vitest)
+npm test              # 231 unit + component tests (node:test + jsdom, no Vitest)
 npm run test:coverage # V8 coverage gate: >=99.5% lines, >=96% functions
 npm run verify        # full local gate (privacy, arch, lint, format, tsc, coverage, build, smoke, plugin, dry-run)
 npm run check:worker  # wrangler deploy --dry-run against safe preview config in wrangler.jsonc

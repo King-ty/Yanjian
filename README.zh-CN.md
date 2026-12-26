@@ -68,10 +68,38 @@
 
 以下项目按 owner 拍板**放到 `0.5.0` 之后（暂缓）**：
 
-- **原生手机 App（只做手机版）**：封装现有 V2 本机优先核心，补推送通知与系统分享菜单收链接等原生能力（现阶段手机 Web 已完整可用）。
 - **更广泛推荐 / 类推荐系统机制**（超出当前外部 Agent 找资料 + 兴趣画像 + 正负反馈账本的发现渠道）：作为开放产品设计问题讨论，研笺保持不内置 LLM。
 - **Zotero 客户端内部插件**：当前 Zotero 形态是已验证的**网页直连推送集成**（收藏夹下拉、查重、自动推送、`zotero://` 跳转），不是跑在 Zotero 客户端内部的 add-on。
 - **桌面重度整理打磨**：并排对照多个 Agent 推荐理由、受控批量整理动作。跨论文证据冲突的推理计算由外部 Agent 完成（研笺展示与跳转其 `about` 提示，自身不跑 LLM）。
+
+### 手机原生 App（iOS / Android / 鸿蒙 NEXT，只做手机版、不做电脑版）
+
+三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。**尚未上架任何应用商店，也未发布公开的原生安装包**——GitHub Pages 上的手机网页版本身仍完整可用。
+
+- **共享 UI + 原生薄壳**：直接复用现有 React 19 组件、`AppFacade`、`SyncEngine` 与 IndexedDB 本地库，打成离线内置包 `dist-mobile/`（`mobile/` 入口 + `vite.mobile.config.ts`，严格 CSP `connect-src 'self'`、无内联脚本）。各端原生壳（`apps/mobile/`）只负责宿主与一套 JS↔原生桥（`window.YanjianNative.postMessage` + `yanjian-native-result` 事件，共 10 个窄命令）：
+  - **鸿蒙 NEXT**（`apps/mobile/harmonyos/`）：ArkTS Stage 模型 ArkWeb 壳，虚拟源 `https://yanjian.local` 经 `onInterceptRequest` 从 `rawfile/web` 本地回包；Token 存 **Asset Store**。
+  - **Android**（`apps/mobile/android/`）：纯 Java WebView 壳（包名 `app.yanjian.mobile`，`minSdk 26` / `targetSdk 36`，仅声明 `INTERNET` 权限、禁明文流量），虚拟源 `https://yanjian.local` 经 `shouldInterceptRequest` 从 App assets 本地回包；Token 用 **Android Keystore（AES/GCM）** 加密存储；支持真实 `ACTION_SEND` 系统分享 Intent。
+  - **iOS**（`apps/mobile/ios/`）：Swift WKWebView 壳（已提交标准工程 `YanjianMobile.xcodeproj`，`SceneDelegate` 场景生命周期），由 App 内本地静态服务在 **BSD socket 内核层绑定 `127.0.0.1`** 的固定端口提供包内资源（`http://127.0.0.1:48217` 属安全上下文且 origin 固定，IndexedDB 跨重启稳定；已实测局域网 IP 访问被拒）；Token 存 **iOS Keychain**。
+- **本机优先与凭证安全**：首屏采用 `void facade.start()` 立即渲染 IndexedDB 缓存收件箱、后台执行同步。同步 `CredentialPort` 通过「启动预读内存 + 串行写穿透队列」包装原生安全存储（`remembered: false` 只存内存，重启后需重登并清除原生槽位）。任何 Token 都不写入 WebView `localStorage`。
+- **OAuth 登录（网关与 GitHub App 零改动）**：全屏原生模态 WebView 加载 GitHub 授权，原生拦截现有 Pages 回调 URL（`https://king-ty.github.io/Yanjian/auth/callback`）而不加载 Pages，再由原生 HTTP 携带固定 `Origin: https://king-ty.github.io` 请求 `/auth/oauth/exchange`（窄命令 `oauth.exchange`）。与网页回调页共用纯函数 `exchangeOAuthCode`（PKCE/state 严格校验保留）。要让 `ghu_` OAuth 令牌能访问你的私有数据仓库，需把该 OAuth GitHub App 安装到对应私有仓库（GitHub App 按仓库安装的平台规则；也可改用粘贴 PAT 连接）。
+- **分享进收件箱（绝不直写正式库）**：App 内「链接快速投递」输入链接经 `createImmutableInboxFile` 写入 `agent-share` 不可变 `inbox/*` 候选报告（`source: "share"`）。系统分享接收：Android `ACTION_SEND`（`text/plain`）与 iOS 自定义 URL scheme `yanjian://`（iOS 原生 Share Extension 与鸿蒙第三方分享面板真实拉起尚未接入本期验收范围）。后台推送通知与定时本地提醒留到后续阶段。
+- **模拟器已验证范围与诚实边界（详见 [`docs/testing.md`](docs/testing.md) §6）**：
+  - 已验证：在三台专用模拟器/仿真器（鸿蒙 NEXT API 26、Android API 36、iOS 27.0）配合独立合成测试私库完成真编译安装、真实 GitHub 一键 OAuth 登录入原生安全存储并强杀重启保留、PAT 连测试仓同步与交叉评议可见、忽略分拣只提交 `data/decisions`/`data/feedback.json`（不动 `inbox/`、`records/`、`desk.json`）、链接投递产生 `agent-share`、杀进程重开本地与凭证持久化；鸿蒙与 Android 真断网离线冷启动已实测闭合。iOS 非 QA 包经断言确认不含 QA 测试端点（实测返回 HTTP 405）。
+  - 未测 / 未闭合：**全程未触碰任何物理手机**（真机安装未测）；iOS 模拟器 OS 层真断网离线冷启动**未闭合**（iOS 模拟器飞行模式不切断模拟器 `URLSession` 网络，且刻意未关闭 Mac 主机 Wi-Fi 以保护主机网络）；公开正式签名 release APK、iOS TestFlight / App Store、鸿蒙应用市场公开分发不在本期范围。
+
+构建与静态检查命令（在仓库根目录运行；不会部署或 push）：
+
+```sh
+npm run mobile:web:build     # 打 dist-mobile/（严格 CSP、相对资源路径）
+npm run mobile:smoke         # 校验移动端包 CSP 与安全拷贝逻辑
+npm run mobile:project:check # 检查三端原生壳：10 桥命令一致、最小权限、签名/个人 ID 隐私
+npm run mobile:harmony:build # DevEco hvigorw 打未签名鸿蒙 HAP
+npm run mobile:harmony:sign  # 离线本地调试签名（签名材料只放仓库外 ~/.config/yanjian-signing/）
+npm run mobile:android:build # Gradle 打 Android 调试 APK（app-debug.apk）
+npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（非 QA，不编 QA 测试端点）
+```
+
+`scripts/prepare-mobile.mjs` 只把构建好的 `dist-mobile` 拷进已 gitignore 的原生资源目录，并在原生编译前断言严格 CSP。修改 iOS 原生工程结构时改 `apps/mobile/ios/project.yml` 并用 `xcodegen` 重新生成 `YanjianMobile.xcodeproj`（仓库已提交 `.pbxproj`，直接用 `xcodebuild` 构建不需要装 `xcodegen`）。
 
 ## 架构与目录分工
 
@@ -94,7 +122,8 @@
 | 位置 | 责任 |
 | --- | --- |
 | `lib/` | 单一事实源：`domain/` 纯领域规则、`app/` 无界面应用门面、`platform/` 端口与适配器、`sync/` 拉取/三方合并/非强推 CAS 同步、`usecases.ts` 与 `external-push.ts`（Zotero/Obsidian 直连） |
-| `web/`、`components/`、`hooks/` | 手机优先 React 19 + Vite 静态前端（hash 路由、严格 meta CSP、离线 SW 外壳）。`web/main.tsx` 是唯一组合根，OAuth 登录成功固定回 `#inbox` |
+| `web/`、`components/`、`hooks/` | 手机优先 React 19 + Vite 静态前端（hash 路由、严格 meta CSP、离线 SW 外壳）。`web/main.tsx` 是网页唯一组合根，OAuth 登录成功固定回 `#inbox`；`mobile/main.tsx` 是原生包内组合根 |
+| `lib/platform/mobile/` 与 `apps/mobile/` | 纯 TS 原生桥客户端/平台适配（`lib/platform/mobile/`，含可选 QA 非测试仓写拦截护栏）与三端只做手机版的原生薄壳（`apps/mobile/{harmonyos,android,ios}/`）。`lib/app/share-submit.ts` 构造 `agent-share` 候选，`components/mobile-link-dock.tsx` 提供原生链接投递区（网页端自动隐藏） |
 | `gateway/` | 极简 Cloudflare Worker（`worker.ts` 纯路由、`routes/`、KV 哈希口令、OAuth 换码与自助口令管理；`cutover-entry.ts` 用于仍挂有旧 DO 绑定的槽位安全切槽） |
 | `obsidian-plugin/` | 复用 `lib/` 代码的 Obsidian 插件（构建到 `dist-obsidian/`） |
 | `agents/` 与 `scripts/` | 直接复用 `lib/domain/*.ts` 的 CLI/MCP；离线维护（`scripts/library.mjs`）、校验和备份（`scripts/backup.mjs`）、口令脚本（`scripts/agt-token.mjs`）与各类门禁脚本 |
@@ -178,7 +207,7 @@ node scripts/library.mjs verify ../my-data
 
 ```sh
 npm ci
-npm test              # 228 个 node:test + jsdom 测试（无 Vitest）
+npm test              # 231 个 node:test + jsdom 测试（无 Vitest）
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）

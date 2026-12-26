@@ -47,10 +47,14 @@ export function createMobileOAuthRunner(deps: {
       throw new MobileBridgeError('oauth_failed', 'OAuth authorize URL missing');
 
     const bridge = deps.bridgeCall;
-    const authRes = await bridge('oauth.authorize', {
-      authorizeUrl,
-      callbackUrlPrefix: MOBILE_CALLBACK_PREFIX,
-    });
+    const authRes = await bridge(
+      'oauth.authorize',
+      {
+        authorizeUrl,
+        callbackUrlPrefix: MOBILE_CALLBACK_PREFIX,
+      },
+      { timeoutMs: 300_000 },
+    );
     if (
       !plainObj(authRes) ||
       typeof authRes.callbackUrl !== 'string' ||
@@ -67,12 +71,16 @@ export function createMobileOAuthRunner(deps: {
       callbackUrl,
       storage: opts.sessionStorage,
       fetchExchange: async (payload) => {
-        const raw = await bridge('oauth.exchange', {
-          gatewayUrl: opts.gatewayUrl,
-          code: payload.code,
-          codeVerifier: payload.code_verifier,
-          redirectUri: payload.redirect_uri,
-        });
+        const raw = await bridge(
+          'oauth.exchange',
+          {
+            gatewayUrl: opts.gatewayUrl,
+            code: payload.code,
+            codeVerifier: payload.code_verifier,
+            redirectUri: payload.redirect_uri,
+          },
+          { timeoutMs: 60_000 },
+        );
         if (!plainObj(raw) || typeof raw.status !== 'number' || !('body' in raw)) {
           throw new MobileBridgeError(
             'oauth_failed',

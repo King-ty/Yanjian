@@ -169,7 +169,7 @@ async function main() {
     },
   });
 
-  await facade.start();
+  void facade.start();
   const rootEl = document.getElementById('root');
   if (!rootEl) throw new Error('Missing #root');
   createRoot(rootEl).render(

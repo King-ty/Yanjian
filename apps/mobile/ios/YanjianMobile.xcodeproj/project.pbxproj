@@ -1,0 +1,224 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		14F9766825E152F2A81D583C /* web in Resources */ = {isa = PBXBuildFile; fileRef = A345281A94EB8796E042650D /* web */; };
+		230291F30752160A4C3E0BE8 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949F310BC3BEB0856A1AA3E5 /* AppDelegate.swift */; };
+		6069CCC3920DC96AD3BA2C16 /* LoopbackServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35FD9693FF9B85E96C922238 /* LoopbackServer.swift */; };
+		7EA6913808C1F7DBC4A42BA0 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951B8A4E6DBA895CB505EE19 /* KeychainStore.swift */; };
+		8B5E312F7FFA6566619E8D3D /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C56AF1120249870E6985B8 /* NativeBridge.swift */; };
+		9CDE3382E5356F8E6FA44C9B /* HttpBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 289D56C394CF13EEC4597418 /* HttpBridge.swift */; };
+		B9927BCEC80A1C3832AFC114 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 274D758B22428704AA729B6C /* ViewController.swift */; };
+		C2E2EEB6BAB85B9633267428 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C70A3FB96B29BBAC5D91A2 /* SceneDelegate.swift */; };
+		C2F9FC3E041282592C54EF19 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F4F9220CC566417C78E2E7F /* main.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0F4F9220CC566417C78E2E7F /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		274D758B22428704AA729B6C /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
+		289D56C394CF13EEC4597418 /* HttpBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HttpBridge.swift; sourceTree = "<group>"; };
+		2A792D32938540569F853303 /* YanjianMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = YanjianMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		35FD9693FF9B85E96C922238 /* LoopbackServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopbackServer.swift; sourceTree = "<group>"; };
+		949F310BC3BEB0856A1AA3E5 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		951B8A4E6DBA895CB505EE19 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		A1C70A3FB96B29BBAC5D91A2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		A345281A94EB8796E042650D /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = Resources/web; sourceTree = SOURCE_ROOT; };
+		E5C56AF1120249870E6985B8 /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		17E38AD9E2246981108D0CFE /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				949F310BC3BEB0856A1AA3E5 /* AppDelegate.swift */,
+				289D56C394CF13EEC4597418 /* HttpBridge.swift */,
+				951B8A4E6DBA895CB505EE19 /* KeychainStore.swift */,
+				35FD9693FF9B85E96C922238 /* LoopbackServer.swift */,
+				0F4F9220CC566417C78E2E7F /* main.swift */,
+				E5C56AF1120249870E6985B8 /* NativeBridge.swift */,
+				A1C70A3FB96B29BBAC5D91A2 /* SceneDelegate.swift */,
+				274D758B22428704AA729B6C /* ViewController.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		537A94CB4A7C1E64295E59C3 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A345281A94EB8796E042650D /* web */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		5838B239689789D6EF2F8BCF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2A792D32938540569F853303 /* YanjianMobile.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		ACFD5FFFF1AA2C89C52B9D8C = {
+			isa = PBXGroup;
+			children = (
+				537A94CB4A7C1E64295E59C3 /* Resources */,
+				17E38AD9E2246981108D0CFE /* Sources */,
+				5838B239689789D6EF2F8BCF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BABD5AF8A62F335D7A16204A /* YanjianMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D3775C1022D3FE8F568A8FE3 /* Build configuration list for PBXNativeTarget "YanjianMobile" */;
+			buildPhases = (
+				36AC45208125D9184762481B /* Sources */,
+				BE72CBDE3E4197FF18060124 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YanjianMobile;
+			packageProductDependencies = (
+			);
+			productName = YanjianMobile;
+			productReference = 2A792D32938540569F853303 /* YanjianMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A3F11D966DFEA40EAB542741 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = D5D689A933FB8C9BFC5C4A29 /* Build configuration list for PBXProject "YanjianMobile" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = ACFD5FFFF1AA2C89C52B9D8C;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5838B239689789D6EF2F8BCF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BABD5AF8A62F335D7A16204A /* YanjianMobile */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		BE72CBDE3E4197FF18060124 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				14F9766825E152F2A81D583C /* web in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		36AC45208125D9184762481B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				230291F30752160A4C3E0BE8 /* AppDelegate.swift in Sources */,
+				9CDE3382E5356F8E6FA44C9B /* HttpBridge.swift in Sources */,
+				7EA6913808C1F7DBC4A42BA0 /* KeychainStore.swift in Sources */,
+				6069CCC3920DC96AD3BA2C16 /* LoopbackServer.swift in Sources */,
+				8B5E312F7FFA6566619E8D3D /* NativeBridge.swift in Sources */,
+				C2E2EEB6BAB85B9633267428 /* SceneDelegate.swift in Sources */,
+				B9927BCEC80A1C3832AFC114 /* ViewController.swift in Sources */,
+				C2F9FC3E041282592C54EF19 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		39DC218AA0378CFEA2FBFA3C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.yanjian.mobile;
+				PRODUCT_NAME = YanjianMobile;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		58FDCFFA02EDB55BE4E899BE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.yanjian.mobile;
+				PRODUCT_NAME = YanjianMobile;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		7FEEC761B07974E70A873A17 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		8C4D4F97007FC42B0C4022D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D3775C1022D3FE8F568A8FE3 /* Build configuration list for PBXNativeTarget "YanjianMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				39DC218AA0378CFEA2FBFA3C /* Debug */,
+				58FDCFFA02EDB55BE4E899BE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D5D689A933FB8C9BFC5C4A29 /* Build configuration list for PBXProject "YanjianMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8C4D4F97007FC42B0C4022D2 /* Debug */,
+				7FEEC761B07974E70A873A17 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A3F11D966DFEA40EAB542741 /* Project object */;
+}

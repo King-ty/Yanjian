@@ -229,8 +229,8 @@ test('QA write guard blocks every non-test-repo write shape and passes allowed o
 test('native http fetch adapter: origins, headers, body and Response conversion edge cases', async () => {
   const bridgeCalls = [];
   const f = createNativeFetch({
-    bridgeCall: async (cmd, args) => {
-      bridgeCalls.push({ cmd, args });
+    bridgeCall: async (cmd, args, opts) => {
+      bridgeCalls.push({ cmd, args, opts });
       return {
         status: 200,
         headers: { 'Content-Type': 'application/json', 'set-cookie': 'a=b', 'content-encoding': 'gzip', 'content-length': '99', 'x-ok': '1', 'x-num': 7 },
@@ -252,6 +252,7 @@ test('native http fetch adapter: origins, headers, body and Response conversion 
   assert.equal(sentH.host, undefined);
   assert.equal(sentH['content-length'], undefined);
   assert.equal(bridgeCalls[0].args.body, '{"x":1}');
+  assert.deepEqual(bridgeCalls[0].opts, { timeoutMs: 45_000 });
 
   // URL object input + array tuple headers
   await f(new URL('https://api.github.com/x'), { headers: [['X-Two', '2'], ['X-Dup', 'a'], ['X-Dup', 'b']] });
@@ -352,13 +353,15 @@ test('mobile oauth runner with real startFlow, mocked bridge callbacks and edge 
   const flushed = [];
   const applied = [];
   const navs = [];
-  const bridgeCall = async (cmd, args) => {
+  const bridgeCall = async (cmd, args, opts) => {
     if (cmd === 'oauth.authorize') {
+      assert.deepEqual(opts, { timeoutMs: 300_000 });
       assert.ok(args.authorizeUrl.startsWith('https://github.com/login/oauth/authorize?'));
       const flow = JSON.parse(session.getItem(OAUTH_FLOW_KEY));
       return { callbackUrl: args.callbackUrlPrefix + '?code=CODE123&state=' + flow.state };
     }
     if (cmd === 'oauth.exchange') {
+      assert.deepEqual(opts, { timeoutMs: 60_000 });
       assert.equal(args.code, 'CODE123');
       assert.equal(args.redirectUri, expectedMobileCallbackUrl());
       return { status: 200, body: { access_token: 'tok_from_oauth_123456', expires_in: 600, ownerRepo: 'owner/qa', branch: 'main' } };

@@ -94,12 +94,16 @@ export function createNativeFetch(deps: {
       body = init.body;
     }
     const headers = headersToRecord(init?.headers);
-    const raw = await deps.bridgeCall('http.request', {
-      url,
-      method,
-      headers,
-      ...(body !== undefined ? { body } : {}),
-    });
+    const raw = await deps.bridgeCall(
+      'http.request',
+      {
+        url,
+        method,
+        headers,
+        ...(body !== undefined ? { body } : {}),
+      },
+      { timeoutMs: 45_000 },
+    );
     if (
       !plainObj(raw) ||
       typeof raw.status !== 'number' ||
