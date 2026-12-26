@@ -165,6 +165,7 @@ export class NotifyBridge {
       const agent = await NotifyBridge.buildAgent(target, notifNumId % 10000);
       const req: notificationManager.NotificationRequest = {
         id: notifNumId,
+        notificationSlotType: notificationManager.SlotType.SERVICE_INFORMATION,
         content: {
           notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
           normal: { title, text: body }
@@ -211,18 +212,21 @@ export class NotifyBridge {
         title: '研笺每日提醒',
         content: '打开研笺快速过目新候选',
         notificationId: DAILY_NOTIF_ID,
+        slotType: notificationManager.SlotType.SERVICE_INFORMATION,
         wantAgent: { pkgName: 'app.yanjian.mobile', abilityName: 'EntryAbility', parameters: { targetHash: '#inbox' } },
         tapDismissed: true,
         ringDuration: 0
       };
       const rid = await reminderAgentManager.publishReminder(req);
+      if (!Number.isInteger(rid) || rid < 0) throw new Error('notification.unconfirmed');
       NotifyBridge.clearFallbackTimer();
       prefs.putSync('dailyReminderId', rid);
       prefs.flush();
       const list = await reminderAgentManager.getAllValidReminders();
-      const found = list.some((info: reminderAgentManager.ReminderInfo) => info.reminderId === rid);
-      hilog.info(0, 'YanjianNotify', 'daily set ok found=%{public}s rid=%{public}s', String(found), String(rid));
-      return { scheduled: found, reminderMode: 'agent-reminder', detail: found ? '' : String(rid) } as NotifyDailyResult;
+      const found = list.some((info: reminderAgentManager.ReminderInfo) => info.reminderId === rid && info.reminderReq.notificationId === DAILY_NOTIF_ID);
+      if (!found) throw new Error('notification.unconfirmed');
+      hilog.info(0, 'YanjianNotify', 'daily set ok found=%{public}s rid=%{public}s verifiedByGetAll=1', String(found), String(rid));
+      return { scheduled: true, reminderMode: 'agent-reminder', detail: '' } as NotifyDailyResult;
     } catch (err) {
       const code = NotifyBridge.errCode(err);
       hilog.info(0, 'YanjianNotify', 'daily set failed code=%{public}s mode=agent-unavailable', code);
