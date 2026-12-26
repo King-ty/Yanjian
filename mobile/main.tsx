@@ -122,6 +122,41 @@ async function main() {
         })
     : baseOAuthRunner;
 
+  const submitSharedUrlImpl = async (urlRaw: string, note = ''): Promise<void> => {
+    const token = platform.credentials.read('github').token;
+    if (!token) throw new Error('请先登录 GitHub 后再投递链接');
+    const cs = createConnectionConfigStore(window.localStorage);
+    const conn = cs.getConnection();
+    if (!conn.ownerRepo) throw new Error('尚未配置数据仓库');
+    const transport = createGitHubTransport({
+      ownerRepo: conn.ownerRepo,
+      token,
+      fetchImpl: (input, init) => platform.fetch(input, init),
+    });
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const built = buildShareCandidate(urlRaw, note);
+      try {
+        await transport.createImmutableInboxFile({
+          branch: conn.branch || 'main',
+          path: built.path,
+          text: built.text,
+          opId: crypto.randomUUID(),
+        });
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (
+          !err ||
+          typeof err !== 'object' ||
+          (err as { status?: number }).status !== 409
+        )
+          throw err;
+      }
+    }
+    throw lastErr;
+  };
+
   const facade = createAppFacade({
     platform,
     storage: window.localStorage,
@@ -134,40 +169,37 @@ async function main() {
     returnHash: () => '#inbox',
     consumeSharedRunner: async () =>
       extractSharedUrls(await bridgeCall('share.consume', {})),
-    shareSubmitRunner: async (urlRaw: string, note = '') => {
-      const token = platform.credentials.read('github').token;
-      if (!token) throw new Error('请先登录 GitHub 后再投递链接');
-      const cs = createConnectionConfigStore(window.localStorage);
-      const conn = cs.getConnection();
-      if (!conn.ownerRepo) throw new Error('尚未配置数据仓库');
-      const transport = createGitHubTransport({
-        ownerRepo: conn.ownerRepo,
-        token,
-        fetchImpl: (input, init) => platform.fetch(input, init),
-      });
-      let lastErr: unknown = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const built = buildShareCandidate(urlRaw, note);
+    shareSubmitRunner: submitSharedUrlImpl,
+  });
+
+  let drainingShared = false;
+  const drainSharedNow = async (navigateToInbox: boolean): Promise<void> => {
+    if (drainingShared) return;
+    drainingShared = true;
+    try {
+      if (navigateToInbox) window.location.hash = '#inbox';
+      const urls = await facade.consumeSharedUrls();
+      for (const u of urls) {
         try {
-          await transport.createImmutableInboxFile({
-            branch: conn.branch || 'main',
-            path: built.path,
-            text: built.text,
-            opId: crypto.randomUUID(),
-          });
-          return;
-        } catch (err) {
-          lastErr = err;
-          if (
-            !err ||
-            typeof err !== 'object' ||
-            (err as { status?: number }).status !== 409
-          )
-            throw err;
+          await submitSharedUrlImpl(u);
+        } catch {
+          // Continue remaining shared links on per-item failure.
         }
       }
-      throw lastErr;
-    },
+    } catch {
+      // Bridge transient errors are retried on next event/poll.
+    } finally {
+      drainingShared = false;
+    }
+  };
+  window.addEventListener('yanjian-share-arrived', () => {
+    void drainSharedNow(true);
+  });
+  window.addEventListener('pageshow', () => {
+    void drainSharedNow(false);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void drainSharedNow(false);
   });
 
   void facade.start();

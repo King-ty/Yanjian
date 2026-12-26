@@ -46,9 +46,18 @@ export function checkHarmonyProject(projDir = path.join(root, 'apps/mobile/harmo
 
   const hostFile = path.join(projDir, 'entry/src/main/ets/host/MobileHost.ets');
   const indexFile = path.join(projDir, 'entry/src/main/ets/pages/Index.ets');
+  const sendSkill = ((mod.module.abilities || [])[0]?.skills || []).find((s) => (s.actions || []).includes('ohos.want.action.sendData'));
+  const sendUtds = sendSkill ? (sendSkill.uris || []).map((u) => u.utd).filter(Boolean) : [];
+  if (!sendSkill || !sendUtds.includes('general.text') || !sendUtds.includes('general.hyperlink')) {
+    errors.push('harmony sendData skill must declare utd general.text and general.hyperlink (MIME type-only is not matched by Share Kit)');
+  }
+  if (sendSkill && (sendSkill.uris || []).some((u) => !u.utd)) {
+    errors.push('harmony sendData uris must all use utd field');
+  }
   const hostSrc = fs.readFileSync(hostFile, 'utf8');
   const idxSrc = fs.readFileSync(indexFile, 'utf8');
   const combined = hostSrc + '\n' + idxSrc;
+  if (!hostSrc.includes('systemShare.getSharedData')) errors.push('MobileHost must parse sendData via systemShare.getSharedData');
 
   // Commands invoked from TS must all exist as native switch cases.
   const bridgeSrc = fs.readFileSync(path.join(root, 'lib/platform/mobile/bridge.ts'), 'utf8');
@@ -168,6 +177,46 @@ export function checkIosProject(projDir = path.join(root, 'apps/mobile/ios')) {
   if (/DEVELOPMENT_TEAM\s*=\s*[^;\s]+;/.test(pbx)) errors.push('iOS project.pbxproj must not hardcode personal DEVELOPMENT_TEAM');
   if (/\b[A-Z0-9]{10}\.app\.yanjian\.mobile\b/.test(pbx) || /@gmail\.com|@qq\.com|@outlook\.com/.test(combinedSrc + pbx)) {
     errors.push('iOS source/project contains hardcoded personal team-prefixed app id or email');
+  }
+
+  if (!pbx.includes('app.yanjian.mobile.ShareExtension') || !pbx.includes('YanjianShare.appex') || !pbx.includes('com.apple.product-type.app-extension')) {
+    errors.push('iOS Share Extension target YanjianShare (.appex, app.yanjian.mobile.ShareExtension) missing from project.pbxproj');
+  }
+  if (!pbx.includes('Embed App Extensions') || !pbx.includes('ShareQueueStore.swift') || !pbx.includes('ShareViewController.swift')) {
+    errors.push('iOS Share Extension embed phase or source build files missing from project.pbxproj');
+  }
+  if (!pbx.includes('CODE_SIGN_ENTITLEMENTS = YanjianMobile.entitlements;') || !pbx.includes('CODE_SIGN_ENTITLEMENTS = ShareExtension/Share.entitlements;')) {
+    errors.push('iOS main app and share extension must both reference their entitlements files');
+  }
+  const shareDir = path.join(projDir, 'ShareExtension');
+  for (const name of ['Info.plist', 'Share.entitlements', 'ShareViewController.swift']) {
+    if (!fs.existsSync(path.join(shareDir, name))) errors.push('iOS ShareExtension missing file: ' + name);
+  }
+  for (const rel of ['YanjianMobile.entitlements', 'ShareExtension/Share.entitlements']) {
+    const fp = path.join(projDir, rel);
+    if (fs.existsSync(fp) && !fs.readFileSync(fp, 'utf8').includes('group.app.yanjian.mobile')) {
+      errors.push('App Group group.app.yanjian.mobile missing in ' + rel);
+    }
+  }
+  const sharePlistPath = path.join(shareDir, 'Info.plist');
+  if (fs.existsSync(sharePlistPath)) {
+    const sharePlist = fs.readFileSync(sharePlistPath, 'utf8');
+    if (!sharePlist.includes('com.apple.share-services') || !sharePlist.includes('NSExtensionPrincipalClass') || !sharePlist.includes('NSExtensionActivationSupportsWebURLWithMaxCount')) {
+      errors.push('ShareExtension Info.plist missing NSExtension activation/principal config');
+    }
+  }
+  const shareSwiftPath = path.join(shareDir, 'ShareViewController.swift');
+  if (fs.existsSync(shareSwiftPath)) {
+    const shareSwift = fs.readFileSync(shareSwiftPath, 'utf8');
+    if (shareSwift.includes('YANJIAN_QA_DRIVER') || shareSwift.includes('__qa_eval__') || shareSwift.includes('invalid qa eval header')) {
+      errors.push('ShareExtension must never contain QA driver endpoint code');
+    }
+    if (shareSwift.includes('import Network') || shareSwift.includes('URLSession')) {
+      errors.push('ShareExtension must only write shared queue locally (no direct network requests)');
+    }
+  }
+  if (!fs.existsSync(path.join(srcDir, 'ShareQueueStore.swift')) || !bridgeSrc.includes('ShareQueueStore.drain()')) {
+    errors.push('iOS share.consume must drain ShareQueueStore App Group queue');
   }
 
   return { errors, checkedCommands: nativeCmds.length };

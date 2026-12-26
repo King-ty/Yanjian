@@ -13,6 +13,9 @@ targets:
       - path: Resources/web
         buildPhase: resources
         type: folder
+    dependencies:
+      - target: YanjianShare
+        embed: true
     settings:
       PRODUCT_NAME: YanjianMobile
       PRODUCT_BUNDLE_IDENTIFIER: app.yanjian.mobile
@@ -22,3 +25,22 @@ targets:
       ALWAYS_SEARCH_USER_PATHS: "NO"
       INFOPLIST_FILE: Info.plist
       GENERATE_INFOPLIST_FILE: NO
+      CODE_SIGN_ENTITLEMENTS: YanjianMobile.entitlements
+  YanjianShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension/ShareViewController.swift
+      - path: Sources/ShareQueueStore.swift
+    settings:
+      PRODUCT_NAME: YanjianShare
+      PRODUCT_MODULE_NAME: YanjianShare
+      PRODUCT_BUNDLE_IDENTIFIER: app.yanjian.mobile.ShareExtension
+      SWIFT_VERSION: "5.0"
+      TARGETED_DEVICE_FAMILY: "1"
+      IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+      ALWAYS_SEARCH_USER_PATHS: "NO"
+      SKIP_INSTALL: YES
+      INFOPLIST_FILE: ShareExtension/Info.plist
+      GENERATE_INFOPLIST_FILE: NO
+      CODE_SIGN_ENTITLEMENTS: ShareExtension/Share.entitlements

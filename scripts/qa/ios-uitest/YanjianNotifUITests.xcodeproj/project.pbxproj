@@ -7,10 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		05F9332E5A9CACB41B8C1448 /* YanjianShareUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 219266E0ACD41B52F981A6F7 /* YanjianShareUITests.swift */; };
 		B00040DCC6E84EAAC5C83FCF /* YanjianNotifUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 293DB58786F4FD715F361F19 /* YanjianNotifUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		219266E0ACD41B52F981A6F7 /* YanjianShareUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YanjianShareUITests.swift; sourceTree = "<group>"; };
 		293DB58786F4FD715F361F19 /* YanjianNotifUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YanjianNotifUITests.swift; sourceTree = "<group>"; };
 		BD2C06C2965C488876279057 /* YanjianNotifUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = YanjianNotifUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -36,6 +38,7 @@
 			isa = PBXGroup;
 			children = (
 				293DB58786F4FD715F361F19 /* YanjianNotifUITests.swift */,
+				219266E0ACD41B52F981A6F7 /* YanjianShareUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -99,6 +102,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B00040DCC6E84EAAC5C83FCF /* YanjianNotifUITests.swift in Sources */,
+				05F9332E5A9CACB41B8C1448 /* YanjianShareUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

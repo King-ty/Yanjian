@@ -132,7 +132,13 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
                 sharedUrls.removeAll()
                 return current
             }
-            return ["urls": drained, "texts": [String]()]
+            let groupUrls = ShareQueueStore.drain()
+            var merged: [String] = []
+            for u in drained + groupUrls where !merged.contains(u) {
+                merged.append(u)
+            }
+            NSLog("YanjianBridge share.consume memory=%d group=%d merged=%d", drained.count, groupUrls.count, merged.count)
+            return ["urls": merged, "texts": [String]()]
         case "exportText":
             let rawName = (args["filename"] as? String) ?? "export.json"
             let content = (args["content"] as? String) ?? ""

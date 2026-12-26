@@ -167,6 +167,23 @@ test('checkAndroidProject enforces minimal permissions, no passwords, command pa
   }
 });
 
+test('checkHarmonyProject requires Share Kit utd sendData filter and getSharedData parsing', async () => {
+  const { checkHarmonyProject } = await import('../../scripts/check-mobile-project.mjs');
+  assert.deepEqual(checkHarmonyProject().errors, []);
+  const projSrc = path.resolve(import.meta.dirname, '../../apps/mobile/harmonyos');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-hm-share-proj-'));
+  try {
+    const dst = path.join(tmp, 'harmonyos');
+    fs.cpSync(projSrc, dst, { recursive: true, filter: (s) => !s.includes('/build/') && !s.includes('/rawfile/web') });
+    const mp = path.join(dst, 'entry/src/main/module.json5');
+    fs.writeFileSync(mp, fs.readFileSync(mp, 'utf8').replace('"utd": "general.hyperlink"', '"type": "text/plain"'));
+    const bad = checkHarmonyProject(dst);
+    assert.ok(bad.errors.some((e) => e.includes('sendData')));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('checkIosProject enforces bridge command parity, loopback kernel bind, plist/scene config and no personal team IDs', async () => {
   const { checkIosProject, readTsBridgeCommands } = await import('../../scripts/check-mobile-project.mjs');
   const clean = checkIosProject();
@@ -209,6 +226,29 @@ test('checkIosProject enforces bridge command parity, loopback kernel bind, plis
 
     const tsScripts = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../package.json'), 'utf8')).scripts;
     assert.equal(tsScripts['mobile:ios:build'], 'node scripts/build-ios-sim.mjs');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('checkIosProject enforces Share Extension target, App Group and QA-free extension rules', async () => {
+  const { checkIosProject } = await import('../../scripts/check-mobile-project.mjs');
+  assert.deepEqual(checkIosProject().errors, []);
+  const projSrc = path.resolve(import.meta.dirname, '../../apps/mobile/ios');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-ios-share-proj-'));
+  try {
+    const dst = path.join(tmp, 'ios');
+    fs.cpSync(projSrc, dst, {
+      recursive: true,
+      filter: (s) => !s.includes('/build') && !s.includes('DerivedData') && !s.includes('/Resources/web') && !s.includes('xcuserdata'),
+    });
+    const entP = path.join(dst, 'ShareExtension/Share.entitlements');
+    fs.writeFileSync(entP, fs.readFileSync(entP, 'utf8').replace('group.app.yanjian.mobile', 'group.bad'));
+    const spP = path.join(dst, 'ShareExtension/ShareViewController.swift');
+    fs.writeFileSync(spP, fs.readFileSync(spP, 'utf8') + '\n// YANJIAN_QA_DRIVER __qa_eval__\n// URLSession\n');
+    const bad = checkIosProject(dst);
+    assert.ok(bad.errors.some((e) => e.includes('App Group group.app.yanjian.mobile missing')));
+    assert.ok(bad.errors.some((e) => e.includes('QA driver endpoint code')));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
