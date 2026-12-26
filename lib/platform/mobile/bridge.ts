@@ -1,3 +1,21 @@
+export const BRIDGE_PROXY_NAME = 'YanjianNative';
+export const BRIDGE_RESULT_EVENT = 'yanjian-native-result';
+
+export const MOBILE_BRIDGE_COMMANDS = [
+  'appInfo',
+  'credentials.readAll',
+  'credentials.write',
+  'credentials.remove',
+  'http.request',
+  'oauth.authorize',
+  'oauth.exchange',
+  'openExternal',
+  'share.consume',
+  'exportText',
+] as const;
+
+const ALLOWED_COMMANDS = new Set<string>(MOBILE_BRIDGE_COMMANDS);
+
 export type BridgeCallFn = (
   command: string,
   args?: Record<string, unknown>,
@@ -70,7 +88,7 @@ export function createBridgeClient(deps: {
       args: Record<string, unknown> = {},
       opts: { timeoutMs?: number } = {},
     ): Promise<T> {
-      if (!/^[a-z][a-zA-Z0-9.]{1,48}$/.test(command)) {
+      if (!ALLOWED_COMMANDS.has(command)) {
         return Promise.reject(
           new MobileBridgeError('invalid_args', 'Invalid bridge command'),
         );

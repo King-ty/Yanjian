@@ -18,6 +18,7 @@ export function createMobileOAuthRunner(deps: {
   bridgeCall: (command: string, args: Record<string, unknown>) => Promise<unknown>;
   fetchImpl: typeof fetch;
   flushCredentials?: () => Promise<void>;
+  navigateHash?: (hash: string) => void;
   startFlow?: typeof startOAuthFlow;
 }) {
   const startFlow = deps.startFlow || startOAuthFlow;
@@ -84,6 +85,7 @@ export function createMobileOAuthRunner(deps: {
 
     await opts.applyResult(result);
     if (deps.flushCredentials) await deps.flushCredentials();
+    if (deps.navigateHash) deps.navigateHash(result.returnHash);
   };
 }
 

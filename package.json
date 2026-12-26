@@ -38,7 +38,10 @@
     "bench": "node scripts/benchmark.mjs",
     "mobile:web:build": "vite build --config vite.mobile.config.ts",
     "mobile:prepare": "node scripts/prepare-mobile.mjs",
-    "mobile:smoke": "node scripts/smoke-mobile.mjs"
+    "mobile:smoke": "node scripts/smoke-mobile.mjs",
+    "mobile:harmony:build": "node scripts/build-harmony-hap.mjs",
+    "mobile:harmony:sign": "node scripts/sign-harmony-local.mjs",
+    "mobile:project:check": "node scripts/check-mobile-project.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

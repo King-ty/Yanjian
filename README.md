@@ -192,7 +192,7 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 224 unit + component tests (node:test + jsdom, no Vitest)
+npm test              # 228 unit + component tests (node:test + jsdom, no Vitest)
 npm run test:coverage # V8 coverage gate: >=99.5% lines, >=96% functions
 npm run verify        # full local gate (privacy, arch, lint, format, tsc, coverage, build, smoke, plugin, dry-run)
 npm run check:worker  # wrangler deploy --dry-run against safe preview config in wrangler.jsonc
