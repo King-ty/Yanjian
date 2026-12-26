@@ -899,6 +899,12 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 | `simctl` 开机后立即截屏，桌面自带图标全是灰色占位块，且看不到刚装的 App 图标 | `bootstatus -b` 返回只代表系统启动完成，IconServices 图标缓存尚未渲染完；新装 App 图标默认排在后面的桌面页，`simctl` 没有 Home 键或触摸注入命令 | 等 `bootstatus -b` 后再 `sleep 15` 让图标缓存就绪。要定位特定 App 图标页做纯目验，可在 `simctl shutdown` 后用 `plistlib` 改该测试模拟器本地 `IconState.plist` 把目标 bundleId 移到第一页首位再开机截图（仅限自己的专用 QA 模拟器，测后正常关机） |
 | Vite `base: './'` 下把 favicon 放在 `public/` 用 `%BASE_URL%favicon.svg`，子页面 `auth/callback/index.html` 构建后变成 `./favicon.svg`（相对当前目录解析到 `/auth/callback/favicon.svg` 404） | Vite 对 `public/` 静态文件的 `%BASE_URL%` 只做字面替换为 `'./'`，**不会按 MPA 子页面输出目录深度换算相对路径**；第一次改源码相对路径时又误写 `../favicon.svg`（从 `web/auth/callback/` 只回到 `web/auth/`），Vite 找不到文件未改写 | 用 **Vite 源码资源** `web/favicon.svg`，`web/index.html` 写 `./favicon.svg`、`web/auth/callback/index.html` 写 **`../../favicon.svg`**，让 Vite 打进哈希 `assets/` 并按页面深度改写。验收标准：在 `./` 和 `/Yanjian/` 两种 base 下构建，检查 `dist-web` 里每个 `<link rel="icon">` 相对解析后的文件**真实存在**，并跑 `npm run smoke` |
 
-### 10.4 网页 favicon 上线核验（Pages 手动 `workflow_dispatch`）
+### 10.4 网页 favicon 上线核验（Pages 手动 `workflow_dispatch`，已实测）
 
-- 触发与线上验证结果：待 Pages 部署完成后填写（以实际 `gh workflow run` run id 与线上 URL 实测 HTTP 状态为准）。
+- **发布前门禁与 CI**：favicon 改动提交 `88a5447`（`feat(web): use brand icon as favicon and document icon verification`）本地 `npm run verify` 全过后 push 到 `main`；GitHub Actions `ci` run **`51973968682`** 全绿（`test (22)`、`test (24)` 通过，`local-first` 内 `npm run verify` 与全部 12 套 Playwright `test:e2e` 全部通过）。已发布安装包的 `v0.7.1` tag 保持 `ca40563` 不动（未改 tag、未重发安装包）。
+- **Pages 部署**：经 owner 授权执行 `gh workflow run pages.yml --ref main`（`workflow_dispatch`），run **`51974377925`** 结果为 `success`。Worker 网关未部署（无需变更）。
+- **线上实测（`curl` 直连生产站带 cache-buster 参数，2026-12-27）**：
+  - `https://king-ty.github.io/Yanjian/` 返回 **HTTP 200**，页面含 `<link rel="icon" type="image/svg+xml" href="/Yanjian/assets/favicon-cVVXjwbE.svg" />`；
+  - `https://king-ty.github.io/Yanjian/auth/callback/` 返回 **HTTP 200**，含同一 `<link rel="icon" ... href="/Yanjian/assets/favicon-cVVXjwbE.svg" />`；
+  - `https://king-ty.github.io/Yanjian/assets/favicon-cVVXjwbE.svg` 返回 **HTTP 200**、`Content-Type: image/svg+xml`，下载内容与仓库 `web/favicon.svg` **逐字节一致（`diff` 无差异）**。
+  - 浏览器端备注：已访问过旧站的浏览器如仍开着旧页面，刷新标签页即可看到新 favicon；`sw.js` 导航请求为 network-first 会自动更新缓存的 `index.html`。
