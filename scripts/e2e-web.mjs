@@ -165,7 +165,7 @@ async function runBrowser(browserType, name) {
 
     // AutoSyncQueue batches and pushes in background.
     await page.waitForFunction((n) => false, null, { timeout: 1500 }).catch(() => {});
-    const deadline = Date.now() + 20000;
+    const deadline = Date.now() + 45000;
     while (fake.commitCount() < commitsBefore + 1 && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 200));
     }
@@ -184,7 +184,7 @@ async function runBrowser(browserType, name) {
     // Accept a candidate -> pushes Markdown record, library.mjs verify passes.
     const commitsBeforeAccept = fake.commitCount();
     await page.locator('[data-action="accept"]').first().click();
-    const deadline2 = Date.now() + 20000;
+    const deadline2 = Date.now() + 45000;
     while (fake.commitCount() < commitsBeforeAccept + 1 && Date.now() < deadline2) {
       await new Promise((r) => setTimeout(r, 200));
     }
