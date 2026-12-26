@@ -16,6 +16,7 @@
 		B9927BCEC80A1C3832AFC114 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 274D758B22428704AA729B6C /* ViewController.swift */; };
 		C2E2EEB6BAB85B9633267428 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C70A3FB96B29BBAC5D91A2 /* SceneDelegate.swift */; };
 		C2F9FC3E041282592C54EF19 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F4F9220CC566417C78E2E7F /* main.swift */; };
+		C6D29A417B3E4F5A8C9D0E21 /* NotificationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E10C3A92F44D8E9A1B2C30 /* NotificationBridge.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,6 +30,7 @@
 		A1C70A3FB96B29BBAC5D91A2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A345281A94EB8796E042650D /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = Resources/web; sourceTree = SOURCE_ROOT; };
 		E5C56AF1120249870E6985B8 /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
+		B7E10C3A92F44D8E9A1B2C30 /* NotificationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationBridge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -41,6 +43,7 @@
 				35FD9693FF9B85E96C922238 /* LoopbackServer.swift */,
 				0F4F9220CC566417C78E2E7F /* main.swift */,
 				E5C56AF1120249870E6985B8 /* NativeBridge.swift */,
+				B7E10C3A92F44D8E9A1B2C30 /* NotificationBridge.swift */,
 				A1C70A3FB96B29BBAC5D91A2 /* SceneDelegate.swift */,
 				274D758B22428704AA729B6C /* ViewController.swift */,
 			);
@@ -144,6 +147,7 @@
 				7EA6913808C1F7DBC4A42BA0 /* KeychainStore.swift in Sources */,
 				6069CCC3920DC96AD3BA2C16 /* LoopbackServer.swift in Sources */,
 				8B5E312F7FFA6566619E8D3D /* NativeBridge.swift in Sources */,
+				C6D29A417B3E4F5A8C9D0E21 /* NotificationBridge.swift in Sources */,
 				C2E2EEB6BAB85B9633267428 /* SceneDelegate.swift in Sources */,
 				B9927BCEC80A1C3832AFC114 /* ViewController.swift in Sources */,
 				C2F9FC3E041282592C54EF19 /* main.swift in Sources */,

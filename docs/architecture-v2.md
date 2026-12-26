@@ -70,11 +70,11 @@ scripts/
   benchmark.mjs      Large-scale structural benchmark (npm run bench)
   agt-token.mjs      Mint / revoke / list agt: tokens in Workers KV via Wrangler CLI
   coverage-gate.mjs  Per-record V8 coverage evaluation + cross-record line union + TSX VLQ anchors; >=99.5% line / >=96% func gate
-  verify.mjs         Single gate: privacy -> arch:check -> lint -> format:check -> check -> test:coverage -> build -> smoke -> plugin -> gateway dry-run
+  verify.mjs         Single gate: privacy -> arch:check -> lint -> format:check -> check -> test:coverage -> build -> smoke -> mobile web build/smoke/project check -> plugin -> gateway dry-run
 tests/
   helpers/fake-github.mjs  Unified GitHub simulator (blobs/trees/commits/refs, GraphQL CAS + REST writes, fault hooks)
-  unit/                    Pure Node unit, contract, concurrency/fuzz, facade, plugin & maintenance-script tests (44 files, 196 tests)
-  component/               jsdom + React act component/hook tests via tsx-hooks.mjs loader & mock-controller.mjs (8 files, 28 tests)
+  unit/                    Pure Node unit, contract, concurrency/fuzz, facade, plugin & maintenance-script tests (45 files, 206 tests)
+  component/               jsdom + React act component/hook tests via tsx-hooks.mjs loader & mock-controller.mjs (9 files, 38 tests)
 ```
 
 ## 2. Data format compatibility (private repo `research-desk`)
@@ -168,7 +168,7 @@ All commands below require **owner approval**. Rehearse on a temporary test data
 ```bash
 npm ci
 npm run verify          # privacy, arch:check, lint, format, 5-target tsc, coverage-gated tests, build, smoke, plugin, gateway dry-run
-npm test                # 231 unit + jsdom component tests (node:test, no Vitest)
+npm test                # 244 unit + jsdom component tests (node:test, no Vitest)
 npm run test:coverage    # V8 coverage gate: >=99.5% lines, >=96% functions (scripts/coverage-gate.mjs)
 npm run test:e2e        # 12 Playwright suites incl offline SW, concurrency, scale, a11y & layout (E2E_ONLY filter supported)
 ```

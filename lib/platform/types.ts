@@ -64,6 +64,35 @@ export interface LocalStore {
 import type { CredentialPort } from './credentials.ts';
 import type { SyncLock } from './locks.ts';
 
+export interface NotificationStatusData {
+  permissionEnabled: boolean;
+  scheduledDaily: boolean;
+  reminderMode: string;
+  detail?: string;
+}
+
+export interface NotificationSetDailyResult {
+  scheduled: boolean;
+  reminderMode: string;
+  detail?: string;
+}
+
+export interface NotificationPort {
+  status(): Promise<NotificationStatusData>;
+  requestPermission(): Promise<{ permissionEnabled: boolean }>;
+  postLocal(opts: {
+    notifId: string;
+    title: string;
+    body: string;
+    target: string;
+  }): Promise<{ posted: boolean }>;
+  setDailyReminder(opts: {
+    enabled: boolean;
+    hour: number;
+    minute: number;
+  }): Promise<NotificationSetDailyResult>;
+}
+
 export interface Platform {
   kind: 'web' | 'node' | 'mobile';
   workspace: LocalStore;
@@ -73,4 +102,5 @@ export interface Platform {
   downloadFile(name: string, contents: string, type?: string): void;
   syncLock: SyncLock;
   now(): number;
+  notifications?: NotificationPort;
 }

@@ -1,0 +1,172 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B00040DCC6E84EAAC5C83FCF /* YanjianNotifUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 293DB58786F4FD715F361F19 /* YanjianNotifUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		293DB58786F4FD715F361F19 /* YanjianNotifUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YanjianNotifUITests.swift; sourceTree = "<group>"; };
+		BD2C06C2965C488876279057 /* YanjianNotifUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = YanjianNotifUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		6E529C3D6C36E7BD83005E3C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BD2C06C2965C488876279057 /* YanjianNotifUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BAB86EE91511580D5863804A = {
+			isa = PBXGroup;
+			children = (
+				D5712ECD97E1F7A617E827BA /* UITests */,
+				6E529C3D6C36E7BD83005E3C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D5712ECD97E1F7A617E827BA /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				293DB58786F4FD715F361F19 /* YanjianNotifUITests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		FA4E4692EB929B98D53C2BA6 /* YanjianNotifUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 12FF66AF043F42B6385AB9C1 /* Build configuration list for PBXNativeTarget "YanjianNotifUITests" */;
+			buildPhases = (
+				D1AC1AD6DDF9C19403B5FCE8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YanjianNotifUITests;
+			packageProductDependencies = (
+			);
+			productName = YanjianNotifUITests;
+			productReference = BD2C06C2965C488876279057 /* YanjianNotifUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		47A5B82FB93332E978E6D2E5 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					FA4E4692EB929B98D53C2BA6 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = AEB2246FA23BBC36D9DE8D2C /* Build configuration list for PBXProject "YanjianNotifUITests" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = BAB86EE91511580D5863804A;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6E529C3D6C36E7BD83005E3C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				FA4E4692EB929B98D53C2BA6 /* YanjianNotifUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D1AC1AD6DDF9C19403B5FCE8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00040DCC6E84EAAC5C83FCF /* YanjianNotifUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		305EE88ABCD341876A0FC7BA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		43967BDFB925D2FDD7011795 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.yanjian.mobile.qa.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		EE7D2B69CA9BE9D07FA791CC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.yanjian.mobile.qa.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F20FB1D95D6A6FBE846A80AB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		12FF66AF043F42B6385AB9C1 /* Build configuration list for PBXNativeTarget "YanjianNotifUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EE7D2B69CA9BE9D07FA791CC /* Debug */,
+				43967BDFB925D2FDD7011795 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AEB2246FA23BBC36D9DE8D2C /* Build configuration list for PBXProject "YanjianNotifUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				305EE88ABCD341876A0FC7BA /* Debug */,
+				F20FB1D95D6A6FBE846A80AB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 47A5B82FB93332E978E6D2E5 /* Project object */;
+}

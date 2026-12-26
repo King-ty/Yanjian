@@ -39,6 +39,8 @@ public class MainActivity extends android.app.Activity {
     private NativeBridge bridge;
     private Dialog oauthDialog;
     private WebView oauthWebView;
+    private String pendingTargetHash = "";
+    private java.util.concurrent.CompletableFuture<Boolean> notifPermFuture;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +61,8 @@ public class MainActivity extends android.app.Activity {
         setContentView(root);
 
         handleShareIntent(getIntent());
+        handleTargetIntent(getIntent());
+        NotificationBridge.scheduleNextFromPrefs(this);
         mainWebView.loadUrl(VIRTUAL_ORIGIN + "/index.html");
     }
 
@@ -114,6 +118,43 @@ public class MainActivity extends android.app.Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleShareIntent(intent);
+        handleTargetIntent(intent);
+    }
+
+    private void handleTargetIntent(Intent intent) {
+        if (intent == null) return;
+        String t = intent.getStringExtra(NotificationBridge.EXTRA_TARGET);
+        if (t != null && t.matches("^#[A-Za-z0-9/_-]{1,60}$")) {
+            pendingTargetHash = t;
+            applyPendingTargetHash();
+        }
+    }
+
+    void applyPendingTargetHash() {
+        if (pendingTargetHash.isEmpty() || mainWebView == null) return;
+        String cur = mainWebView.getUrl();
+        if (cur == null || !cur.startsWith(VIRTUAL_ORIGIN + "/index.html")) return;
+        mainWebView.evaluateJavascript("window.location.hash = " + org.json.JSONObject.quote(pendingTargetHash), null);
+        pendingTargetHash = "";
+    }
+
+    java.util.concurrent.CompletableFuture<Boolean> requestNotifPermission() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || NotificationBridge.isNotificationsEnabled(this)) {
+            return java.util.concurrent.CompletableFuture.completedFuture(NotificationBridge.isNotificationsEnabled(this));
+        }
+        notifPermFuture = new java.util.concurrent.CompletableFuture<>();
+        runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, NotificationBridge.REQ_PERMISSION));
+        return notifPermFuture;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NotificationBridge.REQ_PERMISSION && notifPermFuture != null) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            notifPermFuture.complete(granted || NotificationBridge.isNotificationsEnabled(this));
+            notifPermFuture = null;
+        }
     }
 
     void openExternalUrl(String url) {
@@ -157,6 +198,11 @@ public class MainActivity extends android.app.Activity {
     }
 
     private final class LocalClient extends WebViewClient {
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            applyPendingTargetHash();
+        }
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             return handleIntercept(request.getUrl().toString());

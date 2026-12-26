@@ -15,6 +15,7 @@ import { createAppFacade } from '../lib/app/app-facade.ts';
 import { createGitHubTransport } from '../lib/sync/github-transport.ts';
 import { buildShareCandidate, extractSharedUrls } from '../lib/app/share-submit.ts';
 import { createConnectionConfigStore } from '../lib/app/connection-config.ts';
+import { createNotificationCoordinator } from '../lib/app/notification-coordinator.ts';
 import type { LifecyclePort } from '../lib/app/types.ts';
 import YanjianApp from '../components/yj-app.tsx';
 
@@ -172,9 +173,28 @@ async function main() {
   void facade.start();
   const rootEl = document.getElementById('root');
   if (!rootEl) throw new Error('Missing #root');
+  const notifyCoord = createNotificationCoordinator({
+    port: platform.notifications!,
+    storage: window.localStorage,
+    now: () => Date.now(),
+    getUiSnapshot: () => ({
+      ready: facade.getState().ready,
+      syncing: facade.getState().syncing,
+      pending: facade.getState().feed.counts.pending,
+      titles: facade
+        .getState()
+        .feed.items.filter((it) => it.status === 'pending')
+        .slice(0, 5)
+        .map((it) => it.title),
+    }),
+    subscribeUi: (cb) => facade.subscribe(cb),
+  });
+  notifyCoord.start();
+  const controller = Object.assign(facade, notifyCoord.api);
+
   createRoot(rootEl).render(
     <React.StrictMode>
-      <YanjianApp controller={facade} />
+      <YanjianApp controller={controller} />
     </React.StrictMode>,
   );
 }

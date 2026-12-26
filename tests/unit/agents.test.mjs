@@ -223,7 +223,7 @@ test('agent inbox whiteboard reads today candidates from all sources with live r
   const {VERSION} = await import('../../agents/service.mjs');
   const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(VERSION, pkg.version);
-  assert.equal(pkg.version, '0.6.0');
+  assert.equal(pkg.version, '0.7.0');
 
   const env = await setup(t);
   const today = '2026-01-05', yesterday = '2026-01-04';

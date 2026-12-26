@@ -3,9 +3,16 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { webview } from '@kit.ArkWeb';
 import { readAllCreds, writeCred, removeCred, StoredCred } from './Credentials';
 import { doHttpRequest, doOAuthExchange, NativeHttpResult, saveExportFile } from './NetBridge';
+import { NotifyBridge } from './NotifyBridge';
 
-interface BridgeArgs {
+export interface BridgeArgs {
   slot?: string;
+  notifId?: string;
+  title?: string;
+  target?: string;
+  enabled?: boolean;
+  hour?: number;
+  minute?: number;
   value?: StoredCred;
   url?: string;
   method?: string;
@@ -51,6 +58,7 @@ export class MobileHost {
   private context: common.UIAbilityContext;
   private controller: webview.WebviewController | null = null;
   private sharedUrls: string[] = [];
+  private pendingTargetHash: string = '';
   private oauthResolve: ((data: CallbackData) => void) | null = null;
   private oauthReject: ((err: Error) => void) | null = null;
 
@@ -113,7 +121,7 @@ export class MobileHost {
   private async execute(command: string, args: BridgeArgs): Promise<Object | null> {
     switch (command) {
       case 'appInfo':
-        return { platform: 'harmonyos', version: '0.6.0', protocolVersion: 1 } as AppInfoData;
+        return { platform: 'harmonyos', version: '0.7.0', protocolVersion: 1 } as AppInfoData;
       case 'credentials.readAll': {
         const slots = readAllCreds();
         return { slots } as SlotsData;
@@ -151,6 +159,14 @@ export class MobileHost {
         await this.context.openLink(args.url);
         return { ok: true } as OkData;
       }
+      case 'notifications.status':
+        return await NotifyBridge.status(this.context);
+      case 'notifications.requestPermission':
+        return await NotifyBridge.requestPermission(this.context as common.UIAbilityContext);
+      case 'notifications.postLocal':
+        return await NotifyBridge.postLocal(this.context, args);
+      case 'notifications.setDailyReminder':
+        return await NotifyBridge.setDailyReminder(this.context as common.UIAbilityContext, args);
       case 'share.consume': {
         const urls = this.sharedUrls.slice();
         this.sharedUrls = [];
@@ -237,10 +253,22 @@ export class MobileHost {
       const keys = Object.keys(p);
       for (const k of keys) {
         const v = p[k];
-        if (typeof v === 'string') this.collectShareText(v as string);
+        if (typeof v === 'string' && k === 'targetHash' && /^#[A-Za-z0-9/_-]{1,60}$/.test(v)) {
+          this.pendingTargetHash = v;
+        } else if (typeof v === 'string') {
+          this.collectShareText(v as string);
+        }
       }
     }
     if (typeof want.uri === 'string' && want.uri.startsWith('https://')) this.collectShareText(want.uri);
     if (this.sharedUrls.length > 0) this.emitUrlEvent('yanjian-share-arrived');
+    this.applyPendingTarget();
+  }
+
+  applyPendingTarget(): void {
+    if (!this.pendingTargetHash || !this.controller) return;
+    const target = this.pendingTargetHash;
+    this.pendingTargetHash = '';
+    this.controller.runJavaScript("window.location.hash = '" + target + "'").catch(() => {});
   }
 }

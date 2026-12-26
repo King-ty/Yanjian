@@ -12,6 +12,10 @@ export const MOBILE_BRIDGE_COMMANDS = [
   'openExternal',
   'share.consume',
   'exportText',
+  'notifications.status',
+  'notifications.requestPermission',
+  'notifications.postLocal',
+  'notifications.setDailyReminder',
 ] as const;
 
 const ALLOWED_COMMANDS = new Set<string>(MOBILE_BRIDGE_COMMANDS);

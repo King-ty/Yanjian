@@ -3,6 +3,7 @@ import { GitHubSection } from './settings/github-section.tsx';
 import { ZoteroSection } from './settings/zotero-section.tsx';
 import { ObsidianSection } from './settings/obsidian-section.tsx';
 import { SyncSection } from './settings/sync-section.tsx';
+import { NotificationsSection } from './settings/notifications-section.tsx';
 
 export default function SettingsWorkspace() {
   return (
@@ -17,6 +18,7 @@ export default function SettingsWorkspace() {
       <AgentTokensPanel />
       <ZoteroSection />
       <ObsidianSection />
+      <NotificationsSection />
       <SyncSection />
     </div>
   );

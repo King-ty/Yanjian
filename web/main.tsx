@@ -50,6 +50,7 @@ const facade = createAppFacade({
   },
 });
 
+import { withNoopNotificationApi } from '../lib/app/notification-coordinator.ts';
 void facade.start();
 
 const rootEl = document.getElementById('root');
@@ -57,6 +58,6 @@ if (!rootEl) throw new Error('Missing #root');
 
 createRoot(rootEl).render(
   <React.StrictMode>
-    <YanjianApp controller={facade} />
+    <YanjianApp controller={withNoopNotificationApi(facade)} />
   </React.StrictMode>,
 );
