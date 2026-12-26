@@ -213,6 +213,7 @@ export class NotifyBridge {
         content: '打开研笺快速过目新候选',
         notificationId: DAILY_NOTIF_ID,
         slotType: notificationManager.SlotType.SERVICE_INFORMATION,
+        actionButton: [{ title: '关闭', type: reminderAgentManager.ActionButtonType.ACTION_BUTTON_TYPE_CLOSE }],
         wantAgent: { pkgName: 'app.yanjian.mobile', abilityName: 'EntryAbility', parameters: { targetHash: '#inbox' } },
         tapDismissed: true,
         ringDuration: 0

@@ -8,8 +8,8 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，206 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求允许/拒绝、开关切换、时间边界与错误提示、网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **244** 个用例） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，208 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求允许/拒绝、开关切换、时间边界与错误提示、网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **246** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -31,11 +31,11 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 244 个用例全部通过）
+# 全量 Node 测试（unit + component，共 246 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 206 个用例（纯 Node，禁止引入 jsdom）
+npm run test:unit        # 208 个用例（纯 Node，禁止引入 jsdom）
 npm run test:component   # 38 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
@@ -178,7 +178,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（**244/244**：unit 206 + component 38）、`npm run test:coverage`（**99.92% 行：11723/11732，97.11% 函数：1141/1175**，Node 22.22.2 与 Node 24.24.0 实测完全一致）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（**246/246**：unit 208 + component 38）、`npm run test:coverage`（**99.92% 行：11723/11732，97.11% 函数：1141/1175**，Node 22.22.2 与 Node 24.24.0 实测完全一致）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
@@ -408,14 +408,14 @@ test('example', async (t) => {
 5. **`scripts/agt-token.mjs` 无 `--dry-run` 的 CLI `spawnSync` 子进程未在单测打桩**：底层远端 KV 写删与鉴权语义已在真 Wrangler/边缘实测；网页自助口令管理 `/auth/agent-tokens` 也已在 E2E 与 5.3.G 真测通过。
 6. **残余 9 行未覆盖代码与未入门禁的分支覆盖率**：行/函数门禁为 **≥99.5% 行 / ≥96% 函数**（实测 **99.92% 行、97.11% 函数**，Node 22 与 24 数值一致）。仅剩 4 个文件共 9 行（全部性质与刻意保留原因见 5.1 表：workerd DO 壳 2 行、fail-closed 路径正则守卫 2 行、不可达默认值/异常兜底 4 行、适配器非字符串 body 兜底 1 行），均为有理由保留的防御代码或运行时专属壳。分支覆盖率未纳入 `test:coverage` 门禁。
 7. **跨 OS 像素级截图 diff 基线**：**刻意不纳入门禁**，改用确定性布局不变量断言与各平台真环境截图人工抽检（已人工查看 Obsidian 属性面板截图、Android WebView 登录页截图、鸿蒙 ArkWeb 页面截图及三端原生 App 模拟器收件箱/分享/重启截图）。
-8. **三端原生 App 专属未测边界（详见 §6 与 §8 各小节）**：真机未安装任何原生包（含通知权限弹窗与通知送达在物理真机上未测，按 owner 拍板留给用户 issue）；服务端远程推送（APNs/FCM/Push Kit）仍未实现；本地通知一期已在 `0.7.0` 实现并在三端模拟器实测（见 §8），其中鸿蒙 `reminderAgentManager` 因系统 `ReminderControl` 配额 `limit[0]` 返回 `1700002` 降级为应用存活期 `app-timer-fallback`（进程被杀后不保证唤醒，见 §8.3.2）；iOS 模拟器真断网（OS 层网络切断）冷启动未闭合（模拟器飞行模式不阻断 `URLSession`，为保护 Mac 主机网络未断 Mac Wi-Fi，详见 §6.3）；鸿蒙第三方 App 系统分享面板拉起研笺 Want 未做真实跨 App 触控点击（手动贴链接与路由代码已验证）；iOS Share Extension（系统分享面板独立扩展）未实现（已用自定义 URL scheme `yanjian://` 分享实测替代路径）；Android 自签 release APK 自 `v0.6.0` 起已生成并附 GitHub Release（非应用商店上架包，通知能力需发 `v0.7.0` 后进入公开安装包）；iOS 未做真机/TestFlight 分发；三端 QA 验收用 OAuth App 未安装到独立 QA 测试私库（见第 1 条）。
+8. **三端原生 App 专属未测边界（详见 §6 与 §8 各小节）**：真机未安装任何原生包（含通知权限弹窗与通知送达在物理真机上未测，按 owner 拍板留给用户 issue）；服务端远程推送（APNs/FCM/Push Kit）仍未实现；本地通知一期已在 `0.7.0` 实现并在三端模拟器实测（见 §8），其中鸿蒙 `reminderAgentManager` 因系统 `ReminderControl` 配额 `limit[0]` 返回 `1700002` 降级为应用存活期 `app-timer-fallback`（进程被杀后不保证唤醒，见 §8.3.2）；iOS 模拟器真断网（OS 层网络切断）冷启动未闭合（模拟器飞行模式不阻断 `URLSession`，为保护 Mac 主机网络未断 Mac Wi-Fi，详见 §6.3）；三端跨 App 系统分享面板（iOS Share Extension、Android Sharesheet、鸿蒙 Share Kit `sendData`）已在 `0.7.0` 本地版本实现并在模拟器实测点选落库（见 §9），物理真机上的分享面板表现仍未测（按 owner 拍板靠用户 issue）；Android 自签 release APK 自 `v0.6.0` 起已生成并附 GitHub Release（非应用商店上架包，通知能力需发 `v0.7.0` 后进入公开安装包）；iOS 未做真机/TestFlight 分发；三端 QA 验收用 OAuth App 未安装到独立 QA 测试私库（见第 1 条）。
 
 ### 5.5 如果要继续补，性价比最高的顺序
 
 纯代码层可补的已达 99.92% 行覆盖，剩余 9 行均为刻意保留防御代码，**不建议再为提高数字而写破坏封装的 mock 测试**。若继续增强信心，按价值排序（真机主动手测已按 owner 拍板移出计划，靠用户报 issue）：
 
 1. **模拟器回归脚本复跑与扩展**：长期保留 QA 私库 `King-ty/yanjian-mobile-qa-20261226` 与专用模拟器，改动 `lib/`、`components/` 或原生桥后用 `scripts/qa/android-sim-verify.mjs` 与 `scripts/qa/ios-sim-verify.mjs` 复跑模拟器验收（复跑方法见 §7.4）。
-2. **iOS 原生 Share Extension 与鸿蒙第三方分享面板联动**（产品迭代项，届时补模拟器/代码链路验证）：让研笺直接出现在 iOS 系统分享面板与鸿蒙分享面板，减少手动贴链接步骤。
+2. ~~iOS 原生 Share Extension 与鸿蒙第三方分享面板联动~~（**已在 `0.7.0` 本地版本完成并在三端模拟器实测通过，见 §9**；物理真机与公开安装包分发仍按 owner 发布节奏跟进）。
 3. **可选 `zotero://` 系统弹窗人工确认**：打开 V2 记录「在 Zotero 打开」链接，人工点一次系统「允许」，确认 Zotero 选中对应条目即可（隔离自动化已完成协议与安全性验证）。
 
 ### 5.6 本轮测试抓出并已修复的真实缺陷记录（防回归背景）
@@ -483,7 +483,7 @@ test('example', async (t) => {
   7. **真离线冷启动（模拟器飞行模式）**：对模拟器开启飞行模式后 `aa force-stop app.yanjian.mobile` 再冷启动 → 正常渲染收件箱标题与本地持久化数据（`offlineCounts = (4, 0, 1)`，其中包含了已同步拉回的最新分享候选计数）；飞行模式只作用于模拟器网络，未改动 Mac 主机网络。随后关闭飞行模式恢复网络、再次强杀重开并手动同步，设置页显示「已配置 Token」（Asset Store 凭证跨进程与跨断网重开持久化成立）。
 - **跨午夜测试稳定性附带修复**：本次测试跨过 UTC 午夜时发现 3 个旧网关单测硬编码 `2026-12-25` 为「今天」且未冻结时钟导致日期翻转必挂，已给 `gateway.test.mjs`（2 处）与 `gateway-inbox-parity.test.mjs`（1 处）加上 `t.mock.timers` 固定到 `2026-12-25T12:00:00.000Z`（只改测试不改业务代码），消除未来跨午夜 CI 随机失败。
 - **原生编译 Warning 说明**：ArkTS 编译仅有非阻断 `WARN`（部分 SDK 调用「Function may throw exceptions」与少量未捕获 throw 提示），`hvigorw` 最终 `BUILD SUCCESSFUL`。
-- **鸿蒙未测边界（如实记录，未冒充已测）**：真机华为设备上的自签安装（设备绑定调试包）未由自动化触碰（物理手机零触碰）；系统分享面板从第三方 App 拉起研笺的 Want 路由已写入 `module.json5` `sendData` skill 与 `EntryAbility`/`MobileHost` 处理并有代码/静态检查，但尚未在模拟器上从另一真实第三方 App 触发系统分享面板实测（手动贴链接投递已实测通过）；通知能力已于 `0.7.0` 补齐并实测（见 §8.3）：`notificationManager` 本地通知与权限弹窗实测通过；`reminderAgentManager` 实测返回 `1700002`（`ReminderControl` 配额 `limit[0]` 系统策略），已验证 `app-timer-fallback` 存活期兜底；服务端远程推送仍未做。
+- **鸿蒙未测边界（如实记录，未冒充已测）**：真机华为设备上的自签安装（设备绑定调试包）未由自动化触碰（物理手机零触碰）；系统分享面板从第三方 App 拉起研笺的 Want 路由已写入 `module.json5` `sendData` skill 与 `EntryAbility`/`MobileHost` 处理并有代码/静态检查，已于 `0.7.0` 修复 `utd` 声明并接入 `systemShare.getSharedData` 后在模拟器系统 Share Kit 面板真实点选研笺实测通过（见 §9.3）；通知能力已于 `0.7.0` 补齐并实测（见 §8.3）：`notificationManager` 本地通知与权限弹窗实测通过；`reminderAgentManager` 实测返回 `1700002`（`ReminderControl` 配额 `limit[0]` 系统策略），已验证 `app-timer-fallback` 存活期兜底；服务端远程推送仍未做。
 
 ### 6.2 阶段 2：Android 原生壳（模拟器实测通过）
 
@@ -505,7 +505,7 @@ test('example', async (t) => {
 - **本阶段实测抓出并已修复的真实缺陷**：
   - **原生桥超时参数丢失（跨端共享 TS 入口 bug）**：`mobile/main.tsx` 里 `bridgeCall` 箭头函数只写了 `(command, args) => client.call(command, args)`，把 `oauth.authorize` 传入的 `{ timeoutMs: 300_000 }` 和 `http.request` 的 `{ timeoutMs: 45_000 }` 吞掉，导致模态授权等用户输密码时前端 30 秒就先超时。修复为 `(command, args, opts) => client.call(command, args, opts)` 后实测通过（修复前鸿蒙/安卓首次 OAuth 均因等用户输入超过 30 秒触发过一次前端超时）。
   - **Android 原生 HTTP 异常被误分类为 `auth_failed`**：`NativeBridge.java` 把不在 `ALLOWED_CODES` 里的 `Exception.getMessage()` 一律兜底为 `auth_failed`，而 `HttpURLConnection` 断网抛出的 `UnknownHostException`/`ConnectException` 的 message 是主机名等普通文本，导致断网时原生桥返回 `auth_failed` 而非 `network_failed`。修复：`NativeHttp.java` 显式把 `SocketTimeoutException` 映射为 `timeout`、`UnknownHostException`/`ConnectException`/`IOException` 映射为 `network_failed`、超大响应映射为 `invalid_response`，未知兜底码改为 `native_error`；重跑真离线验收确认返回 `code: 'network_failed'`。
-- **Android 未测边界（如实记录，未冒充已测）**：未在物理 Android 手机上安装测试（全程零触碰）；`0.6.0` 本轮 QA 使用 debug keystore 包（自签 release APK 自 `v0.6.0` 起已生成并附 GitHub Release）；从另一真实第三方 App（如 Chrome/浏览器分享菜单）手动点「分享到研笺」未做纯触控点击验证（已用系统真实 `ACTION_SEND` Intent 投递到 `onNewIntent` 验证接收链路，分享过滤器与 Manifest 已声明）；`0.7.0` 已实现 `AlarmManager` 每日本地提醒并模拟器实测（§8.1），服务端远程推送仍未做。
+- **Android 未测边界（如实记录，未冒充已测）**：未在物理 Android 手机上安装测试（全程零触碰）；`0.6.0` 本轮 QA 使用 debug keystore 包（自签 release APK 自 `v0.6.0` 起已生成并附 GitHub Release）；系统 Sharesheet 点选「研笺」已于 `0.7.0` 在模拟器实测后台（`onNewIntent`）与强杀冷启动（`onCreate`）落库（AOSP Sharesheet 由隐式 `ACTION_SEND` 拉起并在面板内 `input tap` 点击，见 §9.2；物理真机手点仍靠用户反馈）；`0.7.0` 已实现 `AlarmManager` 每日本地提醒并模拟器实测（§8.1），服务端远程推送仍未做。
 
 ### 6.3 阶段 3：iOS Swift 原生壳（模拟器实测通过，真断网与分发边界如实记录）
 
@@ -539,7 +539,7 @@ test('example', async (t) => {
 - **离线冷启动专项（模拟器平台限制与已测/未测边界严格区分，绝不冒充已测）**：
   - **已实测通过的本地自包含能力**：所有页面 HTML/JS/CSS 分包全部由 `.app/web` 本地文件经 `127.0.0.1` 回环返回（无远端 CDN/字体/脚本），严格 CSP 禁止 WebView 外网直连（实测页面 `fetch('https://api.github.com/...')` 被 CSP 拦截失败），IndexedDB 本地数据跨强杀冷启动完整保留（§6.3.9）。
   - **iOS 模拟器「OS 层真断网冷启动」未闭合（如实说明原因）**：我们实测在模拟器 `com.apple.springboard.plist` 中写入 `AirplaneMode=true` 并重启 `user/foreground/com.apple.SpringBoard`（`finally` 中已按原始字节精确还原 plist 并确认网络恢复 `200`、状态栏 Wi-Fi 图标恢复），结果**模拟器「飞行模式」状态下原生桥 `http.request` 到 `https://api.github.com/rate_limit` 仍返回 `status: 200`**——iOS 模拟器飞行模式不切断 `URLSession` 网络。进一步核实：`simctl`（及 `CoreSimulator` `SimDevice` 反射方法列表）无单机断网接口、模拟器镜像内不带 `ifconfig`/`ping`/`route`/`cat` 等 Unix 工具、模拟器无独立 `/etc/hosts`（DNS 与 socket 直接共用 macOS 主机网络栈）。要制造模拟器 `URLSession` 真实断网必须关闭 Mac 主机 Wi-Fi 或启主机级 `pf`/Network Link Conditioner——这些都会**影响 Mac 主机网络**（且可能干扰 owner 正在运行的其它会话），违反本任务「模拟器网络开关只作用于模拟器、绝不影响 Mac 主机网络」的硬边界，故未执行。**结论：iOS 模拟器真断网冷启动标记为未闭合边界，留待真机飞行模式实测**（鸿蒙模拟器飞行模式与 Android 模拟器关 Wi-Fi/数据的真断网冷启动已分别闭合）。为执行离线尝试临时写入的 `AirplaneMode` 已完整还原，模拟器与 Mac 网络最终状态正常。
-- **iOS 未测边界（汇总，未冒充已测）**：物理 iPhone 真机未安装未测试（物理手机零触碰）；真机/TestFlight/App Store 分发未做（仅模拟器 ad-hoc `"Sign to Run Locally"` 签名 `.app`）；iOS 模拟器 OS 层真断网冷启动未闭合（原因见上）；原生 Share Extension（iOS 系统分享面板独立扩展 target + App Groups）未实现（当前支持手动贴链接 + 自定义 URL scheme `yanjian://` 分享，第三方 App 系统分享菜单直接出现研笺需后续加 Share Extension）；服务端远程推送（APNs）仍未实现（`0.7.0` 已实现 `UNUserNotificationCenter` 本地通知与 `UNCalendarNotificationTrigger` 每日定时并模拟器实测，见 §8.2）；`exportText` 写入沙箱 Documents 已走通代码路径但未做导出 UI 按钮逐键触控点击验收（导出功能不涉敏感 Token，仅本地导出 JSON）。其余功能在模拟器上的实测范围见上。
+- **iOS 未测边界（汇总，未冒充已测）**：物理 iPhone 真机未安装未测试（物理手机零触碰）；真机/TestFlight/App Store 分发未做（仅模拟器 ad-hoc `"Sign to Run Locally"` 签名 `.app`）；iOS 模拟器 OS 层真断网冷启动未闭合（原因见上）；原生 Share Extension（`YanjianShare` + App Group `group.app.yanjian.mobile`）已在 `0.7.0` 实现并在模拟器经 Safari 系统分享面板点选实测落库（见 §9.1），物理 iPhone 上扩展安装与系统分享表现未测；服务端远程推送（APNs）仍未实现（`0.7.0` 已实现 `UNUserNotificationCenter` 本地通知与 `UNCalendarNotificationTrigger` 每日定时并模拟器实测，见 §8.2）；`exportText` 写入沙箱 Documents 已走通代码路径但未做导出 UI 按钮逐键触控点击验收（导出功能不涉敏感 Token，仅本地导出 JSON）。其余功能在模拟器上的实测范围见上。
 
 ---
 
@@ -638,7 +638,7 @@ test('example', async (t) => {
 - **组合根与网页零回归**：`lib/app/app-facade.ts` **一行未改（545 行，≤550 行门禁不变）**。`mobile/main.tsx` 创建 coordinator 后 `Object.assign(facade, notifyCoord.api)` 并 `notifyCoord.start()`；`web/main.tsx` 用 `withNoopNotificationApi(facade)` 注入 `supportsNotifications: false` 空实现。设置页卡片 `components/settings/notifications-section.tsx` 在 `settings-workspace.tsx` 挂在 `<SyncSection/>` 前，`supportsNotifications` 为 `false` 时返回 `null`（hooks 在早退前调用，符合 Hook 规则）——**网页端不显示卡片、不发通知、零行为变化**（12 套 Playwright E2E 全绿佐证）。
 - **覆盖率与门禁精确值**（干净非 QA 环境实测）：
   - `npm run verify` 全绿（退出码 0），含 `mobile:project:check`（三端 14 命令双向一致、权限白名单精确匹配、iOS `Sources/*.swift` 必须在 `project.pbxproj` 中引用的静态门禁）。
-  - 单测 **45 个文件、206 个用例**，组件测试 **9 个文件、38 个用例**，合计 `npm test` **244 个用例**全过；新增 TS 通知端口/协调器/设置卡全部 **100% 行覆盖**，组件层整体 100% 行 / 100% 函数。
+  - 单测 **45 个文件、208 个用例**，组件测试 **9 个文件、38 个用例**，当前全量合计 `npm test` **246 个用例**（含扩展门禁新增 2 个单测）全过；新增 TS 通知端口/协调器/设置卡全部 **100% 行覆盖**，组件层整体 100% 行 / 100% 函数。
   - `npm run test:coverage` 在 **Node 22.22.2**（官方 tar 包经 `SHASUMS256.txt` SHA-256 校验）与 **Node 24.24.0** 下结果**逐项完全一致**：**行 99.92%（11723/11732，仍只剩原 4 个文件共 9 行未覆盖）**、**函数 97.11%（1141/1175）**；纳入统计文件共 **93 个，其中 89 个 100% 行覆盖**。
   - `npm run bench` 结构断言全过；全量 12 套 Playwright E2E 全过（含 WebKit 移动端分拣远端 commit 轮询窗口调到 45s 后的稳定性验证）。
 
@@ -736,3 +736,126 @@ test('example', async (t) => {
 | 鸿蒙 | `reminderAgentManager.publishReminder` 报 `1700002` 且字面提示「数量超限」，让人误以为是代码重复注册或 `.p7b` 没给权限 | 鸿蒙商用 `ReminderControl` 策略给非白名单三方应用的代理提醒配额是 **`limit[0]`**，官方文档把配额耗尽/为 0 统一映射到 `1700002` | 不要盲信 `1700002` 字面意思去加 `cancelAllReminders` 重试：先看 `foundation/Ans` 的 `ReminderControl ... notification not allowed` + `ANS_REMINDER ... limit[0]`，再用 `atm dump -t --token-info -b <bundle>` 核对 `grantStatus: 0`；确认是配额管控后走 `app-timer-fallback` 兜底并如实告知用户进程存活边界，绝不把未发布成功的 `reminderAgentManager` 写成已测通过 |
 | 鸿蒙 | 按字面提示以为是 ACL/受限权限问题，去改 `.p7b` 的 `restricted-permissions` 或 `allowed-acls`，或者把 `app-services-capabilities` 写进本地自签 `.p7b` 重签 | 代理提醒能力既不归 `restricted-permissions` 也不归 `allowed-acls` 管，而是 Profile `app-services-capabilities` + **`VerifyCloudCapability` 华为云签发校验**：本地 `localSign`（`pki_internal`）即使写对字段，系统日志也直接报 `VerifyCloudCapability failed ... capability = reminder_capability` | 参考 LifeLog `docs/HARMONYOS-TESTING.zh-CN.md` 的现成排查结论：先在 `.p7b` 里解析 JSON 核对 `app-services-capabilities` 与 `issuer`（用 `json.JSONDecoder().raw_decode` 解析避免手工切括号截断），确认必须是华为 `app_gallery` 签发的 Profile（后台开放能力审核通过后手动建调试 Profile、绑包名/证书/UDID），本地离线包直接走 `app-timer-fallback` 兜底 |
 | 鸿蒙 | 本地通知能 `publish` 成功，但被折进通知中心「更多通知」下面，无声、无振动、无状态栏图标，横幅也不弹 | `NotificationRequest` 未指定 `notificationSlotType`，落到默认低级别槽位（`slotType: 65535`、`remindFlags: 0`、`isSoundEnable: false`、`isShowStatusBarIcon: false`） | 在 `NotificationRequest` 上显式设 `notificationSlotType: notificationManager.SlotType.SERVICE_INFORMATION`，`ReminderRequest` 上设 `slotType` 同名槽位（LifeLog `Reminders.ets` 与 PR #46 的实测解法），发布后用系统 `NotificationParserFactory` 日志核对 `slotType: 2`、`isShowStatusBarIcon: true`、`isSoundEnable: true`、`remindFlags: 59` |
+
+---
+
+## 9. 三端跨 App 分享面板与本地通知补齐实测（`0.7.0` 本地源码，2026-12-26）
+
+> 本节全部为本地实现与专用模拟器实测，**只本地 git commit，未 push、未发新 Release、未部署 Pages/Worker**。三端投递测试只写长期保留的 QA 测试私库 `King-ty/yanjian-mobile-qa-20261226`（`repoId = 1512160436`，三重 QA 护栏），正式私库 `King-ty/research-desk` 前后 HEAD 保持 `96b752d593293b1799d9c47c92db8250ddebd6e2` 零写入。全程物理手机零命令零触碰、零 Mac 鼠标移动/点击或键盘模拟事件。
+
+### 9.1 iOS 原生 Share Extension（`YanjianShare`）实现与 Safari 分享面板端到端实测
+
+- **架构与工程**：
+  - 新增 Share Extension target `YanjianShare`（`bundle id = app.yanjian.mobile.ShareExtension`，源码目录 `apps/mobile/ios/ShareExtension/`：`ShareViewController.swift`、`Info.plist`、`Share.entitlements`），扩展 `CFBundleDisplayName` 为 **`研笺`**，`NSExtensionPointIdentifier = com.apple.share-services`，`NSExtensionActivationRule` 支持 `NSExtensionActivationSupportsWebURLWithMaxCount: 1` 与 `NSExtensionActivationSupportsText: true`（Safari 分享网页链接第一屏即可匹配）。
+  - **共享队列（主 App 与扩展共用同一份源码）**：`apps/mobile/ios/Sources/ShareQueueStore.swift` 同时编进 `YanjianMobile` 与 `YanjianShare` 两个 target，使用 App Group **`group.app.yanjian.mobile`** 容器文件 `yanjian-share-queue-v1.json`，基于 POSIX `flock` 跨进程文件锁 + `Data.write(.atomic)` 原子读写，URL 去重、上限 100 条、消费时 `drain()` 在锁内读后清空（天然幂等防重复消费）。扩展只写本地队列，**不直接发网络请求（禁 `URLSession`）、永不强行 `open` 拉起宿主 App（遵守 iOS 扩展限制）、永不包含 `YANJIAN_QA_DRIVER` QA 端点**。扩展 UI 显示链接与「已保存到研笺投递队列（共 N 条待投递）」提示 + 「完成」按钮并自动 1.8s 关闭。
+  - **主 App 消费（TS 零改动）**：`NativeBridge.swift` 的 `share.consume` 在排空内存 `sharedUrls` 的同时调用 `ShareQueueStore.drain()` 合并去重，仍返回原契约 `{ urls, texts }`，直接复用前端既有 `extractSharedUrls` / `MobileLinkDock` / `shareSubmitRunner`（`createImmutableInboxFile` 写 `agent-share` 不可变候选进 `inbox/`，绝不直写正式库）。
+  - **工程与构建门禁**：`project.yml` 已加 `YanjianShare` target 与主 target 依赖嵌入（在 `/tmp` 临时目录用 `xcodegen generate` 重生成工程并 `xcodebuild` 真编译验证通过，同样产出内嵌 `PlugIns/YanjianShare.appex`）；提交的 `project.pbxproj` 手工精确补齐 `PBXNativeTarget`、`Embed App Extensions`（`dstSubfolderSpec = 13`）、`PBXTargetDependency`/`PBXContainerItemProxy` 与两 target 的 `CODE_SIGN_ENTITLEMENTS`（主 `YanjianMobile.entitlements`、扩展 `Share.entitlements` 均声明 `group.app.yanjian.mobile`）。`scripts/build-ios-sim.mjs` 硬断言 `.app/PlugIns/YanjianShare.appex/YanjianShare` 存在且二进制不含 QA header 字符串，主二进制仍按 `--qa` 与否断言 `invalid qa eval header` 存在或不存在。`scripts/check-mobile-project.mjs` 的 `checkIosProject` 新增扩展 target/bundle id/嵌入阶段/entitlements 文件与 App Group 一致/Info.plist `NSExtension` 配置/扩展禁网络与禁 QA 字符串/`share.consume` 必须调 `ShareQueueStore.drain()` 静态门禁及单测。
+- **模拟器签名与 Keychain 核验（iOS 27.0 专用模拟器 `AE8BC196-BD52-4EAB-B7CB-234FB7531807`）**：
+  - Xcode `"Sign to Run Locally"` 正确生成了 `-Simulated.xcent` 与 `.xcent.der`，两者均含 **`application-identifier` 与 `com.apple.security.application-groups: [group.app.yanjian.mobile]`**，且 Mach-O 二进制中同样包含这两个键（`codesign -d --entitlements :-` 默认读的非模拟 XML 槽显示空 `<dict/>` 属已知槽位现象，以 `-Simulated.xcent` 和运行结果为准）。源码 `.pbxproj` 与 `.entitlements` **零个人 Team ID**（Team ID 只出现在 gitignored 的 DerivedData 构建产物中）。
+  - `pluginkit -m` 在模拟器内确认系统已注册扩展 **`app.yanjian.mobile.ShareExtension(0.7.0)`**。主 App 全新卸载安装 QA `.app` 后首屏收件箱正常渲染（截图 `ios-share-00-launch.png` 已人工查看），Keychain 正常工作无 `-34018` 安全页；添加主 App entitlements 后 Keychain 持久化 PAT 与跨重启读取正常。
+- **XCUITest 真实 Safari 系统分享面板 E2E（`scripts/qa/ios-uitest/UITests/YanjianShareUITests.swift`）**：
+  - 测试前通过 QA 回环 `evalIos` 在设置页连好 QA 测试私库 PAT（`ownerRepo`/`expectedRepoId 1512160436` 锁断言通过）；宿主脚本向 `/tmp/yj-share-qa-config.json` 写入本次唯一测试 URL 并用 `xcrun simctl openurl <UDID> <url>` 在模拟器 Safari 打开 `https://example.com/ios-share-ext-<ts>`（不碰 Mac 键盘鼠标）。
+  - XCUITest 点 Safari 底部 `MoreMenuButton`（AX label **`页面菜单`**，因 iOS 27 紧凑液态玻璃底栏把分享收进 `≡` 菜单）→ 菜单中真实点击 **`共享`**（`ShareButton`，中文 label 是「共享」）→ 系统分享面板第一屏直接出现 **`研笺`** 图标（无需进「更多」编辑添加）→ 真实 `.tap()` 点击 → 扩展窗口显示「已保存到研笺投递队列」状态与测试 URL → 回主 App 激活 → 轮询 `document.body.innerText` 确认测试 URL 候选出现在收件箱，DOM 标记计数 **`1->1`** 稳定不重复。
+  - 连跑两轮全新 URL 均 `TEST SUCCEEDED`（第二轮 `passed (47.950 seconds)`，`SHARE_QA_INBOX_MARKER_COUNTS=1->1`）。远端 `gh api` 核实 QA 测试私库生成真实 `agent-share` 不可变文件：`inbox/2026-12-26-agent-share-s9dec9f.json`（URL `https://example.com/ios-share-ext-1798291093`）与 `inbox/2026-12-26-agent-share-s1d34f6.json`（commit `66fd3d6768f4b09a2dac209b6296e76e64476d4e`，URL `https://example.com/ios-share-ext-1798291197`，`source: "share"`）。汇总存于 gitignored `test-results/mobile-qa/ios-share-e2e-summary.json`。
+  - **截图（均经 ReadMediaFile 人工核对）**：`ios-share-02-share-sheet-with-icon.png`（系统分享面板应用行直接展示 News/提醒事项/Safari浏览器/**研笺** 图标）、`ios-share-03-extension-saved.png`（扩展卡片「研笺 · 已保存到研笺投递队列（共 1 条待投递）」+ 完整测试 URL + 蓝色「完成」按钮）、`ios-share-04-inbox-with-shared-candidate.png`（主 App 收件箱顶部「已把 1 条系统分享链接投入收件箱」提示、待确认计数刷新）。
+- **非 QA 包复核**：不带 `--qa` 构建的 iOS `.app` 同样内嵌 `PlugIns/YanjianShare.appex/YanjianShare`，安装启动后 `POST /__qa_eval__` 实测返回 **HTTP 405**。
+
+### 9.2 Android 系统 Sharesheet 跨 App 模拟器内真实点选实测（后台 `onNewIntent` + 冷启动 `onCreate`）
+
+- **模拟器与分享源**：临时创建专用 AVD `YanjianShareQA_API36`（API 36 `default;arm64-v8a`，显式端口 `5562`、序列 `emulator-5562`，全程显式 `-s emulator-5562`，脚本内序列校验 `/^emulator-\d+$/`）。`pm list packages` 核实该纯 AOSP 镜像无 Chrome/第三方浏览器（仅有 `org.chromium.webview_shell`、`com.android.messaging` 等）。因此通过**不带 `-n` 目标组件的隐式 `android.intent.action.SEND`（`text/plain`）Intent** 拉起 **Android 真实系统 Sharesheet（`ResolverActivity`）**，面板真实列出研笺（研笺图标+名称）、Bluetooth、Messaging——随后所有选择均用模拟器内 `uiautomator` 坐标定位 + `adb shell input tap` 真实触摸点击完成。
+- **关键系统行为（首轮失败抓到）**：AOSP `ResolverActivity` 点「研笺」行后只是**选中该行高亮**，底部 **`Just once` / `Always`** 按钮由灰变蓝点亮，**必须再点一次 `Just once`（或 `Always`）**才会真正向目标 App 投递 Intent。首轮脚本漏点 `Just once`，截图对比显示研笺行已选中且两按钮点亮但面板未关闭、远端 65s 无候选；补点 `Just once`（每次临时选一次，不把研笺设为默认关联）后两个场景立即全部闭环。
+- **场景 1（App 在后台，`onNewIntent`）**：研笺在前台后按 `HOME` 退后台 → 调起系统 Sharesheet → 模拟器内点「研笺」→ 点 `Just once` → QA 测试私库生成 `inbox/2026-12-26-agent-share-sb7f911.json`（commit `660adc810d92d8328be9c589236f8dd2953dfcf8`，`source: "share"`，URL `https://example.com/and-sharesheet-warm-1798292089270` 精确匹配）。
+- **场景 2（`am force-stop` 强杀后冷启动，`onCreate`）**：确认研笺未运行后调起 Sharesheet → 点「研笺」→ 点 `Just once` → 冷启动拉起研笺并在 QA 测试私库生成 `inbox/2026-12-26-agent-share-s6dc113.json`（commit `1cb294ee9bd9e38f79c61b7c8c508c354ed7c5c5`，URL `https://example.com/and-sharesheet-cold-1798292113367` 精确匹配）。冷启动前 Keystore 凭证已持久化（自动同步正常，无需重新登录 PAT）。
+- **证据**：结果汇总 `test-results/mobile-qa/android-sharesheet-results.json`（含连接锁 `ownerRepo`/`expectedRepoId 1512160436` 断言）；截图 `android-share-01-warm-sharesheet.png`（列表含研笺）与 `android-share-02-cold-sharesheet.png`（顶部「Share with 研笺」选中态与可用的 `Just once`/`Always`）、`android-share-02-cold-after-tap.png`（回到研笺收件箱界面）均已人工 ReadMediaFile 查看。测完已 `emu kill` 并用 `avdmanager delete avd -n YanjianShareQA_API36` 删除临时 AVD（用户保留的 `LifeLog_PublicRelease_API36` 全程未动）。
+
+### 9.3 鸿蒙系统 Share Kit 分享面板跨 App 拉起与自动落库实测（含两处真问题修复）
+
+- **修复 1：`sendData` 声明从 MIME `type` 改为 Share Kit 要求的 `utd`**：
+  - 排查发现原 `module.json5` `sendData` skill 写的是 `"uris": [{ "type": "text/plain" }]`——华为官方 Share Kit FAQ 明确指出 `type` 字段无法被 Share Kit 分享面板匹配，必须用 **`utd`** 标准化数据类型！改为：
+    `uris: [ { "scheme": "file", "utd": "general.text", "maxFileSupported": 1 }, { "scheme": "file", "utd": "general.hyperlink", "maxFileSupported": 1 } ]`（官方指南注明 `scheme` 预留配置 `file`、`maxFileSupported` 默认 0 表示不支持须设 1）。
+  - 同步在 `MobileHost.handleWant` 中接入 **`@kit.ShareKit` 的 `systemShare.getSharedData(want)`**（官方「应用内处理分享内容」UIAbility 标准接法）：遍历 `data.getRecords()`，把 `record.content` 与 `record.uri` 交给 `collectShareText` 提取 `https://` 链接去重入 `sharedUrls`，并打结构化原生日志（tag `YanjianShare`：`record utd=...`、`getSharedData records=... addedUrls=...`，**不打印用户内容**）；非分享意图的普通启动调 `getSharedData` 会 reject（错误码如 `1003703001`），在 `.catch` 里记录跳过错码并静默忽略，不影响正常启动。`check-mobile-project.mjs` 新增 `utd` 声明与 `systemShare.getSharedData` 静态检查及单测；权限白名单保持 `INTERNET` + `PUBLISH_AGENT_REMINDER` 不变。
+- **修复 2：从后台被分享拉起时「需人点一下屏幕才投递」的前端体验缺陷**：
+  - 首轮跨 App 实测发现：当研笺已在后台运行，从分享面板点研笺拉起后，原生侧 `getSharedData` 在 `21:41:49` 就已经把 URL 放入 `sharedUrls`（后续 hilog 与远端落库证实），但 **WebView 退后台冻结后恢复时 `MobileLinkDock` 的 3s `setInterval` 轮询没有恢复执行**——持续流式 `hilog` 记录显示 `21:41:40.722` 到 `21:44:30.655` 之间**没有任何一次 `share.consume` 调用**，直到 `21:44:30` 测试员手动在屏幕上点了一下 tab，队列才立即被消费并在 2 秒内写进远端！
+  - **根因**：`MobileLinkDock` 只靠组件挂载时的 `setInterval` 定时器驱动消费；ArkWeb 后台冻结/恢复窗口期（分享拉起时窗口未获焦点交互）定时器不触发，原生虽已 `emitUrlEvent('yanjian-share-arrived')` 派发事件，但前端没有任何监听器消费它。
+  - **修复（组合根 `mobile/main.tsx`，不占 Node 覆盖率分母）**：把分享提交逻辑抽成 `submitSharedUrlImpl`，新增带去重并发锁（`drainingShared`）的 `drainSharedNow(navigateToInbox)`，在原生派发 **`yanjian-share-arrived`**、**`pageshow`** 以及页面重新可见（`visibilitychange` 且 `!document.hidden`）时**立即排空并投递共享队列**（`yanjian-share-arrived` 时同时切到 `#inbox` 让用户直接看到候选）。与原有 3s 轮询完全兼容（`share.consume` 原子排空 + 在飞锁双保险，不会重复提交）。
+- **实测环境与方法**：
+  - 实例 `Pura 70`（HarmonyOS 7 API 26，`hdc` 每条显式 `-t 127.0.0.1:15555` 并先核 `list targets`），hvigorw 真编译 QA HAP + 项目标准 `sign-harmony-local.mjs` 离线签名安装。找真实分享源时踩到两个模拟器差异：直接 `aa start -U <url>` 会弹「选择打开方式」并拉起**无分享按钮的「极简浏览」入口**；完整华为浏览器需显式 **`aa start -a MainAbility -b com.huawei.hmos.browser`** 拉起，在地址栏输入链接回车打开网页 → 点底部 `⋮` 菜单 → 点 **`分享`** → 弹出真实的 **`tshare:SystemShareModalAbility` 系统分享面板**（含 `Example Domain` 链接预览卡、华为分享、`全部` 按钮、复制等）。
+  - 点面板中 **`全部`** 进入「全部分享方式」页后，**研笺图标与 `Button '研笺'` 在列表中真实可见**（截图 `harmony-share-02-panel-all.jpeg` 与 `harmony-share-warm-panel-yanjian.jpeg` 均已人工查看）。随后用模拟器内 `uitest uiInput click` 点选研笺。
+- **修复后双场景实测结果（点完研笺后全程零手动触碰屏幕）**：
+  - **热后台场景（研笺在后台，`onNewWant`）**：原生日志 `12-26 21:49:03.565 ... YanjianShare: record utd=general.hyperlink`、`getSharedData records=1 addedUrls=1`；QA 测试私库在 **`21:49:04`**（commit `e5ad2f0925510ffc4fcb83c6349383c6308b5949`）生成 `inbox/2026-12-26-agent-share-s07e1b3.json`（URL `https://example.com/hm-warm-share-1798292901` 精确匹配，`source: "share"`）——**原生解析到远端落库约 1 秒内完成**（脚本记录的 7.9s 包含 `gh api` 4s 轮询间隔）。分享预览 URL 匹配校验 `previewUrlMatchedOnPanel: true`。
+  - **强杀冷启动场景（`aa force-stop` 后分享，`onCreate`）**：原生日志 `21:49:55.637` 同样 `records=1 addedUrls=1`；远端提交 `f690a20b9475d18379caeedb3efdbd3a73725582` 生成 `inbox/2026-12-26-agent-share-sbe0beb.json`（URL `https://example.com/hm-cold-share-1798292902`），脚本记录耗时 13.7s（同样无手动触碰）。截图 `harmony-share-warm-auto-landed.jpeg` 显示应用无手动操作自动完成同步、最近同步时间更新到 `21:49:12`。
+  - 汇总数据存于 gitignored `test-results/mobile-qa/harmony-sharesheet-results.json`。测完 `Emulator -stop "Pura 70"` 正常关机。
+
+### 9.4 本地通知补齐实测（`includeTitles` 开关、`SERVICE_INFORMATION` 新候选槽位与 `actionButton` 回退）
+
+- **Android `includeTitles` opt-in 开/关原生通知文案变化实测（模拟器 `emulator-5562`）**：
+  - 权限经 `adb shell pm grant`（模拟器允许）授予后桥 `notifications.status` 返回 `permissionEnabled: true`；CDP 在设置页真实点击 `input[aria-label="通知显示标题"]` 切换开关，向 QA 测试私库上传 `buildShareCandidate` 生成的新候选，在收件箱点击真实「立即同步」按钮触发同步 → 协调器调桥 `postLocal` → 用 **`adb shell dumpsys notification --noredact`** 读取原生活动通知块，并用模拟器 `cmd statusbar expand-notifications` 拉开通知栏截图。
+  - **开启 `includeTitles: true`**：新通知（`id=624541, when=1798294562703`）正文为 **`新增 1 条：https://example.com/notif-privacy-marker-1798276210285、https://example.com/hm-notif-privacy-marker-1798279311 等`**（`buildNewCandidatesBody` 携带最多 2 个标题加「等」），截图 `android-optin-01-shade-title-mode.png` 已人工查看确认标题文案在通知卡上。
+  - **关闭 `includeTitles: false` 并等满 68s 冷却**：上传第二条全新候选同步后，**同一个通知 id（`id=624541`，固定 `notifId: 'new-candidates'` 覆盖更新不堆叠）** 更新为 `when=1798294646625`，正文变为 **`有 1 条新候选待过目（当前共 20 条待审）`**（纯数量摘要、不含任何候选标题或 URL 列表），截图 `android-optin-02-shade-count-only-mode.png` 已人工查看。
+  - 附带验证：**60s 防刷屏冷却真实生效**——PAT 刚连接时自动同步拉进 17 条候选先发出一条 `有 17 条新候选待过目…` 通知并更新 `lastNotifyAt`，紧接着 10 秒后的手动同步被冷却正确抑制（未重复发通知，等冷却结束后才发下一条）。结果存于 `android-notif-optin-results.json`。iOS 与鸿蒙共用同一纯 TS 协调器 `buildNewCandidatesBody`（`notification-coordinator.test.mjs` 对该函数各分支 100% 行覆盖），各端原生通知通道均已分别实测。
+- **鸿蒙新候选 `postLocal` 走 `SERVICE_INFORMATION` 槽位、点击深链到 `#inbox` 与 `actionButton` 回退回归（`harmony-notif-s5-results.json`）**：
+  - 全新安装 QA HAP 连好 QA 私库 PAT、UI 显示「系统通知权限：已开启」，保持 `通知显示标题` 关闭，同步新增候选触发 `postLocal ok key=new-candidates`：
+    - 通知栏卡片：`研笺收件箱有新候选` / **`有 1 条新候选待过目（当前共 21 条待审）`**（默认只显数量），直接显示在通知列表顶部（截图 `harmony-s5-01-new-candidate-shade-slot.jpeg` 已人工查看）。
+    - 系统 `NotificationParserFactory` 解析日志 JSON 精确字段：**`slotType: 2`（`SERVICE_INFORMATION`）、`category: 40`、`isShowStatusBarIcon: true`、`isSoundEnable: true`、`isVibrationEnable: true`、`remindFlags: 59`**（对比初版未设槽位时的 `slotType: 65535` 与 `remindFlags: 0` 无声无图标，槽位改进在新候选通知上同样完整生效）。
+  - **跨 Tab 深链验证**：关闭通知栏后切到 **`正式库`** 页（`beforeTapHeadings: ["正式库"]`），再拉开通知栏模拟器内点击该条新候选通知 → `afterTapHeadings: ["收件箱"]`（截图 `harmony-s5-02-inbox-after-notif-tap.jpeg` 已人工查看收件箱高亮），证明 `wantAgent` `targetHash: '#inbox'` 跨页路由生效。
+  - **`actionButton` 参数补齐与兜底回归**：`ReminderRequestAlarm` 补上 `actionButton: [{ title: '关闭', type: reminderAgentManager.ActionButtonType.ACTION_BUTTON_TYPE_CLOSE }]`，保留 `ringDuration: 0`（尊重系统通知响铃开关）、`slotType: SERVICE_INFORMATION`、`daysOfWeek: [1..7]` 与 `getAllValidReminders()` 按 `reminderId + notificationId` 双重回读核验。hvigorw 编译通过；本地离线签名包开启每日提醒时正确回退 `定时状态：已排上每日提醒 · 原生模式：app-timer-fallback`、`原生详情：1700002`（截图 `harmony-s5-03-daily-fallback-card.jpeg` 已人工查看），关闭开关后 `dailyCancelled: true`。若 owner 后续换入带 `agentreminder` 能力的华为 Profile，同一 `try` 分支直接走原生 `agent-reminder`（零代码改动），失败才回退兜底。
+- **鸿蒙原生代理提醒 Profile 验收脚本 `scripts/qa/harmony-agent-reminder-verify.py`**：
+  - 支持 `--self-check`（纯本地不连设备，6 组断言全部通过）与 `--p7b <路径> [--udid <UDID>]`（解析 `.p7b` 内嵌 JSON，严格校验 `bundle-info.bundle-name` 必须等于目标包名（拒绝借用 LifeLog 等其他 App 的 Profile）、`app-services-capabilities` 含 `com.huawei.service.notification.agentreminder`、`issuer` 不能为本地离线签 `pki_internal`、调试 Profile 的 `debug-info.device-ids` 绑定检查），不匹配以非零退出码明确报错并列出原因。
+  - **诚实边界**：真华为 `app_gallery` 签发且含代理提醒能力的 `.p7b` 仍需 owner 在华为开发者后台「开放能力管理 → 代理提醒」提交申请（官方审核约 **3 个工作日**），审核通过并手动勾选开关、手动新建调试 Profile 后获得。申请材料包（含干净功能场景截图 `01-功能场景截图.png` 与可复制的合规场景描述文案）已备在仓库外 `~/.config/yanjian-qa/harmony-application-pack/`。拿到真 Profile 后的 `VerifyCloudCapability success`、强杀/重启准点触发实测**标记为外部依赖待办，本轮未冒充已测**。
+
+### 9.5 本轮新踩坑速查与复跑要点（全部实测踩过）
+
+| 平台/环节 | 现象 | 根因 | 解法与防复发要点 |
+| --- | --- | --- | --- |
+| iOS Safari 分享自动化 | XCUITest 在 Safari 底部按钮里找不到「分享」，回退点底部中央 `(0.5, 0.925)` 后跳到了起始页/搜索页 | iOS 26/27 液态玻璃紧凑底栏把分享动作收进左下角 **`≡` 页面菜单（id `MoreMenuButton`，AX label `页面菜单`）**；菜单里分享文案是 **`共享`**（`ShareButton`），不是单字「分享」。且 XCUITest 坐标是 **pt**（1206px 屏宽 = 402pt），`0.5` 正好落在地址栏正中 | 先点底栏最左侧胶囊区菜单按钮（`MoreMenuButton`）→ 在弹出的菜单里匹配 `label == '共享' OR '分享' OR 'Share'` 点击 → 研笺扩展直接在第一屏出现（无需 `More` 开关，前提是配好 `NSExtensionActivationSupportsWebURLWithMaxCount`） |
+| XCUITest 工程维护 | 对 `scripts/qa/ios-uitest` 跑 `xcodegen` 后共享 `.xcscheme` 可能被覆盖或丢失 | `project.yml` 未声明 `scheme` 段，`xcodegen` 不保证保留手写 `xcshareddata/xcschemes` | 跑 `xcodegen` 前先备份 `.xcodeproj`，跑完检查 `xcshareddata/xcschemes/YanjianNotifUITests.xcscheme` 存在（缺失则从备份拷回）；用 `-only-testing:YanjianNotifUITests/<Class>/<method>` 只跑目标单测缩短回归 |
+| iOS App Group 签名排查 | 加了 `CODE_SIGN_ENTITLEMENTS` 后 `codesign -d --entitlements :-` 输出空 `<dict/>`，以为 App Group 没签进去 | 模拟器 `"Sign to Run Locally"` 使用 `-Simulated.xcent` 和 DER 槽位，非模拟 XML 槽为空 | 看 DerivedData 里 `*-Simulated.xcent` / `*.xcent.der` 及 Mach-O 字符串，或直接在运行时调 `containerURL(forSecurityApplicationGroupIdentifier:)` + `pluginkit` + 实测跨进程共享读写验证（本轮三项全部实测通过，Keychain 也正常） |
+| Android Sharesheet | 模拟器内点「研笺」后通知/远端一直没反应，截图停在 Sharesheet 上 | AOSP 多目标 `ResolverActivity` 点应用行**只是选中**，必须再点 **`Just once` / `Always`** 才投递 Intent | 点「研笺」行后重新 dump `uiautomator` XML，定位 `Just once`（或 `仅这一次`）按钮坐标再 `input tap` 点一次；测试用 `Just once` 避免把研笺设为默认关联改变环境 |
+| Android `dumpsys` 与远端文件检索 | `android.text` 匹配不到明文开头；明明刚提交候选却检索不到 | `--noredact` 下 `android.title=String (研笺收件箱有新候选)`、`android.text=String (...)` 带 `String (...)` 包装；`inbox/` 文件名后缀是随机串，按文件名字典序取前 N 个不等于最新文件 | 文案匹配用 `includes` 或先剥离 `String (...)`；远端确认投递用 **`gh api 'repos/<repo>/commits?path=inbox&per_page=...'`** 取最近提交，再按 commit 的 `files` 逐个拉 `Accept: application/vnd.github.raw` 内容匹配 URL |
+| 多模拟器并发压垮主机 | 同时跑鸿蒙模拟器 + Android 模拟器时，`adb shell pm grant` 卡满 60s 超时、`hdc shell aa start` 卡满 30s 超时，两台系统服务双双无响应 | 宿主机同时还有其他会话的 **UTM Windows 11 虚拟机（6GB 内存）**、Lean 编译等重负载：实测系统 **loadavg 飙到 172、空闲物理页不足 100MB**，QEMU 进程被内存/调度饿死（另外早前 `~/.gradle` 与 AVD 被外部清理也是主机侧环境事件） | **模拟器 QA 一律串行：一次只开一台，测完立即 `emu kill` / `Emulator -stop` 并确认进程退出后再开下一台**（Android 可显式加 `-memory 2048` 限内存）。清理后实测 loadavg 从 172 回落到 **6.5**，`pm grant` 秒回 `PM_GRANT_OK`。**绝不 kill 其他会话的 UTM/QEMU/模拟器进程** |
+| AVD 命令行与测试临时拷贝 | `echo no \| avdmanager create avd` 在 `set -o pipefail` 下直接失败退出但 AVD 其实已创建；`cpSync` 过滤 `'/build'` 导致鸿蒙测试 ENOENT 缺 `build-profile.json5` | ① `echo` 在 `avdmanager` 提前关闭 stdin 时收到 **SIGPIPE**，`pipefail` 将管道判为非零；② 字符串 `'/build'` 同时匹配了文件名 `build-profile.json5` | 用 `avdmanager create avd ... < /dev/null` 或避免 `echo no \|` 管道；临时目录过滤写 `!s.includes('/build/')`（带斜杠只匹配目录）；删除临时 AVD 后若残留无 `.ini` 的空 `.avd` 目录，只清理本测试创建的残留目录 |
+| 鸿蒙实例误删恢复 | owner 在 DevEco 里误删了 `Pura 70`（`config.ini` 消失），旧模拟器进程还在残留占用 `127.0.0.1:15555` 但界面状态异常 | HVD 实例配置被删而进程未退出，旧 hdc target 指向无配置后端 | 只杀自己测试用的旧 `Pura 70` 进程与对应 `emulator-crash-service`，`hdc kill` 重置 hdc 连接；用现有镜像直接重建（**镜像 `~/Library/Huawei/Sdk/system-image/HarmonyOS-7.0.0/phone_all_arm` 还在就无需重下 2.31GB**）：`Emulator -create "Pura 70" -deviceType phone -osVersion "HarmonyOS 7.0.0(26.0.0)" -imageRoot ~/Library/Huawei/Sdk -screenProfile "Pura 70" -force`（若同名残留目录只剩 `Log/` 导致无法建，先核对无用户数据后删该残留目录再建），再 `-start "Pura 70" -hdcPort 15555`。全新实例 `boot.completed=true` 后立刻启动 App 可能短暂白屏（首启窗口时序），等几秒或 `aa force-stop` 重开即正常渲染。重建后 `Emulator -list` 确认 `Pura 70` 实例保留 |
+| 鸿蒙全新实例软键盘/导航 | PAT 输入怎么都输不进去，或者脚本点后乱跳页面、按钮找不到 | 全新实例第一次弹键盘会拉起 **`小艺输入法` 隐私声明 → 选择中文键盘布局** 多页全屏向导（盖住研笺，token 全发到输入法页）。另外键盘弹起时 `RESIZE_CONTENT` 会把底部导航**顶到 y≈1500**，硬编码点 `(1131, 2578)` 实际点到了键盘按键上；输入完按 `Back` 若键盘已自动收起则 `Back` 变成页面返回（把 `#settings` 退回收件箱） | ① 新实例先处理一次输入法向导：在模拟器里点「同意」或直接点左上角系统返回链 **`研笺`（y < 110）** 退回应用，脚本里也加检测 `小艺输入法`/`键盘布局` 自动退出向导的逻辑；② 所有底部导航点击**实时从 `dumpLayout` 取 `type=link` 的 `bounds` 中心**，绝不写死 y；③ 收键盘通过点动态 `设置` 导航链接（保持 `#settings`），不要盲按 `Back`；④ `inputText` 参数是 `(x, y, text)` 会先点击 `(x,y)`，坐标写错会输进别的框——**对已聚焦输入框用 `uitest uiInput text <text>`（无坐标）** 最稳；React 受控 `<input type=number>` 则用 `longClick` → `全选` → `text`（§8.4） |
+| 鸿蒙 `hilog` 日志时间「倒退/消失」 | `hilog -x` 拉到最后一行时间戳停在 2 分钟前，误判 App 卡死或 `handleWant` 没执行 | `hilog -x` 非阻塞导出按固定配额分片、从**最旧未读游标**开始吐，Chromium debug 日志 3 秒刷几千行把配额吃满，后面几分钟的日志根本不在导出片段里；且 `-x` 与 `-z` 互斥（`CODE: -31`） | 需要跨秒/跨分钟准确时序验证时，测试前启动**持续流式落盘**：后台 `hdc -t 127.0.0.1:15555 shell "hilog -T Tag1,Tag2" > /tmp/live.log`（`-T` 多 tag 逗号分隔在流式模式下稳定生效；截系统 `NC` tag 则加进列表），测试脚本按**行偏移 `base_len` 切新增行**断言，收尾用 `os.killpg(proc.pid, SIGTERM)`（`start_new_session=True`）清理整个日志进程组，不留后台日志进程 |
+
+#### 关键复跑命令速查（补充 §7.4）
+
+```sh
+# 0. 纯本地自检（不连任何设备）
+python3 scripts/qa/harmony-agent-reminder-verify.py --self-check
+python3 scripts/qa/harmony-notif-verify.py --self-check
+npm run mobile:project:check
+
+# 1. iOS Share Extension XCUITest（先启动专用模拟器并安装 --qa 包、连好 QA 私库 PAT）
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+UDID=AE8BC196-BD52-4EAB-B7CB-234FB7531807
+python3 -c 'import json,time; json.dump({"url": f"https://example.com/ios-share-ext-{int(time.time())}"}, open("/tmp/yj-share-qa-config.json","w"))'
+U=$(python3 -c 'import json; print(json.load(open("/tmp/yj-share-qa-config.json"))["url"])')
+xcrun simctl terminate "$UDID" com.apple.mobilesafari 2>/dev/null || true
+xcrun simctl openurl "$UDID" "$U"
+sleep 3
+xcodebuild test \
+  -project scripts/qa/ios-uitest/YanjianNotifUITests.xcodeproj \
+  -scheme YanjianNotifUITests -sdk iphonesimulator \
+  -destination "platform=iOS Simulator,id=$UDID" \
+  -derivedDataPath /tmp/yj-ios-uitest-dd -resultBundlePath /tmp/yj-ios-share-rerun.xcresult \
+  -only-testing:YanjianNotifUITests/YanjianShareUITests/testShareFromSafariShareSheetToInbox \
+  CODE_SIGNING_ALLOWED=YES
+# 测完：xcrun simctl shutdown "$UDID"
+
+# 2. Android Sharesheet / 通知 opt-in 前置（每次只开这一台模拟器）
+export ANDROID_HOME=$HOME/Library/Android/sdk
+export GRADLE_BIN=/tmp/yj-gradle-dist/gradle-8.14.3/bin/gradle
+export GRADLE_USER_HOME=/tmp/yj-gradle-home
+# 创建临时 AVD（用 </dev/null 避免 pipefail SIGPIPE）：system-images;android-36;default;arm64-v8a，port 5562
+# 打 QA 前端与 APK 时带 YANJIAN_QA_REPO / YANJIAN_QA_REPO_ID；测完必须 emu kill + avdmanager delete avd 删除本测试临时 AVD。
+# Android 隐式 Sharesheet：adb -s emulator-5562 shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "<https-url>"
+# 用 uiautomator 找「研笺」坐标 input tap 后，务必再点「Just once」坐标。
+
+# 3. 鸿蒙 Share Kit 分享源路径（显式 -t 127.0.0.1:15555）
+# 启动完整浏览器：aa start -a MainAbility -b com.huawei.hmos.browser（不要用极简浏览入口）
+# 地址栏输入链接（先聚焦、退格清空、inputText 或 text、keyEvent 2054 Enter）→ 点右上/底部 ⋮ → 点「分享」→ 面板「全部」→ 点「研笺」。
+# 日志实时观察：hdc -t 127.0.0.1:15555 shell "hilog -T YanjianShare,YanjianBridge,YanjianNotify"（持续流式，后台落盘测完 killpg）。
+# 测完关机：/Applications/DevEco-Studio.app/Contents/tools/emulator/Emulator -stop "Pura 70"
+# 最后务必在非 QA 环境恢复前端产物：env -u YANJIAN_QA_REPO -u YANJIAN_QA_REPO_ID npm run mobile:web:build
+```

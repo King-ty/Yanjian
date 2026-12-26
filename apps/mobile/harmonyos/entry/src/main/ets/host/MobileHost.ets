@@ -4,6 +4,8 @@ import { webview } from '@kit.ArkWeb';
 import { readAllCreds, writeCred, removeCred, StoredCred } from './Credentials';
 import { doHttpRequest, doOAuthExchange, NativeHttpResult, saveExportFile } from './NetBridge';
 import { NotifyBridge } from './NotifyBridge';
+import { systemShare } from '@kit.ShareKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 
 export interface BridgeArgs {
   slot?: string;
@@ -261,8 +263,24 @@ export class MobileHost {
       }
     }
     if (typeof want.uri === 'string' && want.uri.startsWith('https://')) this.collectShareText(want.uri);
-    if (this.sharedUrls.length > 0) this.emitUrlEvent('yanjian-share-arrived');
+    this.loadShareKitRecords(want);
     this.applyPendingTarget();
+  }
+
+  private loadShareKitRecords(want: Want): void {
+    systemShare.getSharedData(want).then((data: systemShare.SharedData) => {
+      const records = data.getRecords();
+      const beforeCount = this.sharedUrls.length;
+      for (const r of records) {
+        hilog.info(0, 'YanjianShare', 'record utd=%{public}s', String(r.utd));
+        if (typeof r.content === 'string') this.collectShareText(r.content);
+        if (typeof r.uri === 'string') this.collectShareText(r.uri);
+      }
+      hilog.info(0, 'YanjianShare', 'getSharedData records=%{public}s addedUrls=%{public}s', String(records.length), String(this.sharedUrls.length - beforeCount));
+      if (this.sharedUrls.length > 0) this.emitUrlEvent('yanjian-share-arrived');
+    }).catch((err: BusinessError) => {
+      hilog.info(0, 'YanjianShare', 'getSharedData non-share skip code=%{public}s', String(err && err.code !== undefined ? err.code : 0));
+    });
   }
 
   applyPendingTarget(): void {

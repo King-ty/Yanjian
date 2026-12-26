@@ -56,7 +56,16 @@ export function buildIosSimulatorApp(opts = {}) {
   if (hasQaEndpoint !== qa) {
     throw new Error(`QA driver compilation check failed: binary has __qa_eval__=${hasQaEndpoint}, expected ${qa}`);
   }
-  return { appDir, qa, hasQaEndpoint };
+  const shareExtensionPath = path.join(appDir, 'PlugIns', 'YanjianShare.appex');
+  const shareBinPath = path.join(shareExtensionPath, 'YanjianShare');
+  if (!fs.existsSync(shareBinPath)) {
+    throw new Error('Share Extension binary not embedded at ' + shareBinPath);
+  }
+  const shareBin = fs.readFileSync(shareBinPath);
+  if (shareBin.includes('invalid qa eval header')) {
+    throw new Error('Share Extension binary must never contain QA eval endpoint');
+  }
+  return { appDir, qa, hasQaEndpoint, shareExtensionPath };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
