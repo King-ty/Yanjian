@@ -75,6 +75,8 @@ export function createAppFacade(deps: {
   }) => Promise<void>;
   persistStorage?: () => Promise<void>;
   returnHash?: () => string;
+  shareSubmitRunner?: (url: string, note?: string) => Promise<void>;
+  consumeSharedRunner?: () => Promise<string[]>;
 }) {
   const { platform, storage } = deps;
   const store = platform.workspace;
@@ -387,6 +389,16 @@ export function createAppFacade(deps: {
 
     async applyOAuthResult(result: OAuthExchangeResult) {
       await applyOAuthResult(result);
+    },
+    supportsShareInbox: !!deps.shareSubmitRunner,
+    async submitSharedUrl(url: string, note = '') {
+      if (!deps.shareSubmitRunner) throw new Error('当前环境不支持链接投递');
+      await deps.shareSubmitRunner(url, note);
+      await syncCoord.syncNow();
+      await refreshFeed();
+    },
+    async consumeSharedUrls(): Promise<string[]> {
+      return deps.consumeSharedRunner ? deps.consumeSharedRunner() : [];
     },
 
     disconnectGitHub() {

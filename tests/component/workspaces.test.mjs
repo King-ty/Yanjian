@@ -18,6 +18,7 @@ import {
 import { createMockController } from '../helpers/mock-controller.mjs';
 import { ControllerContext } from '../../hooks/controller-context.tsx';
 import InboxWorkspace from '../../components/inbox-workspace.tsx';
+import MobileLinkDock from '../../components/mobile-link-dock.tsx';
 import LibraryWorkspace from '../../components/library-workspace.tsx';
 import StatsWorkspace from '../../components/stats-workspace.tsx';
 import YanjianApp from '../../components/yj-app.tsx';
@@ -467,4 +468,36 @@ test('YanjianApp renders #stats page via hash route and mobile bottom nav has 5 
   await waitFor(() => Boolean(document.querySelector('[data-testid="stats-overview"]')), 2500, 'stats workspace rendered under #stats route');
   assert.ok(statsLink.getAttribute('aria-current') === 'page');
   resetHash('#inbox');
+});
+
+test('MobileLinkDock hidden by default, consumes system shared links and supports manual submit with error', async (t) => {
+  t.after(cleanupDom);
+  const ctrlPlain = createMockController().controller;
+  const v0 = await renderInDom(wrap(ctrlPlain, React.createElement(MobileLinkDock)));
+  assert.equal(document.querySelector('[data-testid="mobile-link-dock"]'), null);
+  await cleanupDom();
+  void v0;
+
+  const submitted = [];
+  const ctrl = createMockController().controller;
+  ctrl.supportsShareInbox = true;
+  ctrl.submitSharedUrl = async (u) => { if (u.includes('bad')) throw new Error('链接无效'); submitted.push(u); };
+  ctrl.consumeSharedUrls = async () => ['https://example.com/shared1', 'https://example.com/bad-shared'];
+  await renderInDom(wrap(ctrl, React.createElement(MobileLinkDock)));
+  await waitFor(() => document.body.textContent.includes('已把 1 条系统分享链接投入收件箱'), 2500, 'shared consume notice');
+  assert.ok(submitted.includes('https://example.com/shared1'));
+
+  const input = document.querySelector('input[aria-label="待投递链接 URL"]');
+  const dock = document.querySelector('[data-testid="mobile-link-dock"]');
+  const findDockBtn = () => [...dock.querySelectorAll('button')].find((b) => b.textContent.includes('投递'));
+  assert.equal(findDockBtn().disabled, true);
+  await typeInto(input, 'https://example.com/manual');
+  assert.equal(findDockBtn().disabled, false);
+  await clickEl(findDockBtn());
+  await waitFor(() => document.body.textContent.includes('已投入收件箱，来源 share'), 2500, 'manual submit success');
+  assert.equal(input.value, '');
+
+  await typeInto(input, 'https://example.com/bad-manual');
+  await clickEl(findDockBtn());
+  await waitFor(() => document.body.textContent.includes('链接无效'), 2500, 'manual submit error shown');
 });
