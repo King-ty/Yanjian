@@ -1,0 +1,186 @@
+package app.yanjian.mobile;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+
+import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
+
+public final class NativeBridge {
+    private static final Set<String> COMMANDS = new HashSet<>();
+    private static final Set<String> ALLOWED_CODES = new HashSet<>();
+    private static final Pattern URL_PATTERN = Pattern.compile("https://[^\\s\"'<>]+");
+    static {
+        for (String c : new String[]{
+            "appInfo", "credentials.readAll", "credentials.write", "credentials.remove",
+            "http.request", "oauth.authorize", "oauth.exchange", "openExternal",
+            "share.consume", "exportText"
+        }) COMMANDS.add(c);
+        for (String c : new String[]{
+            "invalid_args", "unknown_command", "user_denied", "cancelled", "storage_unavailable",
+            "network_failed", "auth_failed", "oauth_failed", "invalid_response", "timeout"
+        }) ALLOWED_CODES.add(c);
+    }
+
+    private final MainActivity activity;
+    private final WebView mainWebView;
+    private final SecureStore store;
+    private final ExecutorService pool = Executors.newFixedThreadPool(8);
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final List<String> sharedUrls = new ArrayList<>();
+    private volatile String currentMainUrl = "https://yanjian.local/index.html";
+
+    public NativeBridge(MainActivity activity, WebView mainWebView) {
+        this.activity = activity;
+        this.mainWebView = mainWebView;
+        this.store = new SecureStore(activity);
+    }
+
+    public void updateMainUrl(String url) {
+        if (url != null) currentMainUrl = url;
+    }
+
+    private boolean trusted() {
+        String u = currentMainUrl;
+        return u != null && (u.equals("https://yanjian.local/index.html") || u.startsWith("https://yanjian.local/index.html#"));
+    }
+
+    public synchronized void addSharedText(String text) {
+        if (text == null) return;
+        java.util.regex.Matcher m = URL_PATTERN.matcher(text);
+        while (m.find()) {
+            String u = m.group().replaceAll("[.,;]+$", "");
+            if (u.length() <= 2048 && !sharedUrls.contains(u) && sharedUrls.size() < 20) sharedUrls.add(u);
+        }
+    }
+
+    @JavascriptInterface
+    public void postMessage(String raw) {
+        if (!trusted() || raw == null || raw.length() > 12 * 1024 * 1024) return;
+        final String id;
+        final String command;
+        final JSONObject args;
+        try {
+            JSONObject req = new JSONObject(raw);
+            id = req.optString("id", "");
+            command = req.optString("command", "");
+            args = req.optJSONObject("args");
+        } catch (Exception e) {
+            return;
+        }
+        if (!id.matches("^[0-9a-f-]{36}$") || !COMMANDS.contains(command) || args == null) return;
+
+        pool.execute(() -> {
+            try {
+                Object data = execute(command, args);
+                reply(id, true, data, "", "");
+            } catch (Exception e) {
+                String msg = e.getMessage() == null ? "" : e.getMessage();
+                String code = ALLOWED_CODES.contains(msg) ? msg : "native_error";
+                reply(id, false, null, code, code);
+            }
+        });
+    }
+
+    private Object execute(String command, JSONObject args) throws Exception {
+        switch (command) {
+            case "appInfo": {
+                JSONObject o = new JSONObject();
+                o.put("platform", "android");
+                o.put("version", "0.1.0");
+                o.put("protocolVersion", 1);
+                return o;
+            }
+            case "credentials.readAll":
+                return store.readAll();
+            case "credentials.write":
+                store.write(args.optString("slot", ""), args.optJSONObject("value"));
+                return new JSONObject().put("ok", true);
+            case "credentials.remove":
+                store.remove(args.optString("slot", ""));
+                return new JSONObject().put("ok", true);
+            case "http.request":
+                return NativeHttp.request(args);
+            case "oauth.exchange":
+                return NativeHttp.exchange(args);
+            case "oauth.authorize": {
+                String authorizeUrl = args.optString("authorizeUrl", "");
+                String prefix = args.optString("callbackUrlPrefix", "");
+                if (!authorizeUrl.startsWith("https://github.com/") || prefix.isEmpty()) throw new Exception("invalid_args");
+                CompletableFuture<JSONObject> future = new CompletableFuture<>();
+                main.post(() -> activity.openOAuthModal(authorizeUrl, prefix, future));
+                try {
+                    return future.get(270, TimeUnit.SECONDS);
+                } catch (TimeoutException te) {
+                    main.post(activity::dismissOAuthModalExternal);
+                    throw new Exception("timeout");
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new Exception("cancelled");
+                } catch (java.util.concurrent.ExecutionException ee) {
+                    Throwable c = ee.getCause();
+                    throw new Exception(c != null && c.getMessage() != null ? c.getMessage() : "user_denied");
+                }
+            }
+            case "openExternal": {
+                String url = args.optString("url", "");
+                if (!url.startsWith("https://") && !url.startsWith("zotero://") && !url.startsWith("obsidian://")) throw new Exception("invalid_args");
+                main.post(() -> activity.openExternalUrl(url));
+                return new JSONObject().put("ok", true);
+            }
+            case "share.consume": {
+                List<String> urls = new ArrayList<>();
+                synchronized (sharedUrls) {
+                    urls.addAll(sharedUrls);
+                    sharedUrls.clear();
+                }
+                org.json.JSONArray arr = new org.json.JSONArray();
+                for (String u : urls) arr.put(u);
+                return new JSONObject().put("urls", arr).put("texts", new org.json.JSONArray());
+            }
+            case "exportText": {
+                String name = args.optString("filename", "export.json").replaceAll("[^A-Za-z0-9._-]", "_");
+                String content = args.optString("content", "");
+                if (content.length() > 5 * 1024 * 1024) throw new Exception("invalid_args");
+                java.io.File dir = activity.getFilesDir();
+                java.io.File f = new java.io.File(dir, name.isEmpty() ? "export.json" : name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                try { fos.write(content.getBytes(StandardCharsets.UTF_8)); fos.getFD().sync(); } finally { fos.close(); }
+                return new JSONObject().put("path", f.getAbsolutePath());
+            }
+            default:
+                throw new Exception("unknown_command");
+        }
+    }
+
+    private void reply(String id, boolean ok, Object data, String code, String message) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("id", id);
+            o.put("ok", ok);
+            o.put("data", data == null ? JSONObject.NULL : data);
+            o.put("code", code);
+            o.put("message", message);
+            String json = o.toString();
+            String b64 = Base64.encodeToString(json.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+            String js = "window.dispatchEvent(new CustomEvent('yanjian-native-result',{detail:JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('" + b64 + "'),function(c){return c.charCodeAt(0);})))}));";
+            main.post(() -> { if (mainWebView != null) mainWebView.evaluateJavascript(js, null); });
+        } catch (Exception ignored) {
+            // Never crash JavaBridge thread on reply serialization.
+        }
+    }
+}

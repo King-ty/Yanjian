@@ -103,6 +103,57 @@ test('privacy scanner blocks signing extensions even for binary files and non-em
   }
 });
 
+test('checkAndroidProject enforces minimal permissions, no passwords, command parity and bridge names; findGradleBin resolves candidates', async () => {
+  const { checkAndroidProject, readTsBridgeCommands } = await import('../../scripts/check-mobile-project.mjs');
+  const { findGradleBin } = await import('../../scripts/build-android-apk.mjs');
+  const clean = checkAndroidProject();
+  assert.deepEqual(clean.errors, []);
+  assert.equal(clean.checkedCommands, readTsBridgeCommands().length);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-and-proj-'));
+  try {
+    assert.equal(findGradleBin({ GRADLE_BIN: process.execPath }, tmp), process.execPath);
+    assert.equal(findGradleBin({ GRADLE_BIN: path.join(tmp, 'missing') }, tmp), 'gradle');
+    const fakeBin = path.join(tmp, 'hash1/gradle-8.14.3/bin/gradle');
+    fs.mkdirSync(path.dirname(fakeBin), { recursive: true });
+    fs.writeFileSync(fakeBin, '');
+    assert.equal(findGradleBin({}, tmp), fakeBin);
+
+    const projSrc = path.resolve(import.meta.dirname, '../../apps/mobile/android');
+    const dst = path.join(tmp, 'android');
+    fs.cpSync(projSrc, dst, {
+      recursive: true,
+      filter: (s) => !s.includes('/build/') && !s.endsWith('/build') && !s.includes('/.gradle') && !s.includes('/assets/mobile-web'),
+    });
+    const manifestP = path.join(dst, 'app/src/main/AndroidManifest.xml');
+    const origManifest = fs.readFileSync(manifestP, 'utf8');
+    fs.writeFileSync(manifestP, origManifest.replace('</manifest>', '<uses-permission android:name="android.permission.CAMERA" />\n</manifest>'));
+    fs.writeFileSync(manifestP, fs.readFileSync(manifestP, 'utf8').replace('android:usesCleartextTraffic="false"', 'android:usesCleartextTraffic="true"'));
+    const gradleP = path.join(dst, 'app/build.gradle');
+    fs.appendFileSync(gradleP, "\nandroid { signingConfigs { release { storePassword 'pw' } } }\n");
+    const nbP = path.join(dst, 'app/src/main/java/app/yanjian/mobile/NativeBridge.java');
+    fs.writeFileSync(nbP, fs.readFileSync(nbP, 'utf8').replace('"exportText"', '"removedCmd"').replace('yanjian-native-result', 'wrong-event'));
+    const mainP = path.join(dst, 'app/src/main/java/app/yanjian/mobile/MainActivity.java');
+    fs.writeFileSync(mainP, fs.readFileSync(mainP, 'utf8').replace('"YanjianNative"', '"OtherBridge"'));
+
+    const bad = checkAndroidProject(dst);
+    assert.ok(bad.errors.some((e) => e.includes('permissions')));
+    assert.ok(bad.errors.some((e) => e.includes('usesCleartextTraffic')));
+    assert.ok(bad.errors.some((e) => e.includes('password literal')));
+    assert.ok(bad.errors.some((e) => e.includes('missing in Android COMMANDS')));
+    assert.ok(bad.errors.some((e) => e.includes('extra unknown command')));
+    assert.ok(bad.errors.some((e) => e.includes('event name mismatch')));
+    assert.ok(bad.errors.some((e) => e.includes('proxy name mismatch')));
+
+    const nbClean = fs.readFileSync(path.join(projSrc, 'app/src/main/java/app/yanjian/mobile/NativeBridge.java'), 'utf8');
+    const m = nbClean.replace('COMMANDS.add(c)', 'COMMANDS.add(c)').replace(/new String\[\]\{/, 'new String[]{ "extraUnknown",');
+    fs.writeFileSync(nbP, m);
+    assert.ok(checkAndroidProject(dst).errors.some((e) => e.includes('extra unknown command')));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('check-mobile-project enforces Harmony minimal permissions, empty signingConfigs and TS/native command parity', async () => {
   const { checkHarmonyProject, stripJson5 } = await import('../../scripts/check-mobile-project.mjs');
   const clean = checkHarmonyProject();

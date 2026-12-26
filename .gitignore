@@ -26,7 +26,9 @@ apps/mobile/harmonyos/entry/src/main/resources/rawfile/web/
 apps/mobile/android/.gradle/
 apps/mobile/android/build/
 apps/mobile/android/app/build/
+apps/mobile/android/app/src/main/assets/mobile-web/
 apps/mobile/android/local.properties
+apps/mobile/ios/Resources/web/
 apps/mobile/ios/build/
 apps/mobile/ios/DerivedData/
 *.p12

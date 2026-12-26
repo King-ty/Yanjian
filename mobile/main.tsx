@@ -7,6 +7,7 @@ import {
   createBridgeClient,
   BRIDGE_PROXY_NAME,
   BRIDGE_RESULT_EVENT,
+  type BridgeCallFn,
 } from '../lib/platform/mobile/bridge.ts';
 import { createMobilePlatform } from '../lib/platform/mobile/platform.ts';
 import { createMobileOAuthRunner } from '../lib/platform/mobile/oauth.ts';
@@ -55,8 +56,8 @@ async function main() {
       return () => window.removeEventListener(BRIDGE_RESULT_EVENT, handler);
     },
   });
-  const bridgeCall = (command: string, args: Record<string, unknown> = {}) =>
-    client.call(command, args);
+  const bridgeCall: BridgeCallFn = (command, args, opts) =>
+    client.call(command, args, opts);
   await bridgeCall('appInfo');
 
   const events = createWorkspaceEvents();

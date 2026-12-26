@@ -1,0 +1,351 @@
+package app.yanjian.mobile;
+
+import android.app.Dialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+public class MainActivity extends android.app.Activity {
+    private static final String VIRTUAL_ORIGIN = "https://yanjian.local";
+    private WebView mainWebView;
+    private NativeBridge bridge;
+    private Dialog oauthDialog;
+    private WebView oauthWebView;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Window w = getWindow();
+        w.setStatusBarColor(Color.WHITE);
+        w.setNavigationBarColor(Color.WHITE);
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+
+        FrameLayout root = new FrameLayout(this);
+        applyInsets(root);
+        mainWebView = new WebView(this);
+        mainWebView.setBackgroundColor(Color.WHITE);
+        configureWebSettings(mainWebView);
+        mainWebView.setWebViewClient(new LocalClient());
+        mainWebView.addJavascriptInterface(bridge = new NativeBridge(this, mainWebView), "YanjianNative");
+        root.addView(mainWebView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+
+        handleShareIntent(getIntent());
+        mainWebView.loadUrl(VIRTUAL_ORIGIN + "/index.html");
+    }
+
+    private void applyInsets(View v) {
+        v.setOnApplyWindowInsetsListener((view, insets) -> {
+            int top, bottom;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                top = bars.top; bottom = bars.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            view.setPadding(0, top, 0, bottom);
+            return insets;
+        });
+        v.requestApplyInsets();
+    }
+
+    private static void configureWebSettings(WebView wv) {
+        WebSettings s = wv.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        if ((wv.getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+    }
+
+    private void handleShareIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction()) || bridge == null) return;
+        CharSequence extra = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if (extra != null) bridge.addSharedText(extra.toString());
+        Uri data = intent.getData();
+        if (data != null) bridge.addSharedText(data.toString());
+        ClipData clip = intent.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                CharSequence t = clip.getItemAt(i).getText();
+                if (t != null) bridge.addSharedText(t.toString());
+            }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleShareIntent(intent);
+    }
+
+    void openExternalUrl(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception ignored) {
+            // No external handler installed.
+        }
+    }
+
+    private static boolean isLocalPage(String url) {
+        if (url == null) return false;
+        Uri u = Uri.parse(url);
+        String path = u.getPath();
+        return "https".equals(u.getScheme()) && "yanjian.local".equals(u.getHost()) && (path == null || path.isEmpty() || path.equals("/") || path.equals("/index.html"));
+    }
+
+    private static WebResourceResponse statusResp(int code, String reason, String mime, byte[] data) {
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-store");
+        h.put("X-Content-Type-Options", "nosniff");
+        return new WebResourceResponse(mime, "utf-8", code, reason, h, new ByteArrayInputStream(data));
+    }
+
+    private WebResourceResponse localAssetResp(String pathPart) {
+        String p = pathPart == null ? "" : pathPart;
+        if (p.startsWith("/")) p = p.substring(1);
+        if (!p.equals("index.html") && !p.matches("assets/[A-Za-z0-9_.-]+")) {
+            return statusResp(403, "Forbidden", "text/plain", new byte[0]);
+        }
+        String mime = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "application/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".svg") ? "image/svg+xml" : p.endsWith(".json") ? "application/json" : "application/octet-stream";
+        try {
+            InputStream in = getAssets().open("mobile-web/" + p);
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "no-store");
+            h.put("X-Content-Type-Options", "nosniff");
+            return new WebResourceResponse(mime, "utf-8", 200, "OK", h, in);
+        } catch (IOException e) {
+            return statusResp(404, "Not Found", "text/plain", new byte[0]);
+        }
+    }
+
+    private final class LocalClient extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            return handleIntercept(request.getUrl().toString());
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+            return handleIntercept(url);
+        }
+
+        private WebResourceResponse handleIntercept(String url) {
+            if (url == null) return statusResp(403, "Forbidden", "text/plain", new byte[0]);
+            if (url.startsWith(VIRTUAL_ORIGIN + "/")) return localAssetResp(Uri.parse(url).getPath());
+            if (url.startsWith("https://") || url.startsWith("http://")) return statusResp(403, "Forbidden", "text/plain", new byte[0]);
+            return null;
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            String u = request.getUrl().toString();
+            if (isLocalPage(u)) return false;
+            openExternalUrl(u);
+            return true;
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            if (isLocalPage(url)) return false;
+            openExternalUrl(url);
+            return true;
+        }
+    }
+
+    private boolean isCallbackMatch(String url, String prefix) {
+        if (url == null || prefix == null || !url.startsWith(prefix)) return false;
+        String rest = url.substring(prefix.length());
+        return rest.isEmpty() || rest.startsWith("?") || rest.startsWith("/") || rest.startsWith("#");
+    }
+
+    private final class OAuthClient extends WebViewClient {
+        private final String prefix;
+        private final CompletableFuture<JSONObject> future;
+
+        OAuthClient(String prefix, CompletableFuture<JSONObject> future) {
+            this.prefix = prefix;
+            this.future = future;
+        }
+
+        private boolean handleCallbackUrl(String url) {
+            if (!isCallbackMatch(url, prefix)) return false;
+            try {
+                future.complete(new JSONObject().put("callbackUrl", url));
+            } catch (Exception ignored) {}
+            runOnUiThread(() -> dismissOAuthModalInternal());
+            return true;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            String url = request.getUrl().toString();
+            if (request.isForMainFrame() && handleCallbackUrl(url)) {
+                return statusResp(200, "OK", "text/html", new byte[0]);
+            }
+            return null;
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return checkNav(request.getUrl().toString());
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            return checkNav(url);
+        }
+
+        private boolean checkNav(String url) {
+            if (url == null) return true;
+            if (handleCallbackUrl(url)) return true;
+            if (url.startsWith("https://github.com/") || url.equals("https://github.com")) return false;
+            openExternalUrl(url);
+            return true;
+        }
+    }
+
+    void openOAuthModal(String authorizeUrl, String callbackPrefix, CompletableFuture<JSONObject> future) {
+        if (oauthDialog != null && oauthDialog.isShowing()) oauthDialog.dismiss();
+
+        oauthDialog = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+        oauthDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        Window win = oauthDialog.getWindow();
+        if (win != null) {
+            win.setBackgroundDrawable(new ColorDrawable(Color.WHITE));
+            win.setStatusBarColor(Color.WHITE);
+            win.setNavigationBarColor(Color.WHITE);
+            win.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setBackgroundColor(Color.WHITE);
+        applyInsets(col);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(16), 0, dp(12), 0);
+
+        TextView title = new TextView(this);
+        title.setText("登录 GitHub 授权");
+        title.setTextSize(16);
+        title.setTextColor(Color.parseColor("#142033"));
+        bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        Button cancel = new Button(this);
+        cancel.setText("取消");
+        cancel.setTextSize(14);
+        cancel.setTextColor(Color.parseColor("#215ADD"));
+        cancel.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#EEF4FE")));
+        cancel.setOnClickListener(v -> dismissOAuthModalInternal());
+        bar.addView(cancel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+
+        oauthWebView = new WebView(this);
+        configureWebSettings(oauthWebView);
+        oauthWebView.setWebViewClient(new OAuthClient(callbackPrefix, future));
+        col.addView(oauthWebView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        oauthDialog.setContentView(col);
+        oauthDialog.setCancelable(true);
+        oauthDialog.setCanceledOnTouchOutside(false);
+        oauthDialog.setOnDismissListener(d -> {
+            future.completeExceptionally(new Exception("user_denied"));
+            cleanupOAuthWebView();
+            oauthDialog = null;
+        });
+        oauthDialog.show();
+        Window dw = oauthDialog.getWindow();
+        if (dw != null) dw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        oauthWebView.loadUrl(authorizeUrl);
+    }
+
+    private void dismissOAuthModalInternal() {
+        if (oauthDialog != null && oauthDialog.isShowing()) oauthDialog.dismiss();
+    }
+
+    void dismissOAuthModalExternal() {
+        runOnUiThread(this::dismissOAuthModalInternal);
+    }
+
+    private void cleanupOAuthWebView() {
+        if (oauthWebView != null) {
+            try {
+                oauthWebView.stopLoading();
+                ViewGroup parent = (ViewGroup) oauthWebView.getParent();
+                if (parent != null) parent.removeView(oauthWebView);
+                oauthWebView.removeAllViews();
+                oauthWebView.destroy();
+            } catch (Exception ignored) {}
+            oauthWebView = null;
+        }
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (oauthDialog != null && oauthDialog.isShowing()) {
+            oauthDialog.dismiss();
+            return;
+        }
+        if (mainWebView != null && mainWebView.canGoBack()) {
+            mainWebView.goBack();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        dismissOAuthModalInternal();
+        cleanupOAuthWebView();
+        if (mainWebView != null) {
+            try { mainWebView.destroy(); } catch (Exception ignored) {}
+            mainWebView = null;
+        }
+        super.onDestroy();
+    }
+}
