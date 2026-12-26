@@ -7,8 +7,16 @@ enum ShareQueueStore {
     private static let lockFileName = "yanjian-share-queue.lock"
     private static let maxItems = 100
 
+    static var containerURLProvider: () -> URL? = {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ShareQueueStore.appGroup)
+    }
+
+    static var isAvailable: Bool {
+        containerDir() != nil
+    }
+
     private static func containerDir() -> URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+        containerURLProvider()
     }
 
     private static func withLock<T>(_ body: () -> T) -> T? {

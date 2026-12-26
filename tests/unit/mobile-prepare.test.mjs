@@ -226,6 +226,7 @@ test('checkIosProject enforces bridge command parity, loopback kernel bind, plis
 
     const tsScripts = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../package.json'), 'utf8')).scripts;
     assert.equal(tsScripts['mobile:ios:build'], 'node scripts/build-ios-sim.mjs');
+    assert.equal(tsScripts['mobile:ios:ipa'], 'node scripts/build-ios-device-ipa.mjs');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -276,6 +277,151 @@ test('check-mobile-project enforces Harmony minimal permissions, empty signingCo
     const bad = checkHarmonyProject(dst);
     assert.ok(bad.errors.some((e) => e.includes('requestPermissions')));
     assert.ok(bad.errors.some((e) => e.includes('signingConfigs')));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA validators', async () => {
+  const {
+    cleanPayloadCopy,
+    validateUnsignedDeviceApp,
+    assertIpaZipEntries,
+    buildIosUnsignedDeviceIpa,
+    readPlistJson,
+  } = await import('../../scripts/build-ios-device-ipa.mjs');
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-ipa-unit-'));
+  const runPlutil = (cmd, args, opts) => execFileSync(cmd, args, opts);
+  const okExec = (cmd, args, opts) => {
+    if (cmd === 'plutil') return runPlutil(cmd, args, opts);
+    if (cmd === 'file') return 'Mach-O 64-bit executable arm64\n';
+    if (cmd === 'xcrun') return 'cmd LC_BUILD_VERSION\n platform IOS\n';
+    if (cmd === 'unzip') {
+      return [
+        'Payload/YanjianMobile.app/YanjianMobile',
+        'Payload/YanjianMobile.app/PlugIns/YanjianShare.appex/YanjianShare',
+        'Payload/YanjianMobile.app/Assets.car',
+        'Payload/YanjianMobile.app/PlugIns/YanjianShare.appex/Assets.car',
+      ].join('\n');
+    }
+    return '';
+  };
+
+  try {
+    const srcApp = path.join(tmp, 'src', 'YanjianMobile.app');
+    const shareApp = path.join(srcApp, 'PlugIns', 'YanjianShare.appex');
+    fs.mkdirSync(path.join(srcApp, '_CodeSignature'), { recursive: true });
+    fs.mkdirSync(path.join(shareApp, '_CodeSignature'), { recursive: true });
+    fs.writeFileSync(path.join(srcApp, '_CodeSignature', 'CodeResources'), 'x');
+    fs.writeFileSync(path.join(srcApp, 'embedded.mobileprovision'), 'profile');
+    fs.writeFileSync(path.join(shareApp, 'embedded.mobileprovision'), 'profile');
+    fs.writeFileSync(path.join(srcApp, 'Assets.car'), 'car');
+    fs.writeFileSync(path.join(shareApp, 'Assets.car'), 'car');
+    fs.writeFileSync(path.join(srcApp, 'YanjianMobile'), 'binary-main');
+    fs.writeFileSync(path.join(shareApp, 'YanjianShare'), 'binary-ext');
+
+    for (const dir of [srcApp, shareApp]) {
+      fs.writeFileSync(path.join(dir, 'Info.plist'), JSON.stringify({
+        CFBundleSupportedPlatforms: ['iPhoneSimulator'],
+        DTPlatformName: 'iphonesimulator',
+        CFBundleShortVersionString: '0.7.2',
+      }));
+      execFileSync('plutil', ['-convert', 'xml1', path.join(dir, 'Info.plist'), '-o', path.join(dir, 'Info.plist.xml')]);
+      fs.renameSync(path.join(dir, 'Info.plist.xml'), path.join(dir, 'Info.plist'));
+    }
+
+    const payloadApp = cleanPayloadCopy(srcApp, path.join(tmp, 'stage'), okExec);
+    assert.ok(validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }));
+    assert.deepEqual(readPlistJson(path.join(payloadApp, 'Info.plist'), okExec).CFBundleSupportedPlatforms, ['iPhoneOS']);
+    assert.equal(readPlistJson(path.join(payloadApp, 'PlugIns/YanjianShare.appex/Info.plist'), okExec).DTPlatformName, 'iphoneos');
+    assert.ok(!fs.existsSync(path.join(payloadApp, '_CodeSignature')));
+    assert.ok(!fs.existsSync(path.join(payloadApp, 'embedded.mobileprovision')));
+
+    const execFor = (over = {}) => (cmd, args, opts) => {
+      if (over.file && cmd === 'file') return over.file;
+      if (over.vtool && cmd === 'xcrun') return over.vtool;
+      if (over.zip && cmd === 'unzip') return over.zip;
+      return okExec(cmd, args, opts);
+    };
+
+    assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: execFor({ file: 'Mach-O x86_64 arm64' }) }), /arm64/);
+    assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: execFor({ vtool: 'platform IOSSIMULATOR' }) }), /IOSSIMULATOR|IOS/);
+
+    fs.appendFileSync(path.join(payloadApp, 'YanjianMobile'), 'invalid qa eval header');
+    assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /QA eval/);
+    fs.writeFileSync(path.join(payloadApp, 'YanjianMobile'), 'binary-main');
+    fs.appendFileSync(path.join(payloadApp, 'YanjianMobile'), 'yanjian-mobile-qa-demo');
+    assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /QA repo/);
+    fs.writeFileSync(path.join(payloadApp, 'YanjianMobile'), 'binary-main');
+
+    fs.mkdirSync(path.join(payloadApp, '_CodeSignature'), { recursive: true });
+    assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /_CodeSignature|must not exist/);
+    fs.rmSync(path.join(payloadApp, '_CodeSignature'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(payloadApp, 'embedded.mobileprovision'), 'p');
+    assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /must not exist/);
+    fs.rmSync(path.join(payloadApp, 'embedded.mobileprovision'));
+
+    const plistMain = path.join(payloadApp, 'Info.plist');
+    const origMain = readPlistJson(plistMain, okExec);
+    origMain.CFBundleSupportedPlatforms = ['iPhoneSimulator'];
+    const badJson = path.join(tmp, 'bad.json');
+    fs.writeFileSync(badJson, JSON.stringify(origMain));
+    execFileSync('plutil', ['-convert', 'xml1', badJson, '-o', plistMain]);
+    assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /CFBundleSupportedPlatforms/);
+
+    assert.throws(() => assertIpaZipEntries('/nonexistent.ipa', okExec), /not produced/);
+    const dummyIpa = path.join(tmp, 'dummy.ipa');
+    fs.writeFileSync(dummyIpa, 'zip');
+    assert.throws(() => assertIpaZipEntries(dummyIpa, execFor({ zip: 'Payload/other' })), /missing required/);
+    assert.throws(() => assertIpaZipEntries(dummyIpa, execFor({ zip: okExec('unzip', ['-l', dummyIpa]) + '\nPayload/YanjianMobile.app/_CodeSignature/CodeResources' })), /must not contain signing/);
+    assert.ok(assertIpaZipEntries(dummyIpa, okExec));
+
+    assert.throws(() => buildIosUnsignedDeviceIpa({ qa: true }), /QA driver/);
+    for (const badPlistDir of [path.join(tmp, 'no-plist-app')]) {
+      fs.mkdirSync(badPlistDir, { recursive: true });
+      assert.throws(() => cleanPayloadCopy(badPlistDir, path.join(tmp, 'stage2'), okExec), /Missing Info.plist/);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('ShareQueueStore.swift compiles with swiftc and handles both App Group and missing-container fallback on macOS', { timeout: 90000 }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yj-swift-store-'));
+  try {
+    const root = path.resolve(import.meta.dirname, '../..');
+    const storeSwift = path.join(root, 'apps/mobile/ios/Sources/ShareQueueStore.swift');
+    const driverPath = path.join(tmp, 'main.swift');
+    const exe = path.join(tmp, 'store-test');
+    const dataDir = path.join(tmp, 'queue-data');
+    fs.mkdirSync(dataDir, { recursive: true });
+    const swift = [
+      'import Foundation',
+      'func fail(_ m: String) -> Never { FileHandle.standardError.write((m + "\\n").data(using: .utf8)!); exit(1) }',
+      'let u = URL(fileURLWithPath: CommandLine.arguments[1])',
+      'ShareQueueStore.containerURLProvider = { u }',
+      'if !ShareQueueStore.isAvailable { fail("expected available") }',
+      'let a1 = ShareQueueStore.append(urls: ["Read https://example.org/a, and http://ignored.test/b", "https://example.org/a"])',
+      'if a1 != 1 { fail("expected 1 new unique https url, got \\(a1)") }',
+      'let a2 = ShareQueueStore.append(urls: ["https://example.org/c."])',
+      'if a2 != 1 { fail("expected trailing dot stripped, got \\(a2)") }',
+      'if ShareQueueStore.pendingCount() != 2 { fail("expected pending 2") }',
+      'let d = ShareQueueStore.drain()',
+      'if d.count != 2 || ShareQueueStore.pendingCount() != 0 { fail("drain mismatch") }',
+      'ShareQueueStore.containerURLProvider = { nil }',
+      'if ShareQueueStore.isAvailable { fail("expected unavailable when nil") }',
+      'if ShareQueueStore.append(urls: ["https://example.org/x"]) != 0 { fail("append must be 0 without container") }',
+      'if ShareQueueStore.pendingCount() != 0 { fail("pending must be 0 without container") }',
+      'if !ShareQueueStore.drain().isEmpty { fail("drain must be empty without container") }',
+      'print("SWIFT_STORE_TEST_OK")',
+      '',
+    ].join('\n');
+    fs.writeFileSync(driverPath, swift);
+    execFileSync('xcrun', ['swiftc', storeSwift, driverPath, '-o', exe], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 80000 });
+    const out = execFileSync(exe, [dataDir], { encoding: 'utf8', timeout: 10000 });
+    assert.ok(String(out).includes('SWIFT_STORE_TEST_OK'));
+    assert.equal(fs.readdirSync(dataDir).filter((f) => f.endsWith('.json')).length, 1);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

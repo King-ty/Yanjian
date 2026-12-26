@@ -4,7 +4,9 @@ import UniformTypeIdentifiers
 final class ShareViewController: UIViewController {
     private let statusLabel = UILabel()
     private let urlLabel = UILabel()
+    private let copyButton = UIButton(type: .system)
     private let doneButton = UIButton(type: .system)
+    private var shareUrls: [String] = []
     private var didFinish = false
 
     override func viewDidLoad() {
@@ -42,6 +44,15 @@ final class ShareViewController: UIViewController {
         urlLabel.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(urlLabel)
 
+        copyButton.setTitle("复制链接", for: .normal)
+        copyButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        copyButton.backgroundColor = UIColor(red: 0.93, green: 0.96, blue: 1.0, alpha: 1.0)
+        copyButton.setTitleColor(UIColor(red: 0.13, green: 0.34, blue: 0.86, alpha: 1.0), for: .normal)
+        copyButton.layer.cornerRadius = 10
+        copyButton.accessibilityIdentifier = "share-ext-copy"
+        copyButton.isHidden = true
+        copyButton.addTarget(self, action: #selector(copyLinks), for: .touchUpInside)
+
         doneButton.setTitle("完成", for: .normal)
         doneButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
         doneButton.backgroundColor = UIColor(red: 0.13, green: 0.34, blue: 0.86, alpha: 1)
@@ -49,8 +60,16 @@ final class ShareViewController: UIViewController {
         doneButton.layer.cornerRadius = 10
         doneButton.accessibilityIdentifier = "share-ext-done"
         doneButton.addTarget(self, action: #selector(closeNow), for: .touchUpInside)
-        doneButton.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(doneButton)
+
+        let buttonStack = UIStackView(arrangedSubviews: [copyButton, doneButton])
+        buttonStack.axis = .vertical
+        buttonStack.spacing = 10
+        buttonStack.distribution = .fill
+        buttonStack.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(buttonStack)
+
+        copyButton.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        doneButton.heightAnchor.constraint(equalToConstant: 46).isActive = true
 
         NSLayoutConstraint.activate([
             card.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
@@ -64,11 +83,10 @@ final class ShareViewController: UIViewController {
             urlLabel.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 10),
             urlLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
             urlLabel.trailingAnchor.constraint(equalTo: statusLabel.trailingAnchor),
-            doneButton.topAnchor.constraint(equalTo: urlLabel.bottomAnchor, constant: 20),
-            doneButton.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            doneButton.trailingAnchor.constraint(equalTo: statusLabel.trailingAnchor),
-            doneButton.heightAnchor.constraint(equalToConstant: 46),
-            doneButton.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -20),
+            buttonStack.topAnchor.constraint(equalTo: urlLabel.bottomAnchor, constant: 20),
+            buttonStack.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            buttonStack.trailingAnchor.constraint(equalTo: statusLabel.trailingAnchor),
+            buttonStack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -20),
         ])
 
         collectAndPersist()
@@ -104,19 +122,38 @@ final class ShareViewController: UIViewController {
 
         group.notify(queue: .main) { [weak self] in
             guard let self else { return }
-            let clean = collected.filter { $0.hasPrefix("https://") }
-            if clean.isEmpty {
-                self.statusLabel.text = "未识别到 http/https 链接。可直接打开研笺，在收件箱粘贴链接投递。"
-                self.urlLabel.text = ""
-            } else {
-                let added = ShareQueueStore.append(urls: clean)
-                self.statusLabel.text = added > 0
-                    ? "已保存到研笺投递队列（共 \(ShareQueueStore.pendingCount()) 条待投递）"
-                    : "链接已在研笺投递队列中"
-                self.urlLabel.text = clean.joined(separator: "\n")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in self?.closeNow() }
-            }
+            self.handleShareUrls(collected.filter { $0.hasPrefix("https://") })
         }
+    }
+
+    func handleShareUrls(_ clean: [String]) {
+        shareUrls = clean
+        if clean.isEmpty {
+            statusLabel.text = "未识别到 https 链接。可直接打开研笺，在收件箱粘贴链接投递。"
+            urlLabel.text = ""
+            copyButton.isHidden = true
+            return
+        }
+        urlLabel.text = clean.joined(separator: "\n")
+        if ShareQueueStore.isAvailable {
+            let added = ShareQueueStore.append(urls: clean)
+            statusLabel.text = added > 0
+                ? "已保存到研笺投递队列（共 \(ShareQueueStore.pendingCount()) 条待投递）"
+                : "链接已在研笺投递队列中"
+            copyButton.isHidden = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in self?.closeNow() }
+        } else {
+            statusLabel.text = "当前签名不含共享目录权限，无法直接写入研笺。请点下方「复制链接」，再到研笺收件箱粘贴投递。"
+            copyButton.isHidden = false
+            copyButton.setTitle("复制链接", for: .normal)
+        }
+    }
+
+    @objc private func copyLinks() {
+        guard !shareUrls.isEmpty else { return }
+        UIPasteboard.general.string = shareUrls.joined(separator: "\n")
+        copyButton.setTitle("已复制", for: .normal)
+        statusLabel.text = "已复制！请打开研笺，在收件箱「链接快速投递」框粘贴并点「投递」。"
     }
 
     @objc private func closeNow() {
