@@ -41,6 +41,7 @@
     "mobile:smoke": "node scripts/smoke-mobile.mjs",
     "mobile:harmony:build": "node scripts/build-harmony-hap.mjs",
     "mobile:harmony:sign": "node scripts/sign-harmony-local.mjs",
+    "mobile:android:build": "node scripts/build-android-apk.mjs",
     "mobile:project:check": "node scripts/check-mobile-project.mjs"
   },
   "devDependencies": {

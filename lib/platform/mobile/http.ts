@@ -1,4 +1,4 @@
-import { MobileBridgeError } from './bridge.ts';
+import { MobileBridgeError, type BridgeCallFn } from './bridge.ts';
 
 const plainObj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
@@ -45,7 +45,7 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 export function createNativeFetch(deps: {
-  bridgeCall: (command: string, args: Record<string, unknown>) => Promise<unknown>;
+  bridgeCall: BridgeCallFn;
   getAllowedOrigins: () => string[];
 }): typeof fetch {
   return (async (

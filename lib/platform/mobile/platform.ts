@@ -3,6 +3,7 @@ import type { SyncLock } from '../locks.ts';
 import { createConnectionConfigStore } from '../../app/connection-config.ts';
 import type { StorageLike, AppConfigDefaults } from '../../app/types.ts';
 import { createNativeFetch } from './http.ts';
+import type { BridgeCallFn } from './bridge.ts';
 import { createQaGuardedFetch } from './qa-guard.ts';
 import {
   createMobileCredentialStore,
@@ -28,7 +29,7 @@ function createMobileSyncLock(): SyncLock {
 
 export async function createMobilePlatform(deps: {
   workspace: LocalStore;
-  bridgeCall: (command: string, args: Record<string, unknown>) => Promise<unknown>;
+  bridgeCall: BridgeCallFn;
   storage: StorageLike;
   configDefaults?: AppConfigDefaults;
   qaAllowedRepo?: string;

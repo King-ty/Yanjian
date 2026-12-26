@@ -5,7 +5,7 @@ import {
   type OAuthExchangeResult,
 } from '../../app/oauth-flow.ts';
 import type { StorageLike } from '../../app/types.ts';
-import { MobileBridgeError } from './bridge.ts';
+import { MobileBridgeError, type BridgeCallFn } from './bridge.ts';
 
 const plainObj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
@@ -15,7 +15,7 @@ export const MOBILE_OAUTH_BASE_URL = '/Yanjian/';
 export const MOBILE_CALLBACK_PREFIX = 'https://king-ty.github.io/Yanjian/auth/callback';
 
 export function createMobileOAuthRunner(deps: {
-  bridgeCall: (command: string, args: Record<string, unknown>) => Promise<unknown>;
+  bridgeCall: BridgeCallFn;
   fetchImpl: typeof fetch;
   flushCredentials?: () => Promise<void>;
   navigateHash?: (hash: string) => void;

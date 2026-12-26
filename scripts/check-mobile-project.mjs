@@ -69,11 +69,66 @@ export function checkHarmonyProject(projDir = path.join(root, 'apps/mobile/harmo
   return { errors, checkedCommands: tsCmds.size };
 }
 
+export function readTsBridgeCommands(bridgeSrc = fs.readFileSync(path.join(root, 'lib/platform/mobile/bridge.ts'), 'utf8')) {
+  const arrMatch = bridgeSrc.match(/export const MOBILE_BRIDGE_COMMANDS\s*=\s*(\[[\s\S]*?\])\s*as const;/);
+  if (!arrMatch) throw new Error('MOBILE_BRIDGE_COMMANDS array not found');
+  return [...arrMatch[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+}
+
+export function checkAndroidProject(projDir = path.join(root, 'apps/mobile/android')) {
+  const errors = [];
+  const manifest = fs.readFileSync(path.join(projDir, 'app/src/main/AndroidManifest.xml'), 'utf8');
+  const perms = [...manifest.matchAll(/<uses-permission\b[^>]*android:name="([^"]+)"/g)].map((m) => m[1]).sort();
+  if (JSON.stringify(perms) !== JSON.stringify(['android.permission.INTERNET'])) {
+    errors.push('Android Manifest permissions must be INTERNET only, got ' + JSON.stringify(perms));
+  }
+  if (!manifest.includes('android:usesCleartextTraffic="false"') || !manifest.includes('android:allowBackup="false"')) {
+    errors.push('Android Manifest must set usesCleartextTraffic=false and allowBackup=false');
+  }
+
+  const gradleFiles = [path.join(projDir, 'build.gradle'), path.join(projDir, 'app/build.gradle')];
+  for (const gf of gradleFiles) {
+    if (!fs.existsSync(gf)) continue;
+    const src = fs.readFileSync(gf, 'utf8');
+    if (/storePassword\s+['"][^'"]+['"]/.test(src) || /keyPassword\s+['"][^'"]+['"]/.test(src)) {
+      errors.push('Android gradle file contains non-empty password literal: ' + path.basename(gf));
+    }
+  }
+
+  const javaDir = path.join(projDir, 'app/src/main/java/app/yanjian/mobile');
+  const nbSrc = fs.readFileSync(path.join(javaDir, 'NativeBridge.java'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(javaDir, 'MainActivity.java'), 'utf8');
+  const cmdIdx = nbSrc.indexOf('COMMANDS.add(c)');
+  const arrStart = cmdIdx >= 0 ? nbSrc.lastIndexOf('new String[]{', cmdIdx) : -1;
+  const nativeCmds = arrStart >= 0 && cmdIdx > arrStart
+    ? [...nbSrc.slice(arrStart, cmdIdx).matchAll(/"([^"]+)"/g)].map((m) => m[1])
+    : [];
+  const cmdList = readTsBridgeCommands();
+  if (!nativeCmds.length) errors.push('Android NativeBridge COMMANDS list not found');
+  for (const cmd of cmdList) {
+    if (!nativeCmds.includes(cmd)) errors.push('TS bridge command missing in Android COMMANDS: ' + cmd);
+  }
+  for (const cmd of nativeCmds) {
+    if (!cmdList.includes(cmd)) errors.push('Android COMMANDS has extra unknown command: ' + cmd);
+  }
+
+  const bridgeTs = fs.readFileSync(path.join(root, 'lib/platform/mobile/bridge.ts'), 'utf8');
+  const proxyName = bridgeTs.match(/BRIDGE_PROXY_NAME\s*=\s*'([^']+)'/)?.[1] || '';
+  const evtName = bridgeTs.match(/BRIDGE_RESULT_EVENT\s*=\s*'([^']+)'/)?.[1] || '';
+  if (!proxyName || !mainSrc.includes('"' + proxyName + '"')) errors.push('Android bridge proxy name mismatch');
+  if (!evtName || !nbSrc.includes("'" + evtName + "'")) errors.push('Android bridge result event name mismatch');
+  if (!mainSrc.includes('https://yanjian.local')) errors.push('Android host missing virtual package URL');
+
+  return { errors, checkedCommands: nativeCmds.length };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const r = checkHarmonyProject();
-  if (r.errors.length) {
-    for (const e of r.errors) console.error('mobile-project check failed:', e);
+  const ra = checkAndroidProject();
+  const allErrors = [...r.errors, ...ra.errors];
+  if (allErrors.length) {
+    for (const e of allErrors) console.error('mobile-project check failed:', e);
     process.exit(1);
   }
-  console.log(`mobile-project check passed (harmony minimal permission, empty signingConfigs, ${r.checkedCommands} bridge commands aligned).`);
+  console.log(`mobile-project check passed (harmony ${r.checkedCommands} + android ${ra.checkedCommands} bridge commands aligned, minimal permissions, no source signing secrets).`);
 }
