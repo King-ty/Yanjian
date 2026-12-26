@@ -43,3 +43,5 @@ apps/mobile/.stage-*/
 # Xcode user-specific state
 **/xcuserdata/
 *.xcuserstate
+keystore.properties
+release-signing.properties

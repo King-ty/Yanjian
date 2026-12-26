@@ -105,7 +105,7 @@ test('privacy scanner blocks signing extensions even for binary files and non-em
 
 test('checkAndroidProject enforces minimal permissions, no passwords, command parity and bridge names; findGradleBin resolves candidates', async () => {
   const { checkAndroidProject, readTsBridgeCommands } = await import('../../scripts/check-mobile-project.mjs');
-  const { findGradleBin } = await import('../../scripts/build-android-apk.mjs');
+  const { findGradleBin, findApksigner, assertReleaseBundleHasNoQaLock } = await import('../../scripts/build-android-apk.mjs');
   const clean = checkAndroidProject();
   assert.deepEqual(clean.errors, []);
   assert.equal(clean.checkedCommands, readTsBridgeCommands().length);
@@ -118,6 +118,19 @@ test('checkAndroidProject enforces minimal permissions, no passwords, command pa
     fs.mkdirSync(path.dirname(fakeBin), { recursive: true });
     fs.writeFileSync(fakeBin, '');
     assert.equal(findGradleBin({}, tmp), fakeBin);
+    assert.equal(findApksigner(tmp), null);
+    const signerP = path.join(tmp, 'build-tools/36.0.0/apksigner');
+    fs.mkdirSync(path.dirname(signerP), { recursive: true });
+    fs.writeFileSync(signerP, '');
+    assert.equal(findApksigner(tmp), signerP);
+    const relDir = path.join(tmp, 'rel-web');
+    fs.mkdirSync(path.join(relDir, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(relDir, 'index.html'), '<html></html>');
+    fs.writeFileSync(path.join(relDir, 'assets/a.js'), 'const repo = "";');
+    assert.doesNotThrow(() => assertReleaseBundleHasNoQaLock(relDir));
+    fs.writeFileSync(path.join(relDir, 'assets/a.js'), 'const repo = "owner/qa-private-slug";');
+    assert.throws(() => assertReleaseBundleHasNoQaLock(relDir, 'qa-private-slug'), /Refusing release build/);
+    assert.doesNotThrow(() => assertReleaseBundleHasNoQaLock(relDir, ''));
 
     const projSrc = path.resolve(import.meta.dirname, '../../apps/mobile/android');
     const dst = path.join(tmp, 'android');

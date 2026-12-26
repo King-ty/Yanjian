@@ -101,7 +101,7 @@ public final class NativeBridge {
             case "appInfo": {
                 JSONObject o = new JSONObject();
                 o.put("platform", "android");
-                o.put("version", "0.1.0");
+                o.put("version", "0.6.0");
                 o.put("protocolVersion", 1);
                 return o;
             }
