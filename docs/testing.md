@@ -977,6 +977,16 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 | 直接 `buffer.includes("yanjian-mobile-qa-")` 扫 `.ipa/.apk/.hap` 原始字节没发现 QA 标识，以为安全 | `.ipa/.apk/.hap` 都是 ZIP 压缩包，内部 JS/文本默认 deflate 压缩，明文标识在压缩字节里不可见 | **必须解压后逐文件读取解压后的字节扫描**（本轮三个包分别扫描 22/22/30 个解压文件确认零 QA 标识） |
 | 新增 `tests/unit` 在 Mac 本地全过但 Linux CI 三路同时报 `plutil`/`xcrun` ENOENT（`pass=246, fail=2`） | `tests/unit/*.test.mjs` 在 Ubuntu CI 上运行（AGENTS.md 规定单测须保持环境纯净），直接调用 macOS 专有的 `plutil` 或 `xcrun swiftc` 会在 Linux 上找不到二进制 | 构建脚本本身的工具调用通过 `execFileImpl` 注入，单测用纯 Node mock `plutil` 的 `json`/`xml1` 转换（内存 Map 存对象），所有校验逻辑跨平台真跑；确实依赖 `swiftc` 原生编译的测试用 `test(name, { skip: process.platform !== 'darwin' ? '原因' : false })` 在非 macOS 跳过，并确认 `coverage-gate.mjs` 只看退出码不受 skipped 影响 |
 
-### 11.6 GitHub Release 与线上 Pages 上线核验
+### 11.6 GitHub Release 与线上 Pages 上线核验（全部实测通过）
 
-- 待 push CI、tag `v0.7.2`、Release 与 Pages 部署及下载复验完成后填写实测 run id 与结果。
+- **第一次 push CI 失败与修复（如实记录）**：首轮功能提交 `328943e` push 后，`main` CI run `51981938909` 三路在 1 分钟内失败（`Tests exit=1, pass=246, fail=2`），失败项正是 §11.5 表最后一行记录的「单测直接调用 macOS `plutil` / `xcrun swiftc` 在 Ubuntu CI 找不到二进制」。修复提交 `cacfbf9`（`test(mobile): make IPA unit test cross-platform and gate swiftc test to macOS`）后：
+  - 本地 macOS `npm test` 248/248、`npm run test:coverage`（行 99.92%、函数 97.11%）与 `npm run verify` 全过；
+  - `main` CI run **`51982404283`** **全绿**（`test (22)`、`test (24)`、`local-first` 内 `verify` + 全部 12 套 Playwright E2E 均 `success`，Linux 单测为 247 pass + 1 skipped、0 fail）。
+- **`v0.7.2` tag 与 Release**：
+  - annotated tag `v0.7.2` 指向提交 `cacfbf9a37e3eae0433d5956f3e9b2aea550f1c4` 并已推送；tag CI run **`51982787794`** **全绿**（`test (22)`、`test (24)`、`local-first` 均 `success`）。
+  - GitHub Release **`v0.7.2`** 已发布（`https://github.com/King-ty/Yanjian/releases/tag/v0.7.2`），`gh api .../releases/latest` 实测 `tag_name=v0.7.2`、`draft=false`、`prerelease=false`（latest 正式版），附件 4 个齐全：`yanjian-android-0.7.2-release.apk`、`yanjian-harmonyos-0.7.2-unsigned.hap`、`yanjian-ios-0.7.2-unsigned.ipa`、`SHA256SUMS.txt`。已发布的 `v0.7.1` tag（仍指向 `ca40563`）未改动。
+  - **从 GitHub 实际下载全部附件复验**：`shasum -a 256 -c SHA256SUMS.txt` 三个包全 `OK`（哈希与 §11.4 本地一致）；APK `apksigner verify --print-certs` 证书 SHA-256 为 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`；IPA 解压后两个二进制 `file` 均为 `Mach-O 64-bit executable arm64`、`vtool` 均为 `platform IOS`（`minos 17.0`）、`codesign -dv` 报 `code object is not signed at all`，`Info.plist` 为 `CFBundleShortVersionString=0.7.2`、`CFBundleVersion=702`、`CFBundleSupportedPlatforms[0]=iPhoneOS`。
+- **Pages 部署与线上主屏幕配置实测**：
+  - 经 owner 授权执行 `gh workflow run pages.yml --ref main`，run **`51982802993`** 结果 **`success`**。Worker 网关未部署（无变更）。
+  - `curl` 直连线上带 cache-buster 参数实测：`https://king-ty.github.io/Yanjian/` 与 `https://king-ty.github.io/Yanjian/auth/callback/` 页面均包含 `<link rel="apple-touch-icon" href="/Yanjian/assets/apple-touch-icon-23kb2r-u.png" />`、`<meta name="apple-mobile-web-app-capable" content="yes" />` 和 `<meta name="apple-mobile-web-app-status-bar-style" content="default" />`；
+  - `https://king-ty.github.io/Yanjian/assets/apple-touch-icon-23kb2r-u.png` 实测返回 **HTTP 200**、`Content-Type: image/png`，下载文件与仓库 `web/apple-touch-icon.png` **`diff` 逐字节一致**。
