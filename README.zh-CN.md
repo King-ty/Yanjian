@@ -78,7 +78,7 @@
 
 ### 手机原生 App（iOS / Android / 鸿蒙 NEXT，只做手机版、不做电脑版）
 
-三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**未上架任何应用商店**，iOS `.app` 仅为模拟器包（不提供 iOS 真机/TestFlight 安装包）。GitHub Pages 上的手机网页版本身仍完整可用。
+三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**未上架任何应用商店**。`v0.7.1` 及以前只提供 iOS 模拟器包；**`v0.7.2` 起额外提供未签名的真机 `arm64` `.ipa`** 供 SideStore/AltStore 用用户自己的免费 Apple ID 自签（不提供已签名的 App Store/TestFlight 包，也不需要付费开发者账号——见下方「免费 Apple 开发者账号下的 iOS 使用方式」）。GitHub Pages 上的手机网页版本身仍完整可用，并支持 Safari「添加到主屏幕」全屏使用。
 
 - **共享 UI + 原生薄壳**：直接复用现有 React 19 组件、`AppFacade`、`SyncEngine` 与 IndexedDB 本地库，打成离线内置包 `dist-mobile/`（`mobile/` 入口 + `vite.mobile.config.ts`，严格 CSP `connect-src 'self'`、无内联脚本）。各端原生壳（`apps/mobile/`）只负责宿主与一套 JS↔原生桥（`window.YanjianNative.postMessage` + `yanjian-native-result` 事件，当前源码共 14 个窄命令——原 10 个加 `0.7.0` 新增 4 个 `notifications.*`）：
   - **鸿蒙 NEXT**（`apps/mobile/harmonyos/`）：ArkTS Stage 模型 ArkWeb 壳，虚拟源 `https://yanjian.local` 经 `onInterceptRequest` 从 `rawfile/web` 本地回包；Token 存 **Asset Store**；仅声明 `INTERNET` 与 `ohos.permission.PUBLISH_AGENT_REMINDER` 权限。
@@ -97,7 +97,7 @@
   - **鸿蒙 NEXT**：`notificationManager` 本地通知与 `requestEnableNotification` 可用且已在系统通知中心实测到数量文案与 `#inbox` 点击跳转；但 `reminderAgentManager.publishReminder` 要求 **华为 AppGallery 签发的 Profile（`.p7b`）带有 `app-services-capabilities["com.huawei.service.notification.agentreminder"]` 能力并通过系统 `VerifyCloudCapability` 云能力校验**（需华为开发者后台「开放能力管理 → 代理提醒」开通审核后手动建调试 Profile）。本地 OpenHarmony 离线签名（`issuer: pki_internal`）即使写入该字段也会报 `VerifyCloudCapability failed` 并返回 `1700002`（对照实验已验证，机制参考 LifeLog 实测文档），因此自动降级为**应用存活期内的进程内定时器**（`reminderMode: 'app-timer-fallback'`），在进程存活时真实触发本地通知并支持点击跳 `#inbox`（启动/回前台幂等恢复）。进程被杀后仍需保证唤醒的代理提醒需向华为申请官方白名单。
   - 三端均已在专用模拟器实测（详见 [`docs/testing.md`](docs/testing.md) §8），点击通知均路由 `#inbox`；鸿蒙本地通知显式使用 `SERVICE_INFORMATION` 通知槽位（实测开启状态栏图标、声音与振动标志 `remindFlags=59`，不再折叠进「更多通知」静默区）。服务端远程推送（APNs/FCM/Push Kit）不在本期范围。
   - 已验证：在三台专用模拟器/仿真器（鸿蒙 NEXT API 26、Android API 36、iOS 27.0）配合独立合成测试私库完成真编译安装、真实 GitHub 一键 OAuth 登录入原生安全存储并强杀重启保留、PAT 连测试仓同步与交叉评议可见、忽略分拣只提交 `data/decisions`/`data/feedback.json`（不动 `inbox/`、`records/`、`desk.json`）、链接投递产生 `agent-share`、杀进程重开本地与凭证持久化；鸿蒙与 Android 真断网离线冷启动已实测闭合。iOS 非 QA 包经断言确认不含 QA 测试端点（实测返回 HTTP 405）。
-  - 未测 / 未闭合：**全程未触碰任何物理手机**（含真机上的通知权限弹窗、送达与后台拉起）——按 owner 拍板不做专项真机测试阶段，真机兼容问题交由用户提 GitHub issue 后跟进。服务端远程推送（APNs / FCM / Push Kit）未实现。鸿蒙代理提醒受系统 `ReminderControl` 配额限制（见上方兜底边界）。iOS 模拟器 OS 层真断网离线冷启动**未闭合**（iOS 模拟器飞行模式不切断模拟器 `URLSession` 网络，且刻意未关闭 Mac 主机 Wi-Fi 以保护主机网络）；物理真机上的系统分享面板拉起与安装包分发同样未测（以上均为模拟器验证）；iOS TestFlight / App Store、鸿蒙应用市场公开分发不在本期范围。`v0.7.1` 已将新品牌图标（品牌蓝底、白色信封与墨蓝抽屉面板）统一应用到 iOS 主 App 与 Share Extension 图标、Android 自适应桌面图标和鸿蒙应用图标；网页浏览器标签页 favicon（`index.html` 与 `auth/callback/index.html`，经 `web/favicon.svg` 打入哈希 `assets/`）也在 `main` 上换为新图标并随手动 `workflow_dispatch` 部署到 Pages（在 `v0.7.1` tag 之后）；`v0.7.1` GitHub Release 已附上包含本地通知、分享改进与新图标的自签 Android release APK 与未签名鸿蒙 HAP；鸿蒙/iOS 真机安装需按下方说明自签（iOS 不提供 Release 二进制，真机安装需 Apple 签名自行构建）。
+  - 未测 / 未闭合：**全程未触碰任何物理手机**（含真机上的通知权限弹窗、送达与后台拉起）——按 owner 拍板不做专项真机测试阶段，真机兼容问题交由用户提 GitHub issue 后跟进。服务端远程推送（APNs / FCM / Push Kit）未实现。鸿蒙代理提醒受系统 `ReminderControl` 配额限制（见上方兜底边界）。iOS 模拟器 OS 层真断网离线冷启动**未闭合**（iOS 模拟器飞行模式不切断模拟器 `URLSession` 网络，且刻意未关闭 Mac 主机 Wi-Fi 以保护主机网络）；物理真机上的系统分享面板拉起与安装包分发同样未测（以上均为模拟器验证）；iOS TestFlight / App Store、鸿蒙应用市场公开分发不在本期范围。`v0.7.1` 已将新品牌图标（品牌蓝底、白色信封与墨蓝抽屉面板）统一应用到 iOS 主 App 与 Share Extension 图标、Android 自适应桌面图标和鸿蒙应用图标；网页浏览器标签页 favicon（`index.html` 与 `auth/callback/index.html`，经 `web/favicon.svg` 打入哈希 `assets/`）也在 `main` 上换为新图标并随手动 `workflow_dispatch` 部署到 Pages（在 `v0.7.1` tag 之后）；`v0.7.1` GitHub Release 已附上包含本地通知、分享改进与新图标的自签 Android release APK 与未签名鸿蒙 HAP；鸿蒙/iOS 真机安装需按下方说明自签iOS 自 `v0.7.2` 起 Release 附未签名真机 `.ipa` 供 SideStore/AltStore 自签，但不提供已签名的 App Store/TestFlight 二进制，且该未签名 IPA 未在物理 iPhone 上实测侧载安装）。
   - 签名说明：Android release APK 用仓库外的本地自签 keystore 免费签名（`~/.config/yanjian-signing/android/`）。鸿蒙本地 OpenHarmony 调试 CA 签名只适用于模拟器；**华为鸿蒙商用真机需要华为开发者账号**用开发者调试证书 + 绑定真机 UDID 的 `.p7b` 描述文件签名（正式上架另需华为发布证书审核与备案）。
 
 构建与静态检查命令（在仓库根目录运行；不会部署或 push）：
@@ -107,11 +107,23 @@ npm run mobile:web:build     # 打 dist-mobile/（严格 CSP、相对资源路�
 npm run mobile:smoke         # 校验移动端包 CSP 与安全拷贝逻辑
 npm run mobile:project:check # 检查三端原生壳：14 桥命令一致、最小权限、Swift 文件工程登记、签名/个人 ID 隐私
 npm run mobile:harmony:build # DevEco hvigorw 打未签名鸿蒙 HAP
+npm run mobile:ios:ipa       # 打未签名 iphoneos arm64 真机 .ipa（无 QA、未签名），供 SideStore/AltStore 用户自签
 npm run mobile:harmony:sign  # 离线本地调试签名（签名材料只放仓库外 ~/.config/yanjian-signing/）
 npm run mobile:android:build # Gradle 打 Android 调试 APK（app-debug.apk）
 npm run mobile:android:release # 打自签 Android release APK（读仓库外 keystore.properties，并用 apksigner 验签）
 npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（内嵌 YanjianShare 扩展；非 QA，不编 QA 测试端点）
 ```
+
+### 免费 Apple 开发者账号下的 iOS 使用方式（v0.7.2 起，无需 $99 年费）
+
+有两条零成本在 iPhone 上使用研笺的路径（作者不需要交 $99 苹果开发者年费，也不需要自己有 iPhone）：
+
+1. **网页版「添加到主屏幕」（推荐给所有 iPhone 用户，最省事）** — 用 Safari 打开 `https://king-ty.github.io/Yanjian/` → 点「分享」→ **「添加到主屏幕」**。`index.html` 与 `auth/callback/index.html` 均已加入 `apple-touch-icon`（180×180 新品牌图标，打入哈希 `assets/`）和 `apple-mobile-web-app-capable` / `mobile-web-app-capable` / `apple-mobile-web-app-status-bar-style`（`default`）/ `apple-mobile-web-app-title` 配置，从主屏幕点开即全屏 App 体验。收件箱筛选与 GitHub 同步等核心功能与桌面一致；「别的 App 分享面板里直接出现研笺」与原生本地通知需原生壳。
+2. **未签名真机 IPA（`yanjian-ios-0.7.2-unsigned.ipa`）供 SideStore / AltStore 免费自签** — GitHub Release 额外提供**真机专用 `arm64`（Mach-O `platform IOS`，非模拟器）且完全未签名**的 `.ipa`（含 `Payload/YanjianMobile.app` 与内嵌 `PlugIns/YanjianShare.appex`、`CFBundleSupportedPlatforms=[iPhoneOS]`、新品牌图标资产，无 `_CodeSignature`、无 `embedded.mobileprovision`、无 QA 测试仓锁）。由 `npm run mobile:ios:ipa`（`scripts/build-ios-device-ipa.mjs`）构建。
+   - **用户用自己的免费 Apple ID 安装步骤**：（1）按 SideStore（或 AltStore）官方指引在 iPhone 上装好侧载工具（首次配置需电脑一次，之后 SideStore 用手机本地回环 VPN 自动续签）。（2）在 iPhone 上下载 `yanjian-ios-0.7.2-unsigned.ipa`，用 SideStore 导入打开。（3）在 SideStore 中登录**用户自己的免费 Apple ID** 进行签名——SideStore 会替用户向苹果申请绑定**该台手机 UDID** 的描述文件，因此官方发布的 IPA 本身不含任何人的 Team ID 或描述文件。（4）按提示保持 SideStore 续签 VPN 工作：免费签名有效期 7 天，由 SideStore 自动刷新。（5）在研笺内先登录 GitHub 并配置数据私库，再使用分享/粘贴投递。
+   - **免费账号限制与代码兜底**：免费 Apple ID **不支持 App Groups 能力**（苹果官方限制）。SideStore/AltStore 重签剥掉 App Group 权限后，`FileManager.containerURL(forSecurityApplicationGroupIdentifier:)` 返回 `nil`，`ShareQueueStore.isAvailable` 为 `false`，此时 `YanjianShare` 自动切换为**「复制链接」兜底界面**（不再写不存在的共享队列，也不再 1.8 秒自动关闭），用户点「复制链接」后链接写入 `UIPasteboard`、按钮变为「已复制」并给出操作指引；随后打开研笺在收件箱「链接快速投递」框粘贴并点「投递」。有 App Group 容器时（模拟器或付费签名）保持原有行为（写入 flock 锁保护的共享队列、1.8 秒自动关闭）。免费账号同时最多侧载 3 个 App（苹果上限），主 App 本地通知不需要付费能力、可正常使用。
+   - **投递前提边界（重要）**：研笺移动端的链接投递（`submitSharedUrlImpl`）是向**远端 GitHub 数据私库 `inbox/` 写入不可变 `agent-share` 文件**，所以必须先登录 GitHub 并配置数据仓库。未登录时主 App 会从原生分享队列弹出链接后逐条投递失败并跳过（既有行为），导致这几条队列链接丢失——请务必先登录再使用分享入口。
+   - **测试证据与诚实边界**：单测覆盖了 IPA 校验/清理逻辑，并用 `swiftc` 真编译执行 `ShareQueueStore.swift` 验证有容器与 `nil` 容器两种情况。在 iOS 模拟器（`YanjianMobileQA-iPhone`）上用临时宿主编译了**仓库原样 `ShareQueueStore.swift` 和 `ShareViewController.swift`**，带断言和截图实测两条路径均通过（正常路径入队 1 条且隐藏复制按钮；无容器兜底界面按钮无重叠，点击后精确写入 `UIPasteboard`），并验证非 QA `0.7.2` 主 App 把 App Group 队列文件消费清空为 `[]`。**但是，`yanjian-ios-0.7.2-unsigned.ipa` 未在物理 iPhone 上通过 SideStore/AltStore 真实侧载安装测试**（无物理设备）。如遇问题欢迎提 GitHub issue。
 
 `scripts/prepare-mobile.mjs` 只把构建好的 `dist-mobile` 拷进已 gitignore 的原生资源目录，并在原生编译前断言严格 CSP。修改 iOS 原生工程结构时改 `apps/mobile/ios/project.yml` 并用 `xcodegen` 重新生成 `YanjianMobile.xcodeproj`（仓库已提交 `.pbxproj`，直接用 `xcodebuild` 构建不需要装 `xcodegen`）。
 
@@ -221,7 +233,7 @@ node scripts/library.mjs verify ../my-data
 
 ```sh
 npm ci
-npm test              # 246 个 node:test + jsdom 测试（无 Vitest）
+npm test              # 248 个 node:test + jsdom 测试（无 Vitest）
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）

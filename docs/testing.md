@@ -9,7 +9,7 @@
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
 | 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，208 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求允许/拒绝、开关切换、时间边界与错误提示、网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **246** 个用例） |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求允许/拒绝、开关切换、时间边界与错误提示、网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **248** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -31,7 +31,7 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 246 个用例全部通过）
+# 全量 Node 测试（unit + component，共 248 个用例全部通过）
 npm test
 
 # 分层单跑
@@ -178,7 +178,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（**246/246**：unit 208 + component 38）、`npm run test:coverage`（**99.92% 行：11723/11732，97.11% 函数：1141/1175**，Node 22.22.2 与 Node 24.24.0 实测完全一致）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（**248/248**：unit 210 + component 38）、`npm run test:coverage`（**99.92% 行：11723/11732，97.11% 函数：1141/1175**，Node 22.22.2 与 Node 24.24.0 实测完全一致）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
@@ -621,7 +621,7 @@ test('example', async (t) => {
 
 ## 8. 第一阶段本地通知实测记录与踩坑（`0.7.0` 本地源码版本）
 
-> 版本与发布状态说明：本节通知能力首次实现时源码版本号为 `0.7.0`（`700`）；当前源码已随品牌图标统一升至 **`0.7.1`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode`/`CFBundleVersion`（`701`）与三端 `appInfo.version` 均已对齐为 `0.7.1`/`701`）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
+> 版本与发布状态说明：本节通知能力首次实现时源码版本号为 `0.7.0`（`700`）；当前源码已升至 **`0.7.2`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode`/`CFBundleVersion`（`702`）与三端 `appInfo.version` 均已对齐为 `0.7.2`/`702`）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
 
 ### 8.0 桥协议、协调器与门禁范围
 
@@ -638,7 +638,7 @@ test('example', async (t) => {
 - **组合根与网页零回归**：`lib/app/app-facade.ts` **一行未改（545 行，≤550 行门禁不变）**。`mobile/main.tsx` 创建 coordinator 后 `Object.assign(facade, notifyCoord.api)` 并 `notifyCoord.start()`；`web/main.tsx` 用 `withNoopNotificationApi(facade)` 注入 `supportsNotifications: false` 空实现。设置页卡片 `components/settings/notifications-section.tsx` 在 `settings-workspace.tsx` 挂在 `<SyncSection/>` 前，`supportsNotifications` 为 `false` 时返回 `null`（hooks 在早退前调用，符合 Hook 规则）——**网页端不显示卡片、不发通知、零行为变化**（12 套 Playwright E2E 全绿佐证）。
 - **覆盖率与门禁精确值**（干净非 QA 环境实测）：
   - `npm run verify` 全绿（退出码 0），含 `mobile:project:check`（三端 14 命令双向一致、权限白名单精确匹配、iOS `Sources/*.swift` 必须在 `project.pbxproj` 中引用的静态门禁）。
-  - 单测 **45 个文件、208 个用例**，组件测试 **9 个文件、38 个用例**，当前全量合计 `npm test` **246 个用例**（含扩展门禁新增 2 个单测）全过；新增 TS 通知端口/协调器/设置卡全部 **100% 行覆盖**，组件层整体 100% 行 / 100% 函数。
+  - 该轮单测 **45 个文件、208 个用例**，组件测试 **9 个文件、38 个用例**，当时合计 `npm test` **246 个用例**（后续 v0.7.2 新增 2 个单测后现为 **248** 个）全过；新增 TS 通知端口/协调器/设置卡全部 **100% 行覆盖**，组件层整体 100% 行 / 100% 函数。
   - `npm run test:coverage` 在 **Node 22.22.2**（官方 tar 包经 `SHASUMS256.txt` SHA-256 校验）与 **Node 24.24.0** 下结果**逐项完全一致**：**行 99.92%（11723/11732，仍只剩原 4 个文件共 9 行未覆盖）**、**函数 97.11%（1141/1175）**；纳入统计文件共 **93 个，其中 89 个 100% 行覆盖**。
   - `npm run bench` 结构断言全过；全量 12 套 Playwright E2E 全过（含 WebKit 移动端分拣远端 commit 轮询窗口调到 45s 后的稳定性验证）。
 
@@ -908,3 +908,74 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - `https://king-ty.github.io/Yanjian/auth/callback/` 返回 **HTTP 200**，含同一 `<link rel="icon" ... href="/Yanjian/assets/favicon-cVVXjwbE.svg" />`；
   - `https://king-ty.github.io/Yanjian/assets/favicon-cVVXjwbE.svg` 返回 **HTTP 200**、`Content-Type: image/svg+xml`，下载内容与仓库 `web/favicon.svg` **逐字节一致（`diff` 无差异）**。
   - 浏览器端备注：已访问过旧站的浏览器如仍开着旧页面，刷新标签页即可看到新 favicon；`sw.js` 导航请求为 network-first 会自动更新缓存的 `index.html`。
+
+---
+
+## 11. v0.7.2 网页主屏幕配置与 iOS 免费自签兼容（App Group 降级 + 未签名真机 IPA）实测（2026-12-27）
+
+> 目标：在**不交 $99 Apple Developer 年费、不使用物理 iPhone**的前提下，① 让 iPhone 用户通过 Safari「添加到主屏幕」获得带品牌图标的全屏网页 App 体验；② 让 iOS 原生壳在免费 Apple ID / SideStore 重签剥除 App Groups 时安全降级不崩，并产出可公开挂在 GitHub Release 供用户自签的未签名真机 `.ipa`。全程物理手机零触碰、零 Mac 全局键鼠事件。
+
+### 11.1 代码与配置变更
+
+- **网页「添加到主屏幕」配置**：新增 `web/apple-touch-icon.png`（180×180 `8-bit/color RGB` 无透明 PNG，由 K1-L SVG 直接渲染）；`web/index.html` 与 `web/auth/callback/index.html` 均新增 `apple-mobile-web-app-capable=yes`、`mobile-web-app-capable=yes`、`apple-mobile-web-app-status-bar-style=default`、`apple-mobile-web-app-title=研笺` 和 `<link rel="apple-touch-icon">`（分别写源码相对路径 `./apple-touch-icon.png` 与 `../../apple-touch-icon.png`，由 Vite 打入哈希 `assets/` 并按页面深度改写相对路径）。CSP 不变（`img-src 'self' data:` 允许同源 PNG），`sw.js` 未改。两种 base（`./` 与 `/Yanjian/`）均脚本断言 `<link rel="icon">` 与 `<link rel="apple-touch-icon">` 解析到 `dist-web` 内真实文件，且 4 个 meta 都在，`smoke` / `build:check` 通过。
+- **`Info.plist` 平台字段解硬编码**：删除 `apps/mobile/ios/Info.plist` 中手工写死的 `CFBundleSupportedPlatforms=[iPhoneSimulator]` 与 `DTPlatformName=iphonesimulator`，改由 Xcode `builtin-infoPlistUtility` 按 `-platform` 自动注入。实测模拟器构建自动写入 `["iPhoneSimulator"]` 与 `iphonesimulator`，`iphoneos` 构建自动写入 `["iPhoneOS"]` 与 `iphoneos`，两者原生 `ValidateEmbeddedBinary` 都通过。
+- **App Group 容器检测与降级**：
+  - `ShareQueueStore.swift` 新增内部注入点 `static var containerURLProvider: () -> URL?`（默认闭包仍调 `FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)`）和 `static var isAvailable: Bool`。`append`/`drain`/`pendingCount` 在 `nil` 容器下原有安全返回（`0` / `[]` / `0`）保持不变。
+  - `ShareViewController.swift`：新增浅蓝 `复制链接` 按钮（`accessibilityIdentifier = "share-ext-copy"`）与 `doneButton` 一起放进竖向 **`UIStackView`**（`spacing=10`），使正常模式下隐藏的 `copyButton` 不占空白。逻辑收敛到 internal 方法 `handleShareUrls(_ clean:)`：空链接显示未识别提示；`ShareQueueStore.isAvailable == true` 走原 `append` + 队列计数提示 + 1.8s 自动 `closeNow`（零回归）；`isAvailable == false` 时**不写队列、不自动关闭**，显示 `当前签名不含共享目录权限…请点下方「复制链接」…` 并展开 `复制链接` 按钮。`copyLinks` 将 `shareUrls` 写入 `UIPasteboard.general.string`，按钮标题改 `已复制`，提示 `请打开研笺，在收件箱「链接快速投递」框粘贴并点「投递」`（与 `components/mobile-link-dock.tsx` 的真实 UI 文案一致）。扩展源码保持零 `YANJIAN_QA_DRIVER`、零 `URLSession`/`import Network`，`mobile:project:check` 通过。
+- **未签名真机 IPA 构建脚本 `scripts/build-ios-device-ipa.mjs`**（`npm run mobile:ios:ipa`，支持 `--out <path>`）：
+  - 强制拒绝 `qa: true`；先 `prepareMobileBundle` 再跑 `assertReleaseBundleHasNoQaLock`；
+  - `xcodebuild` Release、`-sdk iphoneos`、`generic/platform=iOS`，传 `SWIFT_ACTIVE_COMPILATION_CONDITIONS=`（空）、`CODE_SIGNING_ALLOWED=NO`、`CODE_SIGNING_REQUIRED=NO`、`CODE_SIGN_IDENTITY=`、`ARCHS=arm64`、`ONLY_ACTIVE_ARCH=NO`，derivedData 独立放在 gitignored `apps/mobile/ios/build/DerivedData-device`；
+  - 临时 `Payload/` 里防御性剥离 `_CodeSignature` 和 `embedded.mobileprovision`，`plutil` 规范化两个 `Info.plist` 为 `CFBundleSupportedPlatforms=[iPhoneOS]`、`DTPlatformName=iphoneos`；
+  - 打包前断言：主二进制与 `YanjianShare` 扩展二进制均存在、两个 `Assets.car` 均存在、无签名/描述文件目录文件、二进制不含 `invalid qa eval header` 和 QA slug、`file` 输出含 `arm64` 且不含 `x86_64`、`xcrun vtool -show-build` 匹配 `platform IOS` 且不含 `IOSSIMULATOR`、plist 平台为 `iPhoneOS`，`CFBundleShortVersionString == package.json version`；
+  - 用原生 `/usr/bin/zip -qry` 打 `Payload` 目录，再用 `unzip -l` 复核必需条目齐全且无签名文件，最后清理临时目录。
+- **版本号与测试对齐**：源码全量升到 `0.7.2`（`702`），`package.json`/`package-lock.json`/`agents/service.mjs`/`tests/unit/agents.test.mjs`/三端 `appInfo.version`/Android `versionName,versionCode`/iOS 两个 `Info.plist`/鸿蒙 `app.json5` 全部一致。
+
+### 11.2 单测与全量门禁结果
+
+- `tests/unit/mobile-prepare.test.mjs` 新增 2 个测试（总文件数保持 **45 个 unit 文件**，用例数从 208 → **210**）：
+  1. `build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA validators`：用假 bundle 实测 `cleanPayloadCopy` 剥离 `_CodeSignature` 和 `embedded.mobileprovision` 并用真 `plutil` 改写 `Info.plist`；用可注入 `execFileImpl` 覆盖 `validateUnsignedDeviceApp` 通过分支和 `x86_64`、`IOSSIMULATOR`、QA endpoint marker、QA repo slug、`_CodeSignature`、`embedded.mobileprovision`、错误 `CFBundleSupportedPlatforms` 等全部拒绝分支；覆盖 `assertIpaZipEntries` 文件不存在/缺条目/含 `_CodeSignature/` 分支和 `buildIosUnsignedDeviceIpa({ qa: true })` 拒绝分支、`cleanPayloadCopy` 缺 `Info.plist` 分支。
+  2. `ShareQueueStore.swift compiles with swiftc and handles both App Group and missing-container fallback on macOS`：用 `xcrun swiftc` 把仓库原样 `ShareQueueStore.swift` 与测试驱动编译成 macOS 可执行文件真跑（约 2.7 秒），断言正常临时目录下去重、尾标点剥离、`http://` 不提取、计数、`drain` 清空落盘，以及 `containerURLProvider = { nil }` 后 `isAvailable=false`、`append=0`、`pendingCount=0`、`drain=[]` 不崩溃。
+- **实测结果**：`npm test` **248/248 全过**（unit 210 + component 38，9 个组件文件 38 个用例）；覆盖率门禁实测仍为**行 99.92%（11723/11732）、函数 97.11%（1141/1175）**（本轮未改纳入统计的 TS/TSX 业务文件）；`npm run verify` 全绿（含 `mobile:project:check`）。
+
+### 11.3 iOS 模拟器双路径实测（截图与断言 JSON）
+
+- **测试方式（不往产品源码加任何测试后门）**：在 `/tmp/yj-share-harness` 建独立临时 iOS App（bundle id `app.yanjian.shareqa.harness`，带 App Group `group.app.yanjian.mobile` entitlement，Xcode 模拟器 `Sign to Run Locally` 签名），**直接 symlink 编译仓库原样 `ShareQueueStore.swift` 与 `ShareViewController.swift`** 进同一 Swift module，通过内部接口 `handleShareUrls` 与 `containerURLProvider` 驱动真实 UI 和真实存储，用 `UIStackView` 渲染后的真实按钮 `sendActions(for: .touchUpInside)` 触发复制，读 `UIPasteboard.general.string` 验证。宿主 App 带 `SceneDelegate`（Xcode 27 强制 UIScene）。
+- **设备**：仅自有 QA 模拟器 `YanjianMobileQA-iPhone`（`AE8BC196-BD52-4EAB-B7CB-234FB7531807`）。证据保存在仓库外 `~/.config/yanjian-qa/icon-v0.7.2/`：
+
+| 步骤 | 实测输入与动作 | 自动化断言结果（JSON 实测值） | 截图人工核对结论 |
+| --- | --- | --- | --- |
+| ① 正常 App Group 容器路径 | 默认 `containerURLProvider`（真 App Group 容器），先 `drain()` 清空，创建 `ShareViewController` 调 `handleShareUrls(["https://example.com/share-072-normal"])` | `step1-result.json`：`pass: true`，`statusText = "已保存到研笺投递队列（共 1 条待投递）"`，`copyHidden = true`，`pendingCount = 1`，`urlText = "https://example.com/share-072-normal"` | `ios-share-normal-queued.png`：正常路径只有蓝色「完成」按钮，隐藏复制按钮被 `UIStackView` 收起**无多余空白** |
+| ② 无容器降级（模拟免费重签）复制前 | 宿主内设 `ShareQueueStore.containerURLProvider = { nil }`（模拟 SideStore 剥 App Groups 后 `containerURL` 为 nil），新建 `ShareViewController` 调 `handleShareUrls(["https://example.com/share-072-fallback"])` | `step2-before.json`：`pass: true`，`copyHidden = false`，`copyTitle = "复制链接"`，`statusText = "当前签名不含共享目录权限，无法直接写入研笺。请点下方「复制链接」，再到研笺收件箱粘贴投递。"`，URL 显示正确 | `ios-share-fallback-before-copy.png`：三行说明文字、URL、浅蓝「复制链接」与下方蓝色「完成」层次分明、间距均匀无重叠，未自动关闭 |
+| ③ 无容器降级点击「复制链接」后 | 对 `accessibilityIdentifier == "share-ext-copy"` 的真实 `UIButton` 调 `sendActions(for: .touchUpInside)` | `step2-after.json`：`pass: true`，`pasteboard = "https://example.com/share-072-fallback"`（精确等于链接），`copyTitle = "已复制"`，`statusText = "已复制！请打开研笺，在收件箱「链接快速投递」框粘贴并点「投递」。"` | `ios-share-fallback-after-copy.png`：按钮变「已复制」，顶部状态清晰显示下一步操作指引 |
+| ④ 主 App 跨进程消费队列 | 关闭临时宿主 App（保留 App Group 里第①步写入的 1 条链接），在模拟器全新安装非 QA `0.7.2` `YanjianMobile.app`（主 App 与扩展 `CFBundleShortVersionString` 均实测 `0.7.2`）并启动 | 宿主文件系统 App Group 容器 `yanjian-share-queue-v1.json` 在启动前含第①步 1 条 URL，主 App 启动约 12s 后读取内容为 **`[]`**（`share.consume` 调 `ShareQueueStore.drain()` 成功消费清空） | `ios-main-app-drained-inbox.png`：主 App 收件箱完整正常渲染，顶部「链接快速投递到收件箱」输入框与「投递」按钮清晰可见，无 Keychain/安全报错页 |
+
+- **④ 的诚实补充边界**：该全新主 App 实例**未登录 GitHub**，因此主 App 把队列 `drain` 弹出后，调 `submitSharedUrlImpl` 在第 127 行抛 `请先登录 GitHub 后再投递链接`（投递是写远端数据私库 `inbox/`），`MobileLinkDock` 逐条 `catch` 继续导致候选未写入远端、收件箱显示 `待确认 0`。这证实了：**队列消费清空为 `[]` 是真的，但未登录实例不会保留候选**。这是既有 `MobileLinkDock`/`submitSharedUrlImpl` 行为（本轮未改 TS 投递链路），已在中英文 README 与 §11 明确告知用户「先登录并配置数据私库再分享」。
+- **测后清理核验**：临时宿主 App 已 `simctl uninstall`、`/tmp/yj-share-harness` 已删除，模拟器内 `/data` 临时结果随宿主卸载清除；`simctl shutdown AE8BC196…` 后状态为 `Shutdown`。另一会话的 `iPhone 17 (1AC1D714…)` 保持 `Booted` 未触碰。
+
+### 11.4 发布产物核验与已知边界
+
+- **构建产物（版本 `0.7.2` / `702`，存放于 `/tmp/yanjian-release-0.7.2/`）**：
+  - `yanjian-android-0.7.2-release.apk`：签名证书 SHA-256 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（同前版可覆盖升级），`versionCode=702` / `versionName=0.7.2`，`icon='res/BW.xml'` 经 `aapt dump xmltree` 确认为 `<adaptive-icon>`；
+  - `yanjian-harmonyos-0.7.2-unsigned.hap`：未签名；
+  - `yanjian-ios-0.7.2-unsigned.ipa`：**379,974 B**，`Payload/YanjianMobile.app/YanjianMobile` 与内嵌 `PlugIns/YanjianShare.appex/YanjianShare` 经拆包 `file` 均为 `Mach-O 64-bit executable arm64`、`vtool` 均为 `platform IOS`（`minos 17.0`），`codesign -dv` 返回 `code object is not signed at all`，两个 `Info.plist` 均为 `CFBundleSupportedPlatforms=[iPhoneOS]`、`DTPlatformName=iphoneos`、版本 `0.7.2`/`702`，均含 `Assets.car`；
+  - **解压后逐文件扫描**（不是只扫压缩包原始字节）：三个 zip 包分别解出 22 / 22 / 30 个文件，逐个读取字节确认**不含 `yanjian-mobile-qa-` 也不含 QA 数字 `repoId 1512160436`**；源码无硬编码个人 Team ID/邮箱（`privacy:check` 与 `mobile:project:check` 通过）。
+  - `SHA256SUMS.txt` 本地 `shasum -a 256 -c` 三个全 `OK`：
+    - `8c6fe9cdcd85ea863bcd2d208d2d22c59ab3f49718e55477d55eb5ebe971b993  yanjian-android-0.7.2-release.apk`
+    - `0b5f21486b10991e857a83b54abedb17890fe8477453ce93e26e4067f2a21e2d  yanjian-harmonyos-0.7.2-unsigned.hap`
+    - `b7590cc4bba72aee176cd18563e6670bcfb524e94af335efb690bc8bdf9dd194  yanjian-ios-0.7.2-unsigned.ipa`
+- **仍未测边界（诚实保留）**：未签名 iOS IPA **未在物理 iPhone 上用 SideStore/AltStore 实际重签安装测试**；免费自签下 `UIScene`/`Keychain` 在真机重签描述文件里的 `keychain-access-groups` 前缀由 SideStore 决定，真机 Keychain 行为未验证；iOS 分享面板弹窗内的真实分享流程在免费自签真机上未测（无设备）；未登录时系统分享队列先 `drain` 后失败丢链接属既有边界，本轮未改 TS 投递队列事务性。
+
+### 11.5 本轮新踩坑速查
+
+| 现象 | 根因 | 避坑做法 |
+| --- | --- | --- |
+| `iphoneos` 真机构建失败，`ValidateEmbeddedBinary` 报 `This target is built for iOS Simulator but contains embedded content (YanjianShare.appex) built for iOS` | `apps/mobile/ios/Info.plist` 手工写死了 `CFBundleSupportedPlatforms=[iPhoneSimulator]` 和 `DTPlatformName=iphonesimulator`，`builtin-infoPlistUtility` 在真机构建时原样保留了源 plist 的这两个值，导致主包平台标识为模拟器而内嵌扩展为 `iPhoneOS` | **从源 `Info.plist` 删掉这两个键**，交给 `builtin-infoPlistUtility` 按 `-platform` 自动注入；保持原生 `ValidateEmbeddedBinary` 开启（未签名构建加 `CODE_SIGNING_ALLOWED=NO` 后该工具不再传 `-signing-cert`，只校验平台一致性，不会误拦） |
+| 想跑 `xcodebuild -target … -derivedDataPath …` 报 `The flag -scheme … is required when specifying -derivedDataPath` | Xcode `xcodebuild` 参数约束：用 `-derivedDataPath` 必须配 `-scheme`（且临时 `xcodegen` 默认只生成 user scheme 时共享 scheme 可能不存在） | 临时工程不带 `-derivedDataPath`，改用 `-target <Name>` + `CONFIGURATION_BUILD_DIR=<dir>` 指定产物目录 |
+| 临时宿主 Swift 编译报 `Expressions are not allowed at the top level` | Swift 规定只有文件名为 **`main.swift`** 的文件允许顶层可执行语句，文件名叫 `HarnessMain.swift` 不行 | 临时入口文件名固定为 `main.swift`（用 `UIApplicationMain(...)` 显式调用） |
+| 临时 UIKit App 在 iOS 模拟器启动约 1s 即 SIGTRAP 退出，日志报 `Application failed to launch: UIScene life cycle is required for apps built with this SDK` | Xcode 27 SDK 构建的所有 App（包括测试临时宿主）强制 UIScene 生命周期，纯 `AppDelegate` 创建 `window` 不再被接受 | 临时宿主也必须实现 `AppDelegate.application(_:configurationForConnecting:)` 返回带 `SceneDelegate` 的配置，并在 `Info.plist` 配 `UIApplicationSceneManifest`（`UISceneDelegateClassName` 写 `$(PRODUCT_MODULE_NAME).SceneDelegate`） |
+| `ShareViewController` 隐藏按钮后界面上方多出一块固定高度空白 | Auto Layout 中 `view.isHidden = true` **不会折叠高度约束**，空白仍占 `46pt + spacing` | 把按钮放进竖向 **`UIStackView`（`arrangedSubviews`）**，StackView 会自动折叠 `isHidden` 的 arranged 子视图高度与相邻间距（已在 `ios-share-normal-queued.png` 目验零空白） |
+| 直接 `buffer.includes("yanjian-mobile-qa-")` 扫 `.ipa/.apk/.hap` 原始字节没发现 QA 标识，以为安全 | `.ipa/.apk/.hap` 都是 ZIP 压缩包，内部 JS/文本默认 deflate 压缩，明文标识在压缩字节里不可见 | **必须解压后逐文件读取解压后的字节扫描**（本轮三个包分别扫描 22/22/30 个解压文件确认零 QA 标识） |
+
+### 11.6 GitHub Release 与线上 Pages 上线核验
+
+- 待 push CI、tag `v0.7.2`、Release 与 Pages 部署及下载复验完成后填写实测 run id 与结果。
