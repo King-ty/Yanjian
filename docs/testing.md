@@ -859,3 +859,46 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 # 测完关机：/Applications/DevEco-Studio.app/Contents/tools/emulator/Emulator -stop "Pura 70"
 # 最后务必在非 QA 环境恢复前端产物：env -u YANJIAN_QA_REPO -u YANJIAN_QA_REPO_ID npm run mobile:web:build
 ```
+
+---
+
+## 10. v0.7.1 品牌图标统一与网页 favicon 实测记录（2026-12-26～27）
+
+> 本节记录品牌图标（设计定稿 **K1-L**：品牌蓝 `#215add` 底 + 放大的白色信封主视觉（蓝 V 折线）+ 浅蓝 `#dbe7ff` 副信扇面 + 墨蓝 `#1a293e` 抽屉面板白拉手，色值全部来自 `web/style.css` 的 `--color-yj-*` Token）在三端原生壳与网页 favicon 的落地、包内资源核验与模拟器装机桌面截图目验。**图标资源与包名 / Bundle ID / 签名 keystore 完全无关，以后改图标只换资源重编即可，不影响覆盖升级。**
+
+### 10.1 落地方式与构建期核验
+
+- **iOS（`apps/mobile/ios/`）**：新建 `Assets.xcassets/AppIcon.appiconset/`（全套 iPhone 尺寸 PNG，`file` 核验均为 `8-bit/color RGB` 无透明通道）+ `Contents.json`，在 `YanjianMobile` 和 `YanjianShare` 两个 target 的 `Resources` 阶段和 Debug/Release 配置（`ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`）中同时引用；`project.pbxproj`（手维护，10 行精准增量）与 `project.yml` 同步更新。`npm run mobile:ios:build`（非 QA）与模拟器实装后均确认主 `.app` 与 `PlugIns/YanjianShare.appex` 内生成 `Assets.car`，`Info.plist` 均写入 `CFBundleIcons`（`CFBundlePrimaryIcon` / `CFBundleIconName = AppIcon`），主 `.app` 另有 `AppIcon60x60@2x.png`。
+- **Android（`apps/mobile/android/`）**：新增 `mipmap-anydpi-v26/ic_launcher.xml`（`<adaptive-icon>`，`background=@color/ic_launcher_background` = `#215ADD`，`foreground=@drawable/ic_launcher_foreground` 矢量分组按 `0.10546875` 缩放居中，落在 66dp 安全区内），`AndroidManifest` 改为 `android:icon="@mipmap/ic_launcher"`；旧 `res/drawable/ic_launcher.xml` 同步换新设计继续供 `NotificationBridge.setSmallIcon(R.drawable.ic_launcher)` 引用。`minSdk 26` 原生支持自适应图标。release 包经资源路径压缩后 `aapt dump badging` 显示 `icon='res/BW.xml'`，用 `aapt dump xmltree <apk> res/BW.xml` 确认其为 `<adaptive-icon>`（含 `background`/`foreground`）。
+- **鸿蒙（`apps/mobile/harmonyos/`）**：`AppScope/resources/base/media/app_icon.svg` 与 `entry/src/main/resources/base/media/app_icon.svg` 均更新为 K1-L 矢量图（满幅 `#215add` 方底，由系统套圆角遮罩），`$media:app_icon` 引用路径不变，`npm run mobile:harmony:build` 打包成功。
+- **网页 favicon（`web/`）**：`web/index.html` 与 `web/auth/callback/index.html` 原先都是 `<link rel="icon" href="data:," />`（故意留空）。现改为引用 Vite 源码资源 `web/favicon.svg`（与鸿蒙 `app_icon.svg` 同一 SVG 源）：`web/index.html` 写 `./favicon.svg`，`web/auth/callback/index.html` 写 `../../favicon.svg`，由 Vite 打入带哈希的 `dist-web/assets/favicon-<hash>.svg` 并按各 HTML 输出深度自动改写正确相对路径（同时享受 `sw.js` 的 `/assets/` cache-first 缓存）。`sw.js` 未改（导航请求本来就是 network-first 并回写缓存，非 `/assets/` 请求不拦截）。CSP `img-src 'self' data:` 允许同源 favicon。两种 base（默认 `./` 与 Pages `YANJIAN_WEB_BASE=/Yanjian/`）构建后均核对两个 HTML 的 `<link rel="icon">` 指向的文件在 `dist-web` 内真实存在，`npm run smoke` / `build:check` 通过。
+- **版本对齐与 `v0.7.1` 发布核验**：`0.7.1` / `701` 在 `package.json`、`package-lock.json`、`agents/service.mjs`（`VERSION`）、`tests/unit/agents.test.mjs` 断言、三端 `versionName`/`CFBundleShortVersionString`、`versionCode`/`CFBundleVersion` 及三端原生 `appInfo.version` 全部对齐。`npm run verify` 全过。GitHub Release `v0.7.1`（非草稿、非预发布、latest）附 `yanjian-android-0.7.1-release.apk`、`yanjian-harmonyos-0.7.1-unsigned.hap`、`SHA256SUMS.txt`；**从 GitHub 实际下载三个附件**复验：`shasum -a 256 -c` 全 OK、APK `apksigner verify` v2 通过且证书 SHA-256 为 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与 `v0.6.0`/`v0.7.0` 同一把 keystore，可覆盖升级）、版本 `0.7.1`(`701`)、APK 与 HAP 字节内均不含 QA 测试仓 slug 或数字 `repoId`。华为后台「应用信息 → 应用图标」也已换为同一张新图标并「保存成功」（未点商店版本提审，仅商店草稿信息更新；代理提醒申请状态不受影响仍为「审核中」）。
+
+### 10.2 模拟器装机桌面图标截图目验（严格逐台单开，测完即关）
+
+全程**一次只开一台模拟器**，按 iOS → Android → 鸿蒙串行执行；物理手机零触碰；**零 Mac 全局鼠标/键盘模拟事件**（仅用 `simctl` 文件/截屏接口、`adb` 内 Android 自身 `input`、鸿蒙 `hdc`/`uitest` 内部指令）。证据截图保存在仓库外本机目录 `~/.config/yanjian-qa/icon-v0.7.1/`，均已用看图工具逐张人工核对。
+
+| 平台 | 安装包与操作 | 目验结果 | 截图文件（本机 QA 证据目录内） | 测后清理核验 |
+| --- | --- | --- | --- | --- |
+| iOS（iPhone 模拟器） | 自有 QA 模拟器 `YanjianMobileQA-iPhone`（`AE8BC196-BD52-4EAB-B7CB-234FB7531807`）安装非 QA `0.7.1` `YanjianMobile.app`（先 `simctl install` 一次成功，实装容器内主 `.app` 与 `.appex` `CFBundleIcons` 均再次 `PlistBuddy` 核验）。因新装图标默认不在第一屏且刚开机图标服务未就绪（首截自带图标全是灰占位 `ios-home-raw.png`），在**模拟器关机状态**下用 `plistlib` 把 `app.yanjian.mobile` 放到本机 `IconState.plist` 第一页首位再开机，等 15s 图标缓存加载后 `simctl io screenshot` | **通过**：原生 squircle 圆角遮罩内蓝底、白信封蓝 V、两侧浅蓝副信、墨蓝抽屉白拉手完整清晰，下方显示「研笺」名称（左上角还有新装蓝点） | `ios-home-v0.7.1.png`（1206×2622 PNG） | 已 `simctl shutdown` 确认 Shutdown；另一会话自己的 `iPhone 17 (1AC1D714…)` 全程未指定未触碰 |
+| Android（API 36） | 临时 AVD `YanjianIconQA_API36`（`-d pixel_6`、`system-images;android-36;default;arm64-v8a`），`-no-window -no-audio -memory 2048 -no-snapshot-save` 无窗口端口 `5562` 启动，安装 `0.7.1` 签名 release APK（`0.7.1` 正式包，非 debug 包） | **通过**：应用列表内「研笺」自适应图标居中、无裁切、文字标签正确。注：这台 AOSP 默认桌面给**所有**图标（含系统 Settings/Camera）统一套白方底板，所以外层一圈白底板是桌面主题行为，蓝底与信封抽屉在新图标内部显示正常 | `android-drawer-v0.7.1.png`（1080×2400 PNG；另 `android-home-v0.7.1.png` 首屏默认只有 Gallery） | `adb emu kill` 后 `avdmanager delete avd` 并确认无残留目录；`~/.android/avd/` 只剩用户原有 `LifeLog_PublicRelease_API36`，`adb devices` 为空、无残留 QEMU 进程 |
+| 鸿蒙（HarmonyOS 7 API 26） | 自有 `Pura 70` 实例 `-noWindow -hdcPort 15555` 无窗口启动，0.7.1 unsigned HAP 经 `npm run mobile:harmony:sign` 本地 OpenHarmony 调试签名后安装到显式目标 `127.0.0.1:15555`（源码 `signingConfigs: []` 未动）。按 `Home` 后循环 `uitest dumpLayout` + `uitest uiInput swipe` 翻页找到「研笺」（在第 2 页），再 `snapshot_display` 截图拉回 | **通过**：鸿蒙原生圆角遮罩内蓝底、白信封蓝 V、浅蓝副信、墨蓝抽屉白拉手清晰完整，下方显示「研笺」 | `harmony-home-v0.7.1.jpeg`（1256×2760 JPEG） | 已清理设备 `/data/local/tmp/icon-*`，`Emulator -stop "Pura 70"` 返回成功，`hdc list targets` 为 `[Empty]`，无残留 `Emulator -start` / QEMU 进程 |
+
+**本节未测 / 诚实边界：**
+- **iOS 分享面板弹窗内的研笺图标未截图目验**（`simctl` 无触摸注入子命令，未动用 Mac 辅助功能/CGEvent 去点系统分享弹窗）。已确认的是：`YanjianShare.appex` 包内 `CFBundleIcons` 与 `Assets.car` 编译生成且在模拟器实装后仍在包内。后续若需截图证明分享面板图标，用一次临时 XCUITest 在 `XCUIApplication` 内点 Safari 分享按钮截图即可（类似 0.7.0 分享链路测试方式），不在本轮冒充已截图。
+- **Android 桌面首屏未自动放置新装图标**（AOSP 默认桌面行为），已在应用抽屉列表内目验；物理真机的各家桌面（Pixel/Samsung/国内 OEM）图标遮罩形状与自适应缩放留给真机用户反馈。
+- **鸿蒙图标验证用的本地离线调试签名包不验证原生代理提醒**（本地 `pki_internal` Profile 仍走 `app-timer-fallback` 存活期兜底），原生代理提醒仍等华为「代理提醒」审核通过后换华为 `app_gallery` Profile 再测（见 §8.3.1–8.3.2）。
+
+### 10.3 本轮新踩坑与避坑写法
+
+| 现象 | 根因 | 正确做法 |
+| --- | --- | --- |
+| `project.yml` 已加资源，直接跑 `xcodegen generate` 后分享扩展嵌入签名异常或工程文件大面积 diff | 仓库 `project.pbxproj` 是**手工维护版**（自定义 `1A000…` ID、`Embed App Extensions` 阶段、`CodeSignOnCopy` 属性、共享 xcscheme）；实测 `xcodegen` 直跑会生成 `Embed Foundation Extensions`、漏掉 `CodeSignOnCopy` 属性并重排 UUID | **不要直接用 `xcodegen` 覆盖仓库 `project.pbxproj`**；用 `Edit` 精准改 `project.pbxproj` 的 `PBXBuildFile` / `PBXFileReference` / `PBXGroup` / 对应 target 的 `PBXResourcesBuildPhase` / `XCBuildConfiguration`，并同步 `project.yml`。改完跑 `mobile:project:check` 与 `mobile:ios:build` 双验证（`ValidateEmbeddedBinary` 通过即扩展签名嵌入正常）。注意同一文件不要并行发多个 `Edit`（会产生 stale snapshot 导致部分替换未落） |
+| 非登录 shell 跑 `npm run mobile:android:build` 报 `spawnSync gradle ENOENT` | `build-android-apk.mjs` 的 `findGradleBin` 只查环境变量 `GRADLE_BIN` 和 `~/.gradle/wrapper/dists/gradle-8.14.3-bin`，而本机当时 `gradle` 不在 PATH，8.14.3 被解压在临时目录 `/tmp/yj-gradle-dist/gradle-8.14.3` | 显式传 `GRADLE_BIN=/tmp/yj-gradle-dist/gradle-8.14.3/bin/gradle JAVA_HOME=$(/usr/libexec/java_home)`（`release` 同理）。`/tmp` 重启后可能被清：若该路径不存在，把官方 `gradle-8.14.3-bin.zip` 解压到 `~/.gradle/wrapper/dists/gradle-8.14.3-bin/local/`（脚本默认查找该目录）或设固定路径 `GRADLE_BIN` |
+| `avdmanager create avd ... < /dev/null` 报 `Range [0, 0 + -1) out of bounds for length 256` 退出，AVD 目录根本没建出来 | 不传 `-d` 硬件型号时 `avdmanager` 会交互提问 `Do you wish to create a custom hardware profile?`，stdin 为 EOF 时抛越界异常（随后启动 emulator 因 AVD 不存在而 3 分钟空轮询失败） | **显式加 `-d pixel_6`** 跳过交互提问，stdin `< /dev/null`；循环等待时同时检查 `adb -s <serial> get-state` 是否为 `device` 再查 `sys.boot_completed`，不要只吞 stderr 空等 |
+| `simctl` 开机后立即截屏，桌面自带图标全是灰色占位块，且看不到刚装的 App 图标 | `bootstatus -b` 返回只代表系统启动完成，IconServices 图标缓存尚未渲染完；新装 App 图标默认排在后面的桌面页，`simctl` 没有 Home 键或触摸注入命令 | 等 `bootstatus -b` 后再 `sleep 15` 让图标缓存就绪。要定位特定 App 图标页做纯目验，可在 `simctl shutdown` 后用 `plistlib` 改该测试模拟器本地 `IconState.plist` 把目标 bundleId 移到第一页首位再开机截图（仅限自己的专用 QA 模拟器，测后正常关机） |
+| Vite `base: './'` 下把 favicon 放在 `public/` 用 `%BASE_URL%favicon.svg`，子页面 `auth/callback/index.html` 构建后变成 `./favicon.svg`（相对当前目录解析到 `/auth/callback/favicon.svg` 404） | Vite 对 `public/` 静态文件的 `%BASE_URL%` 只做字面替换为 `'./'`，**不会按 MPA 子页面输出目录深度换算相对路径**；第一次改源码相对路径时又误写 `../favicon.svg`（从 `web/auth/callback/` 只回到 `web/auth/`），Vite 找不到文件未改写 | 用 **Vite 源码资源** `web/favicon.svg`，`web/index.html` 写 `./favicon.svg`、`web/auth/callback/index.html` 写 **`../../favicon.svg`**，让 Vite 打进哈希 `assets/` 并按页面深度改写。验收标准：在 `./` 和 `/Yanjian/` 两种 base 下构建，检查 `dist-web` 里每个 `<link rel="icon">` 相对解析后的文件**真实存在**，并跑 `npm run smoke` |
+
+### 10.4 网页 favicon 上线核验（Pages 手动 `workflow_dispatch`）
+
+- 触发与线上验证结果：待 Pages 部署完成后填写（以实际 `gh workflow run` run id 与线上 URL 实测 HTTP 状态为准）。
