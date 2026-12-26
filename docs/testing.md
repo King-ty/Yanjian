@@ -935,7 +935,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - `tests/unit/mobile-prepare.test.mjs` 新增 2 个测试（总文件数保持 **45 个 unit 文件**，用例数从 208 → **210**）：
   1. `build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA validators`：用假 bundle 实测 `cleanPayloadCopy` 剥离 `_CodeSignature` 和 `embedded.mobileprovision` 并用真 `plutil` 改写 `Info.plist`；用可注入 `execFileImpl` 覆盖 `validateUnsignedDeviceApp` 通过分支和 `x86_64`、`IOSSIMULATOR`、QA endpoint marker、QA repo slug、`_CodeSignature`、`embedded.mobileprovision`、错误 `CFBundleSupportedPlatforms` 等全部拒绝分支；覆盖 `assertIpaZipEntries` 文件不存在/缺条目/含 `_CodeSignature/` 分支和 `buildIosUnsignedDeviceIpa({ qa: true })` 拒绝分支、`cleanPayloadCopy` 缺 `Info.plist` 分支。
   2. `ShareQueueStore.swift compiles with swiftc and handles both App Group and missing-container fallback on macOS`：用 `xcrun swiftc` 把仓库原样 `ShareQueueStore.swift` 与测试驱动编译成 macOS 可执行文件真跑（约 2.7 秒），断言正常临时目录下去重、尾标点剥离、`http://` 不提取、计数、`drain` 清空落盘，以及 `containerURLProvider = { nil }` 后 `isAvailable=false`、`append=0`、`pendingCount=0`、`drain=[]` 不崩溃。
-- **实测结果**：`npm test` **248/248 全过**（unit 210 + component 38，9 个组件文件 38 个用例）；覆盖率门禁实测仍为**行 99.92%（11723/11732）、函数 97.11%（1141/1175）**（本轮未改纳入统计的 TS/TSX 业务文件）；`npm run verify` 全绿（含 `mobile:project:check`）。
+- **实测结果**：macOS 本机 `npm test` **248/248 全过**（unit 210 + component 38，9 个组件文件 38 个用例；含 1 个 `swiftc` 原生编译执行测试）；Linux CI 上该 `swiftc` 测试按平台条件 `skip`（附原因 `requires macOS swiftc toolchain`），**247 通过 + 1 skipped，0 fail**（`coverage-gate.mjs` 只检查进程退出码为 0，不拒绝 skipped）。IPA 校验单测内的 `plutil` 已改为纯 JS 内存 mock（`execFileImpl` 注入），Linux/macOS 上都真实执行全部校验分支；覆盖率门禁实测仍为**行 99.92%（11723/11732）、函数 97.11%（1141/1175）**（本轮未改纳入统计的 TS/TSX 业务文件）；`npm run verify` 全绿（含 `mobile:project:check`）。
 
 ### 11.3 iOS 模拟器双路径实测（截图与断言 JSON）
 
@@ -975,6 +975,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 | 临时 UIKit App 在 iOS 模拟器启动约 1s 即 SIGTRAP 退出，日志报 `Application failed to launch: UIScene life cycle is required for apps built with this SDK` | Xcode 27 SDK 构建的所有 App（包括测试临时宿主）强制 UIScene 生命周期，纯 `AppDelegate` 创建 `window` 不再被接受 | 临时宿主也必须实现 `AppDelegate.application(_:configurationForConnecting:)` 返回带 `SceneDelegate` 的配置，并在 `Info.plist` 配 `UIApplicationSceneManifest`（`UISceneDelegateClassName` 写 `$(PRODUCT_MODULE_NAME).SceneDelegate`） |
 | `ShareViewController` 隐藏按钮后界面上方多出一块固定高度空白 | Auto Layout 中 `view.isHidden = true` **不会折叠高度约束**，空白仍占 `46pt + spacing` | 把按钮放进竖向 **`UIStackView`（`arrangedSubviews`）**，StackView 会自动折叠 `isHidden` 的 arranged 子视图高度与相邻间距（已在 `ios-share-normal-queued.png` 目验零空白） |
 | 直接 `buffer.includes("yanjian-mobile-qa-")` 扫 `.ipa/.apk/.hap` 原始字节没发现 QA 标识，以为安全 | `.ipa/.apk/.hap` 都是 ZIP 压缩包，内部 JS/文本默认 deflate 压缩，明文标识在压缩字节里不可见 | **必须解压后逐文件读取解压后的字节扫描**（本轮三个包分别扫描 22/22/30 个解压文件确认零 QA 标识） |
+| 新增 `tests/unit` 在 Mac 本地全过但 Linux CI 三路同时报 `plutil`/`xcrun` ENOENT（`pass=246, fail=2`） | `tests/unit/*.test.mjs` 在 Ubuntu CI 上运行（AGENTS.md 规定单测须保持环境纯净），直接调用 macOS 专有的 `plutil` 或 `xcrun swiftc` 会在 Linux 上找不到二进制 | 构建脚本本身的工具调用通过 `execFileImpl` 注入，单测用纯 Node mock `plutil` 的 `json`/`xml1` 转换（内存 Map 存对象），所有校验逻辑跨平台真跑；确实依赖 `swiftc` 原生编译的测试用 `test(name, { skip: process.platform !== 'darwin' ? '原因' : false })` 在非 macOS 跳过，并确认 `coverage-gate.mjs` 只看退出码不受 skipped 影响 |
 
 ### 11.6 GitHub Release 与线上 Pages 上线核验
 
