@@ -66,7 +66,7 @@
 
 `0.6.0` 在同一数据契约上新增鸿蒙 NEXT、Android、iOS 三端只做手机版的原生薄壳：离线内置 Vite 包 + 10 命令原生桥、原生安全存储凭证（Asset Store / Keystore / iOS Keychain，Token 不落 WebView `localStorage`）、原生模态 OAuth 与共享 `exchangeOAuthCode`（网关零改动）、本机优先 IndexedDB 同步，以及手动贴链接 + 系统分享投递 `agent-share` 候选进收件箱。已在三台模拟器实测通过（真实 OAuth 登录、分拣提交、链接分享、持久化及鸿蒙/Android 真断网离线冷启动）；物理真机刻意不测（真机问题后续按用户反馈 issue 跟进）。网页行为与 Worker 无变化。
 
-`0.7.0`（已发布到 GitHub Releases；在三端模拟器实测，物理真机未测）在手机原生壳上新增第一阶段**本地通知提醒**：桥从 10 个扩到 **14 个命令**（新增 `notifications.status`、`notifications.requestPermission`、`notifications.postLocal`、`notifications.setDailyReminder`）。新候选提醒在同步完成后对比持久化基线发现待审净增时触发（60s 冷却、固定通知 id 防刷屏、需系统权限）；**锁屏/通知栏默认只显示数量摘要**（不含论文标题或私人兴趣词，显示标题开关默认关闭需手动开启）。每日定时本地提醒默认关闭，小时/分钟严格校验（0–23 / 0–59）。点击通知深链跳转收件箱 `#inbox`。网页端 `supportsNotifications: false` 完全不显示通知卡、零行为变化。`0.7.0` 同时包含 **iOS 原生 Share Extension（`YanjianShare`）**、三端系统分享面板跨 App 实测闭环，以及后台被分享拉起时的事件驱动立即消费。**未做服务端远程推送（APNs / FCM / Push Kit）**，全部为设备本地通知。
+`0.7.0` 首次引入手机本地通知；**当前 `main` 源码（待发布）已按 owner 拍板重构为「后台定时拉取 + 有新才通知」**（替代原先「App 前台同步后弹新候选横幅」和「到点不问数据有没有的空闹钟」）：桥命令仍为 **14 个**，其中 `notifications.configureWatch` 替代了 `notifications.setDailyReminder`。设置页改为「通知与定时检查」卡：后台检查开关（默认开启）、检查周期选择（默认 30 分钟，15 分钟–6 小时可选）、默认关闭的「通知正文显示候选标题」开关，以及「立即检查一次」按钮。原生后台检查器直接读系统安全存储里的 Token，用 HTTPS（禁重定向、带 `User-Agent`）只读拉取私库 `inbox/` 文件名列表（不启动 WebView、只 GET 不写库），按不可变文件名集合差集计算新增：首次只建基线不弹；有新文件且 **App 不在前台** 才弹「研笺收件箱有新候选」（正文默认只显示 `新增 N 条候选` 数量，opt-in 开启标题时最多附前 2 个真实标题；按文件内 `items` 精确计条数）；**通知发布成功后才推进基线**，权限未开或拉取失败不推进基线、下次重试不静默丢提醒。各端调度：**Android** 用系统原生 `JobScheduler`（最小周期 15 分钟，重启后恢复，App 进程被停止仍可调度；因此新增普通权限 `ACCESS_NETWORK_STATE` 供连接约束校验，安装即授予不弹窗）；**鸿蒙** 用系统 `WorkScheduler` + 独立 `WorkSchedulerExtensionAbility` 后台扩展进程执行（**官方最小循环周期 2 小时**，选更小周期如实按 120 分钟生效，具体唤醒时间由系统省电策略调度，**不依赖尚在审核中的代理提醒配额，也不需要服务端推送**）；**iOS** 系统不允许普通 App 后台定时联网拉数据，明确显示不支持后台检查（不排假闹钟，三端也都不再在前台同步后弹多余横幅）。点击通知深链跳收件箱 `#inbox`。网页端 `supportsNotifications: false` 完全不显示通知卡、零行为变化。**未做服务端远程推送（APNs / FCM / Push Kit）**。自 `0.7.0` 起同时包含 **iOS 原生 Share Extension（`YanjianShare`）**、三端系统分享面板跨 App 实测闭环与后台拉起立即消费。
 
 `0.5.2` 在同一数据契约上增加分拣体验改进：网页/插件收件箱里同源未审普通候选（无 `about`）折叠为一张主卡（保留各家推荐理由、收录/忽略一并结算），新增纯本地计算的**「统计」页**（`#stats`、底部第 5 个 tab：各来源已审收录率、理由分布、忽略间隔与正向信号池，不联网不打分），并修正本地 MCP/CLI 的 `feedback`/`check` 工具描述以对齐 `key: ""` 与 `about` 语义。
 
@@ -82,7 +82,7 @@
 
 - **共享 UI + 原生薄壳**：直接复用现有 React 19 组件、`AppFacade`、`SyncEngine` 与 IndexedDB 本地库，打成离线内置包 `dist-mobile/`（`mobile/` 入口 + `vite.mobile.config.ts`，严格 CSP `connect-src 'self'`、无内联脚本）。各端原生壳（`apps/mobile/`）只负责宿主与一套 JS↔原生桥（`window.YanjianNative.postMessage` + `yanjian-native-result` 事件，当前源码共 14 个窄命令——原 10 个加 `0.7.0` 新增 4 个 `notifications.*`）：
   - **鸿蒙 NEXT**（`apps/mobile/harmonyos/`）：ArkTS Stage 模型 ArkWeb 壳，虚拟源 `https://yanjian.local` 经 `onInterceptRequest` 从 `rawfile/web` 本地回包；Token 存 **Asset Store**；仅声明 `INTERNET` 与 `ohos.permission.PUBLISH_AGENT_REMINDER` 权限。
-  - **Android**（`apps/mobile/android/`）：纯 Java WebView 壳（包名 `app.yanjian.mobile`，`minSdk 26` / `targetSdk 36`，仅声明 `INTERNET`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED` 权限，禁明文流量），虚拟源 `https://yanjian.local` 经 `shouldInterceptRequest` 从 App assets 本地回包；Token 用 **Android Keystore（AES/GCM）** 加密存储；支持真实 `ACTION_SEND` 系统分享 Intent。
+  - **Android**（`apps/mobile/android/`）：纯 Java WebView 壳（包名 `app.yanjian.mobile`，`minSdk 26` / `targetSdk 36`，仅声明 `INTERNET`、`ACCESS_NETWORK_STATE`（JobScheduler 网络约束必需普通权限）、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED` 权限，禁明文流量），虚拟源 `https://yanjian.local` 经 `shouldInterceptRequest` 从 App assets 本地回包；Token 用 **Android Keystore（AES/GCM）** 加密存储；支持真实 `ACTION_SEND` 系统分享 Intent。
   - **iOS**（`apps/mobile/ios/`）：Swift WKWebView 壳（已提交标准工程 `YanjianMobile.xcodeproj`，`SceneDelegate` 场景生命周期），由 App 内本地静态服务在 **BSD socket 内核层绑定 `127.0.0.1`** 的固定端口提供包内资源（`http://127.0.0.1:48217` 属安全上下文且 origin 固定，IndexedDB 跨重启稳定；已实测局域网 IP 访问被拒）；Token 存 **iOS Keychain**；内嵌原生分享扩展 target `YanjianShare`（`app.yanjian.mobile.ShareExtension`）。
 - **本机优先与凭证安全**：首屏采用 `void facade.start()` 立即渲染 IndexedDB 缓存收件箱、后台执行同步。同步 `CredentialPort` 通过「启动预读内存 + 串行写穿透队列」包装原生安全存储（`remembered: false` 只存内存，重启后需重登并清除原生槽位）。任何 Token 都不写入 WebView `localStorage`。
 - **OAuth 登录（网关与 GitHub App 零改动）**：全屏原生模态 WebView 加载 GitHub 授权，原生拦截现有 Pages 回调 URL（`https://king-ty.github.io/Yanjian/auth/callback`）而不加载 Pages，再由原生 HTTP 携带固定 `Origin: https://king-ty.github.io` 请求 `/auth/oauth/exchange`（窄命令 `oauth.exchange`）。与网页回调页共用纯函数 `exchangeOAuthCode`（PKCE/state 严格校验保留）。要让 `ghu_` OAuth 令牌能访问你的私有数据仓库，需把该 OAuth GitHub App 安装到对应私有仓库（GitHub App 按仓库安装的平台规则；也可改用粘贴 PAT 连接）。
@@ -233,7 +233,7 @@ node scripts/library.mjs verify ../my-data
 
 ```sh
 npm ci
-npm test              # 248 个 node:test + jsdom 测试（无 Vitest）
+npm test              # 244 个 node:test + jsdom 测试（无 Vitest）
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）

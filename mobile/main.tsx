@@ -83,9 +83,12 @@ async function main() {
       import.meta.env.VITE_GATEWAY_URL ||
       'https://research-desk.yanjian-lab.workers.dev',
   };
+  const connectionStore = createConnectionConfigStore(
+    window.localStorage,
+    configDefaults,
+  );
   if (qaRepo) {
-    const cs = createConnectionConfigStore(window.localStorage, configDefaults);
-    cs.setConnection({
+    connectionStore.setConnection({
       ownerRepo: qaRepo,
       branch: 'main',
       ...(qaRepoId !== undefined ? { expectedRepoId: qaRepoId } : {}),
@@ -208,18 +211,14 @@ async function main() {
   const notifyCoord = createNotificationCoordinator({
     port: platform.notifications!,
     storage: window.localStorage,
-    now: () => Date.now(),
-    getUiSnapshot: () => ({
-      ready: facade.getState().ready,
-      syncing: facade.getState().syncing,
-      pending: facade.getState().feed.counts.pending,
-      titles: facade
-        .getState()
-        .feed.items.filter((it) => it.status === 'pending')
-        .slice(0, 5)
-        .map((it) => it.title),
-    }),
-    subscribeUi: (cb) => facade.subscribe(cb),
+    getRepoConfig: () => {
+      const c = connectionStore.getConnection();
+      return {
+        ownerRepo: c.ownerRepo || '',
+        branch: c.branch || 'main',
+        ...(c.expectedRepoId !== undefined ? { expectedRepoId: c.expectedRepoId } : {}),
+      };
+    },
   });
   notifyCoord.start();
   const controller = Object.assign(facade, notifyCoord.api);

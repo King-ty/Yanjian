@@ -1,6 +1,6 @@
 import type {
+  InboxWatchRepoConfig,
   NotificationPort,
-  NotificationSetDailyResult,
   NotificationStatusData,
 } from '../types.ts';
 import { MobileBridgeError, type BridgeCallFn } from './bridge.ts';
@@ -10,58 +10,63 @@ const plainObj = (v: unknown): v is Record<string, unknown> =>
 
 const VALID_TARGET_RE = /^#[A-Za-z0-9/_-]{1,60}$/;
 const VALID_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
+const VALID_REPO_RE = /^[^\s/]+\/[^\s/]+$/;
 
 export function validNotificationTarget(target: string): boolean {
   return VALID_TARGET_RE.test(target);
 }
 
-export function validDailyTime(hour: number, minute: number): boolean {
-  return (
-    Number.isInteger(hour) &&
-    hour >= 0 &&
-    hour <= 23 &&
-    Number.isInteger(minute) &&
-    minute >= 0 &&
-    minute <= 59
-  );
+export function validWatchInterval(minutes: number): boolean {
+  return Number.isInteger(minutes) && minutes >= 15 && minutes <= 1440;
+}
+
+export function validInboxWatchRepo(repo: InboxWatchRepoConfig): boolean {
+  if (!plainObj(repo) || typeof repo.ownerRepo !== 'string') return false;
+  if (repo.ownerRepo !== '' && !VALID_REPO_RE.test(repo.ownerRepo)) return false;
+  if (
+    typeof repo.branch !== 'string' ||
+    !repo.branch ||
+    repo.branch.length > 100 ||
+    /[\r\n]/.test(repo.branch)
+  ) {
+    return false;
+  }
+  if (
+    repo.expectedRepoId !== undefined &&
+    (!Number.isSafeInteger(repo.expectedRepoId) || repo.expectedRepoId <= 0)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function statusFromRaw(raw: unknown): NotificationStatusData {
   if (
     !plainObj(raw) ||
     typeof raw.permissionEnabled !== 'boolean' ||
-    typeof raw.scheduledDaily !== 'boolean' ||
+    typeof raw.watchScheduled !== 'boolean' ||
     typeof raw.reminderMode !== 'string' ||
-    !raw.reminderMode
+    !raw.reminderMode ||
+    !Number.isInteger(raw.intervalMinutes) ||
+    (raw.intervalMinutes as number) < 0 ||
+    typeof raw.lastCheckAt !== 'number' ||
+    !Number.isFinite(raw.lastCheckAt) ||
+    !Number.isInteger(raw.lastFound) ||
+    typeof raw.lastCheckSummary !== 'string'
   ) {
     throw new MobileBridgeError(
       'invalid_response',
-      'Malformed notifications.status response',
+      'Malformed notification watch status response',
     );
   }
   return {
     permissionEnabled: raw.permissionEnabled,
-    scheduledDaily: raw.scheduledDaily,
+    watchScheduled: raw.watchScheduled,
     reminderMode: raw.reminderMode,
-    ...(typeof raw.detail === 'string' && raw.detail ? { detail: raw.detail } : {}),
-  };
-}
-
-function setDailyFromRaw(raw: unknown): NotificationSetDailyResult {
-  if (
-    !plainObj(raw) ||
-    typeof raw.scheduled !== 'boolean' ||
-    typeof raw.reminderMode !== 'string' ||
-    !raw.reminderMode
-  ) {
-    throw new MobileBridgeError(
-      'invalid_response',
-      'Malformed notifications.setDailyReminder response',
-    );
-  }
-  return {
-    scheduled: raw.scheduled,
-    reminderMode: raw.reminderMode,
+    intervalMinutes: raw.intervalMinutes as number,
+    lastCheckAt: raw.lastCheckAt as number,
+    lastFound: raw.lastFound as number,
+    lastCheckSummary: raw.lastCheckSummary,
     ...(typeof raw.detail === 'string' && raw.detail ? { detail: raw.detail } : {}),
   };
 }
@@ -118,19 +123,35 @@ export function createMobileNotificationPort(
       }
       return { posted: raw.posted };
     },
-    async setDailyReminder(opts) {
+    async configureWatch(opts) {
       if (
+        !opts ||
         typeof opts.enabled !== 'boolean' ||
-        !validDailyTime(opts.hour, opts.minute)
+        !validWatchInterval(opts.intervalMinutes) ||
+        typeof opts.includeTitles !== 'boolean' ||
+        !validInboxWatchRepo(opts.repo)
       ) {
-        throw new MobileBridgeError('invalid_args', 'Invalid daily reminder time');
+        throw new MobileBridgeError('invalid_args', 'Invalid inbox watch config');
       }
+      const runNow = opts.runNow === true;
+      const repo: Record<string, unknown> = {
+        ownerRepo: opts.repo.ownerRepo,
+        branch: opts.repo.branch,
+      };
+      if (opts.repo.expectedRepoId !== undefined)
+        repo.expectedRepoId = opts.repo.expectedRepoId;
       const raw = await bridgeCall(
-        'notifications.setDailyReminder',
-        { enabled: opts.enabled, hour: opts.hour, minute: opts.minute },
-        { timeoutMs: 20_000 },
+        'notifications.configureWatch',
+        {
+          enabled: opts.enabled,
+          intervalMinutes: opts.intervalMinutes,
+          includeTitles: opts.includeTitles,
+          runNow,
+          repo,
+        },
+        { timeoutMs: runNow ? 35_000 : 15_000 },
       );
-      return setDailyFromRaw(raw);
+      return statusFromRaw(raw);
     },
   };
 }

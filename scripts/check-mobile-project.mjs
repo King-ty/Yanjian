@@ -40,6 +40,18 @@ export function checkHarmonyProject(projDir = path.join(root, 'apps/mobile/harmo
   if (JSON.stringify(perms) !== JSON.stringify(['ohos.permission.INTERNET', 'ohos.permission.PUBLISH_AGENT_REMINDER'])) {
     errors.push('harmony module.json5 requestPermissions must be INTERNET + PUBLISH_AGENT_REMINDER only, got ' + JSON.stringify(perms));
   }
+  const extAbilities = mod.module.extensionAbilities || [];
+  const watchExt = extAbilities.find((e) => e && e.type === 'workScheduler' && e.name === 'InboxWatchWork');
+  const indexEtsSrc = fs.readFileSync(path.join(projDir, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  const debugWebDebugPattern = /if\s*\(BuildProfile\.DEBUG\)\s*\{\s*webview\.WebviewController\.setWebDebuggingAccess\(true\);?\s*\}/g;
+  const debugBlocks = indexEtsSrc.match(debugWebDebugPattern) || [];
+  const withoutDebugBlock = indexEtsSrc.replace(debugWebDebugPattern, '');
+  if (debugBlocks.length !== 1 || withoutDebugBlock.includes('setWebDebuggingAccess')) {
+    errors.push('Harmony setWebDebuggingAccess must exist exactly once inside if (BuildProfile.DEBUG) guard only');
+  }
+  if (!watchExt || !fs.existsSync(path.join(projDir, 'entry/src/main/ets/work/InboxWatchWork.ets')) || !fs.existsSync(path.join(projDir, 'entry/src/main/ets/host/InboxWatchRunner.ets'))) {
+    errors.push('harmony InboxWatchWork WorkScheduler extensionAbility declaration or sources missing');
+  }
   if (mod.module.abilities?.[0]?.bundleName || mod.module.bundleName) {
     errors.push('unexpected module-level bundle override');
   }
@@ -88,8 +100,8 @@ export function checkAndroidProject(projDir = path.join(root, 'apps/mobile/andro
   const errors = [];
   const manifest = fs.readFileSync(path.join(projDir, 'app/src/main/AndroidManifest.xml'), 'utf8');
   const perms = [...manifest.matchAll(/<uses-permission\b[^>]*android:name="([^"]+)"/g)].map((m) => m[1]).sort();
-  if (JSON.stringify(perms) !== JSON.stringify(['android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED'])) {
-    errors.push('Android Manifest permissions must be INTERNET + POST_NOTIFICATIONS + RECEIVE_BOOT_COMPLETED only, got ' + JSON.stringify(perms));
+  if (JSON.stringify(perms) !== JSON.stringify(['android.permission.ACCESS_NETWORK_STATE', 'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED'])) {
+    errors.push('Android Manifest permissions must be ACCESS_NETWORK_STATE + INTERNET + POST_NOTIFICATIONS + RECEIVE_BOOT_COMPLETED only, got ' + JSON.stringify(perms));
   }
   if (!manifest.includes('android:usesCleartextTraffic="false"') || !manifest.includes('android:allowBackup="false"')) {
     errors.push('Android Manifest must set usesCleartextTraffic=false and allowBackup=false');
@@ -128,6 +140,7 @@ export function checkAndroidProject(projDir = path.join(root, 'apps/mobile/andro
   if (!evtName || !nbSrc.includes("'" + evtName + "'")) errors.push('Android bridge result event name mismatch');
   if (!mainSrc.includes('https://yanjian.local')) errors.push('Android host missing virtual package URL');
   if (!manifest.includes('ReminderReceiver') || !fs.existsSync(path.join(javaDir, 'ReminderReceiver.java')) || !fs.existsSync(path.join(javaDir, 'NotificationBridge.java'))) errors.push('Android ReminderReceiver or NotificationBridge missing');
+  if (!manifest.includes('InboxWatchService') || !fs.existsSync(path.join(javaDir, 'InboxWatchService.java')) || !fs.existsSync(path.join(javaDir, 'InboxWatchRunner.java'))) errors.push('Android InboxWatchService/InboxWatchRunner missing');
 
   return { errors, checkedCommands: nativeCmds.length };
 }
@@ -168,7 +181,7 @@ export function checkIosProject(projDir = path.join(root, 'apps/mobile/ios')) {
   }
   if (!lbSrc.includes('#if YANJIAN_QA_DRIVER')) errors.push('iOS QA eval handler must be compile-gated by YANJIAN_QA_DRIVER');
   const nbNotifSrc = readSrc('NotificationBridge.swift');
-  if (!nbNotifSrc.includes('UNUserNotificationCenter') || !nbNotifSrc.includes('UNCalendarNotificationTrigger')) errors.push('iOS NotificationBridge UNCalendarNotificationTrigger missing');
+  if (!nbNotifSrc.includes('UNUserNotificationCenter') || !nbNotifSrc.includes('unsupported-background-check')) errors.push('iOS NotificationBridge must report unsupported-background-check and support UNUserNotificationCenter');
 
   const pbx = fs.readFileSync(path.join(projDir, 'YanjianMobile.xcodeproj/project.pbxproj'), 'utf8');
   for (const f of files) {

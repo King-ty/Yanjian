@@ -62,7 +62,7 @@ public class MainActivity extends android.app.Activity {
 
         handleShareIntent(getIntent());
         handleTargetIntent(getIntent());
-        NotificationBridge.scheduleNextFromPrefs(this);
+        NotificationBridge.rescheduleFromPrefs(this);
         mainWebView.loadUrl(VIRTUAL_ORIGIN + "/index.html");
     }
 
@@ -382,6 +382,18 @@ public class MainActivity extends android.app.Activity {
             return;
         }
         super.onBackPressed();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        NotificationBridge.setAppForeground(true);
+    }
+
+    @Override
+    protected void onPause() {
+        NotificationBridge.setAppForeground(false);
+        super.onPause();
     }
 
     @Override

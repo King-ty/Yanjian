@@ -29,7 +29,7 @@ public final class NativeBridge {
             "appInfo", "credentials.readAll", "credentials.write", "credentials.remove",
             "http.request", "oauth.authorize", "oauth.exchange", "openExternal",
             "share.consume", "exportText",
-            "notifications.status", "notifications.requestPermission", "notifications.postLocal", "notifications.setDailyReminder"
+            "notifications.status", "notifications.requestPermission", "notifications.postLocal", "notifications.configureWatch"
         }) COMMANDS.add(c);
         for (String c : new String[]{
             "invalid_args", "unknown_command", "user_denied", "cancelled", "storage_unavailable",
@@ -149,8 +149,8 @@ public final class NativeBridge {
                 return NotificationBridge.requestPermission(activity).get(125, TimeUnit.SECONDS);
             case "notifications.postLocal":
                 return NotificationBridge.postLocal(activity, args);
-            case "notifications.setDailyReminder":
-                return NotificationBridge.setDailyReminder(activity, args);
+            case "notifications.configureWatch":
+                return NotificationBridge.configureWatch(activity, args);
             case "share.consume": {
                 List<String> urls = new ArrayList<>();
                 synchronized (sharedUrls) {

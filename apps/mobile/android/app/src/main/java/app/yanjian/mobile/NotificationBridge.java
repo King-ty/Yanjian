@@ -1,10 +1,12 @@
 package app.yanjian.mobile;
 
-import android.app.AlarmManager;
+import android.app.job.JobInfo;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -12,22 +14,30 @@ import android.os.Build;
 
 import org.json.JSONObject;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
 public final class NotificationBridge {
     static final String PREFS = "yanjian_notify_prefs";
     static final String CHANNEL_ID = "yanjian_inbox";
-    static final String ACTION_DAILY = "app.yanjian.mobile.DAILY_REMINDER";
     static final String ACTION_OPEN_TARGET = "app.yanjian.mobile.OPEN_TARGET";
     static final String EXTRA_TARGET = "targetHash";
-    static final int DAILY_REQ = 6201;
+    static final int WATCH_JOB_ID = 6201;
     static final int REQ_PERMISSION = 6210;
-    private static final int DAILY_NOTIF_ID = 62002;
     private static final String ID_RE = "^[A-Za-z0-9._-]{1,64}$";
     private static final String TARGET_RE = "^#[A-Za-z0-9/_-]{1,60}$";
 
+    private static volatile boolean appForeground = false;
+
     private NotificationBridge() {}
+
+    public static void setAppForeground(boolean v) {
+        appForeground = v;
+    }
+
+    public static boolean isAppForeground() {
+        return appForeground;
+    }
 
     static SharedPreferences prefs(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -35,11 +45,6 @@ public final class NotificationBridge {
 
     private static NotificationManager nm(Context ctx) {
         return (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-    }
-
-    static boolean isNotificationsEnabled(Context ctx) {
-        NotificationManager m = nm(ctx);
-        return m != null && m.areNotificationsEnabled();
     }
 
     private static void ensureChannel(Context ctx) {
@@ -50,53 +55,110 @@ public final class NotificationBridge {
         m.createNotificationChannel(ch);
     }
 
+    static boolean isNotificationsEnabled(Context ctx) {
+        NotificationManager m = nm(ctx);
+        return m != null && m.areNotificationsEnabled();
+    }
+
     private static int idForKey(String key) {
-        if ("daily-reminder".equals(key)) return DAILY_NOTIF_ID;
+        if ("inbox-watch".equals(key)) return 62002;
         return 100000 + (Math.floorMod(key.hashCode(), 900000));
     }
 
-    private static PendingIntent dailyPendingIntent(Context ctx, int flags) {
-        Intent i = new Intent(ctx, ReminderReceiver.class);
-        i.setAction(ACTION_DAILY);
-        return PendingIntent.getBroadcast(ctx, DAILY_REQ, i, flags);
+    private static boolean isJobPending(Context ctx, int jobId) {
+        JobScheduler js = (JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (js == null) return false;
+        List<JobInfo> jobs = js.getAllPendingJobs();
+        for (JobInfo j : jobs) if (j.getId() == jobId) return true;
+        return false;
     }
 
-    static boolean isDailyScheduled(Context ctx) {
-        PendingIntent existing = dailyPendingIntent(ctx, PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
-        return existing != null && prefs(ctx).getBoolean("dailyEnabled", false);
-    }
-
-    static long nextDailyMs(int hour, int minute) {
-        java.util.Calendar c = java.util.Calendar.getInstance();
-        c.set(java.util.Calendar.HOUR_OF_DAY, hour);
-        c.set(java.util.Calendar.MINUTE, minute);
-        c.set(java.util.Calendar.SECOND, 0);
-        c.set(java.util.Calendar.MILLISECOND, 0);
-        long now = System.currentTimeMillis();
-        if (c.getTimeInMillis() <= now) c.add(java.util.Calendar.DAY_OF_YEAR, 1);
-        return c.getTimeInMillis();
-    }
-
-    static void scheduleNextFromPrefs(Context ctx) {
+    public static JSONObject status(Context ctx) {
         SharedPreferences p = prefs(ctx);
-        if (!p.getBoolean("dailyEnabled", false)) return;
-        int hour = p.getInt("dailyHour", 9);
-        int minute = p.getInt("dailyMinute", 0);
-        long next = nextDailyMs(hour, minute);
-        p.edit().putLong("nextMs", next).apply();
-        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-        PendingIntent pi = dailyPendingIntent(ctx, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (am != null) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
+        boolean enabled = p.getBoolean("watchEnabled", true);
+        boolean scheduled = enabled && isJobPending(ctx, WATCH_JOB_ID);
+        JSONObject o = new JSONObject();
+        try {
+            o.put("permissionEnabled", isNotificationsEnabled(ctx));
+            o.put("watchScheduled", scheduled);
+            o.put("reminderMode", "jobscheduler");
+            o.put("intervalMinutes", p.getInt("intervalMinutes", 30));
+            o.put("lastCheckAt", p.getLong("lastCheckAt", 0L));
+            o.put("lastFound", p.getInt("lastFound", 0));
+            o.put("lastCheckSummary", p.getString("lastCheckSummary", "never"));
+            String d = p.getString("watchDetail", "");
+            if (d != null && !d.isEmpty()) o.put("detail", d);
+        } catch (Exception ignored) {
+        }
+        return o;
     }
 
-    public static JSONObject status(Context ctx) throws Exception {
-        boolean scheduled = isDailyScheduled(ctx);
-        JSONObject o = new JSONObject();
-        o.put("permissionEnabled", isNotificationsEnabled(ctx));
-        o.put("scheduledDaily", scheduled);
-        o.put("reminderMode", "alarm");
-        o.put("detail", scheduled ? String.valueOf(prefs(ctx).getLong("nextMs", 0)) : "");
-        return o;
+    private static int checkedInt(JSONObject args, String key, int min, int max) throws Exception {
+        Object v = args.opt(key);
+        if (!(v instanceof Number)) throw new Exception("invalid_args");
+        double d = ((Number) v).doubleValue();
+        if (d != Math.floor(d) || d < min || d > max) throw new Exception("invalid_args");
+        return (int) d;
+    }
+
+    static void scheduleWatchJob(Context ctx, boolean enabled, int intervalMinutes) {
+        JobScheduler js = (JobScheduler) ctx.getApplicationContext().getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (js == null) return;
+        js.cancel(WATCH_JOB_ID);
+        if (!enabled) return;
+        long periodMs = Math.max(15, intervalMinutes) * 60_000L;
+        long flexMs = Math.max(60_000L, periodMs / 5);
+        JobInfo job = new JobInfo.Builder(WATCH_JOB_ID, new ComponentName(ctx, InboxWatchService.class))
+            .setPeriodic(periodMs, flexMs)
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setPersisted(true)
+            .build();
+        js.schedule(job);
+    }
+
+    static void rescheduleFromPrefs(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        boolean enabled = p.getBoolean("watchEnabled", true);
+        int interval = p.getInt("intervalMinutes", 30);
+        scheduleWatchJob(ctx, enabled, interval);
+    }
+
+    public static JSONObject configureWatch(Context ctx, JSONObject args) throws Exception {
+        if (!(args.opt("enabled") instanceof Boolean)) throw new Exception("invalid_args");
+        if (!(args.opt("includeTitles") instanceof Boolean)) throw new Exception("invalid_args");
+        boolean enabled = args.getBoolean("enabled");
+        boolean includeTitles = args.getBoolean("includeTitles");
+        int intervalMinutes = checkedInt(args, "intervalMinutes", 15, 1440);
+        boolean runNow = args.optBoolean("runNow", false);
+        JSONObject repo = args.optJSONObject("repo");
+        if (repo == null) throw new Exception("invalid_args");
+        String ownerRepo = repo.optString("ownerRepo", "");
+        String branch = repo.optString("branch", "main");
+        if ((!ownerRepo.isEmpty() && !ownerRepo.matches("^[^/\\s]+/[^/\\s]+$")) || branch.isEmpty() || branch.length() > 100 || branch.contains("\n") || branch.contains("\r")) {
+            throw new Exception("invalid_args");
+        }
+        long expectedRepoId = -1L;
+        if (repo.has("expectedRepoId") && !repo.isNull("expectedRepoId")) {
+            Object rid = repo.opt("expectedRepoId");
+            if (!(rid instanceof Number)) throw new Exception("invalid_args");
+            double d = ((Number) rid).doubleValue();
+            if (d != Math.floor(d) || d <= 0 || d > 9007199254740991d) throw new Exception("invalid_args");
+            expectedRepoId = (long) d;
+        }
+        int effectiveInterval = Math.max(15, intervalMinutes);
+        prefs(ctx).edit()
+            .putBoolean("watchEnabled", enabled)
+            .putInt("intervalMinutes", effectiveInterval)
+            .putBoolean("includeTitles", includeTitles)
+            .putString("repoOwner", ownerRepo)
+            .putString("repoBranch", branch)
+            .putLong("repoExpectedId", expectedRepoId)
+            .commit();
+        scheduleWatchJob(ctx, enabled, effectiveInterval);
+        if (runNow) {
+            return InboxWatchRunner.runOnce(ctx, true);
+        }
+        return status(ctx);
     }
 
     private static JSONObject permJson(boolean ok) {
@@ -134,14 +196,6 @@ public final class NotificationBridge {
         return true;
     }
 
-    private static int checkedInt(JSONObject args, String key, int min, int max) throws Exception {
-        Object v = args.opt(key);
-        if (!(v instanceof Number)) throw new Exception("invalid_args");
-        double d = ((Number) v).doubleValue();
-        if (d != Math.floor(d) || d < min || d > max) throw new Exception("invalid_args");
-        return (int) d;
-    }
-
     public static JSONObject postLocal(Context ctx, JSONObject args) throws Exception {
         Object idObj = args.opt("notifId");
         Object tObj = args.opt("title");
@@ -152,34 +206,5 @@ public final class NotificationBridge {
         if (!id.matches(ID_RE) || title.isEmpty() || title.length() > 80 || body.length() > 240 || !target.matches(TARGET_RE)) throw new Exception("invalid_args");
         boolean posted = postBasic(ctx, id, title, body, target);
         return new JSONObject().put("posted", posted);
-    }
-
-    public static JSONObject setDailyReminder(Context ctx, JSONObject args) throws Exception {
-        if (!(args.opt("enabled") instanceof Boolean)) throw new Exception("invalid_args");
-        boolean enabled = args.getBoolean("enabled");
-        int hour = checkedInt(args, "hour", 0, 23);
-        int minute = checkedInt(args, "minute", 0, 59);
-        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-        if (am != null) {
-            PendingIntent existing = dailyPendingIntent(ctx, PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
-            if (existing != null) {
-                am.cancel(existing);
-                existing.cancel();
-            }
-        }
-        prefs(ctx).edit().putBoolean("dailyEnabled", enabled).putInt("dailyHour", hour).putInt("dailyMinute", minute).putLong("nextMs", 0).apply();
-        if (enabled) scheduleNextFromPrefs(ctx);
-        JSONObject o = new JSONObject();
-        o.put("scheduled", isDailyScheduled(ctx));
-        o.put("reminderMode", "alarm");
-        o.put("detail", enabled ? String.valueOf(prefs(ctx).getLong("nextMs", 0)) : "");
-        return o;
-    }
-
-    static void fireDailyNotification(Context ctx) {
-        SharedPreferences p = prefs(ctx);
-        if (!p.getBoolean("dailyEnabled", false)) return;
-        postBasic(ctx, "daily-reminder", "研笺每日提醒", "打开研笺快速过目新候选", "#inbox");
-        scheduleNextFromPrefs(ctx);
     }
 }

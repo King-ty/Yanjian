@@ -15,7 +15,7 @@ export const MOBILE_BRIDGE_COMMANDS = [
   'notifications.status',
   'notifications.requestPermission',
   'notifications.postLocal',
-  'notifications.setDailyReminder',
+  'notifications.configureWatch',
 ] as const;
 
 const ALLOWED_COMMANDS = new Set<string>(MOBILE_BRIDGE_COMMANDS);

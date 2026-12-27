@@ -4,6 +4,7 @@ import { webview } from '@kit.ArkWeb';
 import { readAllCreds, writeCred, removeCred, StoredCred } from './Credentials';
 import { doHttpRequest, doOAuthExchange, NativeHttpResult, saveExportFile } from './NetBridge';
 import { NotifyBridge } from './NotifyBridge';
+import type { RepoConfigArgs } from './NotifyBridge';
 import { systemShare } from '@kit.ShareKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 
@@ -13,8 +14,10 @@ export interface BridgeArgs {
   title?: string;
   target?: string;
   enabled?: boolean;
-  hour?: number;
-  minute?: number;
+  intervalMinutes?: number;
+  includeTitles?: boolean;
+  runNow?: boolean;
+  repo?: RepoConfigArgs;
   value?: StoredCred;
   url?: string;
   method?: string;
@@ -167,8 +170,8 @@ export class MobileHost {
         return await NotifyBridge.requestPermission(this.context as common.UIAbilityContext);
       case 'notifications.postLocal':
         return await NotifyBridge.postLocal(this.context, args);
-      case 'notifications.setDailyReminder':
-        return await NotifyBridge.setDailyReminder(this.context as common.UIAbilityContext, args);
+      case 'notifications.configureWatch':
+        return await NotifyBridge.configureWatch(this.context as common.UIAbilityContext, args);
       case 'share.consume': {
         const urls = this.sharedUrls.slice();
         this.sharedUrls = [];

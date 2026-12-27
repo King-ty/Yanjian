@@ -8,11 +8,12 @@ public final class ReminderReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
-        String action = intent.getAction();
-        if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
-            NotificationBridge.scheduleNextFromPrefs(context);
-        } else if (NotificationBridge.ACTION_DAILY.equals(action)) {
-            NotificationBridge.fireDailyNotification(context);
+        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+            try {
+                NotificationBridge.rescheduleFromPrefs(context);
+            } catch (Exception e) {
+                android.util.Log.w("YanjianWatch", "boot rearm failed: " + e.getMessage());
+            }
         }
     }
 }

@@ -277,6 +277,13 @@ test('check-mobile-project enforces Harmony minimal permissions, empty signingCo
     const bad = checkHarmonyProject(dst);
     assert.ok(bad.errors.some((e) => e.includes('requestPermissions')));
     assert.ok(bad.errors.some((e) => e.includes('signingConfigs')));
+  const idxSrcP = path.join(dst, 'entry/src/main/ets/pages/Index.ets');
+  const cleanIdx = fs.readFileSync(idxSrcP, 'utf8');
+  fs.writeFileSync(idxSrcP, cleanIdx + '\nwebview.WebviewController.setWebDebuggingAccess(true);\n');
+  assert.ok(checkHarmonyProject(dst).errors.some((e) => e.includes('setWebDebuggingAccess')));
+  fs.writeFileSync(idxSrcP, cleanIdx.replace('if (BuildProfile.DEBUG) {', 'if (true) {'));
+  assert.ok(checkHarmonyProject(dst).errors.some((e) => e.includes('setWebDebuggingAccess')));
+  fs.writeFileSync(idxSrcP, cleanIdx);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

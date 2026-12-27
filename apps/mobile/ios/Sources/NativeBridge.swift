@@ -14,7 +14,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
         "appInfo", "credentials.readAll", "credentials.write", "credentials.remove",
         "http.request", "oauth.authorize", "oauth.exchange", "openExternal",
         "share.consume", "exportText",
-        "notifications.status", "notifications.requestPermission", "notifications.postLocal", "notifications.setDailyReminder",
+        "notifications.status", "notifications.requestPermission", "notifications.postLocal", "notifications.configureWatch",
     ]
 
     weak var mainWebView: WKWebView?
@@ -124,8 +124,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             return await NotificationBridge.shared.requestPermission()
         case "notifications.postLocal":
             return try await NotificationBridge.shared.postLocal(args: args)
-        case "notifications.setDailyReminder":
-            return try await NotificationBridge.shared.setDailyReminder(args: args)
+        case "notifications.configureWatch":
+            return try await NotificationBridge.shared.configureWatch(args: args)
         case "share.consume":
             let drained: [String] = lock.withLock {
                 let current = sharedUrls

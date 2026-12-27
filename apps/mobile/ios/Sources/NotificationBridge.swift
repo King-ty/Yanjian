@@ -45,10 +45,9 @@ final class NotificationBridge: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func status() async -> [String: Any] {
-        let center = UNUserNotificationCenter.current()
         let enabled = await permissionEnabledNow()
+        let center = UNUserNotificationCenter.current()
         let reqs = await center.pendingNotificationRequests()
-        let hasDaily = reqs.contains { $0.identifier == Self.dailyId }
         let delivered = await center.deliveredNotifications()
         var targetMap: [String: String] = [:]
         for n in delivered {
@@ -56,8 +55,12 @@ final class NotificationBridge: NSObject, UNUserNotificationCenterDelegate {
         }
         return [
             "permissionEnabled": enabled,
-            "scheduledDaily": hasDaily,
-            "reminderMode": "calendar",
+            "watchScheduled": false,
+            "reminderMode": "unsupported-background-check",
+            "intervalMinutes": 0,
+            "lastCheckAt": 0,
+            "lastFound": 0,
+            "lastCheckSummary": "unsupported",
             "pendingIds": reqs.map { $0.identifier },
             "deliveredIds": delivered.map { $0.request.identifier },
             "deliveredTargets": targetMap
@@ -93,39 +96,20 @@ final class NotificationBridge: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func setDailyReminder(args: [String: Any]) async throws -> [String: Any] {
+    func configureWatch(args: [String: Any]) async throws -> [String: Any] {
         guard let enabled = args["enabled"] as? Bool,
-              let hNum = args["hour"] as? NSNumber,
-              let mNum = args["minute"] as? NSNumber,
-              hNum.doubleValue.truncatingRemainder(dividingBy: 1) == 0,
-              mNum.doubleValue.truncatingRemainder(dividingBy: 1) == 0,
-              hNum.intValue >= 0, hNum.intValue <= 23,
-              mNum.intValue >= 0, mNum.intValue <= 59 else {
+              let iv = args["intervalMinutes"] as? NSNumber,
+              iv.doubleValue.truncatingRemainder(dividingBy: 1) == 0,
+              iv.intValue >= 15, iv.intValue <= 1440,
+              let inc = args["includeTitles"] as? Bool,
+              let repo = args["repo"] as? [String: Any],
+              let branch = repo["branch"] as? String, !branch.isEmpty else {
             throw BridgeError(code: "invalid_args")
         }
-        let hour = hNum.intValue
-        let minute = mNum.intValue
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [Self.dailyId])
-        if !enabled {
-            center.removeDeliveredNotifications(withIdentifiers: [Self.dailyId])
-            return ["scheduled": false, "reminderMode": "calendar"]
-        }
-        let content = UNMutableNotificationContent()
-        content.title = "研笺每日提醒"
-        content.body = "打开研笺快速过目新候选"
-        content.sound = .default
-        content.userInfo = ["target": "#inbox"]
-        let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: hour, minute: minute), repeats: true)
-        let req = UNNotificationRequest(identifier: Self.dailyId, content: content, trigger: trigger)
-        do {
-            try await center.add(req)
-        } catch {
-            return ["scheduled": false, "reminderMode": "calendar", "detail": "add_failed"]
-        }
-        let reqs = await center.pendingNotificationRequests()
-        let found = reqs.contains { $0.identifier == Self.dailyId }
-        return ["scheduled": found, "reminderMode": "calendar"]
+        _ = (enabled, inc, branch)
+        // iOS does not allow user apps to wake up and pull remote data on a timer.
+        // Report unsupported explicitly instead of scheduling a blind empty alarm.
+        return await status()
     }
 
     func applyPendingTarget() {

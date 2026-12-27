@@ -64,16 +64,20 @@ export interface LocalStore {
 import type { CredentialPort } from './credentials.ts';
 import type { SyncLock } from './locks.ts';
 
-export interface NotificationStatusData {
-  permissionEnabled: boolean;
-  scheduledDaily: boolean;
-  reminderMode: string;
-  detail?: string;
+export interface InboxWatchRepoConfig {
+  ownerRepo: string;
+  branch: string;
+  expectedRepoId?: number;
 }
 
-export interface NotificationSetDailyResult {
-  scheduled: boolean;
+export interface NotificationStatusData {
+  permissionEnabled: boolean;
+  watchScheduled: boolean;
   reminderMode: string;
+  intervalMinutes: number;
+  lastCheckAt: number;
+  lastFound: number;
+  lastCheckSummary: string;
   detail?: string;
 }
 
@@ -86,11 +90,13 @@ export interface NotificationPort {
     body: string;
     target: string;
   }): Promise<{ posted: boolean }>;
-  setDailyReminder(opts: {
+  configureWatch(opts: {
     enabled: boolean;
-    hour: number;
-    minute: number;
-  }): Promise<NotificationSetDailyResult>;
+    intervalMinutes: number;
+    includeTitles: boolean;
+    runNow?: boolean;
+    repo: InboxWatchRepoConfig;
+  }): Promise<NotificationStatusData>;
 }
 
 export interface Platform {

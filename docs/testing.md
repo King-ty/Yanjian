@@ -9,7 +9,7 @@
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
 | 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，208 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求允许/拒绝、开关切换、时间边界与错误提示、网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **248** 个用例） |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、后台检查开关、周期下拉、立即检查忙碌与结果/失败、平台不支持禁用提示、错误分支与网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **244** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -31,7 +31,7 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 248 个用例全部通过）
+# 全量 Node 测试（unit + component，共 244 个用例全部通过）
 npm test
 
 # 分层单跑
@@ -178,7 +178,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（**248/248**：unit 210 + component 38）、`npm run test:coverage`（**99.92% 行：11723/11732，97.11% 函数：1141/1175**，Node 22.22.2 与 Node 24.24.0 实测完全一致）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（macOS **244/244**：unit 206 + component 38；Linux CI 跳过 1 个 swiftc 测试为 243 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.92% 行：11697/11706，97.11% 函数：1142/1176**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
@@ -638,7 +638,7 @@ test('example', async (t) => {
 - **组合根与网页零回归**：`lib/app/app-facade.ts` **一行未改（545 行，≤550 行门禁不变）**。`mobile/main.tsx` 创建 coordinator 后 `Object.assign(facade, notifyCoord.api)` 并 `notifyCoord.start()`；`web/main.tsx` 用 `withNoopNotificationApi(facade)` 注入 `supportsNotifications: false` 空实现。设置页卡片 `components/settings/notifications-section.tsx` 在 `settings-workspace.tsx` 挂在 `<SyncSection/>` 前，`supportsNotifications` 为 `false` 时返回 `null`（hooks 在早退前调用，符合 Hook 规则）——**网页端不显示卡片、不发通知、零行为变化**（12 套 Playwright E2E 全绿佐证）。
 - **覆盖率与门禁精确值**（干净非 QA 环境实测）：
   - `npm run verify` 全绿（退出码 0），含 `mobile:project:check`（三端 14 命令双向一致、权限白名单精确匹配、iOS `Sources/*.swift` 必须在 `project.pbxproj` 中引用的静态门禁）。
-  - 该轮单测 **45 个文件、208 个用例**，组件测试 **9 个文件、38 个用例**，当时合计 `npm test` **246 个用例**（后续 v0.7.2 新增 2 个单测后现为 **248** 个）全过；新增 TS 通知端口/协调器/设置卡全部 **100% 行覆盖**，组件层整体 100% 行 / 100% 函数。
+  - 该轮单测 **45 个文件、208 个用例**，组件测试 **9 个文件、38 个用例**，当时合计 `npm test` **246 个用例**（后续 v0.7.2 为 248 个；本次通知重构后当前为 **244** 个）全过；新增 TS 通知端口/协调器/设置卡全部 **100% 行覆盖**，组件层整体 100% 行 / 100% 函数。
   - `npm run test:coverage` 在 **Node 22.22.2**（官方 tar 包经 `SHASUMS256.txt` SHA-256 校验）与 **Node 24.24.0** 下结果**逐项完全一致**：**行 99.92%（11723/11732，仍只剩原 4 个文件共 9 行未覆盖）**、**函数 97.11%（1141/1175）**；纳入统计文件共 **93 个，其中 89 个 100% 行覆盖**。
   - `npm run bench` 结构断言全过；全量 12 套 Playwright E2E 全过（含 WebKit 移动端分拣远端 commit 轮询窗口调到 45s 后的稳定性验证）。
 
@@ -990,3 +990,83 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - 经 owner 授权执行 `gh workflow run pages.yml --ref main`，run **`51982802993`** 结果 **`success`**。Worker 网关未部署（无变更）。
   - `curl` 直连线上带 cache-buster 参数实测：`https://king-ty.github.io/Yanjian/` 与 `https://king-ty.github.io/Yanjian/auth/callback/` 页面均包含 `<link rel="apple-touch-icon" href="/Yanjian/assets/apple-touch-icon-23kb2r-u.png" />`、`<meta name="apple-mobile-web-app-capable" content="yes" />` 和 `<meta name="apple-mobile-web-app-status-bar-style" content="default" />`；
   - `https://king-ty.github.io/Yanjian/assets/apple-touch-icon-23kb2r-u.png` 实测返回 **HTTP 200**、`Content-Type: image/png`，下载文件与仓库 `web/apple-touch-icon.png` **`diff` 逐字节一致**。
+
+---
+
+## 12. 后台定时拉取 + 有新才通知 改造与三端实测（2026-12-27，当前 main 待发布）
+
+> **需求起因（owner 原话反馈）**：原先「App 打开同步后弹新候选通知」（人都已经打开了还弹啥通知）和「每日定时空闹钟」（不管有没有新数据到点盲响）都没有实际价值；owner 拍板应改为**「定时拉取（检查），如果有新的就弹通知告诉用户」**，并指出参考最新版 LifeLog 的通知系统、鸿蒙是可以做到的。
+
+### 12.1 对 LifeLog 最新通知系统的研读结论（借鉴了什么、没照搬什么）
+
+研读本机 `~/LifeLog`（当时 HEAD `b765bca`，2026-12-27）：
+- **LifeLog 鸿蒙用的是 `reminderAgentManager` 代理提醒**（`harmonyos/.../host/Reminders.ets`）：它的通知对象是**已知日程/习惯时间**，在排程那一刻就把标题正文算好交给系统代理提醒，到点由系统直接弹窗，**不需要触发时跑代码联网拉数据**。它能这么用是因为 LifeLog 的 `agentreminder` 能力早已审核通过、使用含 `app-services-capabilities["com.huawei.service.notification.agentreminder"]` 的手动调试 `.p7b`（见 LifeLog `docs/HARMONYOS-TESTING.zh-CN.md` 第 28–32 行明确记载：DevEco 自动签名生成的 Profile 不含该能力，必须后台审核通过后**手动新建 Profile**，并用 `getAllValidReminders()` **回读验证**注册成功，对应 `publishVerified`）。
+- **直接借鉴的三条工程方法**：① **注册后回读校验**（研笺鸿蒙周期任务用 `workScheduler.obtainAllWorks()` 回读确认 `workId=6201` 在系统队列且 `isRepeat=true` 才报 `watchScheduled=true`）；② **宁可重试不静默丢**（LifeLog `lib/reminder-delivery.ts` 先 claim 带过期、发送成功才 settle delivered；研笺后台检查器改为**通知发布成功后才推进 `knownInboxNames` 基线**，权限未开/发布失败记 `notify-blocked` 不推进、下次重试，拉取失败记 `fetch-failed` 也不推进）；③ **串行队列防并发重入**（LifeLog `private serial: Promise<void>`；研笺鸿蒙 Runner 加 `watchSerial` 串行 Promise 链，Android `runOnce` 本身 `synchronized`）。
+- **没有照搬代理提醒的原因**：代理提醒到点只弹**排程时写死的文案**，不会在触发时替你拉 GitHub 再决定弹不弹。研笺要的是「拉到新数据才通知」，因此鸿蒙用系统 **`WorkScheduler` + `WorkSchedulerExtensionAbility`** 后台扩展跑代码拉取，Android 用系统 **`JobScheduler`** 拉取，**均不依赖代理提醒审批、也不需要服务端推送**。
+
+### 12.2 实现要点与契约变更
+
+- **产品行为**：三端取消「前台同步完弹新候选横幅」和「每日空闹钟」；改为「后台定时静默拉私库 `inbox/` 文件名列表 → 有新增且 App 不在前台才弹通知」。通知标题「研笺收件箱有新候选」，正文默认 `新增 N 条候选，点开同步查看`（N 按新文件 JSON 内 `items` 长度精确累加，不是只数文件数），opt-in 开启 `includeTitles` 时附最多前 2 个真实标题（正文 ≤200 字）。首次只建基线（`baseline`）不弹存量；点击通知深链跳 `#inbox` 由主 App 同步展示内容。设置页提供开关、周期选择（15/30/60/120/240/360 分钟，默认 30）、立即检查按钮与原生状态回显。
+- **桥命令保持 14 个**：用 `notifications.configureWatch` 替换不再使用的 `notifications.setDailyReminder`（TS `MOBILE_BRIDGE_COMMANDS`、Android `COMMANDS`+switch、iOS `allowedCommands`+switch、鸿蒙 `switch case` 四处同步替换，`check-mobile-project.mjs` 对齐门禁通过）。`configureWatch` 入参 `{ enabled, intervalMinutes(15–1440), includeTitles, runNow?, repo: { ownerRepo, branch, expectedRepoId? } }`（**非密仓库配置通过参数存原生持久化存储；Token 绝不通过该参数传递，由原生后台直接读 Keystore/Asset Store**）。`runNow: true` 时在原生桥后台工作线程同步跑完一次检查并返回最新 `NotificationStatusData`。`status()`/`configureWatch` 统一返回 `{ permissionEnabled, watchScheduled, reminderMode, intervalMinutes(原生实际生效值), lastCheckAt, lastFound, lastCheckSummary, detail? }`。
+- **各端原生实现**：
+  - **Android**：纯 Java `InboxWatchService`（`JobService`）+ `InboxWatchRunner`（`synchronized` 串行）+ `NotificationBridge` 管理 `JobScheduler`（`WATCH_JOB_ID=6201`，`setPeriodic` + flex=周期 1/5，`setRequiredNetworkType(NETWORK_TYPE_ANY)`，`setPersisted(true)`）；`ReminderReceiver` 保留 `BOOT_COMPLETED` 重排；`MainActivity` 启动重排并在 `onResume`/`onPause` 写内存 `appForeground`（JobService 跑主进程共享内存标志，进程新起默认 false 即后台）。**新增普通权限 `ACCESS_NETWORK_STATE`**（原因见 §12.5 踩坑 1）。
+  - **鸿蒙**：`InboxWatchWork.ets`（`WorkSchedulerExtensionAbility`，`onWorkStart` 调 `runInboxWatchOnce` 后 `workScheduler.stopWork(work, false)` 只停本次保留周期），`module.json5` 新增 `extensionAbilities`（`type: "workScheduler"`，已过官方 modulecheck 打包校验并核对编译后 HAP 内 `module.json` 确实含该项）。**官方最小循环周期 2 小时**：原生把小于 120 分钟的请求 clamp 为 `120`，`intervalMinutes` 字段如实返回生效值 120，UI 如实展示「生效周期：120 分钟」。跨进程前台状态用 preferences `appForeground` + `appForegroundAt`（前台每 30 秒心跳刷新，超过 3 分钟未刷新视为后台，防进程被 SIGKILL 留下永久 `true` 导致后台永远不通知）；`InboxWatchRunner` 用模块级 `watchSerial` Promise 链串行执行防并发同时读旧基线重复弹。Runner 不依赖 `reminderAgentManager`，因此**不受当前代理提醒审核进度阻塞**（`module.json5` 权限声明暂保持原数组不动）。
+  - **iOS**：`NotificationBridge.swift` 的 `status`/`configureWatch` 明确返回 `reminderMode: 'unsupported-background-check'`、`watchScheduled: false`，不创建 `UNCalendarNotificationTrigger` 闹钟（删除 `setDailyReminder` 并同步更新门禁断言；保留 `UNUserNotificationCenter` `postLocal` 能力和 `willPresent`/`didReceive` 深链处理）。设置页在 iOS 上禁用后台检查开关、周期下拉和立即检查按钮，并显示「iOS 系统限制普通 App 后台定时联网拉取…需要服务端远程推送（当前未实现）」的诚实说明。
+  - **安全调试门禁**：鸿蒙 `Index.ets` 开启 `webview.WebviewController.setWebDebuggingAccess(true)` 但严格包在**唯一的 `if (BuildProfile.DEBUG)` 守卫块**内（仅 debug 构建开 ArkWeb CDP，release 关闭）；`check-mobile-project.mjs` 用「剥掉该唯一守卫块后源码不得再出现 `setWebDebuggingAccess`」的正则剥离法强制检查，并在 `mobile-prepare.test.mjs` 补了两种篡改拒绝测试（追加未守卫调用、把守卫改成 `if (true)` 均须报错）。
+
+### 12.3 Android 模拟器实测结果（全部 PASS，7/7）
+
+- **环境**：无窗口临时 AVD（`-d pixel_6`、`android-36;default;arm64-v8a`，`-no-window -memory 2048`），安装非 QA debug 包，`pm grant` 授予 `POST_NOTIFICATIONS`；通过 `scripts/qa/android-cdp.mjs` 连接 WebView CDP，直接调原生桥写 `credentials.write` 把 `gh auth token` 内存值写入 Keystore（**全程不打印、不落盘 token**），检查目标设为专用 QA 测试私库 `owner/qa-test-repo`（`repoId=1512100000`，Runner 只发 GET 不写任何仓库）。证据目录（仓库外）：`~/.config/yanjian-qa/watch-notify/`（`android-watch-results.json`、`android-notif-dump.txt`、`android-after-watch-app.png`，复跑脚本 `qa-android-watch.mjs`）。
+
+| 用例 | 实测结果（原生返回 JSON / 系统 dump） | 结论 |
+| --- | --- | --- |
+| A 首次只建基线 + 周期任务注册 | `watchScheduled: true`、`intervalMinutes: 15`、`reminderMode: "jobscheduler"`、`lastCheckSummary: "baseline"`、`lastFound: 0` | PASS |
+| A2 `dumpsys jobscheduler` 系统注册确认 | dump 中存在 `app.yanjian.mobile` 的 `6201` 周期任务 | PASS |
+| B App 前台有 2 条新增（1 个含 2 items 的新文件） | `lastCheckSummary: "foreground-no-notify"`、`lastFound: 2`，`dumpsys notification` 无「研笺收件箱有新候选」（基线推进） | PASS |
+| C App 按 Home 退后台且无新增 | `lastCheckSummary: "no-new"`、`lastFound: 0`，通知栏仍无新通知 | PASS |
+| D 后台用官方 `cmd jobscheduler run -f app.yanjian.mobile 6201` 触发系统 JobService（1 个含 3 items 的新文件） | `cmd` 输出 `Running job [FORCED]`，通知中心出现「研笺收件箱有新候选」，`lastCheckSummary: "notified"`、`lastFound: 3`（**按 items 精确计为 3 条而非 1 个文件**） | PASS |
+| D2 通知正文内容 | dump 同时含 `新增 3` 与 opt-in 标题 `QA后台标题One`（或 Two） | PASS |
+| E 再次触发系统 Job 无新增 | `lastCheckSummary: "no-new"`、`lastFound: 0`，不重复发新通知 | PASS |
+
+- **清理核验**：创建的 2 个 QA 测试 JSON 文件已通过 `gh api` 删除并二次查询确认 QA `inbox` 内 `watch-qa-`/`hm-*` 残留为 **`[]`**；临时 AVD 已 `avdmanager delete` 删除并手工确认无残留目录，`~/.android/avd/` 只剩用户原有 `LifeLog_PublicRelease_API36`；无残留 QEMU 进程。
+
+### 12.4 鸿蒙模拟器实测结果（A–E 全 PASS + 系统 WorkScheduler 独立扩展进程后台实测通过）
+
+- **环境**：自有 `Pura 70` 实例 **`-noWindow -hdcPort 15555` 无窗口运行**（不弹窗不碰鼠标），本地 OpenHarmony 调试签名 debug HAP（源码 `signingConfigs: []` 未动）；用 debug-only ArkWeb CDP（`hdc fport` 转发本机端口）直接调原生桥写 token 到 Asset Store、读真实 `preferences`/`obtainAllWorks` 状态；通知验证结合 `notificationManager.publish` 成功返回与**系统下拉通知中心实机截图人工核对**。证据目录 `~/.config/yanjian-qa/watch-notify/`（`harmony-watch-results.json`、`harmony-notification-shade.jpeg`、`harmony-ext-notification-shade.jpeg`、`harmony-ext-hilog.txt`）。
+
+1. **A–E 行为矩阵（5/5 PASS）**：
+   - A：请求 `intervalMinutes: 30` 时，原生按鸿蒙官方约束 clamp 生效为 **`120` 分钟**（返回 `intervalMinutes: 120`），`reminderMode: "work-scheduler"`，`watchScheduled: true`（`obtainAllWorks` 系统回读到周期任务），首次 `lastCheckSummary: "baseline"`、`lastFound: 0` 不弹通知；
+   - B：前台（拉起主界面）遇到含 2 items 新文件 → `foreground-no-notify`、`found: 2` 不弹；
+   - C：按 Home 退后台无新增 → `no-new`、`found: 0` 不弹；
+   - D：后台放入含 3 items 新文件 → `notified`、`found: 3`，`notificationManager.publish` 成功；下拉通知栏截图 **`harmony-notification-shade.jpeg`** 人工查看确认：左侧研笺新品牌图标、标题「研笺收件箱有新候选」、右上「刚刚」、正文**「新增 3 条：HM后台标题甲；HM后台标题乙」**完整清晰；
+   - E：再次后台触发无新增 → `no-new` 不重复弹。
+2. **系统 WorkScheduler 触发独立扩展进程后台执行（关键链路实证通过）**：
+   - 使用**华为官方《延迟任务(ArkTS)》文档规定的调试命令** `hdc shell hidumper -s 1904 -a '-t app.yanjian.mobile InboxWatchWork'`（WorkScheduler 系统服务 ID 为 **1904**，`-t` 后跟包名与 Extension 名，官方专门用于快速验证 `onWorkStart` 回调）在 App 按 Home 退后台后手动触发系统回调；
+   - 设备日志（`harmony-ext-hilog.txt`）捕获到**独立后台扩展进程**运行记录（进程名明确为 `:workScheduler`，不是主 App 进程）：
+     `I A00000/p.yanjian.mobile:workScheduler/YanjianWatch: work extension started workId=6201`
+     `I A00000/p.yanjian.mobile:workScheduler/YanjianWatch: inbox watch done found=2 posted=true`
+     （对应不含空格完整包名前缀被系统日志缩写为 `p.yanjian.mobile:workScheduler`，`found=2` 精确对应刚上传文件内的 2 个 items，`posted=true`）；
+   - 通知栏截图 **`harmony-ext-notification-shade.jpeg`** 人工核对：通知卡显示研笺新图标、「研笺收件箱有新候选」、「刚刚」、正文**「新增 2 条：HM扩展触发标题A；HM扩展触发标题B」**完整清晰。**证明 App 不在前台时，鸿蒙系统 WorkScheduler 能真实拉起独立扩展进程去 GitHub 拉到新候选并发出带数量和标题的本地通知**。
+   - 测试脚本细节如实记录：脚本在观察到 `found=2 posted=true` 日志后调桥 `status()` 时，因手动触发后又有后续空差集检查把 `lastCheckSummary` 刷新为 `no-new`/`lastFound: 0`（后一次空跑覆盖了上一次瞬时摘要文本，但通知已发出且基线已推进未重复弹）。 Runner 随后已补 `watchSerial` 串行锁进一步消除并发重入，并通过 hvigor 编译与全量测试。
+   - 另一个设计取舍如实记录：测试中曾尝试给 `runNow` 附加一个 `earliestStartTime: 20000`（20 秒）的一次性 `workId=6202` 兜底任务，120 秒内未被系统调度（官方说明 `earliestStartTime` 只是「最早可触发时间」而非定时必执行承诺，系统会合并调度窗口），因此已将该一次性兜底**从生产代码中移除**，保持设计简单（`runNow` 本身就在桥后台线程同步跑完返回）。自然 2 小时周期到点自动唤醒未在测试中干等 2 小时（注册回读 + 官方 1904 强制触发回调已完整验证调度链路）。
+3. **模拟器与私库清理核验**：QA 私库测试文件全部删除并复查无 `watch-qa-`/`hm-*` 残留；`Emulator -stop "Pura 70"` 正常关机，`hdc list targets` 为 `[Empty]`，无残留 `Emulator -start` 进程；fport 转发已移除；临时签名 HAP 与许可输入临时文件已删除。
+4. **正式私库变动说明（非测试写入）**：测试期间查询正式私库 `owner/private-data-repo` 发现 HEAD 从 `96b752d…` 变为 `0944d2e8…`，经 GitHub API 查提交详情核实为 **owner 自己的 Kimi 定时 Agent 正常投递 `inbox/2026-12-27-agent-demo-0000.json`**（`message: Submit Yanjian candidate inbox/...`，`author: King-ty`），与测试脚本无关（测试脚本全程只向 QA 私库写测试文件）。**未对该正式投递做任何回滚或改动。**
+
+### 12.5 本轮新踩坑速查（全部实测实锤）
+
+| 现象 | 根因 | 正确做法 |
+| --- | --- | --- |
+| Android 启动即 `FATAL EXCEPTION` 反复崩溃导致 ActivityManager「Process ... crashed too many times, killing」，报 `SecurityException: android.permission.ACCESS_NETWORK_STATE required for jobs with a connectivity constraint` | `JobInfo.Builder.setRequiredNetworkType(NETWORK_TYPE_ANY)` 属于网络连接约束，Android 系统强制要求 App 声明 `ACCESS_NETWORK_STATE`；缺该权限时 `JobScheduler.schedule` 直接抛 `SecurityException`（若在 `onCreate` 和开机广播中无保护调用还会循环崩进程） | 在 Manifest 声明普通权限 `android.permission.ACCESS_NETWORK_STATE`（安装即授予、无用户弹窗），同步更新 `check-mobile-project.mjs` 权限白名单为四权限；`BOOT_COMPLETED` 广播接收器内对重排逻辑加 `try/catch` + `Log.w` 兜底防开机崩溃循环 |
+| 测试脚本按 `JobScheduler` 后台预期点「首次建基线」却返回 `no-new`，以及 `status` 瞬时摘要被后续空跑改写 | `hdc install -r` / `adb install -r` 覆盖安装保留应用数据（preferences 里已有上次基线）；且 `lastCheckSummary` 记录的是**最近一次**检查摘要，一次有新增通知后紧接着的第二次空检查会把它写成 `no-new`（但通知已发出且不会重发） | 需要干净首次基线测试时先卸载再装（或清应用数据）；验证「通知真的发了」看 `lastNotifyAt`/`posted` 回执、系统通知 dump 或通知栏实机截图与进程日志，不要只盯会被下一次空跑刷新的瞬时 `lastCheckSummary` |
+| 以为鸿蒙 `WorkScheduler` 能像闹钟一样设 15 分钟准点后台拉数据 | 华为官方最新规则：循环任务 `repeatCycleTime` **最小 2 小时**，且受应用活跃分组（经常使用组最小 4h 等）与省电窗口调度，非精确定时器；`earliestStartTime` 也只是最早可触发时间而非必到点执行承诺 | 鸿蒙原生把周期 clamp 到 `>=120` 分钟并在 `status.intervalMinutes` 返回真实生效周期让 UI 如实展示；用户需要「马上看」用 `runNow` 立即同步检查（主 App 同步/立即检查按钮）；测试验证扩展回调用官方 `hidumper -s 1904 -a '-t <bundle> <ExtensionName>'` 手动触发 |
+| `hidumper -s WorkSchedule -h` 或 `-s 1917` 返回空输出 | WorkScheduler 系统服务 ID 是 **`1904`**（不是 1917），帮助参数走 `-a '-t ...'` 业务命令格式 | 用官方命令 `hidumper -s 1904 -a '-t <bundleName> <ExtensionAbilityName>'` 手动触发延迟任务 `onWorkStart` 回调验证代码 |
+| ArkTS 编译报 `arkts-no-structural-typing`（`BridgeArgs` 传给自定义 `WatchConfigureArgs`）或 `10505001 Expression expected / Cannot find name 'kit'` | ArkTS 只支持名义类型（nominal typing），两个不同 interface 即使字段相似也不能互相赋值；另外用 bash `node -e '...'` 单引号内嵌 JS 模板字符串里的单引号 `'@kit/...'` 会把 shell 单引号提前闭合导致源码引号被吞 | 桥入口参数统一用 `BridgeArgs`（内部共用同一 interface 类型字段 `repo?: RepoConfigArgs`）；**写源码文件一律用 `Write`/`Edit` 工具**，不要在 bash 单引号 `node -e` 里嵌含单引号的大段源码字符串 |
+| 跨进程记录「App 是否在前台」时担心主进程被杀残留 `true` 导致后台永远不弹通知 | UIAbility 与 `WorkSchedulerExtensionAbility` 在不同进程运行，内存静态变量不共享；纯文件布尔标志在进程被 SIGKILL 来不及回调 `onBackground` 时会残留 | 用 preferences 写 `appForeground` **加 `appForegroundAt` 时间戳**，前台每 30 秒 `setInterval` 心跳刷新，`onBackground/onDestroy` 写 false，读取方要求 `now - appForegroundAt < 3min` 才认定为前台（超时自动按后台处理） |
+| 给 debug-only ArkWeb CDP 加静态门禁时正则误杀合法代码（`mobile:project:check` 报 `must not enable ... unconditionally`） | 写 `/setWebDebuggingAccess\s*\(\s*true/` 直接搜源码，连 `if (BuildProfile.DEBUG) { setWebDebuggingAccess(true); }` 里的合法调用也一起匹配了 | 用「先把唯一合法守卫块 `if (BuildProfile.DEBUG) { ... setWebDebuggingAccess(true); }` 从源码中剥离，再断言剩余源码不含 `setWebDebuggingAccess` 且守卫块恰好 1 个」的方式检查，并补「改成 `if (true)` 或块外追加调用」两条单测验证拒绝 |
+
+### 12.6 测试与门禁最新结果、未测边界说明
+
+- **静态门禁增强**：`check-mobile-project.mjs` 新增检查鸿蒙 `InboxWatchWork` `workScheduler` 扩展声明与源码文件存在、Android `InboxWatchService`/`InboxWatchRunner` 与 Manifest 注册存在、iOS `unsupported-background-check` 返回模式、`Index.ets` 的 ArkWeb 调试开关仅在 `BuildProfile.DEBUG` 内。
+- **测试结果**：`npm test` macOS 本地 **244/244 全过**（unit **45 文件 206 用例** + component **9 文件 38 用例**；其中 `notification-coordinator.test.mjs` 重写为覆盖新协调器全部摘要分支/存储异常/串行队列恢复，`notifications-section.test.mjs` 覆盖新卡片全交互与 iOS 禁用态）；`npm run test:coverage` 与 `npm run verify` 全过，最新覆盖率实测**行 99.92%（11697/11706）、函数 97.11%（1142/1176）**（新协调器 `notification-coordinator.ts` 100% 行覆盖）。
+- **旧 QA 脚本说明**：`scripts/qa/android-notif-verify.mjs`、`scripts/qa/harmony-notif-verify.py`、`scripts/qa/ios-uitest/.../YanjianNotifUITests.swift` 是 **0.7.0 一期**「每日闹钟 + 前台同步通知」机制的专用验收脚本，内部仍调用已移除的 `notifications.setDailyReminder` 并断言旧字段（`scheduledDaily` 等）。本轮通知机制已重构，**请勿直接运行这些旧脚本判定新功能**；本轮后台拉取通知的可复跑验证脚本为仓库外 `~/.config/yanjian-qa/watch-notify/qa-android-watch.mjs` 与 `qa-harmony-ext.mjs`。后续如需把 QA 脚本收编进仓库维护，可按 `notifications.configureWatch` 契约重写这三个文件。
+- **诚实未测边界**：物理 Android / 鸿蒙 / iPhone 真机均未测；鸿蒙周期任务「自然等待 2 小时到点自动触发」未实测（已通过 `obtainAllWorks` 注册回读 + 官方 `hidumper` 1904 强制回调验证扩展执行链路）；iOS 后台定时拉取受系统限制未实现（iOS 上也不再弹任何新候选/每日通知，只能打开 App 自动同步）；Android `am force-stop`（用户在系统设置里强制停止）会按 Android 官方规则停掉 JobScheduler 直到用户下次手动打开 App，这是平台既定行为（本轮 D 用后台运行状态测试系统 Job 触发，未用 force-stop 冒充平台限制）；测试与验证记录时本工作尚未 push、未发新 Release、未改版本号（当前 `0.7.2`），是否发布新版本由 owner 拍板。

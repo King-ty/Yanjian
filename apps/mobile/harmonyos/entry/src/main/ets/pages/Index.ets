@@ -2,6 +2,7 @@ import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { common } from '@kit.AbilityKit';
 import { MobileHost } from '../host/MobileHost';
+import BuildProfile from 'BuildProfile';
 
 @Entry
 @Component
@@ -12,6 +13,9 @@ struct Index {
   @StorageLink('oauthUrl') oauthUrl: string = '';
 
   aboutToAppear(): void {
+    if (BuildProfile.DEBUG) {
+      webview.WebviewController.setWebDebuggingAccess(true);
+    }
     MobileHost.initialize(this.getUIContext().getHostContext() as common.UIAbilityContext);
   }
 
