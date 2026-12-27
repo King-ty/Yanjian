@@ -16,8 +16,19 @@ export function validNotificationTarget(target: string): boolean {
   return VALID_TARGET_RE.test(target);
 }
 
-export function validWatchInterval(minutes: number): boolean {
-  return Number.isInteger(minutes) && minutes >= 15 && minutes <= 1440;
+const TIME_POINT_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function validTimePoints(times: unknown): times is string[] {
+  return (
+    Array.isArray(times) &&
+    times.length >= 1 &&
+    times.length <= 5 &&
+    times.every((t) => typeof t === 'string' && TIME_POINT_RE.test(t))
+  );
+}
+
+export function normalizeTimePoints(times: string[]): string[] {
+  return Array.from(new Set(times)).sort();
 }
 
 export function validInboxWatchRepo(repo: InboxWatchRepoConfig): boolean {
@@ -47,8 +58,10 @@ function statusFromRaw(raw: unknown): NotificationStatusData {
     typeof raw.watchScheduled !== 'boolean' ||
     typeof raw.reminderMode !== 'string' ||
     !raw.reminderMode ||
-    !Number.isInteger(raw.intervalMinutes) ||
-    (raw.intervalMinutes as number) < 0 ||
+    !Number.isFinite(raw.nextTriggerAt) ||
+    typeof raw.nextTriggerAt !== 'number' ||
+    !Number.isInteger(raw.scheduledCount) ||
+    (raw.scheduledCount as number) < 0 ||
     typeof raw.lastCheckAt !== 'number' ||
     !Number.isFinite(raw.lastCheckAt) ||
     !Number.isInteger(raw.lastFound) ||
@@ -63,7 +76,8 @@ function statusFromRaw(raw: unknown): NotificationStatusData {
     permissionEnabled: raw.permissionEnabled,
     watchScheduled: raw.watchScheduled,
     reminderMode: raw.reminderMode,
-    intervalMinutes: raw.intervalMinutes as number,
+    nextTriggerAt: raw.nextTriggerAt as number,
+    scheduledCount: raw.scheduledCount as number,
     lastCheckAt: raw.lastCheckAt as number,
     lastFound: raw.lastFound as number,
     lastCheckSummary: raw.lastCheckSummary,
@@ -127,11 +141,14 @@ export function createMobileNotificationPort(
       if (
         !opts ||
         typeof opts.enabled !== 'boolean' ||
-        !validWatchInterval(opts.intervalMinutes) ||
+        !validTimePoints(opts.times) ||
         typeof opts.includeTitles !== 'boolean' ||
         !validInboxWatchRepo(opts.repo)
       ) {
-        throw new MobileBridgeError('invalid_args', 'Invalid inbox watch config');
+        throw new MobileBridgeError(
+          'invalid_args',
+          'Invalid inbox timepoint watch config',
+        );
       }
       const runNow = opts.runNow === true;
       const repo: Record<string, unknown> = {
@@ -144,7 +161,7 @@ export function createMobileNotificationPort(
         'notifications.configureWatch',
         {
           enabled: opts.enabled,
-          intervalMinutes: opts.intervalMinutes,
+          times: normalizeTimePoints(opts.times),
           includeTitles: opts.includeTitles,
           runNow,
           repo,

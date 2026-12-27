@@ -37,6 +37,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="app.yanjian.mobile.CHECK_TIME" />
             </intent-filter>
         </receiver>
     </application>

@@ -4,16 +4,15 @@ import type {
   NotificationPort,
   NotificationStatusData,
 } from '../platform/types.ts';
+import {
+  normalizeTimePoints,
+  validTimePoints,
+} from '../platform/mobile/notifications.ts';
 import { toErrorMessage } from '../utils/error.ts';
-
-export const NOTIFICATIONS_SUPPORTED_MODES = new Set([
-  'jobscheduler',
-  'work-scheduler',
-]);
 
 export interface NotificationSettings {
   watchEnabled: boolean;
-  intervalMinutes: number;
+  times: string[];
   includeTitles: boolean;
 }
 
@@ -22,7 +21,8 @@ export interface NotificationViewState {
   permissionEnabled: boolean;
   watchScheduled: boolean;
   reminderMode: string;
-  intervalMinutes: number;
+  nextTriggerAt: number;
+  scheduledCount: number;
   lastCheckAt: number;
   lastFound: number;
   lastCheckSummary: string;
@@ -33,11 +33,11 @@ export interface NotificationViewState {
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   watchEnabled: true,
-  intervalMinutes: 30,
+  times: ['09:00', '20:00'],
   includeTitles: false,
 };
 
-export const NOTIFY_SETTINGS_KEY = 'yanjian.notify.settings.v2';
+export const NOTIFY_SETTINGS_KEY = 'yanjian.notify.settings.v3';
 const BACKGROUND_UNSUPPORTED_MODE = 'unsupported-background-check';
 
 export interface NotificationApi {
@@ -59,22 +59,26 @@ type StorageLike = {
 };
 
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
+const cloneDefaultSettings = (): NotificationSettings => ({
+  ...DEFAULT_NOTIFICATION_SETTINGS,
+  times: [...DEFAULT_NOTIFICATION_SETTINGS.times],
+});
 
-export function isValidWatchIntervalMinutes(n: unknown): n is number {
-  return typeof n === 'number' && Number.isInteger(n) && n >= 15 && n <= 1440;
+export function isValidTimePoints(value: unknown): value is string[] {
+  return validTimePoints(value);
 }
 
 function normalizeSettings(raw: unknown): NotificationSettings {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-    return { ...DEFAULT_NOTIFICATION_SETTINGS };
+    return cloneDefaultSettings();
   const r = raw as Record<string, unknown>;
   return {
     watchEnabled: isBool(r.watchEnabled)
       ? r.watchEnabled
       : DEFAULT_NOTIFICATION_SETTINGS.watchEnabled,
-    intervalMinutes: isValidWatchIntervalMinutes(r.intervalMinutes)
-      ? r.intervalMinutes
-      : DEFAULT_NOTIFICATION_SETTINGS.intervalMinutes,
+    times: validTimePoints(r.times)
+      ? normalizeTimePoints(r.times)
+      : [...DEFAULT_NOTIFICATION_SETTINGS.times],
     includeTitles: isBool(r.includeTitles)
       ? r.includeTitles
       : DEFAULT_NOTIFICATION_SETTINGS.includeTitles,
@@ -87,18 +91,19 @@ export function createNotificationCoordinator(deps: {
   getRepoConfig: () => InboxWatchRepoConfig;
   now?: () => number;
 }) {
-  let settings: NotificationSettings = { ...DEFAULT_NOTIFICATION_SETTINGS };
+  let settings: NotificationSettings = cloneDefaultSettings();
   try {
     const raw = deps.storage.getItem(NOTIFY_SETTINGS_KEY);
     if (raw) settings = normalizeSettings(JSON.parse(raw));
   } catch {
-    settings = { ...DEFAULT_NOTIFICATION_SETTINGS };
+    settings = cloneDefaultSettings();
   }
 
   let permissionEnabled = false;
   let watchScheduled = false;
   let reminderMode = '';
-  let effectiveInterval = settings.intervalMinutes;
+  let nextTriggerAt = 0;
+  let scheduledCount = settings.times.length;
   let lastCheckAt = 0;
   let lastFound = 0;
   let lastCheckSummary = '';
@@ -135,7 +140,8 @@ export function createNotificationCoordinator(deps: {
     permissionEnabled = s.permissionEnabled;
     watchScheduled = s.watchScheduled;
     reminderMode = s.reminderMode;
-    if (s.intervalMinutes > 0) effectiveInterval = s.intervalMinutes;
+    nextTriggerAt = s.nextTriggerAt;
+    scheduledCount = s.scheduledCount;
     lastCheckAt = s.lastCheckAt;
     lastFound = s.lastFound;
     lastCheckSummary = s.lastCheckSummary;
@@ -145,22 +151,22 @@ export function createNotificationCoordinator(deps: {
   const summaryNotice = (s: string, found: number): string => {
     switch (s) {
       case 'notified':
-        return '本次检查发现有 ' + found + ' 条新候选，已发出通知';
+        return '本次拉取发现有 ' + found + ' 条新候选，已发出通知';
       case 'foreground-no-notify':
-        return '本次检查发现有 ' + found + ' 条新候选（App 正在前台，未弹通知）';
+        return '本次拉取发现有 ' + found + ' 条新候选（App 正在前台，未弹通知）';
       case 'no-new':
-        return '本次检查完成：暂无新候选';
+        return '本次拉取完成：暂无新候选，未发通知';
       case 'baseline':
-        return '已建立初始基线，后续新增候选将按规则通知';
+        return '已建立初始基线，后续到点有新候选才会通知';
       case 'notify-blocked':
         return '发现有 ' + found + ' 条新候选，但未弹出通知（请检查系统通知权限）';
       case 'not-configured':
         return '尚未登录 GitHub 或未配置数据仓库，已跳过本次拉取';
       case 'disabled':
-        return '后台定时检查未开启，本次为手动触发';
+        return '自动拉取未开启，本次为手动触发';
       case 'unsupported':
       case BACKGROUND_UNSUPPORTED_MODE:
-        return '当前平台不支持客户端后台定时拉取';
+        return '当前平台不支持客户端到点定时拉取';
       case 'credential-unavailable':
         return '暂时无法读取凭据（设备可能处于锁屏状态），下次检查重试';
       case 'fetch-failed':
@@ -173,7 +179,7 @@ export function createNotificationCoordinator(deps: {
   const pushConfigToNative = (runNow: boolean): Promise<NotificationStatusData> =>
     deps.port.configureWatch({
       enabled: settings.watchEnabled,
-      intervalMinutes: settings.intervalMinutes,
+      times: settings.times,
       includeTitles: settings.includeTitles,
       ...(runNow ? { runNow: true } : {}),
       repo: deps.getRepoConfig(),
@@ -183,11 +189,12 @@ export function createNotificationCoordinator(deps: {
     supportsNotifications: true,
     getNotificationState() {
       return {
-        settings: { ...settings },
+        settings: { ...settings, times: [...settings.times] },
         permissionEnabled,
         watchScheduled,
         reminderMode,
-        intervalMinutes: effectiveInterval,
+        nextTriggerAt,
+        scheduledCount,
         lastCheckAt,
         lastFound,
         lastCheckSummary,
@@ -233,20 +240,19 @@ export function createNotificationCoordinator(deps: {
           if (
             ('watchEnabled' in patch && !isBool(patch.watchEnabled)) ||
             ('includeTitles' in patch && !isBool(patch.includeTitles)) ||
-            ('intervalMinutes' in patch &&
-              !isValidWatchIntervalMinutes(patch.intervalMinutes))
+            ('times' in patch && !validTimePoints(patch.times))
           ) {
-            throw new Error('非法的通知检查设置');
+            throw new Error('非法的推送时间点设置');
           }
           const next: NotificationSettings = {
             watchEnabled:
               'watchEnabled' in patch && patch.watchEnabled !== undefined
                 ? patch.watchEnabled
                 : settings.watchEnabled,
-            intervalMinutes:
-              'intervalMinutes' in patch && patch.intervalMinutes !== undefined
-                ? patch.intervalMinutes
-                : settings.intervalMinutes,
+            times:
+              'times' in patch && patch.times !== undefined
+                ? normalizeTimePoints(patch.times)
+                : settings.times,
             includeTitles:
               'includeTitles' in patch && patch.includeTitles !== undefined
                 ? patch.includeTitles
@@ -258,11 +264,11 @@ export function createNotificationCoordinator(deps: {
           applyStatus(st);
           lastNotice = settings.watchEnabled
             ? reminderMode === BACKGROUND_UNSUPPORTED_MODE
-              ? '当前平台不支持后台定时拉取'
-              : '已开启后台定时检查（每 ' +
-                effectiveInterval +
-                ' 分钟一次，有新候选才通知）'
-            : '已关闭后台定时检查';
+              ? '当前平台不支持到点自动拉取'
+              : '已开启到点自动检查（每天 ' +
+                settings.times.join('、') +
+                ' 拉取一次，有新候选才通知）'
+            : '已关闭到点自动检查';
           error = '';
         } catch (e) {
           error = toErrorMessage(e, '更新通知设置失败');
@@ -308,7 +314,7 @@ export function createNotificationCoordinator(deps: {
         try {
           applyStatus(await deps.port.status());
         } catch {
-          // Status fallback already covered by configureWatch result or error message above.
+          // Keep configureWatch error if any.
         }
         notifyListeners();
       });
@@ -323,13 +329,14 @@ export function withNoopNotificationApi(facade: AppFacade): Controller {
   const state: NotificationViewState = {
     settings: {
       watchEnabled: false,
-      intervalMinutes: DEFAULT_NOTIFICATION_SETTINGS.intervalMinutes,
+      times: [],
       includeTitles: false,
     },
     permissionEnabled: false,
     watchScheduled: false,
     reminderMode: 'none',
-    intervalMinutes: 0,
+    nextTriggerAt: 0,
+    scheduledCount: 0,
     lastCheckAt: 0,
     lastFound: 0,
     lastCheckSummary: '',
@@ -339,7 +346,10 @@ export function withNoopNotificationApi(facade: AppFacade): Controller {
   };
   const api: NotificationApi = {
     supportsNotifications: false,
-    getNotificationState: () => ({ ...state, settings: { ...state.settings } }),
+    getNotificationState: () => ({
+      ...state,
+      settings: { ...state.settings, times: [...state.settings.times] },
+    }),
     observeNotifications: () => () => {},
     refreshNotificationStatus: async () => {},
     requestNotificationPermission: async () => false,

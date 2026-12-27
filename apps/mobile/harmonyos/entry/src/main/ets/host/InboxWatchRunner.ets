@@ -1,8 +1,8 @@
 import { http } from '@kit.NetworkKit';
-import { preferences } from '@kit.ArkData';
 import { notificationManager } from '@kit.NotificationKit';
 import { common, wantAgent } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { fileIo as fs } from '@kit.CoreFileKit';
 import { readAllCreds } from './Credentials';
 
 interface HttpText { status: number; text: string; }
@@ -10,35 +10,129 @@ interface DirEntry { name?: string; type?: string; }
 interface InboxItem { title?: string; }
 interface InboxFile { items?: InboxItem[]; }
 
-const PREF_NAME: string = 'yanjian_notify_prefs';
-const PREF_KNOWN: string = 'knownInboxNames';
+export interface WatchSharedState {
+  watchEnabled: boolean;
+  includeTitles: boolean;
+  repoOwner: string;
+  repoBranch: string;
+  appForeground: boolean;
+  appForegroundAt: number;
+  baselineDone: boolean;
+  knownInboxNames: string[];
+  lastCheckAt: number;
+  lastFound: number;
+  lastCheckSummary: string;
+  watchDetail: string;
+  lastNotifyAt: number;
+}
+
+const STATE_FILE_NAME: string = 'yanjian_inbox_watch_state.json';
 const WATCH_NOTIF_ID: number = 62003;
 const MAX_DETAIL_FETCH: number = 12;
 
-function prefsOf(context: common.Context): preferences.Preferences {
-  return preferences.getPreferencesSync(context, { name: PREF_NAME });
+function statePath(context: common.Context): string {
+  return context.filesDir + '/' + STATE_FILE_NAME;
 }
 
-function writeStatus(p: preferences.Preferences, checkAt: number, summary: string, found: number, detail: string): void {
-  p.putSync('lastCheckAt', checkAt);
-  p.putSync('lastCheckSummary', summary);
-  p.putSync('lastFound', found);
-  p.putSync('watchDetail', detail);
-  p.flush();
+function defaultState(): WatchSharedState {
+  const s: WatchSharedState = {
+    watchEnabled: true,
+    includeTitles: false,
+    repoOwner: '',
+    repoBranch: 'main',
+    appForeground: false,
+    appForegroundAt: 0,
+    baselineDone: false,
+    knownInboxNames: [],
+    lastCheckAt: 0,
+    lastFound: 0,
+    lastCheckSummary: 'never',
+    watchDetail: '',
+    lastNotifyAt: 0
+  };
+  return s;
 }
 
-function readKnown(p: preferences.Preferences): string[] {
+function mergeUnique(a: string[], b: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const x of a) {
+    if (typeof x === 'string' && !seen.has(x)) { seen.add(x); out.push(x); }
+  }
+  for (const x of b) {
+    if (typeof x === 'string' && !seen.has(x)) { seen.add(x); out.push(x); }
+  }
+  return out;
+}
+
+export function readWatchState(context: common.Context): WatchSharedState {
+  const d = defaultState();
   try {
-    const arr = JSON.parse(p.getSync(PREF_KNOWN, '[]') as string) as string[];
-    return Array.isArray(arr) ? arr.filter((x: string) => typeof x === 'string') : [];
+    const p = statePath(context);
+    if (!fs.accessSync(p)) return d;
+    const raw = fs.readTextSync(p);
+    const o = JSON.parse(raw) as WatchSharedState;
+    if (!o || typeof o !== 'object') return d;
+    const s: WatchSharedState = {
+      watchEnabled: typeof o.watchEnabled === 'boolean' ? o.watchEnabled : d.watchEnabled,
+      includeTitles: typeof o.includeTitles === 'boolean' ? o.includeTitles : d.includeTitles,
+      repoOwner: typeof o.repoOwner === 'string' ? o.repoOwner : d.repoOwner,
+      repoBranch: typeof o.repoBranch === 'string' && o.repoBranch ? o.repoBranch : d.repoBranch,
+      appForeground: typeof o.appForeground === 'boolean' ? o.appForeground : d.appForeground,
+      appForegroundAt: typeof o.appForegroundAt === 'number' ? o.appForegroundAt : 0,
+      baselineDone: o.baselineDone === true,
+      knownInboxNames: Array.isArray(o.knownInboxNames) ? o.knownInboxNames.filter((x: string) => typeof x === 'string') : [],
+      lastCheckAt: typeof o.lastCheckAt === 'number' ? o.lastCheckAt : 0,
+      lastFound: typeof o.lastFound === 'number' && Number.isInteger(o.lastFound) ? o.lastFound : 0,
+      lastCheckSummary: typeof o.lastCheckSummary === 'string' ? o.lastCheckSummary : 'never',
+      watchDetail: typeof o.watchDetail === 'string' ? o.watchDetail : '',
+      lastNotifyAt: typeof o.lastNotifyAt === 'number' ? o.lastNotifyAt : 0
+    };
+    return s;
   } catch (_) {
-    return [];
+    return d;
   }
 }
 
-function saveKnown(p: preferences.Preferences, names: string[]): void {
-  p.putSync(PREF_KNOWN, JSON.stringify(names));
-  p.flush();
+export function writeWatchState(context: common.Context, st: WatchSharedState): void {
+  try {
+    const target = statePath(context);
+    const tmp = target + '.' + String(Date.now()) + '.' + String(Math.floor(Math.random() * 1000000)) + '.tmp';
+    const f = fs.openSync(tmp, fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
+    try {
+      fs.writeSync(f.fd, JSON.stringify(st));
+    } finally {
+      fs.closeSync(f.fd);
+    }
+    fs.renameSync(tmp, target);
+  } catch (err) {
+    hilog.warn(0, 'YanjianWatch', 'writeWatchState failed %{public}s', String(err));
+  }
+}
+
+export function updateWatchConfigState(context: common.Context, enabled: boolean, includeTitles: boolean, ownerRepo: string, branch: string): void {
+  const st = readWatchState(context);
+  st.watchEnabled = enabled;
+  st.includeTitles = includeTitles;
+  st.repoOwner = ownerRepo;
+  st.repoBranch = branch;
+  writeWatchState(context, st);
+}
+
+export function updateWatchForegroundState(context: common.Context, value: boolean): void {
+  const st = readWatchState(context);
+  st.appForeground = value;
+  st.appForegroundAt = value ? Date.now() : 0;
+  writeWatchState(context, st);
+}
+
+function patchStatus(context: common.Context, summary: string, found: number, detail: string): void {
+  const s = readWatchState(context);
+  s.lastCheckAt = Date.now();
+  s.lastCheckSummary = summary;
+  s.lastFound = found;
+  s.watchDetail = detail;
+  writeWatchState(context, s);
 }
 
 async function httpsGetText(url: string, token: string, accept: string): Promise<HttpText> {
@@ -98,11 +192,9 @@ export function runInboxWatchOnce(context: common.Context, forceRun: boolean): P
 }
 
 async function executeInboxWatch(context: common.Context, forceRun: boolean): Promise<void> {
-  const p = prefsOf(context);
-  const now = Date.now();
-  const enabled = p.getSync('watchEnabled', true) === true;
-  if (!forceRun && !enabled) {
-    writeStatus(p, now, 'disabled', 0, '');
+  const st0 = readWatchState(context);
+  if (!forceRun && !st0.watchEnabled) {
+    patchStatus(context, 'disabled', 0, '');
     return;
   }
 
@@ -112,16 +204,14 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
     const gh = creds['github'];
     token = gh ? gh.token : '';
   } catch (err) {
-    writeStatus(p, now, 'credential-unavailable', 0, 'asset store unavailable');
+    patchStatus(context, 'credential-unavailable', 0, 'asset store unavailable');
     return;
   }
 
-  const ownerRepoRaw = p.getSync('repoOwner', '') as string;
-  const ownerRepo = typeof ownerRepoRaw === 'string' ? ownerRepoRaw : '';
-  const branchRaw = p.getSync('repoBranch', 'main') as string;
-  const branch = typeof branchRaw === 'string' && branchRaw ? branchRaw : 'main';
+  const ownerRepo = st0.repoOwner;
+  const branch = st0.repoBranch ? st0.repoBranch : 'main';
   if (!token || !/^[^/\s]+\/[^/\s]+$/.test(ownerRepo)) {
-    writeStatus(p, now, 'not-configured', 0, '');
+    patchStatus(context, 'not-configured', 0, '');
     return;
   }
 
@@ -138,63 +228,100 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
         }
       }
     } else if (dirResp.status !== 404) {
-      writeStatus(p, now, 'fetch-failed', 0, 'http ' + String(dirResp.status));
+      patchStatus(context, 'fetch-failed', 0, 'http ' + String(dirResp.status));
       return;
     }
   } catch (err) {
-    writeStatus(p, now, 'fetch-failed', 0, String(err));
+    patchStatus(context, 'fetch-failed', 0, String(err));
     return;
   }
 
-  if (!p.hasSync(PREF_KNOWN)) {
-    saveKnown(p, currentNames);
-    writeStatus(p, now, 'baseline', 0, '');
+  const st1 = readWatchState(context);
+  if (!st1.baselineDone) {
+    st1.baselineDone = true;
+    st1.knownInboxNames = currentNames.slice();
+    writeWatchState(context, st1);
+    patchStatus(context, 'baseline', 0, '');
     return;
   }
-  const knownSet = new Set<string>(readKnown(p));
+  const knownSet = new Set<string>(st1.knownInboxNames);
   const newNames = currentNames.filter((n: string) => !knownSet.has(n));
   if (newNames.length === 0) {
-    saveKnown(p, currentNames);
-    writeStatus(p, now, 'no-new', 0, '');
+    st1.knownInboxNames = mergeUnique(st1.knownInboxNames, currentNames);
+    writeWatchState(context, st1);
+    patchStatus(context, 'no-new', 0, '');
     return;
   }
 
-  const includeTitles = p.getSync('includeTitles', false) === true;
-  const titles: string[] = [];
-  let totalNewItems = 0;
+  const includeTitles = st1.includeTitles;
   const fetchCount = Math.min(newNames.length, MAX_DETAIL_FETCH);
+  const counts: number[] = [];
+  const perFileTitles: string[][] = [];
   try {
     const ref = encodeURIComponent(branch);
     for (let i = 0; i < fetchCount; i++) {
       const encName = encodeURIComponent(newNames[i]);
       const fResp = await httpsGetText(baseUrl + '/contents/inbox/' + encName + '?ref=' + ref, token, 'application/vnd.github.raw');
       if (fResp.status !== 200) {
-        writeStatus(p, now, 'fetch-failed', totalNewItems, 'file http ' + String(fResp.status));
+        patchStatus(context, 'fetch-failed', 0, 'file http ' + String(fResp.status));
         return;
       }
+      const ts: string[] = [];
+      let cnt = 1;
       try {
         const obj = JSON.parse(fResp.text) as InboxFile;
         const items = obj && Array.isArray(obj.items) ? obj.items : [];
-        totalNewItems += items.length > 0 ? items.length : 1;
+        cnt = items.length > 0 ? items.length : 1;
         for (const it of items) {
           const t = it && typeof it.title === 'string' ? it.title.trim() : '';
-          if (includeTitles && t && titles.length < 2 && !titles.includes(t)) titles.push(t);
+          if (t && !ts.includes(t)) ts.push(t);
         }
       } catch (_) {
-        totalNewItems += 1;
+        cnt = 1;
       }
+      counts.push(cnt);
+      perFileTitles.push(ts);
     }
-    if (newNames.length > fetchCount) totalNewItems += (newNames.length - fetchCount);
   } catch (err) {
-    writeStatus(p, now, 'fetch-failed', totalNewItems, String(err));
+    patchStatus(context, 'fetch-failed', 0, String(err));
     return;
   }
 
-  const fgAt = Number(p.getSync('appForegroundAt', 0));
-  const isFg = p.getSync('appForeground', false) === true && Number.isFinite(fgAt) && Date.now() - fgAt < 3 * 60 * 1000;
+  // Re-read shared state file right before notifying so cross-process runs never double-notify.
+  const st2 = readWatchState(context);
+  const freshKnown = new Set<string>(st2.knownInboxNames);
+  const stillIdx: number[] = [];
+  for (let i = 0; i < newNames.length; i++) {
+    if (!freshKnown.has(newNames[i])) stillIdx.push(i);
+  }
+  if (stillIdx.length === 0) {
+    st2.knownInboxNames = mergeUnique(st2.knownInboxNames, currentNames);
+    writeWatchState(context, st2);
+    patchStatus(context, 'no-new', 0, '');
+    return;
+  }
+
+  let totalNewItems = 0;
+  const titles: string[] = [];
+  for (const idx of stillIdx) {
+    if (idx < fetchCount) {
+      totalNewItems += counts[idx];
+      if (includeTitles) {
+        for (const t of perFileTitles[idx]) {
+          if (t && titles.length < 2 && !titles.includes(t)) titles.push(t);
+        }
+      }
+    } else {
+      totalNewItems += 1;
+    }
+  }
+
+  const fgAt = st2.appForegroundAt;
+  const isFg = st2.appForeground && Number.isFinite(fgAt) && Date.now() - fgAt < 3 * 60 * 1000;
   if (isFg) {
-    saveKnown(p, currentNames);
-    writeStatus(p, now, 'foreground-no-notify', totalNewItems, '');
+    st2.knownInboxNames = mergeUnique(st2.knownInboxNames, currentNames);
+    writeWatchState(context, st2);
+    patchStatus(context, 'foreground-no-notify', totalNewItems, '');
     return;
   }
 
@@ -204,12 +331,13 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
   }
   const posted = await publishWatchNotify(context, body);
   if (posted) {
-    saveKnown(p, currentNames);
-    p.putSync('lastNotifyAt', now);
-    p.flush();
-    writeStatus(p, now, 'notified', totalNewItems, '');
+    const after = readWatchState(context);
+    after.knownInboxNames = mergeUnique(after.knownInboxNames, currentNames);
+    after.lastNotifyAt = Date.now();
+    writeWatchState(context, after);
+    patchStatus(context, 'notified', totalNewItems, '');
   } else {
-    writeStatus(p, now, 'notify-blocked', totalNewItems, '通知权限未开启或系统拒绝发布');
+    patchStatus(context, 'notify-blocked', totalNewItems, '通知权限未开启或系统拒绝发布');
   }
   hilog.info(0, 'YanjianWatch', 'inbox watch done found=%{public}s posted=%{public}s', String(totalNewItems), String(posted));
 }

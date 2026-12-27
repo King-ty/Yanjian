@@ -62,7 +62,7 @@ public class MainActivity extends android.app.Activity {
 
         handleShareIntent(getIntent());
         handleTargetIntent(getIntent());
-        NotificationBridge.rescheduleFromPrefs(this);
+        NotificationBridge.scheduleTimesFromPrefs(this);
         mainWebView.loadUrl(VIRTUAL_ORIGIN + "/index.html");
     }
 

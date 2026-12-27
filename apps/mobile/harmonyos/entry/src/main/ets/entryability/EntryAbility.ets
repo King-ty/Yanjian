@@ -16,6 +16,7 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want): void {
     NotifyBridge.setAppForeground(this.context, false);
     MobileHost.initialize(this.context);
+    void NotifyBridge.rearmTimepointsIfNeeded(this.context);
     MobileHost.current?.handleWant(want);
   }
   onNewWant(want: Want): void {
@@ -30,6 +31,7 @@ export default class EntryAbility extends UIAbility {
     NotifyBridge.setAppForeground(this.context, true);
     this.clearHb();
     this.hbTimer = setInterval(() => { NotifyBridge.setAppForeground(this.context, true); }, 30000);
+    void NotifyBridge.rearmTimepointsIfNeeded(this.context);
     MobileHost.current?.foreground();
   }
   onBackground(): void {

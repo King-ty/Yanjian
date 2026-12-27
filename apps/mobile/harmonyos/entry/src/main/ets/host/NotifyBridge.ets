@@ -4,14 +4,15 @@ import { common, wantAgent, Want } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { runInboxWatchOnce } from './InboxWatchRunner';
+import { runInboxWatchOnce, readWatchState, updateWatchConfigState, updateWatchForegroundState } from './InboxWatchRunner';
 import type { BridgeArgs } from './MobileHost';
 
 export interface NotifyStatusResult {
   permissionEnabled: boolean;
   watchScheduled: boolean;
   reminderMode: string;
-  intervalMinutes: number;
+  nextTriggerAt: number;
+  scheduledCount: number;
   lastCheckAt: number;
   lastFound: number;
   lastCheckSummary: string;
@@ -34,7 +35,7 @@ export interface RepoConfigArgs {
 
 const PREF_NAME: string = 'yanjian_notify_prefs';
 const WATCH_WORK_ID: number = 6201;
-const MIN_WORK_CYCLE_MS: number = 120 * 60 * 1000;
+const TIME_RE: RegExp = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function prefsOf(context: common.Context): preferences.Preferences {
   return preferences.getPreferencesSync(context, { name: PREF_NAME });
@@ -104,30 +105,102 @@ async function publishBasic(context: common.Context, notifNumId: number, title: 
   }
 }
 
+
+let timeTimerId: number = -1;
+
+function clearTimeTimer(): void {
+  if (timeTimerId !== -1) {
+    clearTimeout(timeTimerId);
+    timeTimerId = -1;
+  }
+}
+
+function readTimes(p: preferences.Preferences): string[] {
+  try {
+    const arr = JSON.parse(p.getSync('watchTimes', '["09:00","20:00"]') as string) as string[];
+    if (Array.isArray(arr) && arr.length >= 1 && arr.length <= 5) {
+      return arr.filter((x: string) => typeof x === 'string' && TIME_RE.test(x));
+    }
+  } catch (_) {}
+  return ['09:00', '20:00'];
+}
+
+function computeNextMs(times: string[], now: number): number {
+  let best = 0;
+  for (const t of times) {
+    const parts = t.split(':');
+    const d = new Date(now);
+    d.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+    let ms = d.getTime();
+    if (ms <= now) ms += 24 * 60 * 60 * 1000;
+    if (best === 0 || ms < best) best = ms;
+  }
+  return best;
+}
+
+function scheduleNextTimeTimer(context: common.UIAbilityContext): void {
+  clearTimeTimer();
+  const p = prefsOf(context);
+  if (p.getSync('watchEnabled', true) !== true) {
+    p.putSync('nextTriggerAt', 0);
+    p.flush();
+    return;
+  }
+  const target = computeNextMs(readTimes(p), Date.now());
+  p.putSync('nextTriggerAt', target);
+  p.flush();
+  timeTimerId = setTimeout(() => {
+    timeTimerId = -1;
+    void NotifyBridge.fireTimepoint(context);
+  }, target - Date.now());
+}
+
 export class NotifyBridge {
   static setAppForeground(context: common.Context, value: boolean): void {
+    updateWatchForegroundState(context, value);
+  }
+
+
+  static async fireTimepoint(context: common.UIAbilityContext): Promise<void> {
+    try {
+      await runInboxWatchOnce(context, false);
+    } finally {
+      scheduleNextTimeTimer(context);
+    }
+  }
+
+  static async rearmTimepointsIfNeeded(context: common.UIAbilityContext): Promise<void> {
     const p = prefsOf(context);
-    p.putSync('appForeground', value);
-    p.putSync('appForegroundAt', value ? Date.now() : 0);
-    p.flush();
+    if (p.getSync('watchEnabled', true) !== true) {
+      clearTimeTimer();
+      return;
+    }
+    const nextMs = Number(p.getSync('nextTriggerAt', 0));
+    if (nextMs > 0 && nextMs <= Date.now()) {
+      await runInboxWatchOnce(context, false);
+    }
+    scheduleNextTimeTimer(context);
   }
 
   static async status(context: common.Context): Promise<NotifyStatusResult> {
     const enabled = await notificationManager.isNotificationEnabled();
     const prefs = prefsOf(context);
     const wantedEnabled = prefs.getSync('watchEnabled', true) === true;
+    const times = readTimes(prefs);
     const found = await findWork();
-    const scheduled = wantedEnabled && found !== null && found.isRepeat === true;
-    const interval = Number(prefs.getSync('intervalMinutes', 120));
-    const lastCheckAt = Number(prefs.getSync('lastCheckAt', 0));
-    const lastFound = Number(prefs.getSync('lastFound', 0));
-    const summary = prefs.getSync('lastCheckSummary', 'never') as string;
-    const detail = prefs.getSync('watchDetail', '') as string;
+    const scheduled = wantedEnabled && (timeTimerId !== -1 || found !== null);
+    const nextMs = Number(prefs.getSync('nextTriggerAt', 0));
+    const ws = readWatchState(context);
+    const lastCheckAt = ws.lastCheckAt;
+    const lastFound = ws.lastFound;
+    const summary = ws.lastCheckSummary;
+    const detail = ws.watchDetail;
     return {
       permissionEnabled: enabled,
       watchScheduled: scheduled,
-      reminderMode: 'work-scheduler',
-      intervalMinutes: Number.isInteger(interval) && interval > 0 ? interval : 120,
+      reminderMode: 'timepoint-timer+work-fallback',
+      nextTriggerAt: wantedEnabled && Number.isFinite(nextMs) ? nextMs : 0,
+      scheduledCount: wantedEnabled ? times.length : 0,
       lastCheckAt: Number.isFinite(lastCheckAt) ? lastCheckAt : 0,
       lastFound: Number.isInteger(lastFound) ? lastFound : 0,
       lastCheckSummary: typeof summary === 'string' ? summary : '',
@@ -156,10 +229,16 @@ export class NotifyBridge {
 
   static async configureWatch(context: common.UIAbilityContext, args: BridgeArgs): Promise<NotifyStatusResult> {
     if (args.enabled === undefined || typeof args.enabled !== 'boolean' ||
-      typeof args.intervalMinutes !== 'number' || !Number.isInteger(args.intervalMinutes) || args.intervalMinutes < 15 || args.intervalMinutes > 1440 ||
+      !args.times || !Array.isArray(args.times) || args.times.length < 1 || args.times.length > 5 ||
       args.includeTitles === undefined || typeof args.includeTitles !== 'boolean' || !args.repo) {
       throw new Error('invalid_args');
     }
+    const unique: string[] = [];
+    for (const t of args.times) {
+      if (typeof t !== 'string' || !TIME_RE.test(t)) throw new Error('invalid_args');
+      if (!unique.includes(t)) unique.push(t);
+    }
+    unique.sort();
     const ownerRepo = args.repo.ownerRepo !== undefined ? args.repo.ownerRepo : '';
     const branch = args.repo.branch !== undefined && args.repo.branch ? args.repo.branch : 'main';
     if ((ownerRepo !== '' && !/^[^/\s]+\/[^/\s]+$/.test(ownerRepo)) || branch.length > 100 || branch.indexOf('\n') >= 0 || branch.indexOf('\r') >= 0) {
@@ -172,22 +251,22 @@ export class NotifyBridge {
     }
 
     const enabled = args.enabled === true;
-    const effectiveInterval = Math.max(120, args.intervalMinutes);
     const p = prefsOf(context);
     p.putSync('watchEnabled', enabled);
-    p.putSync('intervalMinutes', effectiveInterval);
+    p.putSync('watchTimes', JSON.stringify(unique));
     p.putSync('includeTitles', args.includeTitles === true);
     p.putSync('repoOwner', ownerRepo);
     p.putSync('repoBranch', branch);
     p.putSync('repoExpectedId', expectedId);
     p.flush();
+    updateWatchConfigState(context, enabled, args.includeTitles === true, ownerRepo, branch);
 
+    scheduleNextTimeTimer(context);
+    let scheduleError = '';
     try {
       const existing = await findWork();
       if (existing) workScheduler.stopWork(existing, true);
     } catch (_) {}
-
-    let scheduleError = '';
     if (enabled) {
       const work: workScheduler.WorkInfo = {
         workId: WATCH_WORK_ID,
@@ -196,18 +275,19 @@ export class NotifyBridge {
         isPersisted: true,
         networkType: workScheduler.NetworkType.NETWORK_TYPE_ANY,
         isRepeat: true,
-        repeatCycleTime: effectiveInterval * 60 * 1000
+        repeatCycleTime: 120 * 60 * 1000
       };
       try {
         workScheduler.startWork(work);
       } catch (err) {
         scheduleError = errCode(err as Object);
-        hilog.warn(0, 'YanjianWatch', 'startWork failed code=%{public}s', scheduleError);
+        hilog.warn(0, 'YanjianWatch', 'fallback startWork failed code=%{public}s', scheduleError);
       }
     }
 
     if (args.runNow === true) {
       await runInboxWatchOnce(context, true);
+      scheduleNextTimeTimer(context);
     }
     const st = await NotifyBridge.status(context);
     if (scheduleError) st.detail = scheduleError;

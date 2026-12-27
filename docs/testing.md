@@ -8,8 +8,8 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，208 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、后台检查开关、周期下拉、立即检查忙碌与结果/失败、平台不支持禁用提示、错误分支与网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **244** 个用例） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，206 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **244** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -35,7 +35,7 @@
 npm test
 
 # 分层单跑
-npm run test:unit        # 208 个用例（纯 Node，禁止引入 jsdom）
+npm run test:unit        # 206 个用例（纯 Node，禁止引入 jsdom）
 npm run test:component   # 38 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
@@ -99,9 +99,9 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
-- **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前实测（在 **Node 22.22.2 与 Node 24.24.0** 下分别跑 `test:coverage` 结果完全相同）：
-  - **行覆盖率 99.92%（11723 / 11732，仅剩 9 行未覆盖）**
-  - **函数覆盖率 97.11%（1141 / 1175）**
+- **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前本地实测（Node 24，CI 在 Node 22 与 Node 24 下运行同一覆盖率门禁与阈值）：
+  - **行覆盖率 99.92%（11760 / 11770）**
+  - **函数覆盖率 97.13%（1149 / 1183）**
 - **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
 - **纳入分母的代码**：
   - `lib/**/*.ts`、`gateway/**/*.ts`
@@ -178,7 +178,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（macOS **244/244**：unit 206 + component 38；Linux CI 跳过 1 个 swiftc 测试为 243 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.92% 行：11697/11706，97.11% 函数：1142/1176**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（macOS **244/244**：unit 206 + component 38；Linux CI 跳过 1 个 swiftc 测试为 243 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.92% 行：11760/11770，97.13% 函数：1149/1183**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
@@ -621,7 +621,7 @@ test('example', async (t) => {
 
 ## 8. 第一阶段本地通知实测记录与踩坑（`0.7.0` 本地源码版本）
 
-> 版本与发布状态说明：本节通知能力首次实现时源码版本号为 `0.7.0`（`700`）；当前源码已升至 **`0.7.2`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode`/`CFBundleVersion`（`702`）与三端 `appInfo.version` 均已对齐为 `0.7.2`/`702`）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
+> 版本与发布状态说明：本节通知能力首次实现时源码版本号为 `0.7.0`（`700`）；当前源码已升至 **`0.7.3`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode`/`CFBundleVersion`（`703`）与三端 `appInfo.version` 均已对齐为 `0.7.3`/`703`）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
 
 ### 8.0 桥协议、协调器与门禁范围
 
@@ -993,7 +993,9 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 
 ---
 
-## 12. 后台定时拉取 + 有新才通知 改造与三端实测（2026-12-27，当前 main 待发布）
+## 12. 后台定时拉取 + 有新才通知 改造与三端实测（2026-12-27，中间周期轮询迭代记录）
+
+> **阅读提示**：本节记录的是中间「固定分钟周期轮询」迭代的实现与实测（`intervalMinutes` / `JobScheduler.setPeriodic` 15–1440 分钟 / 鸿蒙 clamp 120 分钟）；随后 owner 拍板改为「**用户自选每日时间点**（默认 09:00 / 20:00，1–5 个 `HH:MM`），到点拉取、有新才通知」，**随 `v0.7.3` 正式发布的最终行为与实测以 §13 为准**。本节保留作为设计演进和踩坑（`ACCESS_NETWORK_STATE`、1904 hidumper、跨进程心跳等仍通用）的历史记录。
 
 > **需求起因（owner 原话反馈）**：原先「App 打开同步后弹新候选通知」（人都已经打开了还弹啥通知）和「每日定时空闹钟」（不管有没有新数据到点盲响）都没有实际价值；owner 拍板应改为**「定时拉取（检查），如果有新的就弹通知告诉用户」**，并指出参考最新版 LifeLog 的通知系统、鸿蒙是可以做到的。
 
@@ -1070,3 +1072,95 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - **测试结果**：`npm test` macOS 本地 **244/244 全过**（unit **45 文件 206 用例** + component **9 文件 38 用例**；其中 `notification-coordinator.test.mjs` 重写为覆盖新协调器全部摘要分支/存储异常/串行队列恢复，`notifications-section.test.mjs` 覆盖新卡片全交互与 iOS 禁用态）；`npm run test:coverage` 与 `npm run verify` 全过，最新覆盖率实测**行 99.92%（11697/11706）、函数 97.11%（1142/1176）**（新协调器 `notification-coordinator.ts` 100% 行覆盖）。
 - **旧 QA 脚本说明**：`scripts/qa/android-notif-verify.mjs`、`scripts/qa/harmony-notif-verify.py`、`scripts/qa/ios-uitest/.../YanjianNotifUITests.swift` 是 **0.7.0 一期**「每日闹钟 + 前台同步通知」机制的专用验收脚本，内部仍调用已移除的 `notifications.setDailyReminder` 并断言旧字段（`scheduledDaily` 等）。本轮通知机制已重构，**请勿直接运行这些旧脚本判定新功能**；本轮后台拉取通知的可复跑验证脚本为仓库外 `~/.config/yanjian-qa/watch-notify/qa-android-watch.mjs` 与 `qa-harmony-ext.mjs`。后续如需把 QA 脚本收编进仓库维护，可按 `notifications.configureWatch` 契约重写这三个文件。
 - **诚实未测边界**：物理 Android / 鸿蒙 / iPhone 真机均未测；鸿蒙周期任务「自然等待 2 小时到点自动触发」未实测（已通过 `obtainAllWorks` 注册回读 + 官方 `hidumper` 1904 强制回调验证扩展执行链路）；iOS 后台定时拉取受系统限制未实现（iOS 上也不再弹任何新候选/每日通知，只能打开 App 自动同步）；Android `am force-stop`（用户在系统设置里强制停止）会按 Android 官方规则停掉 JobScheduler 直到用户下次手动打开 App，这是平台既定行为（本轮 D 用后台运行状态测试系统 Job 触发，未用 force-stop 冒充平台限制）；测试与验证记录时本工作尚未 push、未发新 Release、未改版本号（当前 `0.7.2`），是否发布新版本由 owner 拍板。
+
+---
+
+## 13. v0.7.3 定版：用户自选每日时间点拉取 + 有新才通知（2026-12-27）
+
+> 本节是随 **`v0.7.3`（versionCode `703`）** 正式发布的最终通知模型与实测记录；§12 为中间「分钟周期轮询」迭代的演进记录。
+
+### 13.1 产品决策、契约与三端机制
+
+- **owner 拍板原话**：「我觉得用户自己选时间比较好，一般一天也就两个时间点推送下就足够了吧...定时15分钟一次真没必要」「你不应该定时拉取，如果有新的就弹通知告诉用户吗？我都打开了你弹通知有啥用？以及你给我定时有啥用？」
+- **最终产品行为**：
+  - 设置页卡片「通知与定时拉取」：每日拉取开关（默认开启）、每天时间点（**默认 `['09:00', '20:00']`**，可添加/删除 **1–5 个** `HH:MM` 时间点，自动去重排序；少于 2 个时禁用对应行的删除按钮，满 5 个禁用「添加时间点」）、「通知显示标题」开关（默认关闭保护锁屏隐私）、「立即拉取一次」按钮。
+  - 到点只拉私库 `inbox/` 文件名列表（只 GET 不写库、显式 `User-Agent: Yanjian-Mobile/1.0`、禁重定向），按不可变文件名差集识别新增并详拉最多前 12 个文件累加 `items.length` 计真实条数；**首次只建基线（`baseline`）不弹；无新增记 `no-new`（`lastFound=0`）不弹；App 在前台时（`foreground-no-notify`）推进基线不弹横幅；后台有新时发布「研笺收件箱有新候选」本地通知成功后才推进 `knownInboxNames` 基线**，权限未开/发布失败（`notify-blocked`）或拉取失败（`fetch-failed`）不推进基线留待下次重试。固定通知 id（Android `62002`、鸿蒙 `62003`）防刷屏，点击深链 `#inbox`。
+  - **三端彻底移除**「打开 App 同步后弹新候选横幅」和「到点不问数据有没有的 `UNCalendarNotificationTrigger` 空闹钟」；打开/回到 App 仍照常自动同步。
+- **契约与持久化**：
+  - 桥命令仍为 **14 个**：`notifications.status`、`notifications.requestPermission`、`notifications.postLocal`、`notifications.configureWatch`（替代 0.7.0 `notifications.setDailyReminder`）。
+  - `notifications.configureWatch` 入参 `{ enabled: boolean, times: string[](1–5 个 `HH:MM`), includeTitles: boolean, runNow?: boolean, repo: { ownerRepo, branch, expectedRepoId? } }`，返回 `NotificationStatusData` `{ permissionEnabled, watchScheduled, reminderMode, nextTriggerAt, scheduledCount, lastCheckAt, lastFound, lastCheckSummary, detail? }`（不再使用 `intervalMinutes`）。TS 校验见 `lib/platform/mobile/notifications.ts`（`validTimePoints` / `normalizeTimePoints`），三端原生桥各自二次校验 `TIME_RE` 与 1–5 长度。
+  - 设置持久化 key 升级为 `yanjian.notify.settings.v3`（默认 `{ watchEnabled: true, times: ['09:00','20:00'], includeTitles: false }`），`runInboxCheckNow()` 对应 `configureWatch` 传 `runNow: true`（JS 超时普通 `15_000 ms`、`runNow` `35_000 ms`；原生 `runNow` 只跑拉取不弹前台横幅）。Token 从不经 `configureWatch` 传递，原生直接读 Keystore / Asset Store；原生检查器只发 GET。
+- **三端调度器与边界**：
+  - **Android（`reminderMode: "alarm-pull"`）**：每个时间点槽位 `index` 对应独立 `PendingIntent`（`requestCode = TIME_REQ_BASE(6300) + index`，`action = app.yanjian.mobile.CHECK_TIME`，extra `EXTRA_TIME_INDEX = index`），用 `AlarmManager.setAndAllowWhileIdle(RTC_WAKEUP, nextMs, pi)` 排程。到点 `ReminderReceiver` 收到后：① 调 **`scheduleSingleTimeFromPrefs(ctx, index)` 只重排这一个槽位到明天的 `HH:MM`**（`FLAG_UPDATE_CURRENT` 更新本 `requestCode`，绝不取消/改动其它槽位；`updateNextTriggerPref` 取所有未来触发时间的最小值写回 prefs）；② 排一次性 `JobScheduler`（`RUN_NOW_JOB_ID=6203`、0 latency、`NETWORK_TYPE_ANY`）拉起 `InboxWatchService` 后台线程执行 `InboxWatchRunner.runOnce`。全量对齐 `scheduleTimesFromPrefs` 只在 `configureWatch`、App `MainActivity` 启动和 `BOOT_COMPLETED` 调用。`status.scheduledCount` 用 `PendingIntent.FLAG_NO_CREATE` 逐个槽位真实回读。权限为 4 个：`INTERNET`、`ACCESS_NETWORK_STATE`（JobScheduler 网络约束必需普通权限）、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`；`ReminderReceiver` intent-filter 同时声明 `BOOT_COMPLETED` 与 `app.yanjian.mobile.CHECK_TIME`（闹钟广播本身为显式 Intent，即便不加 action 也能送达，补上便于工具与系统识别）。
+  - **鸿蒙（`reminderMode: "timepoint-timer+work-fallback"`）**：① 主进程 `timeTimerId`（`setTimeout`）指向最近时间点，到点 `fireTimepoint` 跑 `runInboxWatchOnce(context, false)` 后 `finally` 重排下次；② `EntryAbility.onCreate` / `onForeground` 调用 `rearmTimepointsIfNeeded`——每次冷启动/回前台都对齐重排 `timeTimerId`，若 `nextTriggerAt` 已过期先补查一次（去掉只在 `timeTimerId === -1` 才检查的盲区）；③ 同时注册系统 `WorkScheduler` 循环兜底任务 `workId=6201`（`InboxWatchWork` 扩展，最小周期 120 分钟，`isPersisted: true`），在独立 `:workScheduler` 进程后台拉取。**跨进程一致性实现（本轮修复）**：`preferences`（`yanjian_notify_prefs`）只由主进程读写配置；跨进程共享的状态与配置快照（`watchEnabled`/`includeTitles`/`repoOwner`/`repoBranch`、`appForeground`/`appForegroundAt` 心跳、`baselineDone`/`knownInboxNames`、各 `lastCheck*`/`lastNotifyAt` 状态字段）统一存 `context.filesDir/yanjian_inbox_watch_state.json`（`readWatchState` 每次直读磁盘、`writeWatchState` 临时文件 `fs.renameSync` 原子替换，扩展进程完全不写 preferences），发通知前再读一次状态文件过滤已被另一进程处理的文件名、写基线取 `mergeUnique` 并集；`NotifyBridge.status()` 也从状态文件读取检查摘要字段。Runner 进程内用 `watchSerial` Promise 链串行，前台心跳 3 分钟过期保护。
+  - **iOS（`reminderMode: "unsupported-background-check"`）**：`configureWatch` 校验入参后返回 `watchScheduled: false`、`nextTriggerAt: 0`、`scheduledCount: 0`，不建任何定时闹钟；UI 禁用开关/时间点/立即拉取控件并如实说明需服务端推送（未实现）；保留 `postLocal` 本地即时通知能力但不用于定时拉取。
+
+### 13.2 Android 模拟器实测（API 36 无窗口临时 AVD，真实系统闹钟自动触发）
+
+- **环境与方法**：临时 AVD `pixel_6` + `system-images;android-36;default;arm64-v8a`，`-no-window -no-audio -memory 2048 -no-snapshot-save`，安装 `0.7.3` 非 QA debug APK 并 `pm grant ... POST_NOTIFICATIONS`；启动后通过 WebView CDP（`scripts/qa/android-cdp.mjs`）仅做一次性初始化（`credentials.write` 写内存 `gh auth token` 到 Keystore、首次 `notifications.configureWatch` 配置时间点与 QA 私库 `owner/qa-test-repo`（`repoId=1512100000`）并 `runNow` 建基线）。**退后台后的等待期完全不碰 WebView/CDP**（避免后台 JS 节流干扰计时），改为每数秒 `adb shell run-as app.yanjian.mobile cat shared_prefs/yanjian_notify_prefs.xml` 毫秒级直读原生 SharedPreferences，并用 `dumpsys alarm` 解析系统真实 `Alarm` 记录（`tag=*walarm*:app.yanjian.mobile.CHECK_TIME` 块中的 `origWhen <epochMs>` 与 `window=+...`）与 `dumpsys notification --noredact` 中的通知 `when=` 交叉验证。系统闹钟超时按 **`origWhen + 系统实际 windowMs + 60s 余量`** 计算，不靠拍脑袋固定秒数。
+- **实测数据**（时间均为 Asia/Shanghai 本地时间；原始 JSON 与 dump 保存在仓库外 `~/.config/yanjian-qa/watch-timepoints/`，文件 `android-timepoint-results.json`、`android-timepoint-verified.json`、`android-tp5-t1-notification-dump.txt`、`android-tp5-t2-notification-dump.txt`、`android-tp5-mid-alarm-dump.txt`）：
+
+| 用例 | 设定与操作 | 实测系统/原生证据 | 结论 |
+| --- | --- | --- | --- |
+| A 多时间点独立闹钟注册 | 16:34 排 `times=["16:37","16:41"]`，`includeTitles: true`，`runNow: true` 建基线 | `scheduledCount: 2`、`watchScheduled: true`、`reminderMode: "alarm-pull"`、`lastCheckSummary: "baseline"`、`lastFound: 0`、`nextTriggerAt=16:37:00`；`dumpsys alarm` 挂有 **2 个** `CHECK_TIME` 闹钟，`origWhen` 精确为 `1798360620000`（16:37:00）与 `1798360860000`（16:41:00），系统窗口分别 `96000ms` 和 `276000ms` | PASS |
+| B T1 到点后台自动拉取 + 只重排本槽位 | Home 退后台，T1 前向 QA 私库上传 1 个含 2 items 的新文件（标题「时间点T1甲/乙」），全程无任何手动触发 | T1 设定 `16:37:00`，系统闹钟在 **`16:38:36.581`（T1+96.581s，落在系统 96s 交付窗口内）** 自动触发拉取：`lastCheckSummary="notified"`、`lastFound=2`（精确按 items 计 2 条）；通知栏出现「研笺收件箱有新候选」`when=1798360718846`（`16:38:38.846`）；`dumpsys alarm` 中两个槽位 `origWhen` 精确变为 **`1798360860000`（今天 T2 16:41:00，原封未动）与 `1798447020000`（明天 T1 16:37:00，仅 T1 槽位被重排）**；prefs `nextTriggerAt` 更新为 T2 | PASS（数值全中；脚本打印的 B 布尔值因对升序数组 `[今天T2, 明天T1]` 误写下标 `[0]===明天T1` 而显示 FAIL，已核对原始数值并在 `android-timepoint-verified.json` 附注更正为 3/3 通过，原始日志未篡改） |
+| C T2 独立触发且无新增不弹通知 | T1 之后不再上传任何新文件，继续等待 T2 触发 | T2 设定 `16:41:00`（其系统窗口 `276s`），在窗口末端 **`16:45:36.580`（T2+276.580s）** 独立触发后台拉取：`lastCheckSummary="no-new"`、`lastFound=0`；通知栏「研笺收件箱有新候选」的 `when` 仍为 **`1798360718846`（`w2 === w1`，没有发任何新通知）**；`dumpsys alarm` 中两个槽位 `origWhen` 均推进到明天：**`1798447020000`（明天 16:37）与 `1798447260000`（明天 16:41）**，2 个闹钟全部保留 | PASS |
+| 补充：默认未改 Doze 环境 T1 自动触发 | 更早一轮独立 AVD（`times2` 脚本，不做任何 `deviceidle` 修改）设 T1=`16:16` | T1 在 `16:17:18.068`（`+78.068s`）后台自动拉取并发通知（`lastFound: 2`、`notified`，`w1=1798359440359`） | 证明默认 Doze 下后台闹钟拉取链路同样真实可用，只是窗口延迟更明显 |
+
+- **清理核验**：`finally` 自动删除上传到 QA 私库的全部 `time*-` 测试 JSON 并经 `gh api` 复查 `inbox/` 无 `time` 残留；`emulator-5562` 已 `emu kill`，临时 AVD 已删除，`~/.android/avd/` 只剩用户自己的 `LifeLog_PublicRelease_API36`，`ps` 无残留 QEMU 进程，`adb devices` 为空。
+
+### 13.3 鸿蒙模拟器实测（Pura 70 `-noWindow`，含跨进程去重真 bug 修复）
+
+- **环境**：自有 `Pura 70` 实例 `-noWindow -hdcPort 15555` 无窗口运行，本地 OpenHarmony 离线调试签名 `0.7.3` debug HAP（源码 `signingConfigs: []` 未动），目标私库为专用 QA 库 `owner/qa-test-repo`（`repoId=1512100000`）。零 Mac 全局鼠标键盘事件；App 内权限弹窗按钮通过 `hdc shell uitest dumpLayout -p /data/local/tmp/...` + `hdc file recv` 解析 `attributes.bounds` 后 `uitest uiInput click` 点击设备内坐标完成。证据目录（仓库外）`~/.config/yanjian-qa/watch-timepoints/`（`harmony-timepoint-results-v3.json` 及三张截图、`harmony-tp3-hilog-*.txt`）。
+- **分阶段实测说明（如实保留演进过程，不拿脚本自身 bug 冒充实测结论）**：
+  - **首轮 v1 脚本问题**：试图用 `hdc shell ls /data/app/el2/100/base/app.yanjian.mobile/preferences` 读私有目录轮询（非 root 权限返回空，且 stderr 被吞，误以为目录为空），导致 C1 轮询拿不到状态——但原生日志与 CDP `status` 仍暴露出真 bug：WorkScheduler `:workScheduler` 进程跑完通知 W1（2 条）后，主进程 T1 拉到 `found=4`（把 W1 已通知的 2 条重复算入），根因是 `preferences` 进程内缓存跨进程不自动刷新且 `flush` 异步覆盖写。同时截图 `harmony-timepoint-work-notif.jpeg` 已清晰拍到锁屏卡片「新增 2 条：HM兜底窗口标题甲；HM兜底窗口标题乙」。
+  - **二轮 v2 全新卸载重装**：验证了全新安装首跑确实记 `baseline`、`lastFound: 0`（`B0` PASS）；并意外但有效地验证了**权限未开时的不丢提醒策略**：卸载重置通知权限后，原生返回 `notify-blocked`、`detail="通知权限未开启或系统拒绝发布"`，**基线不推进**，后续补跑仍会继续尝试这批新文件；同时共享状态文件的跨进程可见性已生效（`:workScheduler` 写的 `notify-blocked`/`lastFound` 被主进程 `status` 立即读到），两个主进程定时器也在退后台后准点触发（仅因权限关而未弹通知）。
+  - **三轮 v3 修复后完整链路（8/8 全 PASS）**：跨进程状态改为共享 JSON 状态文件 + 通知前二次读盘去重后，`install -r` 覆盖安装保留已授予权限，从 `B0` 之后**全程按 Home 停留在桌面/锁屏**直到 `C2` 结束（中途从不 `aa start` 拉起前台）：
+    - 主进程完成一次自然检查写状态与 `:workScheduler` 写状态互不覆盖；`status` 返回值均读自共享状态文件，且与 `hilog`（`YanjianWatch`）的完成日志和系统锁屏/通知栏实机截图三方交叉一致。
+
+| 用例 | 实测结果（原生返回 / 设备日志 / 截图） | 结论 |
+| --- | --- | --- |
+| A_perm 系统权限申请与点击 | 调用 `notifications.requestPermission` 弹出系统授权框，脚本解析布局优先选 `type` 含 `Button` 且文本为「允许」的节点（bounds `[656,1497][1161,1632]`，点击中心 `(909, 1565)`），`permissionEnabled` 变为 `true` | PASS |
+| A0 参数校验 | `[]`、`['9:00']`、6 个时间点、`['25:00']` 四种非法 `times` 全部被原生拒绝（`badRejected: 4`） | PASS |
+| A1 去重排序与调度模式 | 传 `['20:00','09:00','09:00']` → `scheduledCount: 2`、`watchScheduled: true`、`reminderMode: "timepoint-timer+work-fallback"` | PASS |
+| B0 基线与时间点就绪 | `lastCheckSummary: "no-new"`（当前 QA 私库无未处理新增）、`lastFound: 0`、`scheduledCount: 2`、`nextTriggerAt=1798362840000`（T1=`17:14:00.000` 精确相等）；另在 v2 全新安装上已验证首跑为 `baseline` | PASS |
+| B WorkScheduler 独立扩展进程后台拉取 + 跨进程 status 立即可见 | Home 后台放入 2 items 新文件（`HM跨进程W1甲/乙`），官方命令 `hidumper -s 1904 -a '-t app.yanjian.mobile InboxWatchWork'` 触发系统回调：日志捕获 `:workScheduler` 进程 `inbox watch done found=2 posted=true`（`workExtPosted: true`）；主进程随后直接查 `status` 立即返回 `lastCheckSummary: "notified"`、`lastFound: 2`（跨进程状态文件即时生效）。锁屏截图 **`harmony-tp3-work-notif.jpeg`** 人工核对：研笺图标、「研笺收件箱有新候选」、「刚刚」、正文「**新增 2 条：HM跨进程W1甲；HM跨进程W1乙**」 | PASS |
+| X 跨进程基线一致不重复弹（针对本轮真 bug 的专项回归） | App **仍在 Home 后台**，主进程立即执行一次 `configureWatch` `runNow: true`：返回 **`lastCheckSummary: "no-new"`、`lastFound: 0`**，`nextTriggerAt` 仍精确为 T1（`1798362840000`）；`hilog` 中主进程（`A00000/app.yanjian.mobile/YanjianWatch`）的 `inbox watch done` 日志数为 **`[]`（0 条）**——证明主进程直接读到了扩展进程刚推进的基线，没有把 W1 重弹一遍 | PASS |
+| C1 T1 时间点主进程后台自然触发，只通知真正新增 | T1 前仍在 Home 后台上传含 2 items 新文件（`HM时间点新甲/乙`）。T1 设定 `17:14:00.000`，主进程自动完成拉取：完成时间 `lastCheckAt=1798362841330`（`17:14:01.330`，**含 HTTPS 拉取与发布在内总耗时偏差仅 +1.33s**），返回 `lastCheckSummary: "notified"`、**`lastFound: 2`（不再混入 W1 变 4）**；主进程日志 `17:14:01.330 ... app.yanjian.mobile/YanjianWatch: inbox watch done found=2 posted=true`。锁屏截图 **`harmony-tp3-t1-notif.jpeg`** 人工核对：同一固定 id 卡片更新为「研笺收件箱有新候选 · 刚刚 / **新增 2 条：HM时间点新甲；HM时间点新乙**」，不含旧 W1 标题 | PASS |
+| C2 T2 时间点无新增不弹新通知 | T1 之后不再上传任何新文件，App 保持后台。T2 设定 `17:16:00.000`，于 `17:16:00.848`（**+0.848s**）完成检查：`lastCheckSummary: "no-new"`、`lastFound: 0`；全量 `hilog` 中 `posted=true` 日志条数从 T1 后的 **`2` 保持为 `2`**（零新增发布）；`nextTriggerAt` 推进到明天 T1（`1798449240000`）。截图 **`harmony-tp3-t2-notif.jpeg`** 人工核对：仍是 T1 那条卡片，右上角时间变为「**1 分钟前**」而非「刚刚」——铁证未发新通知 | PASS |
+
+- **清理与正式库核验**：`finally` 已删除 QA 库全部 `hm-tp*` 测试文件并复查 `inbox/` 无任何 `hm-tp`/`time` 残留；`Emulator -stop "Pura 70"` 正常关机，`hdc list targets` 输出 `[Empty]`，`ps` 无 `Emulator -start` 或 QEMU 进程；`fport` 转发与临时签名 HAP/许可文件已清理。正式私库 `owner/private-data-repo` HEAD 全程保持 `0944d2e8…`（owner 自己的 Kimi 定时 Agent 正常投递），测试未向正式库做任何写入或回滚。
+
+### 13.4 本轮新踩坑速查（全部实测实锤）
+
+| 现象 | 根因 | 正确做法 |
+| --- | --- | --- |
+| 多时间点场景下，T1 触发重排后，排得比 T1 晚一点但还没触发的 T2 被推到明天 | 初版收到任一闹钟广播后调用全量 `scheduleTimesFromPrefs`（先 cancel 所有槽位再按 `now` 重算明天/今天）：一旦 T1 实际触发时间因系统窗口延迟到 T2 之后，全量重算会把 T2 判为「今天已过」推到明天 | 闹钟广播里用 `EXTRA_TIME_INDEX` 标识槽位，只调 **`scheduleSingleTimeFromPrefs(ctx, idx)`** 重排该槽位（`requestCode = TIME_REQ_BASE + index` 天然隔离 `PendingIntent`）；全量对齐只留给配置变更、`MainActivity` 启动和 `BOOT_COMPLETED`；`check-mobile-project.mjs` 已加 `ReminderReceiver.java` 必须含 `scheduleSingleTimeFromPrefs` 的静态门禁 |
+| 以为 `setAndAllowWhileIdle` 到 `HH:MM` 就会秒级触发，按 `T+60s` 超时误判没触发；关 `deviceidle` 也照旧有延迟 | `setAndAllowWhileIdle` 是**非精确窗口闹钟**，Android 按距离放大会分配交付窗口并在窗口内合批：`dumpsys alarm` 实测距触发约 3 分钟的闹钟 `window≈96s`、距约 7 分钟的 `window≈276s`（更远可达数分钟）；实测 T1 在 `+96.581s`、T2 在窗口末端 `+276.580s` 触发 | 产品层面如实说明「非秒级精确闹钟（分钟级偏差）」；测试超时不要拍固定秒数，直接从 `dumpsys alarm` 解析该闹钟的 `origWhen` 与 `window` 算 `origWhen + window + 余量` |
+| 脚本用 `dumpsys alarm` 匹配 `action=...` 计数恒为 0；或对时间戳数组下标硬编码导致把正确结果判 FAIL | Android 36 `dumpsys alarm` pending 列表输出格式是 `RTC_WAKEUP #N: Alarm{... origWhen <epochMs>}...` 加下一行 `tag=*walarm*:app.yanjian.mobile.CHECK_TIME`（没有 `action=` 字段），尾部还有历史 `Snapshot:` 取消记录；升序排列后 `[今天16:41, 明天16:37]` 第 0 个是今天 | 只按 `RTC_WAKEUP #... Alarm{` 块切分并筛 `tag=*walarm*:...`；时间戳集合断言用「长度 + 包含关系」（如集合等于 `{t2Ms, tomorrowT1}`），不要对混合今明的升序数组写死 `arr[0]` |
+| 鸿蒙 WorkScheduler 扩展进程通知过 W1 后，主进程下一次检查把 W1 又算成新增（出现 `found=4` 重复提醒）；且扩展进程写的 `lastCheck*` 主进程 `status` 也读不到 | OpenHarmony `preferences.getPreferencesSync` 有**进程内缓存 map**，跨进程写盘后不会自动重载对方新值；`flush()` 又是异步落盘且会把本进程缓存全量写回 XML——两个进程混写同一 preferences 文件既读旧又会互相覆盖键 | **读写职责分离**：preferences 只由主进程读写配置；跨进程共享的状态（基线 `knownInboxNames`、前台心跳、检查结果字段、检查器所需配置快照）统一放 `filesDir` 共享 JSON 文件（`fs.writeSync` 临时文件 + `fs.renameSync` 原子替换，每次 `readTextSync` 直读磁盘），并在**发通知前再读一次状态文件做差集过滤**、写基线取并集。切勿在持有长期缓存句柄做心跳 `flush` 的进程里调用 `removePreferencesFromCacheSync`（旧句柄下次 flush 会把新键覆盖回旧值） |
+| 鸿蒙脚本用 `hdc shell ls /data/app/el2/...` 轮询私有 preferences 一直返回空串（`execFileSync` 不抛错，stderr 为空/忽略），把「读不到」误判成「定时器后台冻结没触发」 | `hdc shell` 非 root 用户无权限读应用沙箱 `el2` 私有目录；错误文本走 stderr 被吞，stdout 为空 | 后台轮询直接用 CDP `Runtime.evaluate` 调桥 `notifications.status`（桥内部读原生状态文件，不依赖页面定时器，单调用包 12s 超时并 try/catch 继续轮询）+ `hilog` 日志交叉验证；不要靠无权限的 `ls` 判活 |
+| 鸿蒙卸载重装后通知权限丢失，脚本自动点「允许」找不到布局文件（`ENOENT`） | ① 卸载会重置运行时通知权限；② `uitest dumpLayout` 不带 `-p` 时输出路径解析不稳，`file recv` 没落盘；③ `requestEnableNotification` 会等用户点完才 resolve，`await` 它会卡住脚本 | 用显式路径 `uitest dumpLayout -p /data/local/tmp/<固定名>.json` → `hdc file recv` 拉到本地；递归找 `attributes.text` 匹配「允许」的节点并优先选 `type` 含 `Button` 者，按 `bounds` `[x1,y1][x2,y2]` 中心点 `uitest uiInput click`；调 `requestPermission` 不阻塞等待（`.catch` 后台挂着），点完后再轮询 `status.permissionEnabled`；非必要不卸载（`install -r` 保留授权） |
+| 其它小坑：macOS `sed -i` 报 `invalid command code`；模拟器 kill 后立即 `adb -s emulator-5562 logcat` 命令挂起 | BSD `sed` 原地替换要求 `sed -i ''`；模拟器进程已退出后 `adb logcat` 客户端等待断开的 transport | 文件替换优先用 `Edit` 工具；抓崩溃/超时日志应在杀模拟器**之前**完成，kill 后先确认 `adb devices` 无残留 serial，若已有挂起 `logcat` 任务用任务停止清理 |
+
+### 13.5 门禁、发布产物核验与诚实未测边界
+
+- **测试与静态门禁结果**：
+  - `npm test`：macOS 本地 **244/244 全过**（unit **45 文件 206 用例** + component **9 文件 38 用例**；Linux CI 上 1 个 `swiftc` 原生测试按平台条件跳过 → **243 pass + 1 skipped，0 fail**）。
+  - `npm run verify`：**全部通过**（隐私扫描 314 文件通过、架构分层门禁通过、lint/format 通过、5 环境 `tsc` 通过、覆盖率门禁 **行 99.92%（11760/11770）、函数 97.13%（1149/1183）** 通过、Web 与移动 Web 构建+冒烟通过、`mobile:project:check` 通过（14 桥命令三端对齐、Android 4 权限白名单、`scheduleSingleTimeFromPrefs` 与 `InboxWatchService`/`InboxWatchRunner` 声明检查、鸿蒙 `InboxWatchWork` 声明检查、iOS `unsupported-background-check` 检查、`setWebDebuggingAccess` 仅在唯一 `BuildProfile.DEBUG` 块内）、Obsidian 插件构建、Worker dry-run）。
+  - `npm run test:e2e`：本地全量 **12 套 Playwright E2E 全 PASS**（实测约 72 秒，含 Chromium/WebKit 移动分诊、OAuth 回跳自动同步、Agent Token 自助、冲突解决、外部库推送不回滚、深链/分页/320px、离线 SW、双标签并发、2,000 条大库窗口渲染、a11y 键盘审计、视觉布局不变量）。
+  - 版本号 `0.7.3` / `703` 已在 `package.json`、`package-lock.json`、`agents/service.mjs`、Android `build.gradle`+`NativeBridge.java`、iOS 两个 `Info.plist`+`NativeBridge.swift`、鸿蒙 `app.json5`+`MobileHost.ets` 全部对齐（版本一致性单测与工程门禁通过）。iOS `npm run mobile:ios:ipa`（`iphoneos` arm64 Release）与鸿蒙 `mobile:harmony:build`（hvigor ArkTS）均真编译通过。
+- **发布产物本地预检**（构建于最终源码树，副本位于 `/tmp/yanjian-release-0.7.3/`，SHA256 已生成并 `shasum -c` 自验）：
+  - `yanjian-android-0.7.3-release.apk`：`versionCode='703' versionName='0.7.3'`，签名证书 SHA-256 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与历史版本同一 keystore 可覆盖升级），4 权限，自适应图标 XML 为 `<adaptive-icon>`（注意 aapt 编译后图标资源路径是混淆名如 `res/BW.xml`，用 `aapt dump badging` 取实际 `icon=` 路径再 `dump xmltree`，不要写死 `res/mipmap-anydpi-v26/ic_launcher.xml`）。
+  - `yanjian-harmonyos-0.7.3-unsigned.hap`：未签名，内含 `module.json` `versionName: "0.7.3"`、`versionCode: 703`、`extensionAbilities` 含 `InboxWatchWork`（`type: "workScheduler"`），与模拟器 8/8 实测通过的代码同源构建。
+  - `yanjian-ios-0.7.3-unsigned.ipa`：Mach-O `arm64` 且 `vtool` 为 `platform IOS`（非模拟器）、`CFBundleShortVersionString=0.7.3`/`CFBundleVersion=703`、含 `PlugIns/YanjianShare.appex`、零 `_CodeSignature`、零 `embedded.mobileprovision`。
+  - 三个包解压后逐文件扫描 `yanjian-mobile-qa-` 与 `1512100000` **全部 0 命中**（无 QA 测试私库编译期锁）。三者 SHA256 分别为 `5592a4769d385637926593e01389ea6339cd25a1fd5c312afac3403c857d25c3`、`1eac62832c838c571eaefa4b988d321b8ab2caacbe332b796708963fd2f92a88`、`b2617ae24c9b3612ae615b6d368857abec073bf8673de3adea9fdfad134f0b13`（GitHub 回下复核结果见 §13.6）。
+- **旧 QA 脚本提醒**：`scripts/qa/android-notif-verify.mjs` 与 `scripts/qa/ios-uitest/.../YanjianNotifUITests.swift` 内部仍调用已删除的 `notifications.setDailyReminder` / `intervalMinutes` 断言，**不可直接用来验收 v0.7.3**（`scripts/qa/harmony-notif-verify.py` 的 `tap-text`/`layout`/`shot` 等子命令本身是通用设备 UI 驱动工具，仍可用于手工辅助操作，但其 `--self-check` 之外针对旧闹钟的专用断言流程同样不适用）。本轮可复跑逻辑要点已完整记录于本节。
+- **诚实未测边界**：
+  - **物理真机全程未触碰**：Android/鸿蒙/iPhone 真机上的通知送达、权限弹窗、后台唤醒/省电策略与华为零售机自签安装均未实测（按项目约定不做专项真机阶段，交由用户实测提 issue）。
+  - Android `setAndAllowWhileIdle` 为非精确窗口闹钟，秒级准点不保证（模拟器实测窗口末端前数分钟级偏差）；用户手动「强行停止（force-stop）」App 会按 Android 系统规则停掉闹钟与任务直到下次手动打开。
+  - 鸿蒙物理机若被深度冻结或后台回收进程，主进程定时器不能保证精确到点执行，依赖解冻回前台补查（前台不弹横幅只推进基线）或 `WorkScheduler` 窗口（官方最小 2h，模拟器上用官方 1904 命令验证了扩展链路并回读确认注册，未干等 2 小时自然唤醒）。
+  - iOS 不支持后台定时联网拉取（如实显示不支持、不排假闹钟；定时推送需服务端远程推送，仍未实现）。
+  - `yanjian-ios-0.7.3-unsigned.ipa` **未在物理 iPhone 上通过 SideStore/AltStore 真实侧载安装测试**（无物理 iPhone；免费 Apple ID 自签会移除 App Groups，分享扩展有已实现的「复制链接」降级路径）。服务端远程推送（APNs/FCM/Push Kit）未实现。
+
+- `SHA256SUMS.txt`：三个包的校验和见上文 SHA256 值与 Release 附件。

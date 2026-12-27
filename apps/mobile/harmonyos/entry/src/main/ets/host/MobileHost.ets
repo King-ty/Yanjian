@@ -14,7 +14,7 @@ export interface BridgeArgs {
   title?: string;
   target?: string;
   enabled?: boolean;
-  intervalMinutes?: number;
+  times?: string[];
   includeTitles?: boolean;
   runNow?: boolean;
   repo?: RepoConfigArgs;
@@ -126,7 +126,7 @@ export class MobileHost {
   private async execute(command: string, args: BridgeArgs): Promise<Object | null> {
     switch (command) {
       case 'appInfo':
-        return { platform: 'harmonyos', version: '0.7.2', protocolVersion: 1 } as AppInfoData;
+        return { platform: 'harmonyos', version: '0.7.3', protocolVersion: 1 } as AppInfoData;
       case 'credentials.readAll': {
         const slots = readAllCreds();
         return { slots } as SlotsData;

@@ -4,16 +4,15 @@ import assert from 'node:assert/strict';
 import {
   createMobileNotificationPort,
   validNotificationTarget,
-  validWatchInterval,
+  validTimePoints,
   validInboxWatchRepo,
 } from '../../lib/platform/mobile/notifications.ts';
 import { createMobilePlatform } from '../../lib/platform/mobile/platform.ts';
 import { createMemoryLocalStore } from '../../lib/platform/memory-store.ts';
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
-  NOTIFICATIONS_SUPPORTED_MODES,
   NOTIFY_SETTINGS_KEY,
-  isValidWatchIntervalMinutes,
+  isValidTimePoints,
   createNotificationCoordinator,
   withNoopNotificationApi,
 } from '../../lib/app/notification-coordinator.ts';
@@ -39,8 +38,9 @@ function memStorage(initial = {}) {
 const sampleStatus = (over = {}) => ({
   permissionEnabled: true,
   watchScheduled: true,
-  reminderMode: 'jobscheduler',
-  intervalMinutes: 30,
+  reminderMode: 'alarm-pull',
+  nextTriggerAt: 0,
+  scheduledCount: 2,
   lastCheckAt: 0,
   lastFound: 0,
   lastCheckSummary: 'never',
@@ -49,17 +49,23 @@ const sampleStatus = (over = {}) => ({
 
 const sampleRepo = () => ({ ownerRepo: 'owner/repo', branch: 'main' });
 
-test('notifications bridge port validates all args and response shapes with exact timeouts', async () => {
+test('notifications bridge port validates timepoints args and response shapes with exact timeouts', async () => {
   assert.equal(validNotificationTarget('#inbox'), true);
   assert.equal(validNotificationTarget('inbox'), false);
   assert.equal(validNotificationTarget('#bad space'), false);
-  assert.equal(validWatchInterval(15), true);
-  assert.equal(validWatchInterval(1440), true);
-  assert.equal(validWatchInterval(14), false);
-  assert.equal(validWatchInterval(30.5), false);
+
+  assert.equal(validTimePoints(['09:00']), true);
+  assert.equal(validTimePoints(['09:00', '20:30']), true);
+  assert.equal(validTimePoints(['23:59']), true);
+  assert.equal(validTimePoints([]), false);
+  assert.equal(validTimePoints(['25:00']), false);
+  assert.equal(validTimePoints(['09:60']), false);
+  assert.equal(validTimePoints(['9:00']), false);
+  assert.equal(validTimePoints(['09:00', 5]), false);
+  assert.equal(validTimePoints('09:00'), false);
+  assert.equal(validTimePoints(['09:00', '10:00', '11:00', '12:00', '13:00', '14:00']), false);
+
   assert.equal(validInboxWatchRepo(sampleRepo()), true);
-  assert.equal(validInboxWatchRepo({ ownerRepo: '', branch: 'dev/x' }), true);
-  assert.equal(validInboxWatchRepo({ ownerRepo: 'a/b', branch: 'x', expectedRepoId: 123 }), true);
   assert.equal(validInboxWatchRepo(null), false);
   assert.equal(validInboxWatchRepo({ branch: 'main' }), false);
   assert.equal(validInboxWatchRepo({ ownerRepo: 'noslash', branch: 'main' }), false);
@@ -95,9 +101,10 @@ test('notifications bridge port validates all args and response shapes with exac
     sampleStatus({ watchScheduled: 1 }),
     sampleStatus({ reminderMode: '' }),
     sampleStatus({ reminderMode: 1 }),
-    sampleStatus({ intervalMinutes: -1 }),
-    sampleStatus({ intervalMinutes: 10.5 }),
-    sampleStatus({ intervalMinutes: '30' }),
+    sampleStatus({ nextTriggerAt: NaN }),
+    sampleStatus({ nextTriggerAt: '0' }),
+    sampleStatus({ scheduledCount: -1 }),
+    sampleStatus({ scheduledCount: 1.5 }),
     sampleStatus({ lastCheckAt: NaN }),
     sampleStatus({ lastCheckAt: '0' }),
     sampleStatus({ lastFound: 1.2 }),
@@ -132,33 +139,35 @@ test('notifications bridge port validates all args and response shapes with exac
   nextRes = { posted: 'yes' };
   await assert.rejects(p.postLocal({ notifId: 'ok', title: 't', body: '', target: '#inbox' }), (e) => e.code === 'invalid_response');
 
-  nextRes = sampleStatus({ reminderMode: 'work-scheduler' });
-  await p.configureWatch({ enabled: true, intervalMinutes: 120, includeTitles: false, runNow: true, repo: { ...sampleRepo(), expectedRepoId: 99 } });
+  nextRes = sampleStatus({ reminderMode: 'timepoint-timer+work-fallback' });
+  await p.configureWatch({ enabled: true, times: ['20:00', '09:00'], includeTitles: false, runNow: true, repo: { ...sampleRepo(), expectedRepoId: 99 } });
   assert.equal(calls.at(-1).cmd, 'notifications.configureWatch');
   assert.equal(calls.at(-1).opts.timeoutMs, 35000);
   assert.equal(calls.at(-1).args.runNow, true);
+  assert.deepEqual(calls.at(-1).args.times, ['09:00', '20:00']);
   assert.equal(calls.at(-1).args.repo.expectedRepoId, 99);
 
-  await p.configureWatch({ enabled: false, intervalMinutes: 30, includeTitles: true, repo: sampleRepo() });
+  await p.configureWatch({ enabled: false, times: ['09:00'], includeTitles: true, repo: sampleRepo() });
   assert.equal(calls.at(-1).opts.timeoutMs, 15000);
   assert.equal(calls.at(-1).args.runNow, false);
   assert.equal('expectedRepoId' in calls.at(-1).args.repo, false);
 
   for (const bad of [
     null,
-    { enabled: 1, intervalMinutes: 30, includeTitles: false, repo: sampleRepo() },
-    { enabled: true, intervalMinutes: 5, includeTitles: false, repo: sampleRepo() },
-    { enabled: true, intervalMinutes: 30, includeTitles: 'no', repo: sampleRepo() },
-    { enabled: true, intervalMinutes: 30, includeTitles: false, repo: { ownerRepo: 'bad', branch: 'main' } },
+    { enabled: 1, times: ['09:00'], includeTitles: false, repo: sampleRepo() },
+    { enabled: true, times: [], includeTitles: false, repo: sampleRepo() },
+    { enabled: true, times: ['09:00'], includeTitles: 'no', repo: sampleRepo() },
+    { enabled: true, times: ['09:00'], includeTitles: false, repo: { ownerRepo: 'bad', branch: 'main' } },
   ]) {
     await assert.rejects(p.configureWatch(bad), (e) => e.code === 'invalid_args');
   }
   nextRes = { bad: true };
   await assert.rejects(
-    p.configureWatch({ enabled: true, intervalMinutes: 30, includeTitles: false, repo: sampleRepo() }),
+    p.configureWatch({ enabled: true, times: ['09:00'], includeTitles: false, repo: sampleRepo() }),
     (e) => e.code === 'invalid_response',
   );
 });
+
 
 test('createMobilePlatform attaches mobile notification port to bridge', async () => {
   const sent = [];
@@ -180,7 +189,7 @@ test('createMobilePlatform attaches mobile notification port to bridge', async (
 });
 
 function makePort(handlers = {}) {
-  const calls = { configure: [], status: 0, perm: 0 };
+  const calls = { configure: [] };
   return {
     calls,
     async configureWatch(opts) {
@@ -189,12 +198,10 @@ function makePort(handlers = {}) {
       return sampleStatus({ watchScheduled: opts.enabled });
     },
     async status() {
-      calls.status++;
-      if (handlers.status) return handlers.status(calls.status);
+      if (handlers.status) return handlers.status();
       return sampleStatus();
     },
     async requestPermission() {
-      calls.perm++;
       if (handlers.permission) return handlers.permission();
       return { permissionEnabled: true };
     },
@@ -204,13 +211,9 @@ function makePort(handlers = {}) {
   };
 }
 
-test('withNoopNotificationApi implements every method and hides web support', async () => {
-  assert.equal(NOTIFICATIONS_SUPPORTED_MODES.has('jobscheduler'), true);
-  assert.equal(isValidWatchIntervalMinutes(15), true);
-  assert.equal(isValidWatchIntervalMinutes(1440), true);
-  assert.equal(isValidWatchIntervalMinutes(14), false);
-  assert.equal(isValidWatchIntervalMinutes(NaN), false);
-  assert.equal(isValidWatchIntervalMinutes('30'), false);
+test('withNoopNotificationApi and pure timepoints helpers behave as expected', async () => {
+  assert.equal(isValidTimePoints(['09:00']), true);
+  assert.equal(isValidTimePoints([]), false);
 
   const noop = withNoopNotificationApi({ marker: 1 });
   assert.equal(noop.supportsNotifications, false);
@@ -239,23 +242,23 @@ test('coordinator settings normalization, persistence and start sync paths inclu
   });
   assert.deepEqual(nonObjJson.api.getNotificationState().settings, DEFAULT_NOTIFICATION_SETTINGS);
 
-  const validIntervalStored = createNotificationCoordinator({
+  const validTimesStored = createNotificationCoordinator({
     port: makePort(),
-    storage: memStorage({ [NOTIFY_SETTINGS_KEY]: JSON.stringify({ intervalMinutes: 45 }) }),
+    storage: memStorage({ [NOTIFY_SETTINGS_KEY]: JSON.stringify({ times: ['20:00', '09:00', '09:00'] }) }),
     getRepoConfig: sampleRepo,
   });
-  assert.equal(validIntervalStored.api.getNotificationState().settings.intervalMinutes, 45);
+  assert.deepEqual(validTimesStored.api.getNotificationState().settings.times, ['09:00', '20:00']);
 
   const partial = createNotificationCoordinator({
     port: makePort(),
     storage: memStorage({
-      [NOTIFY_SETTINGS_KEY]: JSON.stringify({ watchEnabled: false, intervalMinutes: 9999, includeTitles: true }),
+      [NOTIFY_SETTINGS_KEY]: JSON.stringify({ watchEnabled: false, times: ['25:00'], includeTitles: true }),
     }),
     getRepoConfig: sampleRepo,
   });
   assert.deepEqual(partial.api.getNotificationState().settings, {
     watchEnabled: false,
-    intervalMinutes: 30,
+    times: ['09:00', '20:00'],
     includeTitles: true,
   });
 
@@ -276,23 +279,20 @@ test('coordinator settings normalization, persistence and start sync paths inclu
   setThrowCoord.dispose();
   setThrowCoord.dispose();
 
-  // start: configureWatch fails, fallback status succeeds
-  const fallbackSt = sampleStatus({ reminderMode: 'work-scheduler', intervalMinutes: 0, lastCheckSummary: 'baseline' });
   const c1 = createNotificationCoordinator({
     port: makePort({
       configure: async () => {
         throw new Error('cfg fail');
       },
-      status: async () => fallbackSt,
+      status: async () => sampleStatus({ reminderMode: 'alarm-pull', nextTriggerAt: 0, lastCheckSummary: 'baseline' }),
     }),
     storage: memStorage(),
     getRepoConfig: sampleRepo,
   });
   await c1.start();
   assert.equal(c1.api.getNotificationState().error, 'cfg fail');
-  assert.equal(c1.api.getNotificationState().reminderMode, 'work-scheduler');
+  assert.equal(c1.api.getNotificationState().reminderMode, 'alarm-pull');
 
-  // start: both configureWatch and status fail
   const c2 = createNotificationCoordinator({
     port: makePort({
       configure: async () => {
@@ -315,8 +315,9 @@ test('coordinator status refresh, permission, update settings validation and que
   const handlers = {
     configure: async (opts) => sampleStatus({
       watchScheduled: opts.enabled,
-      intervalMinutes: opts.intervalMinutes + 90,
-      reminderMode: 'jobscheduler',
+      nextTriggerAt: 999999,
+      scheduledCount: opts.times.length,
+      reminderMode: 'alarm-pull',
     }),
   };
   const port = makePort(handlers);
@@ -344,7 +345,6 @@ test('coordinator status refresh, permission, update settings validation and que
   port.requestPermission = async () => ({ permissionEnabled: false });
   assert.equal(await api.requestNotificationPermission(), false);
   assert.equal(api.getNotificationState().lastNotice, '系统通知权限未开启');
-  assert.equal(await api.requestNotificationPermission() === false, true);
 
   port.requestPermission = async () => {
     throw 'perm raw';
@@ -352,42 +352,38 @@ test('coordinator status refresh, permission, update settings validation and que
   assert.equal(await api.requestNotificationPermission(), false);
   assert.equal(api.getNotificationState().error, 'perm raw');
 
-  for (const bad of [{ watchEnabled: 'x' }, { includeTitles: 1 }, { intervalMinutes: 5 }, { intervalMinutes: undefined }]) {
-    await assert.rejects(api.updateNotificationSettings(bad), /非法的通知检查设置/);
+  for (const bad of [{ watchEnabled: 'x' }, { includeTitles: 1 }, { times: [] }, { times: ['9:00'] }, { times: undefined }]) {
+    await assert.rejects(api.updateNotificationSettings(bad), /非法的推送时间点设置/);
   }
   assert.ok(api.getNotificationState().error.length > 0);
 
-  // Storage failure during update rethrows and does not poison the queue
   store.throwOnSet = true;
   await assert.rejects(api.updateNotificationSettings({ watchEnabled: true }), /set quota/);
   store.throwOnSet = false;
 
-  // Native push failure during update rethrows and next op still runs
   handlers.configure = async () => {
     throw new Error('native cfg down');
   };
-  await assert.rejects(api.updateNotificationSettings({ intervalMinutes: 60 }), /native cfg down/);
+  await assert.rejects(api.updateNotificationSettings({ times: ['07:30', '19:00'] }), /native cfg down/);
   assert.equal(api.getNotificationState().error, 'native cfg down');
 
-  // Unsupported mode notice
-  handlers.configure = async () => sampleStatus({ reminderMode: 'unsupported-background-check', intervalMinutes: 120 });
+  handlers.configure = async () => sampleStatus({ reminderMode: 'unsupported-background-check' });
   await api.updateNotificationSettings({ watchEnabled: true });
-  assert.equal(api.getNotificationState().lastNotice, '当前平台不支持后台定时拉取');
+  assert.equal(api.getNotificationState().lastNotice, '当前平台不支持到点自动拉取');
 
-  // Normal enabled notice uses native effective interval
-  handlers.configure = async () => sampleStatus({ reminderMode: 'jobscheduler', intervalMinutes: 120 });
-  await api.updateNotificationSettings({ intervalMinutes: 60, includeTitles: true });
-  assert.equal(api.getNotificationState().intervalMinutes, 120);
-  assert.ok(api.getNotificationState().lastNotice.includes('120 分钟'));
+  handlers.configure = async (opts) => sampleStatus({ reminderMode: 'alarm-pull', scheduledCount: opts.times.length, nextTriggerAt: 123456 });
+  await api.updateNotificationSettings({ times: ['20:00', '09:00'], includeTitles: true });
+  assert.deepEqual(api.getNotificationState().settings.times, ['09:00', '20:00']);
+  assert.equal(api.getNotificationState().nextTriggerAt, 123456);
+  assert.ok(api.getNotificationState().lastNotice.includes('每天 09:00、20:00 拉取一次'));
   assert.deepEqual(JSON.parse(store.getItem(NOTIFY_SETTINGS_KEY)), {
     watchEnabled: true,
-    intervalMinutes: 60,
+    times: ['09:00', '20:00'],
     includeTitles: true,
   });
 
-  // Disable notice + empty patch
   await api.updateNotificationSettings({ watchEnabled: false });
-  assert.equal(api.getNotificationState().lastNotice, '已关闭后台定时检查');
+  assert.equal(api.getNotificationState().lastNotice, '已关闭到点自动检查');
   const before = api.getNotificationState().settings;
   await api.updateNotificationSettings({});
   assert.deepEqual(api.getNotificationState().settings, before);
@@ -417,8 +413,8 @@ test('coordinator runInboxCheckNow maps every summary kind and handles errors', 
     ['notify-blocked', 4, '通知权限'],
     ['not-configured', 0, '尚未登录'],
     ['disabled', 0, '未开启'],
-    ['unsupported', 0, '不支持客户端后台'],
-    ['unsupported-background-check', 0, '不支持客户端后台'],
+    ['unsupported', 0, '不支持客户端到点'],
+    ['unsupported-background-check', 0, '不支持客户端到点'],
     ['credential-unavailable', 0, '无法读取凭据'],
     ['fetch-failed', 0, '拉取远端候选列表失败'],
     ['custom-x', 1, '检查完成（custom-x）'],

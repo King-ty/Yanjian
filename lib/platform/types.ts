@@ -74,7 +74,8 @@ export interface NotificationStatusData {
   permissionEnabled: boolean;
   watchScheduled: boolean;
   reminderMode: string;
-  intervalMinutes: number;
+  nextTriggerAt: number;
+  scheduledCount: number;
   lastCheckAt: number;
   lastFound: number;
   lastCheckSummary: string;
@@ -92,7 +93,7 @@ export interface NotificationPort {
   }): Promise<{ posted: boolean }>;
   configureWatch(opts: {
     enabled: boolean;
-    intervalMinutes: number;
+    times: string[];
     includeTitles: boolean;
     runNow?: boolean;
     repo: InboxWatchRepoConfig;

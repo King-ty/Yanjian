@@ -141,6 +141,8 @@ export function checkAndroidProject(projDir = path.join(root, 'apps/mobile/andro
   if (!mainSrc.includes('https://yanjian.local')) errors.push('Android host missing virtual package URL');
   if (!manifest.includes('ReminderReceiver') || !fs.existsSync(path.join(javaDir, 'ReminderReceiver.java')) || !fs.existsSync(path.join(javaDir, 'NotificationBridge.java'))) errors.push('Android ReminderReceiver or NotificationBridge missing');
   if (!manifest.includes('InboxWatchService') || !fs.existsSync(path.join(javaDir, 'InboxWatchService.java')) || !fs.existsSync(path.join(javaDir, 'InboxWatchRunner.java'))) errors.push('Android InboxWatchService/InboxWatchRunner missing');
+  const receiverSrc = fs.readFileSync(path.join(javaDir, 'ReminderReceiver.java'), 'utf8');
+  if (!receiverSrc.includes('scheduleSingleTimeFromPrefs')) errors.push('Android ReminderReceiver must re-arm only its own time slot via scheduleSingleTimeFromPrefs (never reset all slots on fire)');
 
   return { errors, checkedCommands: nativeCmds.length };
 }

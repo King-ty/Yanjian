@@ -57,7 +57,8 @@ final class NotificationBridge: NSObject, UNUserNotificationCenterDelegate {
             "permissionEnabled": enabled,
             "watchScheduled": false,
             "reminderMode": "unsupported-background-check",
-            "intervalMinutes": 0,
+            "nextTriggerAt": 0,
+            "scheduledCount": 0,
             "lastCheckAt": 0,
             "lastFound": 0,
             "lastCheckSummary": "unsupported",
@@ -98,15 +99,13 @@ final class NotificationBridge: NSObject, UNUserNotificationCenterDelegate {
 
     func configureWatch(args: [String: Any]) async throws -> [String: Any] {
         guard let enabled = args["enabled"] as? Bool,
-              let iv = args["intervalMinutes"] as? NSNumber,
-              iv.doubleValue.truncatingRemainder(dividingBy: 1) == 0,
-              iv.intValue >= 15, iv.intValue <= 1440,
+              let times = args["times"] as? [String], !times.isEmpty, times.count <= 5,
               let inc = args["includeTitles"] as? Bool,
               let repo = args["repo"] as? [String: Any],
               let branch = repo["branch"] as? String, !branch.isEmpty else {
             throw BridgeError(code: "invalid_args")
         }
-        _ = (enabled, inc, branch)
+        _ = (enabled, inc, branch, times)
         // iOS does not allow user apps to wake up and pull remote data on a timer.
         // Report unsupported explicitly instead of scheduling a blind empty alarm.
         return await status()
