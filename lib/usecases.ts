@@ -1,5 +1,6 @@
 import type { LocalStore } from './platform/types.ts';
 import { validRecord, idOK } from './domain/records.ts';
+import { REASON_MAX_LEN } from './domain/feedback.ts';
 import { validIntegrationsData } from './domain/integrations.ts';
 import type { WorkspaceState } from './domain/workspace.ts';
 import type {
@@ -47,7 +48,7 @@ export function createActions(deps: ActionDeps) {
   return {
     async dismiss(cid: string, reason = '') {
       if (!idOK(cid)) throw new Error('Invalid candidate id');
-      const cleanReason = reason.trim().slice(0, 40);
+      const cleanReason = reason.trim().slice(0, REASON_MAX_LEN);
       await deps.store.transact((tx) => {
         tx.putDecision(cid, {
           status: 'dismissed',

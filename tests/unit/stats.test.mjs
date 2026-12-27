@@ -170,3 +170,13 @@ test('usecases reviewStats delegates to computeReviewStats with deps.now and def
   const rDefaultNow = await actionsNoNow.reviewStats(14);
   assert.equal(rDefaultNow.days, 14);
 });
+
+test('reasonParts and REASON_TAGS expose only current three tags and clean split parts', async () => {
+  const { REASON_TAGS, REASON_MAX_LEN, reasonParts } = await import('../../lib/domain/feedback.ts');
+  assert.deepEqual([...REASON_TAGS], ['不感兴趣', '无新意', '已看过']);
+  assert.equal(REASON_MAX_LEN, 40);
+  assert.deepEqual(reasonParts(' 不感兴趣、无新意，不感兴趣,已看过、、自定义  '), ['不感兴趣', '无新意', '已看过', '自定义']);
+  assert.deepEqual(reasonParts(''), []);
+  assert.deepEqual(reasonParts('、，,'), []);
+});
+

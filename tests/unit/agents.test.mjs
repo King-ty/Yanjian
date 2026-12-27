@@ -259,7 +259,7 @@ test('agent inbox whiteboard reads today candidates from all sources with live r
   const allTools = tools(env);
   const fbTool = allTools.find(x => x.name === 'yanjian_feedback');
   assert.ok(fbTool.description.includes('key ""') && fbTool.description.includes('must NOT be treated as banning that URL'));
-  assert.ok(fbTool.description.includes('太浅') && fbTool.description.includes('不相关') && fbTool.description.includes('已看过/重复'));
+  assert.ok(fbTool.description.includes('不感兴趣') && fbTool.description.includes('无新意') && fbTool.description.includes('已看过') && fbTool.description.includes('free-form text'));
   const checkTool = allTools.find(x => x.name === 'yanjian_check');
   assert.ok(checkTool.description.includes('bounded window') && checkTool.description.includes('itemStatus'));
   const listTool = allTools.find(x => x.name === 'yanjian_list');

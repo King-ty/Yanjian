@@ -36,7 +36,7 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 ## Features
 
 - **Mobile-first review inbox (default landing tab)**:
-  - 320–430px layout without horizontal overflow, collapsed task cards drawer, one-tap dismiss/restore with undo, reason chips on dismissed items (`不相关`, `已看过`, `太浅`, `太旧`, `重复`), and review dialog to accept into 4 kinds (`paper` / `question` / `note` / `idea`) with question linking.
+  - 320–430px layout without horizontal overflow, collapsed task cards drawer, one-tap dismiss/restore with undo, reason chips (`不感兴趣`, `无新意`, `已看过`) plus a custom free-text reason input on cards, and review dialog to accept into 4 kinds (`paper` / `question` / `note` / `idea`) with question linking.
   - Local cross-page filter tabs (`待确认` / `已收录` / `已忽略` / `全部`), task & clean `Agent · <source>` filters, keyword search, and windowed rendering (50 items per page with "Load more") so large libraries stay fast on phones.
 - **Cross-day, cross-agent URL/DOI strong deduplication**:
   - Canonical keys normalize tracking parameters (`utm_*`), `www`/trailing slashes, arXiv `abs`/`pdf`/`html` and version URLs (all mapped to `/abs/<id>`), and DOIs (`doi:` / `doi.org`, case-insensitive).
@@ -248,7 +248,7 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 245 unit + component tests (node:test + jsdom, no Vitest)
+npm test              # 246 unit + component tests (node:test + jsdom, no Vitest)
 npm run test:coverage # V8 coverage gate: >=99.5% lines, >=96% functions
 npm run verify        # full local gate (privacy, arch, lint, format, tsc, coverage, build, smoke, plugin, dry-run)
 npm run check:worker  # wrangler deploy --dry-run against safe preview config in wrangler.jsonc

@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { ExternalLink, Undo2, Check } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
-import { REASON_TAGS } from '@/lib/domain/feedback.ts';
+import { REASON_MAX_LEN, REASON_TAGS, reasonParts } from '@/lib/domain/feedback.ts';
 import { Button } from './ui/button.tsx';
 
 export interface CandidateCardProps {
@@ -8,10 +9,50 @@ export interface CandidateCardProps {
   onAccept: (item: CandidateItem) => void;
   onDismiss: (item: CandidateItem, reason?: string) => void;
   onToggleReason: (item: CandidateItem, tag: string) => void;
+  onCustomReason: (item: CandidateItem, reason: string) => void;
   onRestore: (item: CandidateItem) => void;
   onOpenDetail: (item: CandidateItem) => void;
   onOpenUrl: (url: string) => void;
   onOpenAbout: (aboutId: string) => void;
+}
+
+const REASON_TAG_SET = new Set<string>(REASON_TAGS);
+
+function CustomReasonBox(props: {
+  initial: string;
+  placeholder: string;
+  buttonLabel: string;
+  onSubmit: (text: string) => void;
+}) {
+  const [text, setText] = useState(props.initial);
+  const submit = () => {
+    const clean = text.trim();
+    if (clean) props.onSubmit(clean);
+  };
+  return (
+    <div className="flex w-full items-center gap-1.5 sm:w-auto">
+      <input
+        type="text"
+        aria-label="自定义忽略理由"
+        placeholder={props.placeholder}
+        value={text}
+        maxLength={REASON_MAX_LEN}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') submit();
+        }}
+        className="min-h-9 w-full min-w-0 rounded-full border border-yj-line bg-white px-2.5 text-xs text-yj-ink placeholder:text-yj-muted focus:border-yj-blue sm:min-h-8 sm:w-44"
+      />
+      <button
+        type="button"
+        data-action="custom-reason"
+        onClick={submit}
+        className="min-h-9 shrink-0 rounded-full border border-yj-line bg-[#f6f8fb] px-2.5 text-xs text-yj-muted hover:border-yj-blue hover:text-yj-blue sm:min-h-8"
+      >
+        {props.buttonLabel}
+      </button>
+    </div>
+  );
 }
 
 export function CandidateCard({
@@ -19,16 +60,16 @@ export function CandidateCard({
   onAccept,
   onDismiss,
   onToggleReason,
+  onCustomReason,
   onRestore,
   onOpenDetail,
   onOpenUrl,
   onOpenAbout,
 }: CandidateCardProps) {
   const aboutId = item.about;
-  const activeTags = item.reason
-    .split(/[、,，]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+  const parts = reasonParts(item.reason);
+  const activeTags = parts.filter((p) => REASON_TAG_SET.has(p));
+  const customPart = parts.filter((p) => !REASON_TAG_SET.has(p)).join('、');
 
   return (
     <li
@@ -140,6 +181,13 @@ export function CandidateCard({
                 </button>
               ))}
             </div>
+            <CustomReasonBox
+              key={item.id}
+              initial=""
+              placeholder="自定义理由(选填)"
+              buttonLabel="自定义忽略"
+              onSubmit={(custom) => onDismiss(item, custom)}
+            />
           </>
         )}
         {item.status === 'dismissed' && (
@@ -177,6 +225,18 @@ export function CandidateCard({
                 );
               })}
             </div>
+            <CustomReasonBox
+              key={item.id + '|' + item.reason}
+              initial={customPart}
+              placeholder="自定义补充理由"
+              buttonLabel="保存自定义"
+              onSubmit={(custom) =>
+                onCustomReason(
+                  item,
+                  [...activeTags, custom].join('、').slice(0, REASON_MAX_LEN),
+                )
+              }
+            />
           </div>
         )}
         <div className="ml-auto flex items-center gap-1">

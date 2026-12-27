@@ -7,7 +7,19 @@ const plainObject = (v: unknown): v is Record<string, unknown> =>
 
 export const FEEDBACK_PATH = 'data/feedback.json';
 export const FEEDBACK_LIMIT = 5000;
-export const REASON_TAGS = ['不相关', '已看过', '太浅', '太旧', '重复'] as const;
+export const REASON_MAX_LEN = 40;
+export const REASON_TAGS = ['不感兴趣', '无新意', '已看过'] as const;
+
+export function reasonParts(reason: string): string[] {
+  return [
+    ...new Set(
+      reason
+        .split(/[、,，]/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0),
+    ),
+  ];
+}
 
 const str = (s: unknown, n: number): s is string =>
   typeof s === 'string' && s.length <= n;

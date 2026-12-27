@@ -8,8 +8,8 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，207 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **245** 个用例） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，208 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **246** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -31,11 +31,11 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 245 个用例全部通过）
+# 全量 Node 测试（unit + component，共 246 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 207 个用例（纯 Node，禁止引入 jsdom）
+npm run test:unit        # 208 个用例（纯 Node，禁止引入 jsdom）
 npm run test:component   # 38 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
@@ -100,8 +100,8 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
 - **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前本地实测（Node 24，CI 在 Node 22 与 Node 24 下运行同一覆盖率门禁与阈值）：
-  - **行覆盖率 99.92%（11760 / 11770）**
-  - **函数覆盖率 97.13%（1149 / 1183）**
+  - **行覆盖率 99.92%（11823 / 11833）**
+  - **函数覆盖率 97.15%（1159 / 1193）**
 - **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
 - **纳入分母的代码**：
   - `lib/**/*.ts`、`gateway/**/*.ts`
@@ -178,7 +178,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（macOS **245/245**：unit 207 + component 38；Linux CI 跳过 1 个 swiftc 测试为 244 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.92% 行：11760/11770，97.13% 函数：1149/1183**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（macOS **246/246**：unit 208 + component 38；Linux CI 跳过 1 个 swiftc 测试为 245 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.92% 行：11823/11833，97.15% 函数：1159/1193**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
@@ -1254,3 +1254,13 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - 对该 `about` 评议的论文 URL 调 `check` **不**返回 `dismissed`（忽略交叉评议不误伤 URL）。
 - **Skill 内嵌只读脚本实测**：从 `skills/yanjian-research/SKILL.md` 用正则**原样提取** `node --input-type=module` 脚本块，在 `/tmp` 合成数据目录（1 个问题、1 篇 `links` 关联论文、1 篇无关笔记、直接 `about`、二级链式 `about`、带原因被忽略的 `about` 评议）执行，6 项断言全部通过（置顶问题正文、命中 `links` 关联记录、排除无关笔记、命中直接 `about`、多级 `about` 链带父项引用、已忽略项带 `忽略原因`）；测后清理临时目录与测试脚本。期间修正脚本一处事实偏差：`list`/`search` 摘要不含 `links` 字段，改为 `search` 预筛 + `get` 读完整记录后过滤 `links`。
 - **门禁实测**（macOS 本机，Node 24）：`npm test` **245/245 全过**（unit **45 文件 207 用例** + component **9 文件 38 用例**）；`npm run test:coverage` 通过（**行 99.92%（11760/11770）、函数 97.13%（1149/1183）**，因覆盖率只统计 TS/TSX，`agents/*.mjs` 改动不影响分母）；`npm run verify` **全部通过**（含隐私扫描、arch:check、lint、format:check、5 环境 `tsc`、覆盖率、Web/移动构建冒烟、`mobile:project:check`、Obsidian 插件构建、Worker `--dry-run`）。新增文件与文档无密钥/私库名/个人路径。
+
+## 16. 收件箱忽略理由精简重构：3 标签 + 自定义理由（2026-12-28）
+
+- **设计结论（经多轮讨论拍板）**：固定理由标签收敛为 `REASON_TAGS = ['不感兴趣', '无新意', '已看过']`（`lib/domain/feedback.ts`），移除原 `太浅`、`太旧`、`重复` 独立按钮（`重复` 语义并入 `已看过`）。**零数据 schema 迁移**：`reason` 仍为 ≤40 字符普通字符串（新增 `REASON_MAX_LEN = 40` 常量，`usecases.ts` 复用），历史已存的 `太浅`/`太旧`/`重复`/组合字符串照常显示并由统计页拆分统计。加纯函数 `reasonParts`（按顿号/中英文逗号拆分、trim、去空、去重）。
+- **UI 改动**：卡片不再堆 5–7 个胶囊或折叠菜单，直接平铺 3 个一键忽略胶囊 + 一个「自定义理由」输入框（输入后点「自定义忽略」或回车提交；空文本提交不触发 dismiss）+ 原有「忽略」（无理由快速忽略）按钮。已忽略状态下：3 个胶囊切换保留非标签片段；自定义框初值为当前 `reason` 中非当前固定标签的部分（兼容旧标签与自定义文字），「保存自定义」或回车保存为 `activeTags + custom` 拼接并限制 ≤40 字，不弹撤销横幅。移动端窄屏输入框 `w-full sm:w-44` 自然换行，不横向溢出。
+- **Obsidian 插件**：忽略理由下拉框改为直接 import 共享 `REASON_TAGS`，消除原先与网页不一致的硬编码第二份列表。
+- **Agent 提示词/文档同步（5 处）**：`lib/agent-prompt.ts`、`agents/service.mjs`（英文 MCP `feedback` 工具描述）、`agents/README.md`、`docs/agent-api.md` 统一改写为新标签语义：`不感兴趣`（含不相关/主观不想看，按 `topic` 与标题语义降权同话题、保留少量高质量探索）、`无新意`（论文增量小/灌水，提高贡献与证据门槛）、`已看过`（含重复，需实质新证据才重推）；明确「`reason` 含手写自由文字时优先理解手写意思」及「历史旧标签 `不相关/重复` 参照新标签、旧 `太浅/太旧` 仅作弱背景」的兼容映射，彻底移除原「太浅 → 优先找原论文/代码」可能反向误导的指令。`stats-workspace.tsx` 统计说明、`README.md` 与 `README.zh-CN.md` 同步更新（两份 README 保持同步）。
+- **测试更新与实测**：
+  - `scripts/e2e-web.mjs` 中按文字点 `修改忽略理由` 胶囊的 E2E 断言由 `不相关` 更新为 `不感兴趣`；`tests/unit/platform-merge-coordinator.test.mjs` 与 `tests/unit/agents.test.mjs` 改为断言新标签与手写优先且不含旧 `优先找原论文` 指令；`tests/component/workspaces.test.mjs` 覆盖新胶囊点选忽略、空自定义不提交、非 Enter 键不提交、Enter 提交、按钮提交、已忽略胶囊切换保留旧片段、已忽略自定义保存合并当前标签；`tests/unit/stats.test.mjs` 新增 `reasonParts`/`REASON_TAGS`/`REASON_MAX_LEN` 单测。
+  - 实测（macOS 本机 Node 24）：`npm run verify` **全部通过**（含隐私、arch:check、lint、format、5 环境 `tsc`、覆盖率 **行 99.92%（11823/11833）、函数 97.15%（1159/1193）**、构建冒烟、移动端工程门禁、Obsidian 插件构建、Worker dry-run）；`npm test` **246/246 全过**（unit **45 文件 208 用例** + component **9 文件 38 用例**）；`npm run test:e2e` **12 套 Playwright E2E 全部 PASS**（含 WebKit 一键分诊、320px 窄屏不溢出、a11y 键盘审计、视觉布局不变量）。`candidate-card.tsx` 与 `inbox-workspace.tsx` 均为 100% 行/函数覆盖。

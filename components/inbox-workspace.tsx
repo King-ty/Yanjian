@@ -5,6 +5,7 @@ import { useController, useControllerState } from '@/hooks/controller-context.ts
 import { usePagedList } from '@/hooks/use-paged-list.ts';
 import { Button } from './ui/button.tsx';
 import { Select } from './ui/select.tsx';
+import { REASON_MAX_LEN, reasonParts } from '@/lib/domain/feedback.ts';
 import { CandidateCard } from './candidate-card.tsx';
 import { InboxDetailDialog } from './inbox-detail-dialog.tsx';
 import MobileLinkDock from './mobile-link-dock.tsx';
@@ -225,17 +226,17 @@ export default function InboxWorkspace(props: {
               onAccept={quickAccept}
               onDismiss={quickDismiss}
               onToggleReason={(it, tag) => {
-                const tags = it.reason
-                  .split(/[、,，]/)
-                  .map((x) => x.trim())
-                  .filter(Boolean);
+                const tags = reasonParts(it.reason);
                 const nextTags = tags.includes(tag)
                   ? tags.filter((x) => x !== tag)
                   : [...tags, tag];
                 void controller.actions.dismiss(
                   it.id,
-                  nextTags.join('、').slice(0, 40),
+                  nextTags.join('、').slice(0, REASON_MAX_LEN),
                 );
+              }}
+              onCustomReason={(it, customReason) => {
+                void controller.actions.dismiss(it.id, customReason);
               }}
               onRestore={(it) => void controller.actions.restore(it.id)}
               onOpenDetail={openDetail}

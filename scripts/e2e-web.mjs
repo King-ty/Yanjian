@@ -209,16 +209,16 @@ async function runBrowser(browserType, name) {
 
     // 2. Dismissed reason tag toggle (set & clear)
     await page.getByRole('tab', { name: /已忽略/ }).click();
-    const tagBtn = page.locator('[aria-label="修改忽略理由"] button', { hasText: '不相关' }).first();
+    const tagBtn = page.locator('[aria-label="修改忽略理由"] button', { hasText: '不感兴趣' }).first();
     await tagBtn.click();
     await page.waitForFunction(() => {
       const btns = [...document.querySelectorAll('[aria-label="修改忽略理由"] button')];
-      return btns.some((b) => b.textContent === '不相关' && b.getAttribute('aria-pressed') === 'true');
+      return btns.some((b) => b.textContent === '不感兴趣' && b.getAttribute('aria-pressed') === 'true');
     }, null, { timeout: 5000 });
     await tagBtn.click();
     await page.waitForFunction(() => {
       const btns = [...document.querySelectorAll('[aria-label="修改忽略理由"] button')];
-      return btns.some((b) => b.textContent === '不相关' && b.getAttribute('aria-pressed') === 'false');
+      return btns.some((b) => b.textContent === '不感兴趣' && b.getAttribute('aria-pressed') === 'false');
     }, null, { timeout: 5000 });
 
     // 3. Delete a library record then restore it from 最近删除 panel

@@ -39,7 +39,7 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
   const items = [
     cand('C1', { about: 'Q_REC', category: '论文' }),
     cand('C2', { category: '研究', source: 'chatgpt', about: 'C3' }),
-    cand('C3', { category: '开源', status: 'dismissed', reason: '太浅、重复' }),
+    cand('C3', { category: '开源', status: 'dismissed', reason: '无新意、太浅，灌水拼凑' }),
     cand('C4', { category: '新闻', status: 'accepted' }),
     cand('C5', { category: '兴趣', about: 'MISSING_ABOUT_X' }),
   ];
@@ -72,10 +72,30 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
   await clickEl(findButton('撤销'));
   assert.ok(calls.some((c) => c.method === 'actions.restore' && c.args[0] === 'C1'));
 
-  // Dismiss with reason chip button (不相关) on C2 -> calls dismiss with tag.
+  // Dismiss with reason chip button (不感兴趣) on C2 -> calls dismiss with tag.
   const cardC2 = document.querySelector('[data-candidate-id="C2"]');
-  await clickEl(findButton('不相关', cardC2));
-  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C2' && c.args[1] === '不相关'));
+  await clickEl(findButton('不感兴趣', cardC2));
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C2' && c.args[1] === '不感兴趣'));
+
+  // Custom free-text reason on pending C2: empty submit is a no-op; Enter submits trimmed text; non-Enter does not.
+  const c2Input = cardC2.querySelector('input[aria-label="自定义忽略理由"]');
+  const c2CustomBtn = cardC2.querySelector('[data-action="custom-reason"]');
+  const c2CallsBefore = () => calls.filter((c) => c.method === 'actions.dismiss' && c.args[0] === 'C2').length;
+  const beforeEmpty = c2CallsBefore();
+  await clickEl(c2CustomBtn);
+  assert.equal(c2CallsBefore(), beforeEmpty, 'empty custom submit ignored');
+  await typeInto(c2Input, '  又是刷榜拼凑  ');
+  await actFlush(() => {
+    c2Input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+  });
+  assert.equal(c2CallsBefore(), beforeEmpty, 'non-Enter key does not submit');
+  await actFlush(() => {
+    c2Input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C2' && c.args[1] === '又是刷榜拼凑'));
+  await typeInto(c2Input, '增量太小');
+  await clickEl(c2CustomBtn);
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C2' && c.args[1] === '增量太小'));
 
   // Quick accept C2 -> undo text 已收录：Candidate C2 -> click 撤销 restores.
   await clickEl(cardC2.querySelector('[data-action="accept"]'));
@@ -90,12 +110,19 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
   assert.ok(cardC3);
   assert.equal(Boolean(cardC3.querySelector('[data-action="restore"]')), true, 'dismissed card has restore button');
   const tagBtn = (label) => [...cardC3.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent.trim() === label);
-  assert.equal(tagBtn('太浅').getAttribute('aria-pressed'), 'true');
-  assert.equal(tagBtn('太旧').getAttribute('aria-pressed'), 'false');
-  await clickEl(tagBtn('太浅')); // removes 太浅 -> nextTags ['重复']
-  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C3' && c.args[1] === '重复'));
-  await clickEl(tagBtn('太旧')); // adds 太旧
-  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C3' && c.args[1].includes('太旧')));
+  assert.equal(tagBtn('无新意').getAttribute('aria-pressed'), 'true');
+  assert.equal(tagBtn('不感兴趣').getAttribute('aria-pressed'), 'false');
+  await clickEl(tagBtn('无新意')); // removes 无新意 while preserving non-chip segments
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C3' && c.args[1] === '太浅、灌水拼凑'));
+  await clickEl(tagBtn('不感兴趣')); // adds 不感兴趣
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C3' && c.args[1].includes('不感兴趣') && c.args[1].includes('太浅')));
+
+  // Dismissed custom reason box initializes non-chip parts and saves combined activeTags + custom text.
+  const c3Input = cardC3.querySelector('input[aria-label="自定义忽略理由"]');
+  assert.equal(c3Input.value, '太浅、灌水拼凑');
+  await typeInto(c3Input, '数据不公开');
+  await clickEl(cardC3.querySelector('[data-action="custom-reason"]'));
+  assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C3' && c.args[1] === '无新意、数据不公开'));
 
   await clickEl(cardC3.querySelector('[data-action="restore"]'));
   assert.ok(calls.some((c) => c.method === 'actions.restore' && c.args[0] === 'C3'));

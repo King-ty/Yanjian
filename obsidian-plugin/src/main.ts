@@ -13,6 +13,7 @@ import {
   type RequestFn,
 } from './github-store.ts';
 import type { CandidateItem, RecordKind } from '../../lib/domain/types.ts';
+import { REASON_TAGS } from '../../lib/domain/feedback.ts';
 
 const VIEW_TYPE = 'yanjian-inbox-view';
 
@@ -315,7 +316,7 @@ class YanjianInboxView extends ItemView {
 
         const reasonSel = actions.createEl('select');
         reasonSel.createEl('option', { value: '', text: '忽略理由（可选）' });
-        for (const r of ['不相关', '已看过', '太浅', '太旧', '重复']) {
+        for (const r of REASON_TAGS) {
           reasonSel.createEl('option', { value: r, text: r });
         }
 
