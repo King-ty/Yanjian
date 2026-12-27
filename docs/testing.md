@@ -1164,3 +1164,17 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - `yanjian-ios-0.7.3-unsigned.ipa` **未在物理 iPhone 上通过 SideStore/AltStore 真实侧载安装测试**（无物理 iPhone；免费 Apple ID 自签会移除 App Groups，分享扩展有已实现的「复制链接」降级路径）。服务端远程推送（APNs/FCM/Push Kit）未实现。
 
 - `SHA256SUMS.txt`：三个包的校验和见上文 SHA256 值与 Release 附件。
+
+### 13.6 GitHub Release 与线上 Pages 上线核验（全部实测通过）
+
+- **提交与 CI（全部实际跑绿，无跳过冒充）**：
+  - 发布代码与文档提交 `f46e88b60f376841121a19f4239f46233a637007`（`feat(notify): user-chosen daily timepoint pulls with cross-process dedup (v0.7.3)`）已 push `main`；push 触发的 CI run **`52087038670`** 结论 `success`（`local-first`：隐私预检 + `npm run verify` + Playwright `npm run test:e2e`；`test (22)` 与 `test (24)`：`npm test` + `npm run check:worker`，全部 `success`）后，在其上打 annotated tag **`v0.7.3`** 并推送。
+  - tag `v0.7.3` 触发的 CI run **`52087407658`** 结论 **`success`**（`local-first`、`test (22)`、`test (24)` 三个 job 均 `success`）。
+  - Pages 手动部署 run **`52087415918`**（`gh workflow run pages.yml --ref main` 触发 `Deploy static web app to GitHub Pages`）结论 **`success`**（状态 `completed` / `success`）。
+- **GitHub Release 元数据与回下复验**（脚本逐一断言通过）：
+  - 地址：<https://github.com/King-ty/Yanjian/releases/tag/v0.7.3>；API 核验 `tag_name == "v0.7.3"`、`draft == false`、`prerelease == false`，`/releases/latest` 返回 **`v0.7.3`**；附件**恰好 4 个**：`yanjian-android-0.7.3-release.apk`、`yanjian-harmonyos-0.7.3-unsigned.hap`、`yanjian-ios-0.7.3-unsigned.ipa`、`SHA256SUMS.txt`。
+  - 用 `gh release download v0.7.3` 回下到全新临时目录复验：三包 `shasum -a 256 -c SHA256SUMS.txt` **全部 OK**，且下载得到的 `SHA256SUMS.txt` 与本地构建目录里的 `SHA256SUMS.txt` **逐字节一致**；回下 APK 经 `apksigner verify --print-certs` 复核证书 SHA-256 为 `37540c6b…ba188`、`aapt` 复核 `0.7.3/703`；回下 IPA 复核 Mach-O `arm64`、`platform IOS`、无 `_CodeSignature`/`embedded.mobileprovision`、内嵌 `YanjianShare.appex`。
+  - 历史 tag 未动复核：API 解引用 annotated tag 到 commit SHA，`v0.7.1` 仍为 `ca40563d4c0c1f27468004cd3133d423c62d930e`、`v0.7.2` 仍为 `cacfbf9a37e3eae0433d5956f3e9b2aea550f1c4`。
+- **线上 Pages 实测**（直接 `urllib` 请求线上 URL）：
+  - `https://king-ty.github.io/Yanjian/` 与 `https://king-ty.github.io/Yanjian/auth/callback/` 均返回 **200**，且两页引用的图标一致：`/Yanjian/assets/apple-touch-icon-23kb2r-u.png` 与 `/Yanjian/assets/favicon-cVVXjwbE.svg`，两个哈希资源 URL 实测也均返回 **200**。
+- **模拟器最终现场**：无 Android/HarmonyOS/iOS 模拟器或 QEMU 残留进程；`~/.android/avd/` 仅用户原有 `LifeLog_PublicRelease_API36`；QA 私库测试文件已全部删除并复查无残留；正式私库未做任何测试写入；全程未发送任何 macOS 全局鼠标键盘事件（`CGEvent`/`System Events`）。
