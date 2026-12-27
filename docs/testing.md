@@ -1233,3 +1233,12 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 
 - **物理华为手机未连接**：签名完成时 `hdc list targets` 输出 `[Empty]`，USB 未接任何物理手机。因此**华为官方调试签名的 HAP 在物理手机上的 `hdc install` 安装、启动、通知权限授予、到点/后台通知送达与 `WorkScheduler` 真机唤醒全部尚未在真机实测**（模拟器上的功能链路已在 §13.3 验证通过）。手机插线后可直接运行 `hdc install -r ~/Downloads/yanjian-harmonyos-0.7.4-huawei-debug-signed.hap` 安装（Profile 已绑定该手机 UDID 且只声明普通 `INTERNET` 权限、`allowed-acls` 为空，预期安装权限校验干净）。若真机表现异常，按项目约定提 GitHub issue 跟进。
 - iOS 未签名 IPA 仍未在物理 iPhone SideStore/AltStore 实测；服务端远程推送（APNs/FCM/Push Kit）仍未实现。
+
+### 14.6 GitHub Release 与线上 Pages 上线核验（全部实测通过）
+
+- **CI 全绿（无跳过冒充）**：
+  - `0.7.4` 发布提交 `da842b2b8e07fb8573bea1bdebe1ac4a369f45c5` push `main` 触发的 CI run **`52099496662`** 结论 `success`；在其上打 annotated tag **`v0.7.4`** 并推送后，tag CI run **`52099844248`** 结论 `success`（`local-first`、`test (22)`、`test (24)` 三个 job 均为 `success`）。
+  - Pages 手动部署 run **`52099853363`**（`gh workflow run pages.yml --ref main`）结论 `success`。
+- **公开 Release 元数据与 GitHub 回下复验**：<https://github.com/King-ty/Yanjian/releases/tag/v0.7.4>，API 核验 `draft=false`、`prerelease=false`、`/releases/latest` 为 `v0.7.4`，附件恰好 4 个（APK、未签名 HAP、未签名 IPA、`SHA256SUMS.txt`）。`gh release download` 回下后：三包 SHA256 校验全部 OK 且 `SHA256SUMS.txt` 与本地构建逐字节一致；APK 证书 SHA-256 `37540c6b…ba188` 与 `0.7.4/704` 复核一致；HAP `module.json` 权限为 `['ohos.permission.INTERNET']` 且版本 `0.7.4/704`；IPA 为 `arm64`/`platform IOS`/未签名/含 `.appex`；全部公开附件原始字节扫描确认 **不含手机 UDID、不含本地签名密码、不含 `PUBLISH_AGENT_REMINDER` 字符串**。
+- **历史 tag 未动核验**（解引用 annotated tag 到 commit）：`v0.7.1` = `ca40563d4c0c1f27468004cd3133d423c62d930e`、`v0.7.2` = `cacfbf9a37e3eae0433d5956f3e9b2aea550f1c4`、`v0.7.3` = `f46e88b60f376841121a19f4239f46233a637007` 均未改变。
+- **线上 Pages 实测**：`https://king-ty.github.io/Yanjian/` 与 `https://king-ty.github.io/Yanjian/auth/callback/` 均返回 `200` 且包含 `apple-touch-icon` 引用。AGC 后台标签页已全部关闭（`browser.get_state` tabs 为空），无遗留模拟器进程，仓库工作区在文档提交后干净且 `HEAD == origin/main`。
