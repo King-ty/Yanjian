@@ -369,3 +369,42 @@ test('GitHub-mode agent inbox reads inbox non-recursively and keeps token on Git
   assert.deepEqual(board.items.map(x => x.title).sort(), ['Codex 推荐', '远端晨报']);
   assert.ok(board.items.every(x => x.status === 'pending'));
 });
+
+test('local inbox reads v2 decisions shards so dismissed about reviews keep status and reason',async t=>{
+  const {candidateId}=await import('../../lib/domain/reports.ts');
+  const {deriveFeedbackLedger}=await import('../../lib/domain/workspace.ts');
+  const env=await setup(t);
+  const itemA={category:'研究',topic:'Agent',title:'交叉评议A',url:'https://example.com/paper-a',body:'B 否定 A 的前提',about:'Q-test1'};
+  const itemB={category:'研究',topic:'Agent',title:'无链接候选B',url:'',body:'无 url 的普通候选'};
+  const itemLegacy={category:'论文',topic:'Agent',title:'旧状态论文',url:'https://example.com/legacy',body:'历史 state.json 忽略项'};
+  const r={date:'2026-01-05',task:'agent-kimi',items:[itemA,itemB,itemLegacy]};
+  await mkdir(join(env.YANJIAN_DIR,'inbox'),{recursive:true});
+  await writeFile(join(env.YANJIAN_DIR,'inbox/2026-01-05-agent-kimi.json'),JSON.stringify(r));
+  await writeFile(join(env.YANJIAN_DIR,'data/desk.json'),JSON.stringify({version:1,entries:[]}));
+  const idA=await candidateId(r,itemA),idB=await candidateId(r,itemB),idLegacy=await candidateId(r,itemLegacy);
+  await mkdir(join(env.YANJIAN_DIR,'data/decisions'),{recursive:true});
+  const at='2026-01-06T00:00:00.000Z';
+  const decisions={
+    [idA]:{status:'dismissed',reason:'反例不成立',at,deviceId:'dev1'},
+    [idB]:{status:'dismissed',reason:'太浅',at,deviceId:'dev1'},
+  };
+  await writeFile(join(env.YANJIAN_DIR,'data/decisions/2026-01.json'),JSON.stringify({version:1,items:decisions}));
+  await writeFile(join(env.YANJIAN_DIR,'data/decisions/ignore-me.txt'),'not a shard');
+  await writeFile(join(env.YANJIAN_DIR,'data/state.json'),JSON.stringify({version:1,dismissed:[idLegacy]}));
+  const ledger=await deriveFeedbackLedger({reports:{'inbox/2026-01-05-agent-kimi.json':r},aliases:{},decisions});
+  await writeFile(join(env.YANJIAN_DIR,'data/feedback.json'),JSON.stringify(ledger));
+
+  const board=await invoke('inbox',{status:'all'},env);
+  const byId=Object.fromEntries(board.items.map(x=>[x.id,x]));
+  assert.equal(byId[idA].status,'dismissed');
+  assert.equal(byId[idA].reason,'反例不成立');
+  assert.equal(byId[idB].status,'dismissed');
+  assert.equal(byId[idB].reason,'太浅');
+  assert.equal(byId[idLegacy].status,'dismissed');
+
+  const onlyDismissed=await invoke('inbox',{status:'dismissed'},env);
+  assert.equal(onlyDismissed.items.length,3);
+
+  const checked=await invoke('check',{items:[{url:'https://example.com/paper-a'}]},env);
+  assert.notEqual(checked.results[0].status,'dismissed');
+});

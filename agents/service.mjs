@@ -8,6 +8,7 @@ import {
 import { parseFeedback, FEEDBACK_PATH } from '../lib/domain/feedback.ts';
 import { checkCandidatesAgainst } from '../lib/domain/dedup.ts';
 import { buildSubmission, submissionIds, SubmitError } from '../lib/domain/submissions.ts';
+import { decisionsPathRe, parseWorkspaceFromFiles } from '../lib/domain/workspace.ts';
 import { check, openStore } from './store.mjs';
 import { gatewayConfigFromEnv, invokeGateway } from './gateway-client.mjs';
 
@@ -126,7 +127,8 @@ export async function invoke(command,input={},env=process.env,fetcher=fetch) {
   }
   if(command==='inbox'||command==='check'||command==='feedback'){
     const store=await openStore(env,fetcher);
-    const fbLedger=readLedgerText(await store.read(FEEDBACK_PATH,1024*1024));
+    const fbText=await store.read(FEEDBACK_PATH,1024*1024);
+    const fbLedger=readLedgerText(fbText);
     if(command==='feedback'){
       const {query='',limit=30}=input;
       check(typeof query==='string'&&query.length<=80&&Number.isInteger(limit)&&limit>=1&&limit<=100,'Invalid feedback filter.');
@@ -138,8 +140,19 @@ export async function invoke(command,input={},env=process.env,fetcher=fetch) {
     let index;
     try { index=readIndex(JSON.parse(source)); }
     catch { check(false,'Missing or invalid data/desk.json.'); }
-    const sets=statusSets(index.data,fbLedger);
     const aliases=await readAliases(store);
+    const smallFiles=new Map();
+    for(const [p,t] of [['data/state.json',await store.read('data/state.json',1024*1024)],[FEEDBACK_PATH,fbText],['data/aliases.json',JSON.stringify(aliases)],['data/desk.json',source]]){
+      if(typeof t==='string')smallFiles.set(p,t);
+    }
+    for(const f of await store.list('data/decisions')){
+      if(!decisionsPathRe.test(f.path))continue;
+      const t=await store.read(f.path,1024*1024);
+      if(typeof t==='string')smallFiles.set(f.path,t);
+    }
+    const parsed=parseWorkspaceFromFiles(smallFiles).state;
+    const dismissedIds=Object.entries(parsed.decisions).filter(([,d])=>d.status==='dismissed').map(([cid])=>cid);
+    const sets=statusSets({...index.data,dismissed:dismissedIds},fbLedger);
     const files=await store.list('inbox');
     const loader=async file=>{
       const text=await store.read(file.path,REPORT_LIMIT);

@@ -4,6 +4,7 @@ import { link, lstat, mkdir, open, readdir, realpath, unlink, writeFile } from '
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { reportPath } from '../lib/domain/reports.ts';
+import { decisionsPathRe } from '../lib/domain/workspace.ts';
 
 class UserError extends Error {}
 export function check(ok, message) {
@@ -162,12 +163,13 @@ export async function openStore(env, fetcher) {
   return {
     read(path, max) {
       check(reportPath.test(path) || path === 'interests.md' || path === 'data/desk.json' ||
+        path === 'data/state.json' || decisionsPathRe.test(path) ||
         path === 'data/aliases.json' || path === 'data/feedback.json' ||
         /^records\/(paper|question|note|idea)\/[\w-]{1,64}\.md$/.test(path), 'Unexpected read path.');
       return store.read(path, max);
     },
     list(dir) {
-      check(dir === 'inbox', 'Unexpected list path.');
+      check(dir === 'inbox' || dir === 'data/decisions', 'Unexpected list path.');
       return store.list(dir);
     },
     create(path, bytes) {
