@@ -37,8 +37,8 @@ export function checkHarmonyProject(projDir = path.join(root, 'apps/mobile/harmo
   }
   const mod = readJson5(path.join(projDir, 'entry/src/main/module.json5'));
   const perms = (mod.module.requestPermissions || []).map((p) => p.name).sort();
-  if (JSON.stringify(perms) !== JSON.stringify(['ohos.permission.INTERNET', 'ohos.permission.PUBLISH_AGENT_REMINDER'])) {
-    errors.push('harmony module.json5 requestPermissions must be INTERNET + PUBLISH_AGENT_REMINDER only, got ' + JSON.stringify(perms));
+  if (JSON.stringify(perms) !== JSON.stringify(['ohos.permission.INTERNET'])) {
+    errors.push('harmony module.json5 requestPermissions must be INTERNET only, got ' + JSON.stringify(perms));
   }
   const extAbilities = mod.module.extensionAbilities || [];
   const watchExt = extAbilities.find((e) => e && e.type === 'workScheduler' && e.name === 'InboxWatchWork');

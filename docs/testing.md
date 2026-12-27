@@ -621,7 +621,7 @@ test('example', async (t) => {
 
 ## 8. 第一阶段本地通知实测记录与踩坑（`0.7.0` 本地源码版本）
 
-> 版本与发布状态说明：本节通知能力首次实现时源码版本号为 `0.7.0`（`700`）；当前源码已升至 **`0.7.3`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode`/`CFBundleVersion`（`703`）与三端 `appInfo.version` 均已对齐为 `0.7.3`/`703`）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
+> 版本与发布状态说明：本节通知能力首次实现时源码版本号为 `0.7.0`（`700`）；当前源码已升至 **`0.7.4`**（`package.json`、`package-lock.json`、`agents/service.mjs`、三端 `versionName`/`CFBundleShortVersionString` 与 `versionCode`/`CFBundleVersion`（`704`）与三端 `appInfo.version` 均已对齐为 `0.7.4`/`704`）。本节实测在本地完成；随后经 owner 拍板已随 `v0.7.0` 提交推送 main 并发布到 GitHub Release（附更新后的自签 Android release APK 与未签名鸿蒙 HAP），**Pages 网页未触发手动发布、Worker 未重新部署**。**服务端远程推送（APNs / FCM / Push Kit）仍未实现**，本节全部是设备本地通知。
 
 ### 8.0 桥协议、协调器与门禁范围
 
@@ -1178,3 +1178,58 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - **线上 Pages 实测**（直接 `urllib` 请求线上 URL）：
   - `https://king-ty.github.io/Yanjian/` 与 `https://king-ty.github.io/Yanjian/auth/callback/` 均返回 **200**，且两页引用的图标一致：`/Yanjian/assets/apple-touch-icon-23kb2r-u.png` 与 `/Yanjian/assets/favicon-cVVXjwbE.svg`，两个哈希资源 URL 实测也均返回 **200**。
 - **模拟器最终现场**：无 Android/HarmonyOS/iOS 模拟器或 QEMU 残留进程；`~/.android/avd/` 仅用户原有 `LifeLog_PublicRelease_API36`；QA 私库测试文件已全部删除并复查无残留；正式私库未做任何测试写入；全程未发送任何 macOS 全局鼠标键盘事件（`CGEvent`/`System Events`）。
+
+---
+
+## 14. v0.7.4 鸿蒙废弃权限清理与华为官方调试签名申请 / 离线签名实测（2026-12-27）
+
+> 版本 `0.7.4` / `704`。§8–§13 历史实测段落中提到的 `PUBLISH_AGENT_REMINDER` 权限白名单均为当时版本的真实记录；自 **`v0.7.4`** 起鸿蒙包只声明 `ohos.permission.INTERNET`。
+
+### 14.1 为什么移除 `PUBLISH_AGENT_REMINDER` 以及为什么公开 HAP 不带作者签名
+
+- **移除原因**：自 `v0.7.3` 起鸿蒙通知完全走 `notificationManager.publish` + 主进程定时器/补漏 + `WorkScheduler` 扩展，代码中已**零调用** `reminderAgentManager`（`grep reminderAgentManager` 在 `ets/` 下为 0 命中）。而 `PUBLISH_AGENT_REMINDER` 属于带 `provisionEnable` 的能力控制权限：若真机调试 Profile（`.p7b`）里没有对应代理提醒能力，声明该权限会在华为零售真机安装时的权限授予阶段引发失败风险（物理真机未装包实测，属于已知安装阻断风险源）。当前方案根本不需要它，故从 `module.json5` 移除，只留 `ohos.permission.INTERNET`。
+- **门禁同步**：`scripts/check-mobile-project.mjs` 的 `checkHarmonyProject` 权限白名单断言从 `['ohos.permission.INTERNET', 'ohos.permission.PUBLISH_AGENT_REMINDER']` 改为 **`['ohos.permission.INTERNET']`**；`npm run mobile:project:check` 与 `npm run verify` 均通过。
+- **公开 Release 仍附未签名 HAP 的原因**（README 中英已补充说明）：① 华为调试 `.p7b` 内嵌 `debug-info.device-ids`（绑定具体手机 UDID），用作者 UDID 签的包**只能装在作者这台手机上**，挂到公开 Release 对其它用户不可装；② 签名私钥/`.p12`/`keystore.pass` 绝不能进公开仓库或公开 Release。因此公开 Release 提供干净未签名 HAP + 完整离线自签步骤，作者另在自己本机生成绑定自己手机 UDID 的华为官方调试签名包用于自装。
+
+### 14.2 华为开发者后台证书与调试 Profile 申请实测（内置浏览器后台执行，零 Mac 鼠标键盘事件）
+
+- **操作通道**：内置浏览器（`mcp__desktop_browser__run`）自有持久 profile 中保留了有效的华为开发者登录会话（访问 AGC 自动跳转到 `hdc-console` 已登录态）；所有标签页均 `create_tab` 在**不可见后台**打开（`visible: false`、不弹浏览器面板），全程未发送任何 macOS `CGEvent`/`System Events` 鼠标键盘事件。
+- **内嵌 iframe 页面操作要点（实测有效）**：`hdc-console` 外层左侧菜单 `menuitem`（APP ID/证书/设备/Profile）在顶层 DOM，可用 `page.elements.snapshot` + `page.element.click(snapshotId, ref)` 精确点击；iframe（`mainIframeView`）内部的按钮/表单 `page.elements.snapshot` 抓不到，`page.visual.click_if_interactive` 的元素识别也只扫顶层（`nearby` 只报 `iframe` 并提示改用 `page.visual.click`）——因此 iframe 内统一用 `page.visual.snapshot` 截图 + `page.visual.click` 坐标点击。
+- **下拉框/弹窗串行纪律（踩坑实锤）**：同一消息里**并行发两个 `page.visual.click` 会发生光标事件流交叉**（两个 CDP 输入序列共享指针位置，A 按下后 B 的移动插进来，导致落在相邻选项——实测因此把「调试证书」误点成了「发布证书」）。改为**每次只发一个视觉点击，配 0.8–1.2s 延时再截图核对**后全部一次命中。另外自定义下拉框首次点击后截图若看到半透明面板，可能是**淡入动画刚开始**而非收起，不要立刻补点第二次（会切换关闭）；等 1 秒截图确认即可。
+- **申请结果（均实测落库并下载）**：
+  1. **APP ID**：`研笺`（`app.yanjian.mobile`）此前已在账号下注册存在（APP ID 列表可见品牌图标与 `研笺` 条目），无需重复创建。
+  2. **设备**：账号「设备」列表已有目标手机 `TimeFlow P70 QA`（UDID 64 位十六进制，首尾 `6B5D…E8B`，完整值从本机既有官方调试 Profile 读出并在本机比对一致；**全量 UDID 不写进公开文档或仓库**）。
+  3. **调试证书**：在「证书 → 新增证书」中本地先用 `openssl ecparam -name prime256v1 -genkey` + `openssl req -new` 生成 EC P-256 CSR（Subject `/C=CN/O=Yanjian/OU=Debug/CN=Yanjian Debug`），上传 `.csr`（经 `uitest`/内置浏览器原生文件选择器 `page.dialog.respond(accept=true, files=[...])` 传 `~/Downloads` 下副本，自动附加不弹用户审批）→ 创建 **`Yanjian-Debug`**，列表状态「生效」、类型「调试证书」、有效期至 `2027-12-27`。下载得到 `.cer`（2906 字节）。
+  4. **调试 Profile**：在「Profile → 添加」中选应用 `研笺`（包名自动带出 `app.yanjian.mobile`）、Profile 名称 `Yanjian-P70-Debug`、类型「调试」、证书 `Yanjian-Debug`、选择设备勾选那 1 台目标手机（显示 `已选择1个`）、**受限 ACL 权限不勾选** → 提交弹窗提示「Profile已添加成功」→ 列表状态「生效」，下载得到 `.p7b`（4158 字节）。
+  5. **证书指纹关联提示说明**：成功弹窗附带「如需关联当前调试证书指纹，请到 APP ID–APP ID列表–应用详情进行关联」。该项用于调用需要指纹绑定的**华为云端服务**；本方案只用 GitHub HTTPS + 本地通知，`hdc install` 校验的是 `.p7b` 内嵌 `development-certificate` 与签名证书一致性，不依赖该项。
+- **本地打包 `.p12` 与 Profile 离线断言**（材料全部存仓库外 `~/.config/yanjian-signing/huawei/`，目录 `0700`、私钥/密码/`.p12`/`.p7b`/`target-udid.txt` 均 `0600`）：
+  - 用 `openssl pkcs12 -export` 把本地私钥、华为叶子证书、中间 CA+根 CA 链打包为 `yanjian-debug.p12`（别名 `yanjian-debug`），`openssl pkey -pubout` 与 `openssl x509 -pubkey` 输出**逐字节相等**确认私钥与华为证书匹配。密码文件 `keystore.pass` 通过 Python 内存读取传给签名子进程，不写进任何仓库文件。
+  - 解析 `.p7b` 内嵌 JSON（用仓库 `scripts/qa/harmony-agent-reminder-verify.py` 的 `extract_profile_json`）逐项断言为真：`bundle-info.bundle-name == "app.yanjian.mobile"`、`type == "debug"`、`issuer == "app_gallery"`（非本地 `pki_internal`）、`debug-info.device-ids` 精确等于目标 UDID 单元素数组、`acls.allowed-acls == []`、`development-certificate` base64 解码包含我们的华为叶子证书 DER。
+
+### 14.3 华为官方离线签名、`verify-app` 验签与公开三包核验
+
+- **签名与验签命令**（用 DevEco SDK 自带 `/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/toolchains/lib/hap-sign-tool.jar`）：
+  - 签名：`sign-app -mode localSign -keyAlias yanjian-debug -appCertFile <leaf-first chain.pem> -profileFile yanjian-debug.p7b -profileSigned 1 -inFile yanjian-harmonyos-0.7.4-unsigned.hap -signAlg SHA256withECDSA -keystoreFile yanjian-debug.p12 -compatibleVersion 12 -pwdInputMode 0`（密码由 Python 列表参数在内存传递，不打印日志）→ 返回码 `0`。
+  - 官方验签：`verify-app -inFile <signed.hap> -outCertChain <out.cer> -outProfile <out.p7b>` → 返回码 `0`，输出关键行全部成功：
+    `Find Hap Signing Block success, version: 3, block count: 3`、`verify codesign success`、`Digest verify result: true, DigestAlgorithm: SHA-256`、`verify permission sign success.`、`verify: Verify success`、`verify-app success`。
+- **已签名 HAP 内容复核（解压读编译后 `module.json` + 解析 `outProfile`）**：`versionName == "0.7.4"`、`versionCode == 704`、`requestPermissions` 精确为 `['ohos.permission.INTERNET']`（无 `PUBLISH_AGENT_REMINDER`）；内嵌 Profile `bundle-name`/`type`/`issuer=app_gallery`/目标 UDID/`allowed-acls == []` 全部匹配；JS/JSON 资源中 0 个 QA 测试私库标记、0 处手机 UDID。
+- **交付路径（非公开）**：华为官方调试签名包已放在 `~/Downloads/yanjian-harmonyos-0.7.4-huawei-debug-signed.hap`（725,817 字节，SHA-256 `da2d647df8b60baa50b6c1b667f24ad59f859fc805ab867a113c8f50127da8e6`），同时备份于 `~/.config/yanjian-signing/huawei/` 同名文件。**因内嵌绑定手机 UDID 的调试 Profile，刻意不上传公开 GitHub Release。**
+- **公开 Release `v0.7.4` 三包本地核验**（`/tmp/yanjian-release-0.7.4/`）：
+  - `yanjian-android-0.7.4-release.apk`：`versionCode='704' versionName='0.7.4'`，证书 SHA-256 仍为 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与历史版本同 keystore 可直接覆盖升级），4 权限不变。
+  - `yanjian-harmonyos-0.7.4-unsigned.hap`：未签名，`versionName=0.7.4`/`versionCode=704`，权限只有 `ohos.permission.INTERNET`。
+  - `yanjian-ios-0.7.4-unsigned.ipa`：构建脚本自检 `version=0.7.4` 通过；`vtool` 确认 `platform IOS`（非模拟器），结构校验同 `mobile:ios:ipa`。
+  - 三包解压后全文件扫描确认：**0 命中** `yanjian-mobile-qa-` / `1512100000` / `PUBLISH_AGENT_REMINDER` / 手机完整 UDID。`SHA256SUMS.txt` 自验通过，三者本地 SHA256 分别为：`c173c136592f7afe46541c2757e327cf1eeb4608c89c12f45d4d1854df405c11`、`efa6387924362d968923d057a19caccaca06f480b76949e529aad1acd6ba7077`、`357ef5fc27a7dd370499528b4f4417f2ed5cafed2201b795bdcd67258799497f`。
+
+### 14.4 本轮签名踩坑速查
+
+| 现象 | 根因 | 正确做法 |
+| --- | --- | --- |
+| `hap-sign-tool.jar verify-app` 报 `11011005 Param is not trusted` | 参数白名单大小写敏感：误写了 `-outCertchain`（小写 c），官方参数是 **`-outCertChain`**（大写 C） | 用 `verify-app -inFile <signed.hap> -outCertChain <chain.cer> -outProfile <profile.p7b>`，先 `-h` 查官方参数名 |
+| 华为下载的 `.cer` 用第一块证书配私钥报 `No certificate matches private key` | 华为 `.cer` PEM 内证书链顺序是**根 CA → 中间 CA → 叶子证书**（反向链），第一块是华为根 CA 而非应用叶子证书 | 正则提取 3 个 PEM 块后，取**最后一块**做叶子（同时校验其 `x509 -pubkey` 与本地私钥 `-pubout` 一致），前两块作为 CA chain 打包 `.p12`；给 `-appCertFile` 的链文件则按**叶子在前**排列 |
+| 把 `hdc-console` 页面 `page.elements.snapshot` / `click_if_interactive` 用在 iframe 内部按钮上抓不到元素 | `mainIframeView` 内内容不在顶层 DOM 快照内，`click_if_interactive` 识别器只扫顶层 | 左侧菜单用顶层 DOM `menuitem` ref 点击；iframe 内部按钮/下拉/单选用 `page.visual.snapshot` + 每次**单个串行** `page.visual.click` 坐标点击（可配标准库 `zlib` 解码 PNG 蓝色像素组件求精确中心，避免目测像素偏移） |
+| 文件上传按钮点击后 `page.dialog.get` 为空或读不到值 | ① 下拉框还在开合切换中导致坐标偏移点到别处；② `page.wait_for` 只查顶层文本，iframe 内表单字段不在其扫描范围，`absent` 立即假命中 | 下拉选项与下一步按钮分开串行点击并截图核对值；上传文件框监听改用 `page.dialog.get` 轮询（`kind: "file"`），把 `.csr` 放到 `~/Downloads` 后用 `page.dialog.respond(accept=true, files=[...])` 直接提交 |
+
+### 14.5 本轮未测边界（如实说明）
+
+- **物理华为手机未连接**：签名完成时 `hdc list targets` 输出 `[Empty]`，USB 未接任何物理手机。因此**华为官方调试签名的 HAP 在物理手机上的 `hdc install` 安装、启动、通知权限授予、到点/后台通知送达与 `WorkScheduler` 真机唤醒全部尚未在真机实测**（模拟器上的功能链路已在 §13.3 验证通过）。手机插线后可直接运行 `hdc install -r ~/Downloads/yanjian-harmonyos-0.7.4-huawei-debug-signed.hap` 安装（Profile 已绑定该手机 UDID 且只声明普通 `INTERNET` 权限、`allowed-acls` 为空，预期安装权限校验干净）。若真机表现异常，按项目约定提 GitHub issue 跟进。
+- iOS 未签名 IPA 仍未在物理 iPhone SideStore/AltStore 实测；服务端远程推送（APNs/FCM/Push Kit）仍未实现。
