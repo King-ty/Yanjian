@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>研笺（Yanjian）隐私政策</title>
+  <style>
+    body { max-width: 760px; margin: 0 auto; padding: 24px 18px 48px; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif; line-height: 1.75; color: #1a293e; background: #fff; }
+    h1 { font-size: 24px; margin: 0 0 8px; }
+    h2 { font-size: 18px; margin-top: 26px; }
+    p, li { font-size: 15px; }
+    .meta { color: #5b6777; font-size: 13px; }
+    code { background: #f2f5fa; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+    a { color: #215add; }
+  </style>
+</head>
+<body>
+  <h1>研笺（Yanjian）隐私政策</h1>
+  <p class="meta">生效日期：2026-12-27 · 适用产品：研笺（Yanjian）网页版、Android / HarmonyOS / iOS 客户端及配套 Agent 工具</p>
+
+  <h2>一、一句话总结</h2>
+  <p>研笺是「Agent 收集推荐 → 人工快速筛选 → 推送到你自己的文献工具」的中间层客户端。开发者<strong>不运营收集用户个人信息的中心服务器</strong>，不接入广告、行为追踪或统计分析 SDK；你的候选与文献数据保存在<strong>你自己控制的私有 GitHub 仓库</strong>中，登录令牌保存在<strong>设备本地安全存储</strong>中。</p>
+
+  <h2>二、我们处理哪些数据、存在哪里</h2>
+  <ul>
+    <li><strong>GitHub 登录令牌</strong>：由你本人通过 GitHub OAuth 登录或手动填写获得。仅保存在设备本地（浏览器本地存储、Android Keystore 加密存储、HarmonyOS Asset Store 或 iOS Keychain），仅作为请求头发送给 GitHub API 完成授权访问。开发者无法读取。</li>
+    <li><strong>候选推荐、评审意见、文献条目与偏好配置</strong>：保存在你本人配置并拥有的私有 GitHub 数据仓库（<code>inbox/</code>、<code>records/</code>、<code>data/</code> 等）中，由 GitHub 依据其服务条款与隐私政策托管。除你主动授权的 GitHub 仓库外，研笺不会把这些内容上传到开发者的服务器。</li>
+    <li><strong>Agent 投递的 Token（Agent Token）</strong>：若你在网页端主动为 Agent 签发限定权限的令牌，令牌仅显示一次、由你自行交给你的 Agent 使用；网关仅保存其哈希摘要与元信息，不保存明文。</li>
+    <li><strong>系统通知内容</strong>：设备本地通知（如「收件箱新增 N 条候选」）由本机后台任务读取你私库的文件名差集后在本机生成，通知正文不经过任何第三方推送服务器。</li>
+    <li><strong>Zotero / Obsidian 等外部工具集成（可选）</strong>：只有你主动配置并点击同步/推送时，研笺才会把你选中的条目发送给你配置的对应服务接口。</li>
+  </ul>
+
+  <h2>三、申请的权限与用途</h2>
+  <ul>
+    <li><strong>网络访问（INTERNET）</strong>：用于连接 GitHub OAuth 授权、GitHub REST/GraphQL API（读写你自己选择的私有数据仓库），以及你主动配置的 Zotero API 等外部集成。</li>
+    <li><strong>本地通知（通知权限）</strong>：用于在你设定的时间点拉取到有新候选且 App 不在前台时，在手机本机弹出提醒，点击后跳转到收件箱页面。通知不会上传到外部推送服务。</li>
+    <li><strong>系统分享接收（Share / Share Kit）</strong>：当你在其他 App 中主动点击「分享」并选择研笺时，读取你分享的链接/文本作为候选投递到你自己配置的私库收件箱。不会后台扫描其他 App 内容。</li>
+  </ul>
+
+  <h2>四、第三方服务</h2>
+  <p>核心同步与登录依赖 <strong>GitHub, Inc.</strong>（<code>github.com</code>、<code>api.github.com</code>、<code>oauth2</code> 相关端点）。你与 GitHub 之间的通信受其隐私政策约束。研笺默认网关域名仅用于可选的 OAuth 代码交换与 Agent Token 管理路由，不存储你的 GitHub 访问令牌明文。</p>
+
+  <h2>五、你的选择与删除权利</h2>
+  <ul>
+    <li>你可以随时在系统设置中关闭研笺的通知权限，或卸载应用以清除设备本地的全部登录令牌与本地缓存。</li>
+    <li>存储在你私有 GitHub 仓库中的候选与文献记录，完全由你在自己的 GitHub 账号下查看、导出或删除，研笺不持有副本。</li>
+    <li>你可以随时在 GitHub 账号设置中撤销研笺 GitHub App / OAuth 授权。</li>
+  </ul>
+
+  <h2>六、未成年人</h2>
+  <p>研笺为科研文献筛选工具，不面向 14 周岁以下儿童提供服务，亦不会有意收集未成年人个人信息。</p>
+
+  <h2>七、政策更新与联系方式</h2>
+  <p>如隐私政策发生变更，将在本页面更新并修改生效日期。开源仓库与公开反馈渠道：GitHub Issues（<a href="https://github.com/King-ty/Yanjian/issues">https://github.com/King-ty/Yanjian/issues</a>）。请勿在公开 issue 中粘贴你的 Token 或个人敏感信息。</p>
+</body>
+</html>
