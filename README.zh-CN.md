@@ -44,6 +44,7 @@
 - **齐全的三类 Agent 接入通道**：
   - 本地 CLI（`agents/cli.mjs`）与 MCP stdio（`agents/mcp.mjs`）：支持本地检出目录模式（`YANJIAN_DIR`）和直连 GitHub 模式（`YANJIAN_REPO` 等环境变量），也可通过 `YANJIAN_GATEWAY_URL` + `YANJIAN_AGENT_TOKEN` 走网关 HTTP 模式。
   - **受限 HTTP `/api/agent/v1` API**：在「设置 → Agent 接入与口令管理」网页自助生成/查看/吊销 `agt:` 口令（KV 只存 SHA-256 哈希与元数据，不存明文也不存 GitHub 钥匙副本），一键复制完整接入提示词给 AI。详见 [`docs/agent-api.md`](docs/agent-api.md)。
+  - **长期研究接力 Skill**：[`skills/yanjian-research/SKILL.md`](skills/yanjian-research/SKILL.md) 教本机/工作副本 Agent 直接读取一个 `question` 的 `links` 关联记录、`about` 多级讨论链、审核状态与忽略原因并附原始出处；仅在主人授权后以 `about` 候选投递结果。不新增存储格式或网关接口。
 - **浏览器直连 Zotero 与 Obsidian 推送**（「设置」页配置，详见 [`docs/integrations.md`](docs/integrations.md)）：
   - **Zotero**：数字 User ID + API Key 存浏览器 `CredentialPort`（不勾记住绝不写 `localStorage`）；收藏夹下拉**自动翻页拉全**；收录后自动推送（`autoPush`）真正生效；推送前标题短语召回 + 客户端精确 DOI / `Yanjian-ID` / URL 查重防重复；带 `Zotero-Write-Token` 幂等与 `If-Unmodified-Since-Version` 版本冲突保护（真 412 映射为版本冲突提示）；`zotero://` 跳转链接。
   - **Obsidian Git 私库直写**：单独的 vault 专用 fine-grained PAT 存 `CredentialPort`；写入前强制核实仓库 `private`、未归档、`full_name` 与数字 `repoId` 匹配；输出标准 YAML frontmatter + `[[研究问题]]` 双链，用 `createCommitOnBranch` 非强推 CAS 提交；**只覆盖带相同 `yanjian_id` 的研笺笔记**，撞你手写同名笔记自动换带后缀文件名；提供 `obsidian://` 跳转链接。外部推送失败绝不回滚已保存的研笺记录。
@@ -233,7 +234,7 @@ node scripts/library.mjs verify ../my-data
 
 ```sh
 npm ci
-npm test              # 244 个 node:test + jsdom 测试（无 Vitest）
+npm test              # 245 个 node:test + jsdom 测试（无 Vitest）
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）

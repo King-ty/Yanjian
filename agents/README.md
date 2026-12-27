@@ -62,7 +62,9 @@ node agents/cli.mjs inbox --date=2026-01-05 --status=pending --limit=20
 YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
 ```
 
-命令成功时输出一行 JSON。失败时退出码为 1，错误 JSON 写入标准错误。搜索按大小写不敏感的子串匹配。正式库列表分页从 0 开始，默认每页 10 条，最多 50 条，返回的 `next` 为下一页偏移量或 `null`。收件箱白板命令 `inbox` 接受 `--date=`、`--status=`（`pending`/`accepted`/`dismissed`/`all`）、`--task=`、`--query=`、`--limit=`（1–50，默认 20）、`--cursor=`，按报告文件名倒序展开为条目并跨文件分页，返回的 `nextCursor` 非空时把它原样传给下一次 `--cursor=` 继续翻页。适配器拒绝异常路径、符号链接及过大输入。使用可信的本地工作副本，避免运行期间由其他程序替换目录。创建文件要求文件系统支持硬链接。
+命令成功时输出一行 JSON。失败时退出码为 1，错误 JSON 写入标准错误。搜索按大小写不敏感的子串匹配。正式库列表分页从 0 开始，默认每页 10 条，最多 50 条，返回的 `next` 为下一页偏移量或 `null`。收件箱白板命令 `inbox` 接受 `--date=`、`--status=`（`pending`/`accepted`/`dismissed`/`all`）、`--task=`、`--query=`、`--limit=`（1–50，默认 20）、`--cursor=`，按报告文件名倒序展开为条目并跨文件分页，返回的 `nextCursor` 非空时把它原样传给下一次 `--cursor=` 继续翻页。本地/直连模式的审核状态读取与网关一致：合并 `data/decisions/YYYY-MM.json` 分片与旧版 `data/state.json` / `data/desk.json` 的 `dismissed` 及 `data/feedback.json` 桥接，因此被忽略的 `about` 交叉评议同样返回 `dismissed` 及其 `reason`。适配器拒绝异常路径、符号链接及过大输入。使用可信的本地工作副本，避免运行期间由其他程序替换目录。创建文件要求文件系统支持硬链接。
+
+**长期研究接力 Skill（围绕一个问题的跨会话上下文）**：对于「接着上次进度继续研究某个正式问题（question）」的场景，可直接加载 [`skills/yanjian-research/SKILL.md`](../skills/yanjian-research/SKILL.md)。它不新增存储格式或网关路由，指导有本地副本（或 GitHub 直连）读取权限的 Agent 用只读脚本整理问题正文、`links` 关联正式记录、多级 `about` 讨论链与审核状态/忽略原因，并说明独立复核边界与 `about` 候选投递规则。注意 `list`/`search` 返回摘要不含 `links`/`body` 全文，筛选 `links` 时先用 `get` 读完整记录。
 
 ## MCP 配置
 

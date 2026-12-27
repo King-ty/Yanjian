@@ -51,6 +51,7 @@ Screenshots below use **synthetic demo data**, not a real user's library.
 - **Three agent integration channels**:
   - Local CLI (`agents/cli.mjs`) & MCP stdio (`agents/mcp.mjs`) over a local checkout (`YANJIAN_DIR`) or direct GitHub mode (`YANJIAN_REPO`, `YANJIAN_REPO_ID`, `YANJIAN_GITHUB_TOKEN`), or **HTTP gateway mode** (`YANJIAN_GATEWAY_URL` + `YANJIAN_AGENT_TOKEN`) against `/api/agent/v1`.
   - Scoped HTTP `/api/agent/v1/*` with `agt:` tokens minted in **Settings → Agent 接入与口令管理** (or `node scripts/agt-token.mjs`), plus a one-click copyable AI onboarding prompt. Details: [`docs/agent-api.md`](docs/agent-api.md).
+  - **Long-running research handoff skill**: [`skills/yanjian-research/SKILL.md`](skills/yanjian-research/SKILL.md) teaches local/checkout agents to read a `question` record's `links` records, chained `about` reviews, review statuses and dismissal reasons directly from the private data repo, and (only when authorized) submit `about` candidates back. Zero new storage format or gateway route.
 - **Browser-direct Zotero & Obsidian integration** (Settings sections; details in [`docs/integrations.md`](docs/integrations.md)):
   - **Zotero**: numeric User ID + API Key stored in browser `CredentialPort`; auto-paginated collections dropdown; optional `autoPush` on accept; pre-push dedup via short-title recall + strict client-side DOI / `Yanjian-ID` / URL matching; idempotent `Zotero-Write-Token` and `If-Unmodified-Since-Version` conflict safety; `zotero://` links. Pushes never roll back saved Yanjian records on failure.
   - **Obsidian Git (GitHub private vault)**: dedicated vault fine-grained PAT in `CredentialPort`; enforced `private` + non-archived + exact `full_name` + numeric `repoId` checks; standard YAML frontmatter + `[[研究问题]]` wikilinks written via non-force `createCommitOnBranch`; only overwrites files containing matching `yanjian_id` (colliding user notes get a separate filename); `obsidian://` deep links.
@@ -247,7 +248,7 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 244 unit + component tests (node:test + jsdom, no Vitest)
+npm test              # 245 unit + component tests (node:test + jsdom, no Vitest)
 npm run test:coverage # V8 coverage gate: >=99.5% lines, >=96% functions
 npm run verify        # full local gate (privacy, arch, lint, format, tsc, coverage, build, smoke, plugin, dry-run)
 npm run check:worker  # wrangler deploy --dry-run against safe preview config in wrangler.jsonc

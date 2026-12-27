@@ -8,8 +8,8 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，206 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **244** 个用例） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，207 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **245** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -31,11 +31,11 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 244 个用例全部通过）
+# 全量 Node 测试（unit + component，共 245 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 206 个用例（纯 Node，禁止引入 jsdom）
+npm run test:unit        # 207 个用例（纯 Node，禁止引入 jsdom）
 npm run test:component   # 38 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
@@ -178,7 +178,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（macOS **244/244**：unit 206 + component 38；Linux CI 跳过 1 个 swiftc 测试为 243 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.92% 行：11760/11770，97.13% 函数：1149/1183**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（macOS **245/245**：unit 207 + component 38；Linux CI 跳过 1 个 swiftc 测试为 244 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.92% 行：11760/11770，97.13% 函数：1149/1183**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
@@ -1242,3 +1242,15 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - **公开 Release 元数据与 GitHub 回下复验**：<https://github.com/King-ty/Yanjian/releases/tag/v0.7.4>，API 核验 `draft=false`、`prerelease=false`、`/releases/latest` 为 `v0.7.4`，附件恰好 4 个（APK、未签名 HAP、未签名 IPA、`SHA256SUMS.txt`）。`gh release download` 回下后：三包 SHA256 校验全部 OK 且 `SHA256SUMS.txt` 与本地构建逐字节一致；APK 证书 SHA-256 `37540c6b…ba188` 与 `0.7.4/704` 复核一致；HAP `module.json` 权限为 `['ohos.permission.INTERNET']` 且版本 `0.7.4/704`；IPA 为 `arm64`/`platform IOS`/未签名/含 `.appex`；全部公开附件原始字节扫描确认 **不含手机 UDID、不含本地签名密码、不含 `PUBLISH_AGENT_REMINDER` 字符串**。
 - **历史 tag 未动核验**（解引用 annotated tag 到 commit）：`v0.7.1` = `ca40563d4c0c1f27468004cd3133d423c62d930e`、`v0.7.2` = `cacfbf9a37e3eae0433d5956f3e9b2aea550f1c4`、`v0.7.3` = `f46e88b60f376841121a19f4239f46233a637007` 均未改变。
 - **线上 Pages 实测**：`https://king-ty.github.io/Yanjian/` 与 `https://king-ty.github.io/Yanjian/auth/callback/` 均返回 `200` 且包含 `apple-touch-icon` 引用。AGC 后台标签页已全部关闭（`browser.get_state` tabs 为空），无遗留模拟器进程，仓库工作区在文档提交后干净且 `HEAD == origin/main`。
+
+## 15. 本地 CLI 审核状态分片修复与长期研究接力 Skill（2026-12-27）
+
+- **背景与根因**：准备「长期研究接力」纯 Skill（`skills/yanjian-research/SKILL.md`，供有本地副本 / GitHub 直连读取权限的本机 Agent 围绕一个 `question` 直读私库上下文）时，用合成数据实测发现：v2 同步由 `serializeWorkspaceFiles` 写出的 `data/desk.json` 只含 `{version:1, entries}`（不含 `dismissed`），审核决定存于 `data/decisions/YYYY-MM.json` 分片；而本地 `agents/service.mjs` 的 `inbox`/`check` 此前只把 `desk.json` 交给 `statusSets`，`data/desk.json.dismissed` 在现行格式下为空。结果**带 `about` 的交叉评议被主人忽略后（在 `feedback.json` 中 `key: ""`），本地 CLI/MCP `inbox` 会误报为 `pending` 且丢失 `reason`**；无强 URL/DOI 键的普通忽略候选同样漏判。旧单测手动在 `desk.json` 注入 `dismissed` 数组，未覆盖 v2 分片路径。
+- **修复（只改只读路径，不动同步/网关）**：
+  - `agents/store.mjs` 白名单放行 `data/decisions/YYYY-MM.json`（复用领域层 `decisionsPathRe`）读取与 `data/decisions` 单层目录 `list`（禁止递归，符号链接仍拒），并放行只读 `data/state.json`。
+  - `agents/service.mjs` 在本地/直连 `inbox`/`check` 分支读取 `data/decisions` 各分片，连同 `data/desk.json`、`data/state.json`、`data/feedback.json`、`data/aliases.json` 交给领域层现成的 `parseWorkspaceFromFiles`（与网关 `repo-io.ts` 同一解析与桥接规则），提取 `d.status === 'dismissed'` 的 ID 集合传给 `statusSets`。
+- **新增回归单测**（`tests/unit/agents.test.mjs` 新增 1 例）：构造 v2 形态（`desk.json` 无 `dismissed` + `data/decisions/2026-01.json` 分片 + `feedback.json` 中 `key: ''` 的 `about` 忽略账本 + `data/state.json` 旧 `dismissed` + 非分片杂文件），断言：
+  - `about` 被忽略评议返回 `dismissed` 且 `reason` 正确；无 `url` 弱键被忽略候选返回 `dismissed`；`state.json` 旧忽略项返回 `dismissed`；`status=dismissed` 过滤返回全部 3 条；
+  - 对该 `about` 评议的论文 URL 调 `check` **不**返回 `dismissed`（忽略交叉评议不误伤 URL）。
+- **Skill 内嵌只读脚本实测**：从 `skills/yanjian-research/SKILL.md` 用正则**原样提取** `node --input-type=module` 脚本块，在 `/tmp` 合成数据目录（1 个问题、1 篇 `links` 关联论文、1 篇无关笔记、直接 `about`、二级链式 `about`、带原因被忽略的 `about` 评议）执行，6 项断言全部通过（置顶问题正文、命中 `links` 关联记录、排除无关笔记、命中直接 `about`、多级 `about` 链带父项引用、已忽略项带 `忽略原因`）；测后清理临时目录与测试脚本。期间修正脚本一处事实偏差：`list`/`search` 摘要不含 `links` 字段，改为 `search` 预筛 + `get` 读完整记录后过滤 `links`。
+- **门禁实测**（macOS 本机，Node 24）：`npm test` **245/245 全过**（unit **45 文件 207 用例** + component **9 文件 38 用例**）；`npm run test:coverage` 通过（**行 99.92%（11760/11770）、函数 97.13%（1149/1183）**，因覆盖率只统计 TS/TSX，`agents/*.mjs` 改动不影响分母）；`npm run verify` **全部通过**（含隐私扫描、arch:check、lint、format:check、5 环境 `tsc`、覆盖率、Web/移动构建冒烟、`mobile:project:check`、Obsidian 插件构建、Worker `--dry-run`）。新增文件与文档无密钥/私库名/个人路径。
