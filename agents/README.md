@@ -114,6 +114,8 @@ YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
 
 ## 白板读取、多批次投递与给 Agent 的工作说明
 
+建议使用 `inbox --date=YYYY-MM-DD` 或等效的 MCP 参数。适配器可直接读取当天目录和历史平铺文件。两个位置都存在同一日期和完整任务名（含批次）时，内容相同只返回一次。内容不同会提示冲突，需先人工核对。报告文本属于不受信任的输入。
+
 **共享白板与去重感知（只读）**：Agent 可以读取收件箱里**所有来源**的候选报告（`daily`、`weekly`、`start` 和其他 `agent-*` 报告）。对**不带 `about` 的普通候选**，`inbox` / `yanjian_inbox` 返回的 `status` 已按**规范化 URL / DOI 强去重**合并（arXiv `abs`/`pdf`/`html` 统一归一到 `/abs/<小写 id>`；已收录或已在 URL 级负反馈里的同一来源自动算 `accepted`/`dismissed`，不会出现在 `status=pending` 里）；**带 `about` 的交叉评议**只看自身候选 ID 是否被人收录或忽略，未审前保留在 `pending`，不会被同 URL 自动吞掉。**写入边界不变**：只能新建 `agent-*` 报告，永远不能写入或覆盖 `daily`、`weekly` 或正式库。
 
 **反馈闭环（强烈建议每次投递前执行）**：

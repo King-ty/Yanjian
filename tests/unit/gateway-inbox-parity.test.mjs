@@ -218,3 +218,21 @@ test('cross-month cursor pages stay bounded and reach older months with no repea
   }while(next);
   assert.equal(new Set(titles).size,23);
 });
+
+test('Gateway treats a date-directory move as the same immutable delivery, returns conflict on divergence',async()=>{
+ const {call,fake}=await setup();
+ const old='inbox/2026-11-01-daily.json',next='inbox/2026/11/01/daily.json';
+ const day='/api/agent/v1/inbox?date=2026-11-01';
+ const before=await (await call(day)).json();
+ const copy=JSON.parse(fake.readFileAtHead(old));
+ await fake.externalCommit({[next]:JSON.stringify(copy,null,2)});
+ const both=await (await call(day)).json();
+ assert.equal(both.totalFiles,1);
+ assert.deepEqual(both.items,before.items);
+ copy.items[0].title='mismatched title';
+ await fake.externalCommit({[old]:JSON.stringify(copy)});
+ assert.equal((await call(day)).status,409);
+ assert.equal((await call('/api/agent/v1/inbox?scope=all')).status,409);
+ await fake.externalCommit({[old]:null});
+ assert.deepEqual((await (await call(day)).json()).items,before.items);
+});

@@ -1,3 +1,4 @@
+import { workspaceReportPaths } from './report-files.ts';
 import {
   canonical,
   emptyWorkspace,
@@ -102,6 +103,7 @@ function checked(input: BackupContents) {
       new Set(input.conflicts.map((c) => c.id)).size === input.conflicts.length,
     problem,
   );
+  workspaceReportPaths(input.state.reports);
   const { pending, exportedAt, source } = input;
   requireOk(
     pending === null || (Number.isSafeInteger(pending) && pending >= 0),

@@ -1,5 +1,6 @@
 import { buildSubmission, submissionIds } from '../../lib/domain/submissions.ts';
-import { validURL, validateReport, reportPath } from '../../lib/domain/reports.ts';
+import { uniqueReportPaths } from '../../lib/domain/report-files.ts';
+import { validURL, validateReport, reportLimit } from '../../lib/domain/reports.ts';
 import { checkCandidatesAgainst } from '../../lib/domain/dedup.ts';
 import { gatewayReview } from '../repo-io.ts';
 import type { CandidateItem } from '../../lib/domain/types.ts';
@@ -78,9 +79,9 @@ export async function handleAgentWriteRoutes(
 
     const sha = await transport.getBranchHead(branch);
     const tracked = await transport.listTrackedPaths(sha, { reviewOnly: true });
-    const recentPaths = [...tracked.keys()]
-      .filter((p) => reportPath.test(p))
-      .sort()
+    const recentPaths = (
+      await uniqueReportPaths(tracked.keys(), (p) => readTextAt(p, sha, reportLimit))
+    )
       .reverse()
       .slice(0, CHECK_INBOX_REPORT_LIMIT);
 

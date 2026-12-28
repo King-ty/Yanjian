@@ -81,8 +81,8 @@ tests/
 
 The data repository **does not need migration or renaming** and remains **Private**.
 
-Unchanged:
-- `inbox/<date>-<task>.json` — immutable report files; external ChatGPT cron tasks continue writing them **unchanged**. Yanjian never overwrites or rewrites `inbox/` files during human triage/sync.
+- Report readers accept both `inbox/YYYY-MM-DD-<task>.json` and `inbox/YYYY/MM/DD/<task>.json`. The complete task includes any batch suffix. A day and task identify one immutable delivery. Matching JSON in both layouts counts once. Conflicting copies stop the operation. A date query lists the original folder and only the requested day’s ancestors. Full sync follows changed tree IDs even for late deliveries. The local tree cache format changes once to discover previously invisible subfolders.
+- Human triage and sync never overwrite or rewrite `inbox/` files. Readers preserve candidate IDs, date/task validation, source, cursor offsets and aliases across moves. The release of read compatibility does not move any files or switch writers.
 - `records/<kind>/<id>.md` — exact 8 frontmatter keys (`id, kind, title, topic, url, starred, updatedAt, links`) + body; `formatRecord`/`parseRecord` round-trip and golden fixtures are pinned in `tests/unit/domain-golden.test.mjs` and `tests/unit/library-script.test.mjs`. `candidateId` tuples without `about` remain byte-identical.
 - `data/aliases.json`, `data/integrations.json`, `interests.md` — same paths and schemas. `integrations.json` stores non-secret settings and external links only.
 

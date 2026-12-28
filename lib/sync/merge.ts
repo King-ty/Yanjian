@@ -1,3 +1,4 @@
+import { assertReportTwins } from '../domain/report-files.ts';
 import type { RecordEntry, Conflict, Decision } from '../domain/types.ts';
 import { canonical, type WorkspaceState } from '../domain/workspace.ts';
 
@@ -352,6 +353,7 @@ export function mergeWorkspaces(
     });
   }
 
+  assertReportTwins(out.reports);
   return { state: out, conflicts };
 }
 

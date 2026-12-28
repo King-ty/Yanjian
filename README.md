@@ -87,6 +87,8 @@ The verified GitHub repository ID and branch select a local workspace. Switch ba
 
 The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload.
 
+The inbox reads both flat files and `inbox/YYYY/MM/DD/<task-with-batch>.json`. Identical copies count once, differing copies stop with a conflict. Updating the app does not move historical files.
+
 Preview differences before restoring a file or local snapshot. Restore disconnects services, saves a safety copy and turns off auto sync. Inspect the local result before reconnecting the original repository. See [recovery steps](docs/backup.md).
 
 Create, view and export local snapshots from sync settings. Changes are checked periodically after edits. Export important copies before clearing site data.

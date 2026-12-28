@@ -5,7 +5,8 @@ import {resolve,join,dirname} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual as equal} from 'node:util'
 import {formatRecord,parseRecord,recordPath,indexText,stateText,viewOf,readIndex,validDesk} from '../lib/domain/records.ts'
-import {validateReport,candidateId,reportPath,marker} from '../lib/domain/reports.ts'
+import {workspaceReportPaths} from '../lib/domain/report-files.ts'
+import {validateReport,candidateId,reportPath,marker,inboxDirectory} from '../lib/domain/reports.ts'
 
 const [cmd,dir,...args]=process.argv.slice(2)
 if(!dir||args.length||!['init','migrate','rebuild','verify'].includes(cmd)){
@@ -41,14 +42,19 @@ if(cmd==='init'){
  save('config/tasks.json','{}\n')
 }
 const idx='data/desk.json',state='data/state.json',aliases='data/aliases.json'
-const reports=[]
-for(const name of files('inbox')){
- const p='inbox/'+name
- if(!reportPath.test(p))continue
- const r=json(p)
- if(!validateReport(r,p))throw Error('Invalid report '+p)
- reports.push(r)
+const byPath={}
+function visitReports(dir){
+ for(const name of files(dir)){
+  const p=dir+'/'+name
+  if(inboxDirectory(p)&&lstatSync(file(p)).isDirectory()){visitReports(p);continue}
+  if(!reportPath.test(p))continue
+  const r=json(p)
+  if(!validateReport(r,p))throw Error('Invalid report '+p)
+  byPath[p]=r
+ }
 }
+visitReports('inbox')
+const reports=workspaceReportPaths(byPath).map(p=>byPath[p])
 if((cmd==='migrate'||cmd==='init')&&!existsSync(file(state))){
  const desk=json(idx)
  if(!validDesk(desk)||files('records').length)throw Error('Migrate only a v1 dataset without existing records')

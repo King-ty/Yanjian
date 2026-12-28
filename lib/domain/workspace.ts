@@ -1,3 +1,4 @@
+import { workspaceReportPaths, assertReportTwins } from './report-files.ts';
 import {
   parseRecord,
   recordPath,
@@ -283,6 +284,7 @@ export function parseWorkspaceFromFiles(
     if (rec && rec.updatedAt > t.deletedAt) delete state.tombstones[id];
   }
 
+  assertReportTwins(state.reports, files);
   return { state, warnings };
 }
 
@@ -304,7 +306,7 @@ export async function buildCandidateIndex(
   state: Pick<WorkspaceState, 'reports' | 'aliases'>,
 ): Promise<Map<string, CandidateMeta>> {
   const out = new Map<string, CandidateMeta>();
-  const paths = Object.keys(state.reports).sort();
+  const paths = workspaceReportPaths(state.reports);
   for (const path of paths) {
     const report = state.reports[path];
     for (const item of report.items) {

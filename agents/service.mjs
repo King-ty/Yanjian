@@ -1,5 +1,6 @@
+import {uniqueReportPaths,ReportConflict} from '../lib/domain/report-files.ts';
 import { isDeepStrictEqual } from 'node:util';
-import { categories, reportPath, reportLimit as REPORT_LIMIT, validURL } from '../lib/domain/reports.ts';
+import { categories, reportLimit as REPORT_LIMIT, validURL } from '../lib/domain/reports.ts';
 import { parseRecord, recordPath, readIndex, preview, sameEntry, searchIndexEntries } from '../lib/domain/records.ts';
 import {
   paginateCandidates,
@@ -159,7 +160,15 @@ export async function invoke(command,input={},env=process.env,fetcher=fetch) {
       if(typeof t==='string')smallFiles.set(p,t);
     }
     const review=createReviewContext(smallFiles, path=>store.read(path,1024*1024), index.data.entries);
-    const files=await store.list('inbox');
+    const listed=await store.list('inbox',command==='inbox'?input.date??'':'');
+    let files;
+    try{
+      const paths=await uniqueReportPaths(listed.map(f=>f.path),p=>store.read(p,REPORT_LIMIT));
+      files=paths.map(path=>({path}));
+    }catch(e){
+      if(e instanceof ReportConflict)check(false,e.message);
+      throw e;
+    }
     const loader=async file=>{
       const text=await store.read(file.path,REPORT_LIMIT);
       if(typeof text!=='string')return {skip:true};
@@ -171,7 +180,7 @@ export async function invoke(command,input={},env=process.env,fetcher=fetch) {
     if(command==='check'){
       const items=input.items.map(x=>({url:typeof x.url==='string'?x.url:'',title:typeof x.title==='string'?x.title:''}));
       check(items.every(x=>(x.url||x.title)&&(!x.url||validURL(x.url))),'Each check item needs an https URL or a title.');
-      const recent=files.filter(f=>reportPath.test(f.path)).sort((a,b)=>a.path>b.path?-1:1).slice(0,12);
+      const recent=files.slice(-12).reverse();
       const rows=await Promise.all(recent.map(loader));
       const results=checkCandidatesAgainst(items,{entries:review.entries,feedbackItems:review.ledger.items,inboxItems:rows.flatMap(r=>r.items||[])});
       return confirmSnapshot({results});

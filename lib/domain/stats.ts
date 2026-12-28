@@ -1,4 +1,4 @@
-import { reportPath } from './reports.ts';
+import { workspaceReportPaths } from './report-files.ts';
 import { reportCandidateIds, toCandidateItems } from './candidates.ts';
 import { reviewSets } from './review.ts';
 import { deriveFeedbackLedger, type WorkspaceState } from './workspace.ts';
@@ -73,10 +73,7 @@ export async function computeReviewStats(
   const records = Object.values(state.records);
   const sets = reviewSets(records, state.decisions, await deriveFeedbackLedger(state));
 
-  const paths = Object.keys(state.reports)
-    .filter((p) => reportPath.test(p))
-    .sort()
-    .reverse();
+  const paths = workspaceReportPaths(state.reports).reverse();
   const seen = new Set<string>();
   const items: CandidateItem[] = [];
   for (const path of paths) {
