@@ -69,6 +69,9 @@ export function compare(a, b) {
 export const browserShots = [
   'inbox-chromium.png',
   'inbox-webkit.png',
+  'source-stats-320.png',
+  'source-stats-390.png',
+  'source-stats-1280.png',
   'timeline-320.png',
   'timeline-390.png',
   'timeline-1280.png',

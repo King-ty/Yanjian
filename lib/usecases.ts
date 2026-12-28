@@ -15,7 +15,7 @@ import type {
   Tombstone,
 } from './domain/types.ts';
 import { projectFeed, type ProjectedFeed } from './domain/projection.ts';
-import { computeReviewStats, type ReviewStats } from './domain/stats.ts';
+import type { ReviewStats } from './domain/stats.ts';
 import { buildRecordKeyIndex, canonicalKeyFor } from './domain/dedup.ts';
 
 export interface ActionDeps {
@@ -398,6 +398,7 @@ export function createActions(deps: ActionDeps) {
     },
 
     async reviewStats(days: number | null = 14): Promise<ReviewStats> {
+      const { computeReviewStats } = await import('./domain/stats.ts');
       return computeReviewStats(
         deps.store.getSnapshot().state,
         days,

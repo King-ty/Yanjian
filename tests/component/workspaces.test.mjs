@@ -404,10 +404,10 @@ function richStats(days = 14) {
     days,
     startDate: '2026-12-13',
     endDate: '2026-12-26',
-    overview: { total: 12, accepted: 4, dismissed: 2, pending: 6, decidedAcceptRate: 2 / 3, aboutTotal: 3, aboutAccepted: 1, aboutPending: 1 },
+    overview: { total: 12, accepted: 5, dismissed: 3, pending: 4, paperTotal:8, paperReviewed:6,paperAccepted:4, decidedAcceptRate: 2 / 3, aboutTotal: 3, aboutAccepted: 1, aboutPending: 1 },
     bySource: [
-      { source: 'alpha', total: 8, accepted: 3, dismissed: 2, pending: 3, decidedAcceptRate: 0.6, aboutCount: 2 },
-      { source: 'beta', total: 4, accepted: 1, dismissed: 0, pending: 3, decidedAcceptRate: null, aboutCount: 0 },
+      { source: 'alpha', total: 8, accepted: 3, dismissed: 2, pending: 0, decidedAcceptRate: 0.6, aboutCount: 2, paperTotal:5,paperReviewed:5,paperDeliveries:6,exclusive:4,shared:1,repeats:1,repeatRate:1/6,trend:[{date:'2026-12-15',total:8,accepted:3,paperReviewed:5,decidedAcceptRate:0.6}] },
+      { source: 'beta', total: 4, accepted: 0, dismissed: 0, pending: 3, decidedAcceptRate: null, aboutCount: 1,paperTotal:3,paperReviewed:0,paperDeliveries:3,exclusive:3,shared:0,repeats:0,repeatRate:0,trend:[{date:'2026-12-16',total:4,accepted:0,paperReviewed:0,decidedAcceptRate:null}] },
     ],
     reasons: [{ tag: '太浅', count: 2 }, { tag: '未填理由', count: 1 }],
     latency: { sameDay: 1, within1Day: 1, days2to3: 0, over3Days: 0, totalMeasured: 2 },
@@ -433,6 +433,12 @@ test('StatsWorkspace renders all sections, switches windows, manual refresh and 
   assert.ok(text.includes('已审收录率 60%') && text.includes('已审收录率67%'));
   assert.ok(text.includes('太浅') && text.includes('未填理由') && text.includes('星标记录'));
   assert.ok(text.includes('2026-12-13 至 2026-12-26'));
+  assert.match(text,/已审收录率 暂无数据/);
+  assert.match(text,/独家 4 篇 · 多来源 1 篇/);
+  assert.match(text,/同来源重复 1 次 · 重复率 17%/);
+  assert.match(text,/论文 8 篇 · 已审 6 篇 · 收录 4 篇/);
+  await clickEl(document.querySelector('[data-testid="source-trend"] summary'));
+  assert.equal(document.querySelector('[data-testid="source-trend"]').open,true);
 
   const callsBefore = seenArgs.length;
   assert.ok(callsBefore >= 1);

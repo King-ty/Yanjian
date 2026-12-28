@@ -60,9 +60,10 @@ export function foldRecommendations(
   });
 }
 
-async function collectSources(
+export async function collectSources(
   state: WorkspaceState,
   sets: StatusSets,
+  includeDeliveries = false,
 ): Promise<CandidateItem[]> {
   const paths = workspaceReportPaths(state.reports).reverse();
   const seen = new Set<string>();
@@ -72,7 +73,7 @@ async function collectSources(
     const ids = await reportCandidateIds(report, path, state.aliases);
     if (!ids) continue;
     for (const it of toCandidateItems(report, ids, sets)) {
-      if (seen.has(it.id)) continue;
+      if (!includeDeliveries && seen.has(it.id)) continue;
       seen.add(it.id);
       items.push(it);
     }

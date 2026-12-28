@@ -7,28 +7,17 @@ export const enStats: Record<keyof typeof zhStats, string> = {
   已审收录率: 'Reviewed accept rate',
   '待处理（未审）': 'Pending (unreviewed)',
   待处理: 'Pending',
-  '去重前候选共 {{total}} 条 · 交叉评议（about）共 {{about}} 条：已收录 {{accepted}} · 待处理 {{pending}}':
-    'Candidates before dedup: {{total}} · Cross-reviews (about): {{about}} (accepted {{accepted}}, pending {{pending}})',
-  '已审收录率 = 已收录 ÷（已收录 + 已忽略），未处理候选不计入分母。收录/忽略按当前去重感知状态计，同一来源被重复投递时不重复累加人工工作量。':
-    'Reviewed accept rate = accepted / (accepted + dismissed); unreviewed candidates are excluded. Counts reflect dedup-aware current status, so repeated submissions of the same source do not inflate human review effort.',
   各来源表现: 'Performance by source',
   '该时间窗口内暂无候选记录。': 'No candidates in this time window.',
   '已审收录率 {{rate}}': 'Accept rate {{rate}}',
-  '投递 {{total}} · 收 {{accepted}} · 忽略 {{dismissed}} · 待审 {{pending}}':
-    'Submitted {{total}} · Accepted {{accepted}} · Dismissed {{dismissed}} · Pending {{pending}}',
-  ' · 含交叉评议 {{count}} 条': ' · incl. {{count}} cross-review(s)',
   忽略理由分布: 'Dismiss reason breakdown',
   '窗口内暂无已忽略的候选。': 'No dismissed candidates in this window.',
   '{{count}} 次（{{rate}}）': '{{count}} times ({{rate}})',
-  '组合标签按顿号/逗号拆开计数（历史旧标签也会照常显示）；空理由归入「未填理由」。「不感兴趣」多说明要按主题降权或减少跑偏来源，「无新意」多说明要提高研究贡献与证据门槛，「已看过」多说明要加去重或新证据门槛。':
-    'Combined tags are split by comma/dunhao (legacy tags still shown); empty reasons count under "No reason given". "Not interested" suggests down-weighting a topic or noisy source; "Not novel" suggests raising contribution/evidence bar; "Already seen" suggests stronger dedup or requiring new evidence.',
   忽略处理间隔: 'Dismiss review latency',
   '当天（0 天）': 'Same day (0d)',
   '隔天（1 天）': 'Next day (1d)',
   '2–3 天': '2–3 days',
   '4 天及以上': '4+ days',
-  '基于窗口内 {{count}} 条有人工忽略决策的候选（报告日期 → 忽略日期相差天数，未审候选不计入）。间隔越长，越说明简报积压或时效价值低。':
-    'Based on {{count}} candidates dismissed by a human in this window (days from report date to dismiss date, unreviewed excluded). Longer latency suggests digest backlog or lower timeliness value.',
   '全部基于本机已同步数据即时计算，不联网、不打分；用来判断哪个来源和哪种反馈真正有用。':
     'Computed instantly from locally synced data — no network, no scoring — to show which sources and feedback signals actually help.',
   统计时间窗口: 'Time window',
@@ -41,6 +30,39 @@ export const enStats: Record<keyof typeof zhStats, string> = {
   正向信号池: 'Positive signals',
   '当前正式库中有星标记录 {{starred}} 条、研究问题 {{questions}} 个。':
     'Library currently has {{starred}} starred records and {{questions}} research questions.',
-  '星标记录和已收录研究问题是 Agent 可读取的正向兴趣信号（经 records 接口返回 starred 字段）；窗口按 UTC 日期边界划分报告日期。':
-    'Starred records and accepted research questions are positive interest signals agents can read (via the starred field of the records API). Report dates use UTC day boundaries.',
+  'Agent 可读取星标和研究问题。统计窗口按本地日历划分，推荐日期沿用报告中的日期。':
+    'Agents can read stars and research questions. Windows follow the local calendar and use the dates on the reports.',
+  暂无数据: 'No data yet',
+  '审核列表共 {{count}} 条 · 普通推荐按篇去重，独立评议逐条计数。':
+    'Review cards {{count}} · one per work, plus individual comments.',
+  '论文 {{total}} 篇 · 已审 {{reviewed}} 篇 · 收录 {{accepted}} 篇':
+    'Papers {{total}} · Reviewed {{reviewed}} · Accepted {{accepted}}',
+  '独立评议 {{total}} 条 · 收录 {{accepted}} · 忽略 {{dismissed}} · 待审 {{pending}}':
+    'Comments {{total}} · Accepted {{accepted}} · Dismissed {{dismissed}} · Pending {{pending}}',
+  '按推荐日期统计当前结果。收录率只计算已审论文，每篇计一次。':
+    'Grouped by recommendation date using current outcomes. Acceptance uses reviewed papers only, counted once each.',
+  '每次投递都计数。独家和多来源按窗口内的论文统计。重复率为同一来源多投的次数除以该来源的论文投递量。':
+    'All deliveries count. Exclusive and shared papers use this window. Repeat rate divides extra deliveries by paper deliveries from that source.',
+  '投递 {{total}} 条 · 论文 {{papers}} 次 · 独立评议 {{about}} 条':
+    'Deliveries {{total}} · Paper submissions {{papers}} · Comments {{about}}',
+  '独家 {{exclusive}} 篇 · 多来源 {{shared}} 篇':
+    'Exclusive {{exclusive}} · Shared {{shared}}',
+  '同来源重复 {{count}} 次 · 重复率 {{rate}}':
+    'Repeat submissions {{count}} · Repeat rate {{rate}}',
+  按推荐日查看趋势: 'Daily delivery trend',
+  按推荐月查看趋势: 'Monthly delivery trend',
+  '各期独立去重，显示有投递的日期。':
+    'Each period counts distinct papers separately. Only periods with deliveries are shown.',
+  推荐日期: 'Recommendation date',
+  投递量: 'Deliveries',
+  '收录 / 已审论文': 'Accepted / reviewed papers',
+  查看更多来源: 'Show more sources',
+  '按窗口内首次推荐到本地忽略日期计算，共 {{count}} 条人工忽略。':
+    'From the first recommendation in the window to the local dismissal date, across {{count}} manual dismissals.',
+  '同篇只计算一次。组合理由按标签分别统计，未填写时单列。':
+    'Each work counts once. Combined reasons count once per tag. Missing reasons appear separately.',
+  日期: 'Date',
+  投递数: 'Sent',
+  '收 / 审': 'Kept / Seen',
+  收录率: 'Rate',
 };

@@ -3,6 +3,8 @@ import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { RefreshCw } from 'lucide-react';
 import type { ReviewStats } from '@/lib/domain/stats.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
+import { usePagedList } from '@/hooks/use-paged-list.ts';
+import { useCalendarDay } from '@/hooks/use-calendar-day.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { reasonTagLabel } from '@/lib/i18n/labels.ts';
 import { SectionCard } from './ui/section-card.tsx';
@@ -53,23 +55,38 @@ function OverviewSection({ stats }: { stats: ReviewStats }) {
         />
         <MetricTile label={tr('已忽略')} value={o.dismissed} />
         <MetricTile label={tr('待处理（未审）')} value={o.pending} />
-        <MetricTile label={tr('已审收录率')} value={pct(o.decidedAcceptRate)} />
+        <MetricTile
+          label={tr('已审收录率')}
+          value={
+            o.decidedAcceptRate === null ? tr('暂无数据') : pct(o.decidedAcceptRate)
+          }
+        />
       </div>
       <p className="text-sm text-yj-ink">
+        {tr('审核列表共 {{count}} 条 · 普通推荐按篇去重，独立评议逐条计数。', {
+          count: o.total,
+        })}
+      </p>
+      <p data-testid="paper-sample" className="text-sm font-medium text-yj-link">
+        {tr('论文 {{total}} 篇 · 已审 {{reviewed}} 篇 · 收录 {{accepted}} 篇', {
+          total: o.paperTotal,
+          reviewed: o.paperReviewed,
+          accepted: o.paperAccepted,
+        })}
+      </p>
+      <p className="text-sm text-yj-body" data-testid="about-sample">
         {tr(
-          '去重前候选共 {{total}} 条 · 交叉评议（about）共 {{about}} 条：已收录 {{accepted}} · 待处理 {{pending}}',
+          '独立评议 {{total}} 条 · 收录 {{accepted}} · 忽略 {{dismissed}} · 待审 {{pending}}',
           {
-            total: o.total,
-            about: o.aboutTotal,
+            total: o.aboutTotal,
             accepted: o.aboutAccepted,
             pending: o.aboutPending,
+            dismissed: o.aboutTotal - o.aboutAccepted - o.aboutPending,
           },
         )}
       </p>
       <p className="text-xs leading-5 text-yj-muted">
-        {tr(
-          '已审收录率 = 已收录 ÷（已收录 + 已忽略），未处理候选不计入分母。收录/忽略按当前去重感知状态计，同一来源被重复投递时不重复累加人工工作量。',
-        )}
+        {tr('按推荐日期统计当前结果。收录率只计算已审论文，每篇计一次。')}
       </p>
     </SectionCard>
   );
@@ -77,49 +94,157 @@ function OverviewSection({ stats }: { stats: ReviewStats }) {
 
 function SourceSection({ stats }: { stats: ReviewStats }) {
   const { tr } = useI18n();
+  const paged = usePagedList(stats.bySource, stats.startDate + '-' + stats.endDate, 20);
   return (
     <SectionCard title={tr('各来源表现')} testId="stats-sources">
       {stats.bySource.length === 0 ? (
         <p className="text-sm text-yj-muted">{tr('该时间窗口内暂无候选记录。')}</p>
       ) : (
-        <ul className="space-y-2.5">
-          {stats.bySource.map((r) => (
-            <li key={r.source} className="rounded-xl border border-yj-line p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="min-w-0 break-all font-medium text-yj-ink">
-                  {r.source}
-                </span>
-                <span className="shrink-0 text-xs font-medium text-yj-link">
-                  {tr('已审收录率 {{rate}}', { rate: pct(r.decidedAcceptRate) })}
-                </span>
-              </div>
-              {r.decidedAcceptRate !== null && (
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--yj-topic-bg)]">
-                  <div
-                    className="h-full rounded-full bg-yj-blue"
-                    style={{
-                      width: Math.max(2, Math.round(r.decidedAcceptRate * 100)) + '%',
-                    }}
-                  />
+        <>
+          <p className="text-xs leading-5 text-yj-muted">
+            {tr(
+              '每次投递都计数。独家和多来源按窗口内的论文统计。重复率为同一来源多投的次数除以该来源的论文投递量。',
+            )}
+          </p>
+          <ul className="space-y-2.5">
+            {paged.shown.map((r) => (
+              <li
+                key={r.source}
+                className="rounded-xl border border-yj-line p-3 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 break-all font-semibold text-yj-ink">
+                    {r.source}
+                  </span>
+                  <span className="text-sm font-semibold text-yj-link">
+                    {tr('已审收录率 {{rate}}', {
+                      rate:
+                        r.decidedAcceptRate === null
+                          ? tr('暂无数据')
+                          : pct(r.decidedAcceptRate),
+                    })}
+                  </span>
                 </div>
-              )}
-              <p className="mt-1.5 text-xs text-yj-muted">
-                {tr(
-                  '投递 {{total}} · 收 {{accepted}} · 忽略 {{dismissed}} · 待审 {{pending}}',
-                  {
-                    total: r.total,
-                    accepted: r.accepted,
-                    dismissed: r.dismissed,
-                    pending: r.pending,
-                  },
+                {r.decidedAcceptRate !== null && (
+                  <div className="my-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--yj-topic-bg)]">
+                    <div
+                      className="h-full rounded-full bg-yj-blue"
+                      style={{ width: pct(r.decidedAcceptRate) }}
+                    />
+                  </div>
                 )}
-                {r.aboutCount > 0
-                  ? tr(' · 含交叉评议 {{count}} 条', { count: r.aboutCount })
-                  : ''}
-              </p>
-            </li>
-          ))}
-        </ul>
+                <div className="mt-2 space-y-1 text-xs leading-5 text-yj-body">
+                  <p>
+                    {tr(
+                      '投递 {{total}} 条 · 论文 {{papers}} 次 · 独立评议 {{about}} 条',
+                      {
+                        total: r.total,
+                        papers: r.paperDeliveries,
+                        about: r.aboutCount,
+                      },
+                    )}
+                  </p>
+                  <p>
+                    {tr(
+                      '论文 {{total}} 篇 · 已审 {{reviewed}} 篇 · 收录 {{accepted}} 篇',
+                      {
+                        total: r.paperTotal,
+                        reviewed: r.paperReviewed,
+                        accepted: r.accepted,
+                      },
+                    )}
+                  </p>
+                  {r.paperDeliveries > 0 && (
+                    <div className="flex flex-wrap gap-x-4 text-yj-muted">
+                      <span>
+                        {tr('独家 {{exclusive}} 篇 · 多来源 {{shared}} 篇', {
+                          exclusive: r.exclusive,
+                          shared: r.shared,
+                        })}
+                      </span>
+                      <span>
+                        {tr('同来源重复 {{count}} 次 · 重复率 {{rate}}', {
+                          count: r.repeats,
+                          rate: pct(r.repeatRate),
+                        })}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <details
+                  className="mt-1 border-t border-yj-line"
+                  data-testid="source-trend"
+                >
+                  <summary className="min-h-11 cursor-pointer py-3 font-medium text-yj-link">
+                    {stats.days === null
+                      ? tr('按推荐月查看趋势')
+                      : tr('按推荐日查看趋势')}
+                  </summary>
+                  <table className="w-full table-fixed text-right text-xs leading-5 tabular-nums text-yj-ink [overflow-wrap:anywhere]">
+                    <caption className="mb-2 text-left text-yj-muted">
+                      {tr('各期独立去重，显示有投递的日期。')}
+                    </caption>
+                    <thead>
+                      <tr className="text-yj-muted">
+                        <th
+                          scope="col"
+                          className="w-[34%] text-left"
+                          aria-label={tr('推荐日期')}
+                        >
+                          {tr('日期')}
+                        </th>
+                        <th
+                          scope="col"
+                          className="w-[18%] text-center"
+                          aria-label={tr('投递量')}
+                        >
+                          {tr('投递数')}
+                        </th>
+                        <th
+                          scope="col"
+                          className="w-[29%]"
+                          aria-label={tr('收录 / 已审论文')}
+                        >
+                          {tr('收 / 审')}
+                        </th>
+                        <th scope="col" aria-label={tr('已审收录率')}>
+                          {tr('收录率')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.trend.map((point) => (
+                        <tr key={point.date} className="border-t border-yj-line">
+                          <th scope="row" className="py-2 text-left font-normal">
+                            {point.date}
+                          </th>
+                          <td className="text-center">{point.total}</td>
+                          <td>
+                            {point.accepted} / {point.paperReviewed}
+                          </td>
+                          <td className="font-medium text-yj-link">
+                            {point.decidedAcceptRate === null
+                              ? tr('暂无数据')
+                              : pct(point.decidedAcceptRate)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              </li>
+            ))}
+          </ul>
+          {paged.hasMore && (
+            <button
+              type="button"
+              className="min-h-11 text-yj-link"
+              onClick={paged.loadMore}
+            >
+              {tr('查看更多来源')}
+            </button>
+          )}
+        </>
       )}
     </SectionCard>
   );
@@ -158,9 +283,7 @@ function ReasonSection({ stats }: { stats: ReviewStats }) {
         </ul>
       )}
       <p className="text-xs text-yj-muted">
-        {tr(
-          '组合标签按顿号/逗号拆开计数（历史旧标签也会照常显示）；空理由归入「未填理由」。「不感兴趣」多说明要按主题降权或减少跑偏来源，「无新意」多说明要提高研究贡献与证据门槛，「已看过」多说明要加去重或新证据门槛。',
-        )}
+        {tr('同篇只计算一次。组合理由按标签分别统计，未填写时单列。')}
       </p>
     </SectionCard>
   );
@@ -178,10 +301,9 @@ function LatencySection({ stats }: { stats: ReviewStats }) {
         <MetricTile label={tr('4 天及以上')} value={l.over3Days} />
       </div>
       <p className="text-xs leading-5 text-yj-muted">
-        {tr(
-          '基于窗口内 {{count}} 条有人工忽略决策的候选（报告日期 → 忽略日期相差天数，未审候选不计入）。间隔越长，越说明简报积压或时效价值低。',
-          { count: l.totalMeasured },
-        )}
+        {tr('按窗口内首次推荐到本地忽略日期计算，共 {{count}} 条人工忽略。', {
+          count: l.totalMeasured,
+        })}
       </p>
     </SectionCard>
   );
@@ -191,6 +313,7 @@ export default function StatsWorkspace() {
   const controller = useController();
   const state = useControllerState();
   const { tr } = useI18n();
+  const today = useCalendarDay();
   const [days, setDays] = useState<number | null>(14);
   const [stats, setStats] = useState<ReviewStats | null>(null);
   const [error, setError] = useState('');
@@ -215,7 +338,7 @@ export default function StatsWorkspace() {
     return () => {
       alive = false;
     };
-  }, [days, reloadTick, state.feed, controller, tr]);
+  }, [today, days, reloadTick, state.feed, controller, tr]);
 
   return (
     <div className="space-y-4">
@@ -307,7 +430,7 @@ export default function StatsWorkspace() {
             </p>
             <p className="text-xs text-yj-muted">
               {tr(
-                '星标记录和已收录研究问题是 Agent 可读取的正向兴趣信号（经 records 接口返回 starred 字段）；窗口按 UTC 日期边界划分报告日期。',
+                'Agent 可读取星标和研究问题。统计窗口按本地日历划分，推荐日期沿用报告中的日期。',
               )}
             </p>
           </SectionCard>
