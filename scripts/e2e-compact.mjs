@@ -186,9 +186,24 @@ async function review({ browser, siteUrl, bridgeGitHub, shotDir, width, en, dark
     await undo.tap();
     await listLength(count);
     await undo.waitFor({ state: 'detached' });
-    await page.evaluate(() => scrollTo(0, 0));
     const row = cards.nth(2);
-    await row.evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - 92));
+    // Mobile WebKit can complete the restored visual viewport asynchronously.
+    // First place this row at the reading position and confirm it has settled,
+    // before measuring any actions on that row.
+    await row.evaluate(async (el) => {
+      let steady = 0;
+      for (let frame = 0; frame < 30; frame++) {
+        const delta = el.getBoundingClientRect().top - 92;
+        if (Math.abs(delta) < 1.5) {
+          if (++steady === 5) return;
+        } else {
+          steady = 0;
+          scrollBy({ top: delta, behavior: 'instant' });
+        }
+        await new Promise(requestAnimationFrame);
+      }
+      throw new Error('Reading position did not stabilize after viewport change');
+    });
     const origin = (await row.boundingBox()).y;
     const first = await cards.evaluateAll((rows) =>
       rows.map((r) => r.dataset.candidateId),
