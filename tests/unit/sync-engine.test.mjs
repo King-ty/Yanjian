@@ -165,6 +165,18 @@ test('initial pull bridges legacy dismissed, pushes zero commits, never download
   assert.equal(fake.commitCount(), commitsAfterFirst);
   assertBaseMatchesFullRemote([dev], fake);
 
+  // Regression: a brand-new browser/device (empty local base.headOid) connecting to an
+  // already-normalized V2 repo must also push ZERO commits and never fetch desk.json.
+  const fresh = await makeDevice(fake, 'fresh-browser-empty-base');
+  fake.requestLog.length = 0;
+  const commitsBeforeFresh = fake.commitCount();
+  const freshOut = await fresh.engine.sync();
+  assert.equal(freshOut.pushedFiles, 0, 'fresh browser on clean V2 repo must push 0 files');
+  assert.equal(freshOut.status, 'noop', 'fresh browser on clean V2 repo must be noop');
+  assert.equal(fake.commitCount(), commitsBeforeFresh, 'fresh browser on clean V2 repo must create 0 commits');
+  assert.ok(!fake.requestLog.some((r) => r.url.includes('data/desk.json')), 'fresh browser must still never fetch desk.json');
+  fresh.store.close();
+
   assert.equal(Object.keys(dev.store.getSnapshot().state.records).length, 2);
   assert.equal(dev.store.getSnapshot().state.decisions[legacyIds.dismissedId]?.status, 'dismissed');
 

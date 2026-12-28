@@ -111,8 +111,9 @@ export async function computeOutgoingChanges(
 ): Promise<Array<{ path: string; content: string | null }>> {
   const changes: Array<{ path: string; content: string | null }> = [];
 
-  // desk.json is a pure derived index: written on first normalization or when formal
-  // records change (never on dismiss-only batches).
+  // desk.json is a pure derived index: written when missing remotely, when state.json
+  // is rewritten, or when derived content differs from remote records (never merely
+  // because local base cache is empty, and never on unchanged dismiss-only batches).
   const remoteRecordByPath = new Map<string, WorkspaceState['records'][string]>();
   for (const r of Object.values(remoteState.records))
     remoteRecordByPath.set(recordPath(r), r);

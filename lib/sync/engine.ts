@@ -259,7 +259,7 @@ export class SyncEngine {
         remotePathShas,
         remoteTexts,
         desiredFiles,
-        !snap.base.headOid || recordsChangedNow,
+        recordsChangedNow,
       );
 
       if (!changes.length) {
