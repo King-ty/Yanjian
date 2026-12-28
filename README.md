@@ -87,6 +87,8 @@ The verified GitHub repository ID and branch select a local workspace. Switch ba
 
 The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload.
 
+Undoing an acceptance cancels an unsent Zotero push and keeps items already in Zotero. If the result is uncertain, check the item in Zotero.
+
 The inbox keeps the last 10 review actions on this device for each workspace, including accepts, appends, dismissals, reason changes and restores. Undo survives a reload and creates a new edit for the next sync. If the content or links have changed, keep the current version and skip that step.
 
 Restoring the final dismissed candidate in a month clears the monthly decisions and updates feedback together. Other devices, agents and Obsidian see the candidate as pending. Invalid review files block writes while preserving local edits for a retry.

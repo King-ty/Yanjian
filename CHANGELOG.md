@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Undo cancels unsent Zotero requests, reconciles in-flight results read-only and keeps external annotations and collections. 撤销仅影响研笺，取消未发出的 Zotero 任务，只读核对在途结果，保留外部批注与收藏夹。
 - Choose immediate, GitHub-confirmed (default), or fully manual Zotero delivery. Retry explicitly and send selected records in a batch. Zotero 支持收录后立即推送、对应版本同步到 GitHub 后推送（默认）与完全手动单篇或批量推送。
 - Undo the last ten inbox edits per workspace after reload. Preserve subsequent edits and restore whole review groups together. 每个工作区可在刷新后撤销最近十步审核，保护后续修改，同篇推荐一并恢复。
 - Review repeated recommendations as one paper across dates and Agents, keeping each perspective and separate replies. 同篇推荐跨日期和 Agent 统一审核，保留各自观点与独立评议。

@@ -205,4 +205,11 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   '批量推送到 Zotero': 'Send a batch to Zotero',
   '选择 {{title}}': 'Select {{title}}',
   'Zotero 已完成 {{sent}} / {{total}} 篇': 'Zotero processed {{sent}} of {{total}}',
+  '已撤销研笺收录，Zotero 条目已保留':
+    'Removed from Yanjian. Your Zotero item was kept.',
+  '已撤销研笺收录，无法确认 Zotero 写入结果，请在 Zotero 核对':
+    'Removed from Yanjian. The write could not be confirmed. Please check Zotero.',
+  '已取消尚未发送的 Zotero 推送': 'Canceled the unsent Zotero push.',
+  '已撤销研笺收录，正在核实 Zotero 写入结果':
+    'Removed from Yanjian. Checking the outcome in Zotero.',
 };
