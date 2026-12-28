@@ -91,7 +91,7 @@ Agents can filter by kind, linked question, topic, star and date. [Search](docs/
 
 Android and HarmonyOS reminders follow changed repository directories and count all new items across days. Path moves do not trigger duplicate alerts. Incomplete checks retain the last successful checkpoint. Full developer tests require JDK 17 or newer.
 
-The inbox reads both flat files and `inbox/YYYY/MM/DD/<task-with-batch>.json`. Identical copies count once, differing copies stop with a conflict. Updating the app does not move historical files.
+The inbox reads both flat files and `inbox/YYYY/MM/DD/<task-with-batch>.json`. Identical copies count once, differing copies stop with a conflict. Updating the app does not move historical files. The [optional offline migration](docs/inbox-migration.md) supports read-only previews, verified backups, resume and rollback.
 
 Preview differences before restoring a file or local snapshot. Restore disconnects services, saves a safety copy and turns off auto sync. Inspect the local result before reconnecting the original repository. See [recovery steps](docs/backup.md).
 

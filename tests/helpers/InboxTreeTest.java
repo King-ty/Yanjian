@@ -36,6 +36,18 @@ public final class InboxTreeTest implements InboxTree.Source {
         check(base.names.size()==count && base.found==0);
         Set<String> known = new HashSet<>(base.names);
         check(scan(1,base.entries,known).found==0 && calls==2);
+        // Migrating the entire history and rolling it back preserves watch keys.
+        trees.put(sha(20),List.of(row("inbox",21,true)));
+        trees.put(sha(21),List.of(row("2026",22,true)));
+        trees.put(sha(22),List.of(row("12",23,true)));
+        trees.put(sha(23),List.of(row("28",24,true)));
+        List<InboxTree.Entry> dated=new ArrayList<>();
+        for(int i=0;i<count;i++) dated.add(row("agent-a"+i+".json",2000+i,false));
+        trees.put(sha(24),dated);
+        InboxTree converted=scan(20,base.entries,known);
+        check(converted.found==0 && details==0 && new HashSet<>(converted.names).equals(known));
+        InboxTree rolledBack=scan(1,converted.entries,new HashSet<>(converted.names));
+        check(rolledBack.found==0 && details==0 && new HashSet<>(rolledBack.names).equals(known));
         trees.put(sha(3),List.of(row("inbox",4,true)));
         List<InboxTree.Entry> next = new ArrayList<>(old.subList(1,count));
         next.add(row("2026",5,true));

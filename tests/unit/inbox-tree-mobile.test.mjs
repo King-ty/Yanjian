@@ -72,6 +72,21 @@ test('Harmony scans 999 through 1001 files, reports old-day additions, reuses tr
     const warm = await scan(1, base.entries, known);
     assert.equal(listings, 2);
     assert.equal(warm.found, 0);
+    tree.set(sha(20), [row('inbox', 21, true)]);
+    tree.set(sha(21), [row('2026', 22, true)]);
+    tree.set(sha(22), [row('12', 23, true)]);
+    tree.set(sha(23), [row('28', 24, true)]);
+    tree.set(
+      sha(24),
+      Array.from({ length: count }, (_, i) => row('agent-a' + i + '.json', 2000 + i)),
+    );
+    const converted = await scan(20, base.entries, known);
+    const restored = await scan(1, converted.entries, new Set(converted.names));
+    for (const result of [converted, restored]) {
+      assert.equal(result.found, 0);
+      assert.deepEqual(new Set(result.names), known);
+    }
+    assert.equal(details, 0);
     const more = Array.from({ length: 14 }, (_, i) =>
       row('agent-new-' + i + '.json', 7000 + i),
     );
