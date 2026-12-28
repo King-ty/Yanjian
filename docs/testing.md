@@ -1318,3 +1318,15 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - iOS 不支持后台定时联网拉取（如实返回 `unsupported-background-check`、不排假闹钟）；Android `setAndAllowWhileIdle` 为非精确窗口闹钟；鸿蒙物理机深度冻结时依赖回前台补漏或 `WorkScheduler`（最小 2h 官方周期）窗口。服务端远程推送（APNs / FCM / Push Kit）未实现。
 - 公开鸿蒙 HAP 为未签名包（调试 `.p7b` 绑定设备 UDID，作者签名包不可公开），华为真机自签方法见 README；华为 AGC 正在审核的 `0.7.4 (704)` 上架/公开测试两条线与本次公开 Release `v0.7.5` 相互独立，本次发版不改变其审核内容。
 - `strip -S` 剥离了本地调试符号表，开发者若在真机/模拟器上需符号化 crash 地址，需另保留对应 DerivedData 未剥离产物或 dSYM（公开分发的未签名包本就不带个人构建路径）。
+
+### 17.5 GitHub Release `v0.7.5` 与线上 Pages 上线核验（全部实测通过）
+
+- **CI 全绿（无跳过冒充）**：
+  - 发版提交 `ff622e7496236d14ea30634f3cc412d8b8085a78`（`release: v0.7.5 with simplified dismiss reasons, stripped IPA debug paths and QA coordinate hygiene`）普通 push `main`（非强推）后，CI run **`52248921650`** 结论 `success`（`local-first`、`test (22)`、`test (24)` 三个 job 均 `success`）。
+  - 在该提交上打 annotated tag **`v0.7.5`**（tag 对象 `3b1755e21216ff7f9e395d08209c33ed37f1eea9` → commit `ff622e7…`）并推送后，tag CI run **`52249376288`** 结论 **`success`**（3 个 job 全绿）。
+- **GitHub Release 元数据与回下复核**：
+  - 地址：<https://github.com/King-ty/Yanjian/releases/tag/v0.7.5>；API 核验 `draft == false`、`prerelease == false`、`/releases/latest` 返回 **`v0.7.5`**；附件**恰好 4 个**：`yanjian-android-0.7.5-release.apk`、`yanjian-harmonyos-0.7.5-unsigned.hap`、`yanjian-ios-0.7.5-unsigned.ipa`、`SHA256SUMS.txt`。
+  - 用 `gh release download v0.7.5` 回下到全新临时目录：三包 `shasum -a 256 -c SHA256SUMS.txt` **全部 OK**，且回下的 `SHA256SUMS.txt` 与本地构建暂存目录中的文件**逐字节一致**（SHA256 值即 §17.3 所列三个值）；回下 APK 经 `apksigner verify --print-certs` 与 `aapt dump badging` 复核证书 `37540c6b…ba188` 与 `0.7.5/705`；回下 HAP `module.json` 版本 `0.7.5/705`；回下 IPA 两个二进制内 `/Users/`、`/home/`、`Objects-normal/` 全为 0。
+- **Pages 手动部署与线上 bundle 核验**：
+  - 手动 `gh workflow run pages.yml --ref main` 触发 run **`52249918037`**，结论 **`success`**（`headSha = ff622e7496236d14ea30634f3cc412d8b8085a78`）。
+  - 线上实时拉取核验（直接 HTTP 请求 `https://king-ty.github.io/Yanjian/`）：首页 **200**，其引用主 bundle `assets/main-MY4QzCqx.js` 内含 `不感兴趣`；主 bundle 引用的懒加载 chunk `assets/inbox-workspace-Hf6Q1Qog.js` 内含 `自定义忽略` 与 `自定义理由`；`https://king-ty.github.io/Yanjian/auth/callback/` 返回 **200**。网页版与 `v0.7.5` Release 源码树一致。
