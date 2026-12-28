@@ -225,8 +225,71 @@ export async function runI18nDarkFlow({ chromium, siteUrl }) {
     await sp.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout: 5000 });
     await sysContext.close();
 
+    const demoCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      locale: 'zh-CN',
+      serviceWorkers: 'block',
+    });
+    const dp = await demoCtx.newPage();
+    dp.on('pageerror', (e) => errors.push('pageerror(demo): ' + e.message));
+    const externalHits = [];
+    await dp.route('**/*', (route) => {
+      const u = route.request().url();
+      if (u.startsWith(siteUrl)) return route.continue();
+      externalHits.push(u);
+      return route.abort();
+    });
+
+    await dp.goto(siteUrl + '#inbox', { waitUntil: 'domcontentloaded' });
+    await dp.locator('[data-testid="demo-load-inbox"]').waitFor({ state: 'visible', timeout: 15000 });
+    await dp.locator('[data-testid="demo-load-inbox"]').click();
+    await dp.locator('[data-testid="demo-banner"]').waitFor({ state: 'visible', timeout: 15000 });
+    await dp.waitForFunction(() => (document.querySelector('[data-testid="inbox-stats"]')?.textContent || '').includes('12'), null, { timeout: 10000 });
+
+    await dp.locator('[data-candidate-id]').first().locator('[data-action="dismiss"]').click();
+    await dp.waitForFunction(() => (document.querySelector('[data-testid="inbox-stats"]')?.textContent || '').includes('已忽略 1'), null, { timeout: 10000 });
+    await dp.locator('[data-candidate-id]').nth(1).locator('[data-action="accept"]').click();
+    await dp.waitForFunction(() => (document.querySelector('[data-testid="inbox-stats"]')?.textContent || '').includes('已收录 1'), null, { timeout: 10000 });
+
+    await dp.setViewportSize({ width: 320, height: 800 });
+    await assertNoHorizontalOverflow(dp, 'demo mode inbox 320px');
+
+    await dp.goto(siteUrl + '#stats', { waitUntil: 'domcontentloaded' });
+    await dp.locator('h1').first().waitFor({ state: 'visible', timeout: 10000 });
+
+    await dp.goto(siteUrl + '#inbox', { waitUntil: 'domcontentloaded' });
+    await dp.locator('[data-testid="demo-banner"]').waitFor({ state: 'visible', timeout: 10000 });
+    await dp.locator('[data-testid="demo-exit"]').click();
+    await dp.locator('[data-testid="demo-banner"]').waitFor({ state: 'detached', timeout: 10000 });
+    await dp.locator('[data-testid="demo-load-inbox"]').waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(externalHits.length, 0, 'demo mode made zero external network requests: ' + externalHits.join(','));
+
+    await dp.goto(siteUrl + '#settings', { waitUntil: 'domcontentloaded' });
+    const patLink = dp.locator('[data-testid="github-privacy-link"]');
+    await patLink.waitFor({ state: 'visible', timeout: 10000 });
+    assert.ok((await patLink.getAttribute('href')).includes('/Yanjian/privacy.html'));
+
+    await dp.getByRole('button', { name: /高级设置/ }).click();
+    const oauthLink = dp.locator('[data-testid="oauth-privacy-link"]');
+    await oauthLink.waitFor({ state: 'visible', timeout: 10000 });
+    assert.ok((await oauthLink.getAttribute('href')).includes('/Yanjian/privacy.html'));
+
+    await dp.getByPlaceholder('https://gateway.example.com').fill('https://gateway-offline.example.com');
+    await dp.getByRole('button', { name: '确认地址并启用网关', exact: true }).click();
+    await dp.getByRole('button', { name: '使用 GitHub 一键登录', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await dp.getByRole('button', { name: '使用 GitHub 一键登录', exact: true }).click();
+    await dp.waitForFunction(
+      () => document.body.innerText.includes('离线时本机数据与演示功能仍可正常使用') && !document.body.innerText.includes('Native operation failed'),
+      null,
+      { timeout: 15000 },
+    );
+    await assertNoHorizontalOverflow(dp, 'settings offline login message 320px');
+    await demoCtx.close();
+
     assert.deepEqual(errors, [], 'no uncaught page errors during dark/i18n flows');
-    console.log('E2E dark mode & Chinese/English i18n PASSED (system follow, persistence, Chinese stored tag values, WCAG contrast in dark-en, 320px no overflow)');
+    console.log('E2E dark mode & Chinese/English i18n PASSED (system follow, persistence, Chinese stored tag values, WCAG contrast in dark-en, 320px no overflow, local demo zero-network triage, privacy links, offline login localized error)');
   } finally {
     await browser.close();
   }

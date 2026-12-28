@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { ExternalLink } from 'lucide-react';
-import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from '../ui/button.tsx';
@@ -92,7 +92,9 @@ function ZoteroForm({
                 setZCol(v);
                 void controller
                   .setZoteroCollectionKey(v)
-                  .catch((err) => setZMsg({ ok: false, text: toErrorMessage(err) }));
+                  .catch((err) =>
+                    setZMsg({ ok: false, text: bridgeErrorText(err, tr) }),
+                  );
               }}
             >
               <option value="">{tr('整个文库（不指定收藏夹）')}</option>
@@ -166,7 +168,7 @@ function ZoteroForm({
                 });
               }
             } catch (e) {
-              setZMsg({ ok: false, text: toErrorMessage(e) });
+              setZMsg({ ok: false, text: bridgeErrorText(e, tr) });
             } finally {
               setZBusy(false);
             }

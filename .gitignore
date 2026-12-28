@@ -23,6 +23,7 @@ apps/mobile/harmonyos/**/.hvigor/
 apps/mobile/harmonyos/.idea/
 apps/mobile/harmonyos/**/oh_modules/
 apps/mobile/harmonyos/entry/src/main/resources/rawfile/web/
+apps/mobile/harmonyos/entry/src/main/resources/rawfile/privacy.txt
 apps/mobile/android/.gradle/
 apps/mobile/android/build/
 apps/mobile/android/app/build/

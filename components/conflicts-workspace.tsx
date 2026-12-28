@@ -1,6 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { useState } from 'react';
-import { toErrorMessage } from '../lib/utils/error.ts';
 import type { ConflictResolution } from '../lib/domain/types.ts';
 import { Input, Textarea } from './ui/input.tsx';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
@@ -38,7 +38,7 @@ export default function ConflictsWorkspace() {
     try {
       await controller.actions.resolveConflict(id, choice);
     } catch (err) {
-      setActionErrors((prev) => ({ ...prev, [id]: toErrorMessage(err) }));
+      setActionErrors((prev) => ({ ...prev, [id]: bridgeErrorText(err, tr) }));
     }
   };
 

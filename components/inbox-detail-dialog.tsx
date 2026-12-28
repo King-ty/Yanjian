@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { ExternalLink, Star } from 'lucide-react';
 import type { CandidateItem, RecordEntry, RecordKind } from '@/lib/domain/types.ts';
-import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { categoryLabel, kindLabel } from '@/lib/i18n/labels.ts';
@@ -97,7 +97,7 @@ function DetailBody({
       await controller.actions.accept(detail, { kind, title, topic, links });
       onAccepted(title);
     } catch (err) {
-      setError(toErrorMessage(err));
+      setError(bridgeErrorText(err, tr));
     } finally {
       setSaving(false);
     }

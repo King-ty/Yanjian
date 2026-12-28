@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import type { ObsidianConfig } from '@/lib/domain/types.ts';
-import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from '../ui/button.tsx';
@@ -60,7 +60,7 @@ function ObsidianForm({
       setObToken('');
       setObMsg({ ok: true, text: tr('Obsidian 配置已保存。') });
     } catch (e) {
-      setObMsg({ ok: false, text: toErrorMessage(e) });
+      setObMsg({ ok: false, text: bridgeErrorText(e, tr) });
     } finally {
       setObBusy(false);
     }

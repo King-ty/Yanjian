@@ -8,7 +8,7 @@
 
 外部 Agent（ChatGPT 定时任务、Claude Code、Codex、Kimi、自建脚本等）负责找资料、写推荐理由并投递候选；你在手机上快速过目或在电脑上整理。审过的内容以 Markdown 保存在你自己的 **Private GitHub 数据仓库**，直接进入 **Obsidian、Zotero** 等主力科研平台深加工。支持中/英双语与浅色/深色界面。
 
-**可直接打开[网页版](https://king-ty.github.io/Yanjian/)试用，或从 [Releases](https://github.com/King-ty/Yanjian/releases/latest) 下载安装包（当前 `v0.8.0`）。** Android APK 已自签可直接安装；鸿蒙 HAP 为未签名包、iOS IPA 为供 SideStore/AltStore 自签的未签名真机包（自签方法见[构建与签名指南](docs/mobile-guide.md)）。数据仓库必须是**你自己的私有仓库**。
+**可直接打开[网页版](https://king-ty.github.io/Yanjian/)试用，或从 [Releases](https://github.com/King-ty/Yanjian/releases/latest) 下载安装包（当前 `v0.8.1`）。** Android APK 已自签可直接安装；鸿蒙 HAP 为未签名包、iOS IPA（`yanjian-ios-0.8.1-unsigned.ipa`）为供 SideStore/AltStore 自签的未签名真机包（自签方法见[构建与签名指南](docs/mobile-guide.md)）。数据仓库必须是**你自己的私有仓库**。
 
 [English README](README.md) · [变更记录](CHANGELOG.md) · [Agent 接入指南](agents/README.md) · [Agent HTTP API](docs/agent-api.md) · [外部库集成说明](docs/integrations.md) · [手机构建与签名](docs/mobile-guide.md) · [架构与部署手册](docs/architecture-v2.md) · [测试指南](docs/testing.md) · [备份与恢复](docs/backup.md) · [维护约定](AGENTS.md)
 
@@ -40,6 +40,8 @@
 - **三类 Agent 接入 + 研究接力**：本地 CLI（`agents/cli.mjs`）与 MCP stdio（`agents/mcp.mjs`）、受限 HTTP `/api/agent/v1`（设置页生成 `agt:` 口令，KV 只存 SHA-256 哈希），以及跨会话研究接力 [`yanjian-research` skill](skills/yanjian-research/SKILL.md)。
 - **浏览器直连 Zotero 与 Obsidian 推送**：Zotero 收藏夹、推送前查重、自动推送、幂等写令牌与 `zotero://` 跳转；Obsidian vault 写入标准 YAML + 双链、非强推 CAS 提交、只覆盖带相同 `yanjian_id` 的笔记。详见 [`docs/integrations.md`](docs/integrations.md)。
 - **轻量正式库、冲突裁决与删除恢复**：四类记录、星标、主题、反链与搜索；冲突支持手动编辑合并；删除走墓碑（`data/tombstones.json`）并保留删前快照与恢复面板。
+- **本机演示模式（免账号、免网络）**：设置页或收件箱空态可一键载入 12 条多来源虚构候选到**独立内存工作区**（隔离存储、无 Token、平台网络请求直接拒绝），用真实收件箱/正式库/统计界面体验筛选、忽略理由、收录和统计，绝不改动原工作区 IndexedDB 或向 Git 上传；退出演示即恢复原会话。
+- **隐私政策提示与桥错误本地化**：原生桥错误及 `network_failed` / `user_denied` / 超时错误码按当前语言显示友好提示，不再直接出现 `Native operation failed`。鸿蒙首启提供原生隐私政策同意页（同意前不挂载 WebView、不初始化桥；同意后持久化版本号，不同意退出）；登录与设置页显著展示[隐私政策](https://king-ty.github.io/Yanjian/privacy.html)链接。
 - **暗色模式与中/英双语界面**：「设置 → 外观与语言」可选外观（跟随系统/浅色/深色）与语言（跟随系统/中文/English）。偏好**只存本机、不进 Git 同步**；手机原生通知标题正文模板和内置 Obsidian 插件语言同步支持（落库 `REASON_TAGS` 与 `category` 协议值仍为中文规范值）。
 - **内置 Obsidian 侧边栏插件与离线持久化**：[`obsidian-plugin/`](obsidian-plugin/README.md) 支持在桌面/手机 Obsidian 刷收件箱、分拣并投回当前笔记；未同步改动镜像到 `localStorage` 日志，申请 `storage.persist()`，离线 Service Worker 外壳只在用户确认更新后刷新。
 
@@ -49,7 +51,7 @@
 | --- | --- | --- | --- |
 | **Web** | React 19 静态应用；13 套 Playwright E2E 与线上 Pages 实测 | [GitHub Pages](https://king-ty.github.io/Yanjian/) 或自部署 | 网页端无原生通知卡（`supportsNotifications: false`）；偏好仅存当前浏览器 |
 | **Android（仅手机）** | 纯 Java WebView 壳、14 个桥命令；API 36 模拟器实测（OAuth、分拣、分享面板、定时拉取有新才弹、真断网冷启） | Release 自签名 APK（开启未知来源安装即可直装；升级需同一 keystore） | 物理真机未专项测试（靠用户 issue 跟进）；`setAndAllowWhileIdle` 非精确闹钟，有数十秒至数分钟窗口 |
-| **HarmonyOS NEXT（仅手机）** | ArkTS ArkWeb 壳；仅声明 `ohos.permission.INTERNET`；API 26 模拟器实测（主进程定时器 + `WorkScheduler` 拉取、Share Kit、断网冷启） | Release 未签名 HAP（[自签方法](docs/mobile-guide.md)）；华为 AppGallery `0.7.4 (704)` 正式上架与公开测试**审核中** | 物理华为真机未测；`WorkScheduler` 最小周期 2 小时（前台未深度冻结时主进程定时器准点）；不使用 `reminderAgentManager` |
+| **HarmonyOS NEXT（仅手机）** | ArkTS ArkWeb 壳；仅声明 `ohos.permission.INTERNET`；API 26 模拟器实测（主进程定时器 + `WorkScheduler` 拉取、Share Kit、断网冷启） | Release 未签名 HAP（[自签方法](docs/mobile-guide.md)）；华为 AppGallery `0.7.4` 驳回项已在 `v0.8.1` 整改（分类/主标签、本机演示、隐私同意），随 `0.8.1 (801)` 重提正式上架并新建邀请测试 | 物理华为真机未测；`WorkScheduler` 最小周期 2 小时（前台未深度冻结时主进程定时器准点）；不使用 `reminderAgentManager` |
 | **iOS（仅手机）** | Swift WKWebView 回环壳 + `YanjianShare` 分享扩展；模拟器实测 | Release 未签名 `arm64` 真机 IPA（SideStore/AltStore 免费 Apple ID 自签） | **不支持后台定时拉取**（iOS 限制，打开或回前台自动同步）；免费账号无 App Group，分享扩展回退「复制链接」兜底；未在物理 iPhone 实测 |
 | **Obsidian 插件** | 桌面与手机 Obsidian，复用 `lib/` 与中英词表 | 本地构建 `npm run build:obsidian` → `dist-obsidian/` | `obsidian-plugin/main.js` 不入库，需自行构建；命令面板名称重载插件后更新 |
 

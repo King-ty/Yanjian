@@ -126,14 +126,14 @@ export class MobileHost {
         const msg = err && typeof err.message === 'string' ? err.message : '';
         hilog.warn(0, 'YanjianBridge', 'fail command=%{public}s code=%{public}s', request.command, ALLOWED_CODES.indexOf(msg) >= 0 ? msg : 'mapped');
         const code = ALLOWED_CODES.indexOf(msg) >= 0 ? msg : 'auth_failed';
-        this.reply({ id: request.id, ok: false, data: null, code, message: 'Native operation failed' });
+        this.reply({ id: request.id, ok: false, data: null, code, message: code });
       });
   }
 
   private async execute(command: string, args: BridgeArgs): Promise<Object | null> {
     switch (command) {
       case 'appInfo':
-        return { platform: 'harmonyos', version: '0.8.0', protocolVersion: 1 } as AppInfoData;
+        return { platform: 'harmonyos', version: '0.8.1', protocolVersion: 1 } as AppInfoData;
       case 'credentials.readAll': {
         const slots = readAllCreds();
         return { slots } as SlotsData;

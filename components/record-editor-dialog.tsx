@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { Trash2 } from 'lucide-react';
 import type { RecordEntry, RecordKind } from '@/lib/domain/types.ts';
-import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { kindLabel } from '@/lib/i18n/labels.ts';
@@ -61,7 +61,7 @@ function EditorBody({
       await controller.actions.saveRecord(rec);
       onClose();
     } catch (e) {
-      setError(toErrorMessage(e));
+      setError(bridgeErrorText(e, tr));
     }
   };
 

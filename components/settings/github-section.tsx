@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { KeyRound, RefreshCw, LogOut } from 'lucide-react';
-import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
+import { PRIVACY_POLICY_URL } from '@/lib/app/privacy-policy.ts';
 import { Button } from '../ui/button.tsx';
 import { Input, Field } from '../ui/input.tsx';
 import { SectionCard } from '../ui/section-card.tsx';
@@ -62,7 +63,7 @@ function GitHubForm({
       setPat('');
       setMsg({ ok: true, text: tr('已验证仓库权限并连接成功！') });
     } catch (e) {
-      setMsg({ ok: false, text: toErrorMessage(e) });
+      setMsg({ ok: false, text: bridgeErrorText(e, tr) });
     } finally {
       setBusy(false);
     }
@@ -132,6 +133,20 @@ function GitHubForm({
         <Button variant="primary" disabled={busy || !pat.trim()} onClick={savePat}>
           <KeyRound className="h-4 w-4" /> {busy ? tr('验证中…') : tr('验证并保存连接')}
         </Button>
+        <p className="text-xs leading-5 text-yj-muted">
+          {tr(
+            '登录或粘贴令牌前，请阅读隐私政策：令牌只保存在你的设备本地，除你主动发起的同步与外部集成请求外不会发送给开发者。',
+          )}{' '}
+          <a
+            href={PRIVACY_POLICY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-yj-link underline"
+            data-testid="github-privacy-link"
+          >
+            {tr('隐私政策')}
+          </a>
+        </p>
       </div>
 
       <div className="rounded-xl border border-yj-line">
@@ -169,7 +184,7 @@ function GitHubForm({
                   controller.setGatewayUrl(state.gatewayUrl ? '' : gatewayUrl);
                   if (state.gatewayUrl) setGatewayUrl('');
                 } catch (e) {
-                  setMsg({ ok: false, text: toErrorMessage(e) });
+                  setMsg({ ok: false, text: bridgeErrorText(e, tr) });
                 }
               }}
             >
@@ -187,7 +202,7 @@ function GitHubForm({
                       try {
                         await controller.startOAuth(rememberOAuth);
                       } catch (e) {
-                        setMsg({ ok: false, text: toErrorMessage(e) });
+                        setMsg({ ok: false, text: bridgeErrorText(e, tr) });
                       } finally {
                         setBusy(false);
                       }
@@ -207,6 +222,20 @@ function GitHubForm({
                 <AgentTokensPanel key={state.gatewayUrl} />
               </>
             )}
+            <p className="text-xs leading-5 text-yj-muted">
+              {tr(
+                '登录或粘贴令牌前，请阅读隐私政策：令牌只保存在你的设备本地，除你主动发起的同步与外部集成请求外不会发送给开发者。',
+              )}{' '}
+              <a
+                href={PRIVACY_POLICY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-yj-link underline"
+                data-testid="oauth-privacy-link"
+              >
+                {tr('隐私政策')}
+              </a>
+            </p>
           </div>
         )}
       </div>

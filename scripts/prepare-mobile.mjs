@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeHarmonyPrivacyText } from './privacy-text.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -50,7 +51,8 @@ export function prepareMobileBundle({ sourceDir = path.join(root, 'dist-mobile')
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.cpSync(sourceDir, dest, { recursive: true });
   const assets = fs.readdirSync(path.join(dest, 'assets')).length;
-  return { destDir: dest, assets, ...info };
+  const privacyTxt = target === 'harmonyos' ? writeHarmonyPrivacyText(dest) : null;
+  return { destDir: dest, assets, privacyTxt, ...info };
 }
 
 function main() {

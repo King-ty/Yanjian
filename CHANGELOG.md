@@ -14,6 +14,16 @@ Releases are listed newest first. Technical notes from release time are preserve
 - Isolate device storage, sync and external tasks by repository ID and branch. 按仓库数字 ID 和分支隔离本机数据、同步和外部任务，保留未绑定的旧资料。
 - Direct GitHub connections use a fine-grained personal token by default. OAuth and agent token administration require explicit gateway approval. 默认用个人令牌直连 GitHub，明确启用个人网关后才可使用 OAuth 和 Agent 口令管理。
 
+
+## [v0.8.1](https://github.com/King-ty/Yanjian/releases/tag/v0.8.1) — 2026-12-29
+
+- Local demo mode: load 12 synthetic multi-source candidates into an isolated in-memory `AppFacade` session (no IndexedDB persistence, empty credentials, network-rejecting fetch). Supports real dismiss/restore/accept/search/stats flows offline with zero Git uploads; exit restores the previous workspace.
+- Localized native bridge error display: `MobileBridgeError.code` (`network_failed`, `user_denied`, `cancelled`, `timeout`, `invalid_args`, etc.) and raw native fallback strings map to Chinese/English i18n messages instead of surfacing `Native operation failed` or `Failed to receive data from the peer`.
+- HarmonyOS first-launch native privacy consent screen in ArkUI (no WebView mounted and bridge not initialized before consent; full policy text bundled as `rawfile/privacy.txt` at build time from `web/public/privacy.html`; online policy link; accept persists policy version `2026-12-29`, decline terminates the app) plus visible Privacy Policy links in GitHub login/settings cards.
+- Privacy policy effective date updated to `2026-12-29` with explicit local demo memory-only disclosure. Addresses Huawei AppGallery `0.7.4` rejection items (classification/tags, offline single-machine claim with unusable offline login error, missing privacy notice, missing reviewer-friendly offline path).
+
+- **中文**：新增免登录离线本机演示模式（隔离内存会话，不持久化、不带凭证、平台网络请求拒绝，走真实门面体验忽略/收录/统计，退出恢复原工作区）；桥错误按错误码中英本地化，消灭 `Native operation failed` 直接上屏；鸿蒙首启原生隐私政策弹窗（同意前无 WebView、桥未初始化，内置完整 `privacy.txt` 与在线政策链接，同意记录版本号、不同意退出）与登录/设置页显著隐私政策链接。隐私政策生效日期更新为 `2026-12-29` 并写明演示数据仅存会话内存，整改华为 AppGallery `0.7.4` 四项实质驳回问题。
+
 ## [v0.8.0](https://github.com/King-ty/Yanjian/releases/tag/v0.8.0) — 2026-12-28
 
 `v0.8.0` adds dark mode and a Chinese/English UI, an Obsidian plugin language setting, and localized native notification `labels` templates on the same data contracts (see the feature list above), and fixes a first-connect sync edge case where an empty local base cache could trigger an unnecessary derived `desk.json` commit.

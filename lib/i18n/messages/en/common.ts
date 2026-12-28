@@ -86,4 +86,17 @@ export const enCommon: Record<keyof typeof zhCommon, string> = {
   正在合并多设备改动: 'Merging device changes',
   '正在提交到 GitHub': 'Committing to GitHub',
   '已同步 {{count}} 个文件': 'Files synced: {{count}}',
+  '网络连接不可用或请求超时，请检查网络后重试；离线时本机数据与演示功能仍可正常使用。':
+    'Network unavailable or request timed out. Check your connection and try again — local data and demo features still work offline.',
+  已取消授权登录: 'Sign-in cancelled',
+  '填写内容格式有误，请检查后重试': 'Invalid input format. Please check and try again.',
+  '当前客户端版本不支持该操作，请更新应用后重试':
+    'This action is not supported by the current app version. Update and try again.',
+  '本机安全存储不可用，本次登录仅在当前运行期间保留':
+    'Secure storage is unavailable; sign-in lasts only for this session',
+  '授权未完成或凭证无效，请重试，或改用个人访问令牌连接':
+    'Authorization failed or credentials are invalid. Try again, or connect with a personal access token.',
+  '当前账号或仓库权限不足，无法完成操作':
+    'Insufficient account or repository permissions to complete this action.',
+  '操作未完成，请稍后重试': 'Operation did not complete. Please try again later.',
 };

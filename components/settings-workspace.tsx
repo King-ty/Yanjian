@@ -4,6 +4,7 @@ import { ObsidianSection } from './settings/obsidian-section.tsx';
 import { SyncSection } from './settings/sync-section.tsx';
 import { NotificationsSection } from './settings/notifications-section.tsx';
 import { AppearanceSection } from './settings/appearance-section.tsx';
+import { DemoSection } from './demo-controls.tsx';
 import { useControllerState } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 
@@ -20,6 +21,7 @@ export default function SettingsWorkspace() {
           {tr('用仅限所选私库的个人令牌直连 GitHub，或在本机离线使用。')}
         </p>
       </div>
+      <DemoSection />
       <AppearanceSection />
       <GitHubSection />
       <ZoteroSection key={'ZoteroSection' + workspaceKey} />

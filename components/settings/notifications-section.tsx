@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { Bell } from 'lucide-react';
 import { useController } from '@/hooks/controller-context.tsx';
 import type {
   NotificationSettings,
   NotificationViewState,
 } from '@/lib/app/notification-coordinator.ts';
-import { toErrorMessage } from '@/lib/utils/error.ts';
 import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from '../ui/button.tsx';
@@ -54,7 +54,7 @@ export function NotificationsSection() {
       await controller.updateNotificationSettings(patch);
       setMsg(tr('时间设置已保存'));
     } catch (e) {
-      setLocalErr(toErrorMessage(e, tr('时间设置保存失败')));
+      setLocalErr(bridgeErrorText(e, tr, tr('时间设置保存失败')));
     }
   };
 
@@ -70,7 +70,7 @@ export function NotificationsSection() {
           : tr('系统通知权限未开启，可在系统设置中允许研笺通知'),
       );
     } catch (e) {
-      setLocalErr(toErrorMessage(e, tr('请求通知权限失败')));
+      setLocalErr(bridgeErrorText(e, tr, tr('请求通知权限失败')));
     } finally {
       setBusy(false);
     }
@@ -83,7 +83,7 @@ export function NotificationsSection() {
     try {
       await controller.runInboxCheckNow();
     } catch (e) {
-      setLocalErr(toErrorMessage(e, tr('立即检查失败')));
+      setLocalErr(bridgeErrorText(e, tr, tr('立即检查失败')));
     } finally {
       setChecking(false);
     }

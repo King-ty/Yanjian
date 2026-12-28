@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { Link2 } from 'lucide-react';
 import { useController } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from './ui/button.tsx';
-import { toErrorMessage } from '@/lib/utils/error.ts';
 
 export default function MobileLinkDock({
   intervalMs = 3000,
@@ -55,7 +55,7 @@ export default function MobileLinkDock({
       setUrl('');
       setMsg(tr('已投入收件箱，来源 share'));
     } catch (err) {
-      setMsg(toErrorMessage(err, tr('投递失败，请检查链接')));
+      setMsg(bridgeErrorText(err, tr, tr('投递失败，请检查链接')));
     } finally {
       setBusy(false);
     }

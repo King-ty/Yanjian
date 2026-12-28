@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { RefreshCw } from 'lucide-react';
 import type { ReviewStats } from '@/lib/domain/stats.ts';
-import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { reasonTagLabel } from '@/lib/i18n/labels.ts';
@@ -209,7 +209,7 @@ export default function StatsWorkspace() {
       .catch((err: unknown) => {
         if (alive) {
           setStats(null);
-          setError(toErrorMessage(err, tr('统计计算失败，请稍后重试')));
+          setError(bridgeErrorText(err, tr, tr('统计计算失败，请稍后重试')));
         }
       });
     return () => {

@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Inbox,
   Library,
@@ -17,6 +17,12 @@ import {
 import { useHashRoute, type PageRoute } from '@/hooks/use-hash-route.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
+import {
+  createDemoSessionHandle,
+  type DemoSessionHandle,
+} from '@/lib/app/demo-facade.ts';
+import { DemoModeContext } from './demo-context.tsx';
+import { DemoBanner } from './demo-controls.tsx';
 
 const InboxWorkspace = React.lazy(() => import('./inbox-workspace.tsx'));
 const LibraryWorkspace = React.lazy(() => import('./library-workspace.tsx'));
@@ -24,12 +30,57 @@ const StatsWorkspace = React.lazy(() => import('./stats-workspace.tsx'));
 const ConflictsWorkspace = React.lazy(() => import('./conflicts-workspace.tsx'));
 const SettingsWorkspace = React.lazy(() => import('./settings-workspace.tsx'));
 
-export default function YanjianApp({ controller }: { controller: Controller }) {
+export default function YanjianApp({
+  controller: baseController,
+}: {
+  controller: Controller;
+}) {
   const { route, navigate } = useHashRoute();
+  const [demoSession, setDemoSession] = useState<DemoSessionHandle | null>(null);
+  const sessionRef = useRef<DemoSessionHandle | null>(null);
+  const enteringRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      sessionRef.current?.stop();
+      sessionRef.current = null;
+    };
+  }, []);
+
+  const exit = useCallback(() => {
+    const cur = sessionRef.current;
+    sessionRef.current = null;
+    if (cur) cur.stop();
+    setDemoSession(null);
+  }, []);
+
+  const enter = useCallback(async () => {
+    if (enteringRef.current) return;
+    if (sessionRef.current) return;
+    enteringRef.current = true;
+    try {
+      const locale = baseController.getAppearanceState().locale;
+      const handle = await createDemoSessionHandle({
+        appearance: baseController,
+        openExternal: (url) => baseController.openExternalUrl(url),
+        locale,
+      });
+      sessionRef.current = handle;
+      setDemoSession(handle);
+      navigate('inbox');
+    } finally {
+      enteringRef.current = false;
+    }
+  }, [baseController, navigate]);
+
   return (
-    <ControllerContext.Provider value={controller}>
-      <Shell route={route} navigate={navigate} />
-    </ControllerContext.Provider>
+    <DemoModeContext.Provider value={{ active: !!demoSession, enter, exit }}>
+      <ControllerContext.Provider
+        value={demoSession ? demoSession.controller : baseController}
+      >
+        <Shell route={route} navigate={navigate} />
+      </ControllerContext.Provider>
+    </DemoModeContext.Provider>
   );
 }
 
@@ -228,6 +279,8 @@ function Shell({
             })}
           </button>
         )}
+
+        <DemoBanner />
 
         <Suspense
           key={route.page === 'settings' ? 'settings' : state.workspaceKey}

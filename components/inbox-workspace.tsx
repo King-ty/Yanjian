@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { toErrorMessage } from '@/lib/utils/error.ts';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { Search, Undo2 } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
@@ -10,6 +10,7 @@ import { Select } from './ui/select.tsx';
 import { REASON_MAX_LEN, reasonParts } from '@/lib/domain/feedback.ts';
 import { CandidateCard } from './candidate-card.tsx';
 import { InboxDetailDialog } from './inbox-detail-dialog.tsx';
+import { useDemoMode } from './demo-context.tsx';
 import MobileLinkDock from './mobile-link-dock.tsx';
 
 type Tab = 'pending' | 'dismissed' | 'all';
@@ -51,6 +52,7 @@ export default function InboxWorkspace(props: {
 }) {
   const controller = useController();
   const state = useControllerState();
+  const demo = useDemoMode();
   const { tr } = useI18n();
   const [tab, setTab] = useState<Tab>('pending');
   const [q, setQ] = useState('');
@@ -94,7 +96,7 @@ export default function InboxWorkspace(props: {
       await task();
       success?.();
     } catch (e) {
-      setWriteError(toErrorMessage(e));
+      setWriteError(bridgeErrorText(e, tr));
     }
   };
 
@@ -255,6 +257,24 @@ export default function InboxWorkspace(props: {
               ? tr('Agent 投递新报告后，点击右上角同步即可拉取。')
               : tr('可先去「设置」连接私有 GitHub 数据仓库，或稍后配置。')}
           </p>
+          {!demo.active && !state.githubConnected && (
+            <div className="mx-auto mt-4 max-w-md rounded-xl border border-yj-line bg-yj-surface p-3.5 text-left">
+              <p className="text-xs leading-5 text-yj-muted">
+                {tr(
+                  '无需登录即可体验：一键载入虚构演示候选，在本机试用忽略理由、收录与统计，不会触碰你的任何仓库。',
+                )}
+              </p>
+              <Button
+                variant="primary"
+                size="sm"
+                className="mt-2.5"
+                data-testid="demo-load-inbox"
+                onClick={() => void demo.enter()}
+              >
+                {tr('立即体验本机演示')}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <ul className="space-y-3" data-testid="candidate-list">

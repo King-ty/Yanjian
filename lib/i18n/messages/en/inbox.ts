@@ -62,4 +62,14 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   这段观点已在笔记中: 'This perspective is already in the note',
   查看记录或追加观点: 'View record or append a perspective',
   '收件箱刷新失败，请重试': 'Inbox refresh failed. Please try again.',
+  本机演示体验: 'Local demo mode',
+  载入本机演示数据: 'Load local demo data',
+  立即体验本机演示: 'Try local demo now',
+  退出演示: 'Exit demo',
+  '无需账号与网络，即可在本机体验收件箱筛选、忽略理由、收录与统计。演示数据仅保存在本次会话内存中，退出演示即清除，绝不写入或同步到任何仓库。':
+    'No account or network needed to try inbox triage, dismiss reasons, accepting and statistics locally. Demo data lives only in session memory, is cleared on exit, and never syncs to any repository.',
+  '当前正在体验本机演示数据（仅内存、不联网、不写仓库）。':
+    'Demo mode active: demo data stays in memory only (no network, nothing written to your repository).',
+  '无需登录即可体验：一键载入虚构演示候选，在本机试用忽略理由、收录与统计，不会触碰你的任何仓库。':
+    'No sign-in needed: load synthetic demo candidates to try dismiss reasons, accepting and statistics locally without touching your repository.',
 };

@@ -189,4 +189,7 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
     'Each repository and branch has separate storage. You can return to unlinked data on this device to inspect and export it.',
   '断开 GitHub 并打开本机资料': 'Disconnect GitHub and open local data',
   工作区已切换: 'The workspace has changed.',
+  '登录或粘贴令牌前，请阅读隐私政策：令牌只保存在你的设备本地，除你主动发起的同步与外部集成请求外不会发送给开发者。':
+    'Before signing in or pasting a token, please review our Privacy Policy: tokens stay on your device and are only sent to GitHub or integrations you explicitly configure.',
+  隐私政策: 'Privacy Policy',
 };

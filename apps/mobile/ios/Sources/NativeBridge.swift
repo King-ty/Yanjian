@@ -73,13 +73,13 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             envelope["ok"] = false
             envelope["data"] = NSNull()
             envelope["code"] = err.code
-            envelope["message"] = "Native operation failed"
+            envelope["message"] = err.code
             NSLog("YanjianBridge command=%@ result=fail code=%@", command, err.code)
         } catch {
             envelope["ok"] = false
             envelope["data"] = NSNull()
             envelope["code"] = "native_error"
-            envelope["message"] = "Native operation failed"
+            envelope["message"] = "native_error"
             NSLog("YanjianBridge command=%@ result=fail code=native_error", command)
         }
         reply(envelope: envelope)
@@ -88,7 +88,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
     private func execute(command: String, args: [String: Any]) async throws -> Any {
         switch command {
         case "appInfo":
-            return ["platform": "ios", "version": "0.8.0", "protocolVersion": 1]
+            return ["platform": "ios", "version": "0.8.1", "protocolVersion": 1]
         case "credentials.readAll":
             return try KeychainStore.readAll()
         case "credentials.write":
