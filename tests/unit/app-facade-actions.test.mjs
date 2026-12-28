@@ -1,3 +1,4 @@
+import {openBackup} from '../../lib/domain/backup.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -276,11 +277,13 @@ test('fetchGitHubRepoMeta, hasSlotToken, openObsidianLink, openExternalUrl, back
   assert.equal(ctx.opened.at(-1), 'obsidian://open?vault=My%20Vault&file=Dir%2FMy%20Note');
 
   // exportLocalBackup downloads JSON without token fields.
-  facade.exportLocalBackup();
+  await facade.exportLocalBackup();
   assert.equal(ctx.downloads.length, 1);
   assert.match(ctx.downloads[0].name, /^yanjian-local-backup-\d+\.json$/);
   const parsedBackup = JSON.parse(ctx.downloads[0].contents);
-  assert.ok(parsedBackup.state && parsedBackup.note.includes('不含任何'));
+  const restored=await openBackup(ctx.downloads[0].contents);
+  assert.ok(restored.state && parsedBackup.note.includes('不含任何'));
+  assert.equal(restored.state.integrations.links.Q1.obsidian.path,'Dir/My Note.md');
   assert.ok(!ctx.downloads[0].contents.includes('tok-in-cred'));
 
   // External notice set on failing Zotero push, then cleared.

@@ -88,7 +88,7 @@ export const validDecision = (v: unknown): v is DecisionValue => {
   );
 };
 
-const validTombstone = (v: unknown): v is TombstoneValue => {
+export const validTombstone = (v: unknown): v is TombstoneValue => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
   return (

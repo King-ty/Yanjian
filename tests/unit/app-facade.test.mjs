@@ -223,7 +223,7 @@ test('AppFacade runs end-to-end in pure Node: PAT connect, local-first dismiss +
       'autoPush skipped when accept reuses an existing formal record',
     );
 
-    facade.exportLocalBackup();
+    await facade.exportLocalBackup();
     assert.equal(downloads.length, 1);
     assert.equal(JSON.parse(downloads[0].content).note, '本导出不含任何 GitHub/Zotero Token');
   } finally {
