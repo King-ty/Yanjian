@@ -1,3 +1,4 @@
+import { changeReviewGroup } from './review-actions.ts';
 import type { LocalStore } from './platform/types.ts';
 import { validRecord, idOK } from './domain/records.ts';
 import { REASON_MAX_LEN } from './domain/feedback.ts';
@@ -63,13 +64,15 @@ export function createActions(deps: ActionDeps) {
     async dismiss(cid: string, reason = '') {
       if (!idOK(cid)) throw new Error('Invalid candidate id');
       const cleanReason = reason.trim().slice(0, REASON_MAX_LEN);
-      await deps.store.transact((tx) => {
-        tx.putDecision(cid, {
-          status: 'dismissed',
-          reason: cleanReason,
-          at: nowIso(),
-          deviceId,
-        });
+      await changeReviewGroup(deps.store, cid, (tx, members) => {
+        const at = nowIso();
+        for (const id of members)
+          tx.putDecision(id, {
+            status: 'dismissed',
+            reason: cleanReason,
+            at,
+            deviceId,
+          });
       });
       notify();
     },
@@ -79,8 +82,8 @@ export function createActions(deps: ActionDeps) {
     },
 
     async restore(cid: string) {
-      await deps.store.transact((tx) => {
-        tx.deleteDecision(cid);
+      await changeReviewGroup(deps.store, cid, (tx, members) => {
+        for (const id of members) tx.deleteDecision(id);
       });
       notify();
     },
@@ -103,7 +106,7 @@ export function createActions(deps: ActionDeps) {
       let id = item.id;
       let changed = false;
       let created: RecordEntry | undefined;
-      await deps.store.transact((tx) => {
+      await changeReviewGroup(deps.store, item.id, (tx, members) => {
         const snap = tx.state;
         const existing = acceptedRecord(snap, item, overrides.url ?? item.url);
         // An explicit, distinct kind can still create a separate reading note.
@@ -142,10 +145,11 @@ export function createActions(deps: ActionDeps) {
           created = record;
           changed = true;
         }
-        if (snap.decisions[item.id]) {
-          tx.deleteDecision(item.id);
-          changed = true;
-        }
+        for (const member of members)
+          if (snap.decisions[member]) {
+            tx.deleteDecision(member);
+            changed = true;
+          }
       });
       if (changed) notify();
       if (created) deps.onCreated?.(created);
