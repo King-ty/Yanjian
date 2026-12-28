@@ -11,6 +11,13 @@
 
 > 许可证说明：研笺使用 **`MIT + No Capture License`（`MITNC-1.1`）**，属于 source-available 许可证（非 OSI 标准开源许可）。它给除「排除对象（Excluded Parties）」以外的所有人 MIT 风格的自由使用、修改、分发与商用权利；排除对象与豁免条件以 [`LICENSE`](LICENSE) 原文为准。GitHub 显示 `Other` 属预期。
 
+## 在线体验与安装包
+
+- **网页版（作者实例）**：<https://king-ty.github.io/Yanjian/>（GitHub Pages，静态托管、本机优先存储）。
+- **手机安装包与源码发布**：<https://github.com/King-ty/Yanjian/releases/latest>（当前最新 `v0.8.0`）。每版附自签名 Android APK、未签名鸿蒙 HAP、未签名 iOS 真机 IPA（供 SideStore/AltStore 自签）与 `SHA256SUMS.txt` 校验文件。
+- **配套网关（作者实例）**：`https://research-desk.yanjian-lab.workers.dev`（Cloudflare Worker；`research-desk` 为历史 Worker 槽位名，项目代码仓库已改名为 `Yanjian`）。自部署时替换为你自己的网关与 Pages 地址（见下文「独立部署」）。
+- **数据私库**：每位使用者连接自己的 **Private GitHub 数据仓库**，数据仓库内容与公开代码仓库完全分离。
+
 ## 为什么做研笺
 
 - **收件箱优先，人掌握最终入库权**：Agent 只能提案，人决定收、忽略还是恢复。Agent 永远不能直写正式库（`records/`），外部网页里的提示词注入最多污染一条候选，进不了正式库。
@@ -20,7 +27,7 @@
 
 ## 界面预览
 
-以下截图全部使用**虚构演示数据**，不含真实用户资料。
+以下截图全部使用**虚构演示数据**，不含真实用户资料（截图展示浅色中文界面；界面已支持深色模式与中/英切换）。
 
 | 手机端收件箱（390px） | 桌面端文献库 |
 | --- | --- |
@@ -29,7 +36,7 @@
 ## 核心功能（当前 V2 全部已实现）
 
 - **手机优先收件箱（默认首页）**：
-  - 320–430px 宽度零横向溢出，任务卡片折叠抽屉，一键忽略/撤销、卡片可选理由标签（`不感兴趣`、`无新意`、`已看过`）与自定义一句话理由输入，收录面板支持 **4 种落点**（文献/研究问题/笔记/想法）、可搜索勾选关联研究问题。
+  - 320–430px 宽度零横向溢出，任务卡片折叠抽屉，一键忽略/撤销、卡片可选理由标签（`不感兴趣`、`无新意`、`已看过`）与自定义一句话理由输入，收录面板支持 **4 种落点**（界面标签：论文 / 问题 / 笔记 / 想法，对应 `kind` 为 `paper` / `question` / `note` / `idea`）、可搜索勾选关联研究问题。
   - 本地跨报告筛选「待确认 / 已收录 / 已忽略 / 全部」、任务筛选、干净的「Agent · 来源」筛选与关键词搜索；列表按 **50 条窗口渲染**（「加载更多」），手机上千条数据也不卡 DOM。
 - **跨天跨 Agent 的 URL / DOI 强去重**：
   - 规范化去除 `utm_*` 跟踪参数、统一 `www`/尾斜杠、统一 arXiv `abs`/`pdf`/`html` 与版本链接到 `/abs/<id>`、DOI 小写与 `doi:`/`doi.org` 形式归一。
@@ -58,21 +65,25 @@
 - **不做多租户 SaaS 或公共研究社区**：每个实例只服务一个 `OWNER_ID` 和一个私有数据仓库，代码主动拒绝公开数据仓库。
 - **不内置 LLM、不调付费模型 API、不自己抓论文网页**：找资料、读网页、写摘要交给外部 Agent。
 - **不做 PDF 阅读器、不在 Git 里存 PDF、不做 LaTeX 写作**：研笺管链接、结构化笔记、推荐理由和你的判断，深读与写作去 Zotero / Obsidian 或你的阅读器。
-- **不内置定时调度器**：调度在外部平台运行，`config/tasks.json` 里的任务卡片只是展示快照。
+- **不内置 Agent 找资料调度器**：外部 Agent 的找资料调度在外部平台运行，`config/tasks.json` 里的任务卡片只是展示快照（手机 App 自身的收件箱定时拉取与本地通知见下文手机章节，两者不是一回事）。
 
-## 当前版本 `0.5.0` 范围与后续路线
+## 版本演进与当前路线（当前最新 `v0.8.0`）
 
-`0.5.0` 是 **1.0 前的 minor 版本**：GitHub Pages local-first 网页 + 极简兼容网关拓扑已正式上线并通过真环境验证，旧单体 Worker 代码已从仓库退役（v1 数据格式保持兼容）。数据契约（`records/*.md` 8 键格式、不可变 `inbox/*.json`、`library.mjs verify`）保持稳定；正式 1.0 的稳定接口承诺留在这套拓扑经过一段真实使用之后再做。
+`0.5.0` 确立了沿用至今的拓扑基线（1.0 前的 minor 版本）：GitHub Pages local-first 网页 + 极简兼容网关拓扑已正式上线并通过真环境验证，旧单体 Worker 代码已从仓库退役（v1 数据格式保持兼容）。数据契约（`records/*.md` 8 键格式、不可变 `inbox/*.json`、`library.mjs verify`）保持稳定；正式 1.0 的稳定接口承诺留在这套拓扑经过一段真实使用之后再做。
 
 `0.5.1` 是同一数据契约上的去重/分拣加固补丁：arXiv `/html/` 链接归一与历史反馈 key 兼容、带 `about` 的交叉评议保留在待审且不污染 URL 负反馈、`accept` 按强键复用已有正式记录防重复、`/check` 跨天有界扫描收件箱。
 
-`0.6.0` 在同一数据契约上新增鸿蒙 NEXT、Android、iOS 三端只做手机版的原生薄壳：离线内置 Vite 包 + 10 命令原生桥、原生安全存储凭证（Asset Store / Keystore / iOS Keychain，Token 不落 WebView `localStorage`）、原生模态 OAuth 与共享 `exchangeOAuthCode`（网关零改动）、本机优先 IndexedDB 同步，以及手动贴链接 + 系统分享投递 `agent-share` 候选进收件箱。已在三台模拟器实测通过（真实 OAuth 登录、分拣提交、链接分享、持久化及鸿蒙/Android 真断网离线冷启动）；物理真机刻意不测（真机问题后续按用户反馈 issue 跟进）。网页行为与 Worker 无变化。
-
-`0.7.0` 首次引入手机本地通知；**`v0.7.3` 起改为「用户自选每日时间点拉取 + 有新才通知」**（替代「前台同步后弹新候选横幅」「到点不问数据有没有的空闹钟」和 15 分钟周期轮询）：桥命令仍为 **14 个**，`notifications.configureWatch` 接收 `{enabled, times, includeTitles, runNow?, repo}`。设置页为「通知与定时拉取」卡：每日拉取开关（默认开启）、每天拉取时间点（默认 `09:00`、`20:00` 两个，可添加/删除 **1–5 个** `HH:MM` 时间点，自动去重排序）、默认关闭的「通知正文显示候选标题」开关，以及「立即拉取一次」按钮。原生检查器直接读系统安全存储里的 Token，用 HTTPS（禁重定向、带 `User-Agent`）只读拉取私库 `inbox/` 文件名列表（只 GET 不写库），按不可变文件名集合差集计算新增（最多详拉 12 个文件、按 `items` 精确计条数）：首次只建基线不弹；有新文件且 **App 不在前台** 才弹「研笺收件箱有新候选」（正文默认只显示数量，`includeTitles` 开启时最多附前 2 个真实标题）；**通知发布成功后才推进基线**，权限未开或拉取失败不推进基线、下次重试不静默丢提醒；无新增记 `no-new` 不弹。各端调度：**Android** 每个时间点一个系统闹钟（`AlarmManager.setAndAllowWhileIdle`），到点只重排**自己那一个槽位**到明天（`scheduleSingleTimeFromPrefs`，不会把后面相邻时间点挤到明天），再触发一次性 `JobScheduler`（`RUN_NOW_JOB_ID=6203`）后台拉取；重启后 `BOOT_COMPLETED` 恢复所有闹钟，`scheduledCount` 用 `PendingIntent.FLAG_NO_CREATE` 回读真实闹钟数；普通权限 `ACCESS_NETWORK_STATE` 供 `JobScheduler` 网络约束使用（安装即授予不弹窗）。注意 `setAndAllowWhileIdle` **非精确闹钟**：Android 会分配非精确交付窗口并在窗口内合批唤醒（`dumpsys alarm` 实测距触发约 3 分钟的闹钟 `window≈96s`、距约 7 分钟的 `window≈276s`；模拟器实测 T1 在 `+96.6s` 触发、T2 在窗口末端 `+276.6s` 触发，偏差为数十秒到数分钟），对「一天早晚两次看新候选」足够，但不是秒级精确闹钟。**鸿蒙** 用「主进程最近时间点定时器 + 冷启动/回前台补漏重排（`rearmTimepointsIfNeeded`）+ 系统 `WorkScheduler` 兜底窗口（`InboxWatchWork` 扩展，**官方最小周期 2 小时**，独立 `:workScheduler` 进程执行，不依赖代理提醒配额）」：模拟器实测后台未深度冻结时定时器可精确到点触发；若被系统深度冻结或回收，会在回前台或下一个 `WorkScheduler` 窗口补拉（回前台时已在前台则不弹横幅、只推进基线）。跨进程共享的已知文件基线、前台心跳与最近检查结果统一写入 `filesDir` 下的共享状态 JSON（原子替换、发通知前二次读盘去重），避免主进程与 `:workScheduler` 扩展进程因 preferences 缓存不一致而重复提醒。**iOS** 系统不允许普通 App 后台定时联网拉数据，如实返回 `unsupported-background-check`（禁用时间点相关控件、不排假闹钟；打开或回到 App 仍自动同步，三端也都不再在前台同步后弹多余横幅）。点击通知深链跳收件箱 `#inbox`。网页端 `supportsNotifications: false` 完全不显示通知卡、零行为变化。**未做服务端远程推送（APNs / FCM / Push Kit）**。自 `0.7.0` 起同时包含 **iOS 原生 Share Extension（`YanjianShare`）**、三端系统分享面板跨 App 实测闭环与后台拉起立即消费。
-
 `0.5.2` 在同一数据契约上增加分拣体验改进：网页/插件收件箱里同源未审普通候选（无 `about`）折叠为一张主卡（保留各家推荐理由、收录/忽略一并结算），新增纯本地计算的**「统计」页**（`#stats`、底部第 5 个 tab：各来源已审收录率、理由分布、忽略间隔与正向信号池，不联网不打分），并修正本地 MCP/CLI 的 `feedback`/`check` 工具描述以对齐 `key: ""` 与 `about` 语义。
 
-以下项目按 owner 拍板**放到 `0.5.0` 之后（暂缓）**：
+`0.6.0` 在同一数据契约上新增鸿蒙 NEXT、Android、iOS 三端只做手机版的原生薄壳：离线内置 Vite 包 + 10 命令原生桥、原生安全存储凭证（Asset Store / Keystore / iOS Keychain，Token 不落 WebView `localStorage`）、原生模态 OAuth 与共享 `exchangeOAuthCode`（网关零改动）、本机优先 IndexedDB 同步，以及手动贴链接 + 系统分享投递 `agent-share` 候选进收件箱。已在三台模拟器实测通过（真实 OAuth 登录、分拣提交、链接分享、持久化及鸿蒙/Android 真断网离线冷启动）；物理真机刻意不测（真机问题后续按用户反馈 issue 跟进）。网页行为与 Worker 无变化。
+
+`0.7.0` 首次引入手机本地通知；**`v0.7.3` 起改为「用户自选每日时间点拉取 + 有新才通知」**（替代「前台同步后弹新候选横幅」「到点不问数据有没有的空闹钟」和 15 分钟周期轮询）：桥命令仍为 **14 个**，`notifications.configureWatch` 接收 `{enabled, times, includeTitles, runNow?, repo, labels?}`（`v0.8.0` 起可选 `labels` 传入本地化通知标题与正文模板，未传时回退当前语言默认模板；中文默认标题为「研笺收件箱有新候选」）。设置页为「通知与定时拉取」卡：每日拉取开关（默认开启）、每天拉取时间点（默认 `09:00`、`20:00` 两个，可添加/删除 **1–5 个** `HH:MM` 时间点，自动去重排序）、默认关闭的「通知正文显示候选标题」开关，以及「立即拉取一次」按钮。原生检查器直接读系统安全存储里的 Token，用 HTTPS（禁重定向、带 `User-Agent`）只读拉取私库 `inbox/` 文件名列表（只 GET 不写库），按不可变文件名集合差集计算新增（最多详拉 12 个文件、按 `items` 精确计条数）：首次只建基线不弹；有新文件且 **App 不在前台** 才弹「研笺收件箱有新候选」（正文默认只显示数量，`includeTitles` 开启时最多附前 2 个真实标题）；**通知发布成功后才推进基线**，权限未开或拉取失败不推进基线、下次重试不静默丢提醒；无新增记 `no-new` 不弹。各端调度：**Android** 每个时间点一个系统闹钟（`AlarmManager.setAndAllowWhileIdle`），到点只重排**自己那一个槽位**到明天（`scheduleSingleTimeFromPrefs`，不会把后面相邻时间点挤到明天），再触发一次性 `JobScheduler`（`RUN_NOW_JOB_ID=6203`）后台拉取；重启后 `BOOT_COMPLETED` 恢复所有闹钟，`scheduledCount` 用 `PendingIntent.FLAG_NO_CREATE` 回读真实闹钟数；普通权限 `ACCESS_NETWORK_STATE` 供 `JobScheduler` 网络约束使用（安装即授予不弹窗）。注意 `setAndAllowWhileIdle` **非精确闹钟**：Android 会分配非精确交付窗口并在窗口内合批唤醒（`dumpsys alarm` 实测距触发约 3 分钟的闹钟 `window≈96s`、距约 7 分钟的 `window≈276s`；模拟器实测 T1 在 `+96.6s` 触发、T2 在窗口末端 `+276.6s` 触发，偏差为数十秒到数分钟），对「一天早晚两次看新候选」足够，但不是秒级精确闹钟。**鸿蒙** 用「主进程最近时间点定时器 + 冷启动/回前台补漏重排（`rearmTimepointsIfNeeded`）+ 系统 `WorkScheduler` 兜底窗口（`InboxWatchWork` 扩展，**官方最小周期 2 小时**，独立 `:workScheduler` 进程执行，不依赖代理提醒配额）」：模拟器实测后台未深度冻结时定时器可精确到点触发；若被系统深度冻结或回收，会在回前台或下一个 `WorkScheduler` 窗口补拉（回前台时已在前台则不弹横幅、只推进基线）。跨进程共享的已知文件基线、前台心跳与最近检查结果统一写入 `filesDir` 下的共享状态 JSON（原子替换、发通知前二次读盘去重），避免主进程与 `:workScheduler` 扩展进程因 preferences 缓存不一致而重复提醒。**iOS** 系统不允许普通 App 后台定时联网拉数据，如实返回 `unsupported-background-check`（禁用时间点相关控件、不排假闹钟；打开或回到 App 仍自动同步，三端也都不再在前台同步后弹多余横幅）。点击通知深链跳收件箱 `#inbox`。网页端 `supportsNotifications: false` 完全不显示通知卡、零行为变化。**未做服务端远程推送（APNs / FCM / Push Kit）**。自 `0.7.0` 起同时包含 **iOS 原生 Share Extension（`YanjianShare`）**、三端系统分享面板跨 App 实测闭环与后台拉起立即消费。
+
+`v0.7.4`–`v0.7.5` 收紧鸿蒙权限与分拣体验：鸿蒙 `module.json5` 仅保留 `ohos.permission.INTERNET`（移除未使用的 `PUBLISH_AGENT_REMINDER`），新增公开隐私政策页；忽略理由精简为 3 个标签加自定义输入，iOS IPA 构建剥离调试符号路径，新增 `skills/yanjian-research` 研究接力说明，QA 测试仓坐标外移并纳入隐私门禁。
+
+`v0.8.0` 在同一数据契约上新增暗色模式与中/英双语界面、Obsidian 插件语言选择与原生通知 `labels` 模板（详见上方功能列表），并修复首次连接新私库时本地空基线缓存触发派生 `desk.json` 空提交的同步边界问题。
+
+以下项目按 owner 拍板**暂缓、未定排期**（截至 `v0.8.0` 仍保持暂缓）：
 
 - **更广泛推荐 / 类推荐系统机制**（超出当前外部 Agent 找资料 + 兴趣画像 + 正负反馈账本的发现渠道）：作为开放产品设计问题讨论，研笺保持不内置 LLM。
 - **Zotero 客户端内部插件**：当前 Zotero 形态是已验证的**网页直连推送集成**（收藏夹下拉、查重、自动推送、`zotero://` 跳转），不是跑在 Zotero 客户端内部的 add-on。
@@ -80,7 +91,7 @@
 
 ### 手机原生 App（iOS / Android / 鸿蒙 NEXT，只做手机版、不做电脑版）
 
-三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**未上架任何应用商店**。`v0.7.1` 及以前只提供 iOS 模拟器包；**`v0.7.2` 起额外提供未签名的真机 `arm64` `.ipa`** 供 SideStore/AltStore 用用户自己的免费 Apple ID 自签（不提供已签名的 App Store/TestFlight 包，也不需要付费开发者账号——见下方「免费 Apple 开发者账号下的 iOS 使用方式」）。GitHub Pages 上的手机网页版本身仍完整可用，并支持 Safari「添加到主屏幕」全屏使用。
+三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**应用商店状态（截至 2026-12-28）**：华为 AppGallery 的「正式上架（全网发布）」与「公开测试」均已提交 `0.7.4 (704)`，目前仍在审核中（商店内暂不可下载；正式版已设为「审核通过立即上架」，过审后由华为自动发布）。鸿蒙「代理提醒」服务白名单能力已于同日获批（官方约束仅限申请约定的学习类提醒场景），但当前通知架构走 `WorkScheduler` + 本地通知，不使用也不声明该能力权限。`v0.7.1` 及以前只提供 iOS 模拟器包；**`v0.7.2` 起额外提供未签名的真机 `arm64` `.ipa`** 供 SideStore/AltStore 用用户自己的免费 Apple ID 自签（不提供已签名的 App Store/TestFlight 包，也不需要付费开发者账号——见下方「免费 Apple 开发者账号下的 iOS 使用方式」）。GitHub Pages 上的手机网页版本身仍完整可用，并支持 Safari「添加到主屏幕」全屏使用。
 
 - **共享 UI + 原生薄壳**：直接复用现有 React 19 组件、`AppFacade`、`SyncEngine` 与 IndexedDB 本地库，打成离线内置包 `dist-mobile/`（`mobile/` 入口 + `vite.mobile.config.ts`，严格 CSP `connect-src 'self'`、无内联脚本）。各端原生壳（`apps/mobile/`）只负责宿主与一套 JS↔原生桥（`window.YanjianNative.postMessage` + `yanjian-native-result` 事件，当前源码共 14 个窄命令——原 10 个加 `0.7.0` 新增 4 个 `notifications.*`）：
   - **鸿蒙 NEXT**（`apps/mobile/harmonyos/`）：ArkTS Stage 模型 ArkWeb 壳，虚拟源 `https://yanjian.local` 经 `onInterceptRequest` 从 `rawfile/web` 本地回包；Token 存 **Asset Store**；仅声明 `ohos.permission.INTERNET` 一项权限（自 `v0.7.4` 起移除了未使用的 `PUBLISH_AGENT_REMINDER`，避免真机调试 Profile 未含受限 ACL 时安装被权限授予校验拦下）。
