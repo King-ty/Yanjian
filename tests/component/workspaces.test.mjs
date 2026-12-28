@@ -49,7 +49,7 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
     counts: { pending: 3, accepted: 1, dismissed: 1, total: 5 },
   };
   let findMatchBehavior = async () => null;
-  const { controller, calls } = createMockController({ feed, githubConnected: true }, {
+  const { controller, calls,setState } = createMockController({ feed, githubConnected: true }, {
     findZoteroMatch: (...a) => findMatchBehavior(...a),
   });
   let goSettings = 0;
@@ -68,9 +68,11 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
   const cardC1 = document.querySelector('[data-candidate-id="C1"]');
   await clickEl(cardC1.querySelector('[data-action="dismiss"]'));
   assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C1' && c.args[1] === ''));
+  await setState({undo:{key:'step-1',kind:'dismiss',label:'Candidate C1',count:1}});
   assert.ok(document.body.textContent.includes('撤销'));
   await clickEl(findButton('撤销'));
-  assert.ok(calls.some((c) => c.method === 'actions.restore' && c.args[0] === 'C1'));
+  assert.ok(calls.some((c) => c.method === 'actions.undoReview' && c.args[0] === 'step-1'));
+  await setState({undo:null});
 
   // Dismiss with reason chip button (不感兴趣) on C2 -> calls dismiss with tag.
   const cardC2 = document.querySelector('[data-candidate-id="C2"]');
@@ -99,9 +101,11 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
 
   // Quick accept C2 -> undo text 已收录：Candidate C2 -> click 撤销 restores.
   await clickEl(cardC2.querySelector('[data-action="accept"]'));
-  assert.ok(document.body.textContent.includes('已收录：Candidate C2'));
+  await setState({undo:{key:'step-2',kind:'accept',label:'Candidate C2',count:1}});
+  assert.ok(document.body.textContent.includes('已收录 · Candidate C2'));
   await clickEl(findButton('撤销'));
-  assert.ok(calls.some((c) => c.method === 'actions.restore' && c.args[0] === 'C2'));
+  assert.ok(calls.some((c) => c.method === 'actions.undoReview' && c.args[0] === 'step-2'));
+  await setState({undo:null});
 
   // Switch to dismissed tab -> reason toggle chips (active aria-pressed, toggle off/on) + restore button.
   const tabs = [...document.querySelectorAll('[role="tab"]')];
@@ -585,4 +589,17 @@ test('InboxWorkspace protects accepted records and reports failed writes before 
   await clickEl(findButton('确认追加'));
   assert.match(textOf(document.body), /这段观点已在笔记中/);
   assert.deepEqual(appended, ['selected', 'selected']);
+});
+
+test('workspace shows a blocked undo without overwriting the edit and can skip only that step',async(t)=>{
+  t.after(cleanupDom);
+  const {controller,calls}=createMockController({
+    undo:{key:'current',label:'Paper',kind:'append',count:2}
+  },{actions:{undoReview:async()=>{throw new Error('内容或关联已有修改，已保留当前版本')}}});
+  await renderInDom(wrap(controller,React.createElement(InboxWorkspace,{goSettings:()=>{}})));
+  assert.match(document.body.textContent,/可撤销 2 步/);
+  await clickEl(findButton('撤销'));
+  assert.match(document.body.textContent,/已保留当前版本/);
+  await clickEl(findButton('跳过这一步'));
+  assert.ok(calls.some(c=>c.method==='actions.skipUndo'&&c.args[0]==='current'));
 });
