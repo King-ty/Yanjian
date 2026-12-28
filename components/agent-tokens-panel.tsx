@@ -3,6 +3,7 @@ import { KeyRound, Copy, Check, Trash2, RefreshCw } from 'lucide-react';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { buildAgentSetupPrompt } from '@/lib/agent-prompt.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
+import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { Button } from './ui/button.tsx';
 import { Input, Field } from './ui/input.tsx';
 
@@ -49,7 +50,7 @@ export default function AgentTokensPanel() {
       const list = await controller.listAgentTokens();
       setRows(list);
     } catch (e) {
-      setError((e as Error).message);
+      setError(bridgeErrorText(e, tr));
     } finally {
       setLoading(false);
     }
@@ -73,7 +74,7 @@ export default function AgentTokensPanel() {
       setMinted(created);
       await load();
     } catch (e) {
-      setError((e as Error).message);
+      setError(bridgeErrorText(e, tr));
     } finally {
       setLoading(false);
     }
@@ -267,7 +268,7 @@ export default function AgentTokensPanel() {
                     await controller.revokeAgentToken(r.id);
                     await load();
                   } catch (e) {
-                    setError((e as Error).message);
+                    setError(bridgeErrorText(e, tr));
                   } finally {
                     setBusyRow('');
                   }

@@ -118,7 +118,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
 - **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前本地实测（Node 24，CI 在 Node 22 与 Node 24 下运行同一覆盖率门禁与阈值）：
-  - **行覆盖率 99.71%（14643 / 14685）**
+  - **行覆盖率 99.71%（14644 / 14686）**
   - **函数覆盖率 97.47%（1349 / 1384）**
 - **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
 - **纳入分母的代码**：
@@ -196,7 +196,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（macOS **315/315**：unit 270 + component 45；Linux CI 跳过 1 个 swiftc 测试为 314 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.71% 行：14643/14685，97.47% 函数：1349/1384**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（18 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（macOS **315/315**：unit 270 + component 45；Linux CI 跳过 1 个 swiftc 测试为 314 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.71% 行：14644/14686，97.47% 函数：1349/1384**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（18 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
