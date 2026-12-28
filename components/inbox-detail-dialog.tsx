@@ -81,7 +81,10 @@ function DetailBody({
   );
   const [error, setError] = useState('');
 
-  const [content, setContent] = useState(detail.body);
+  const [selectedId, selectSource] = useState(detail.id);
+  const selected = detail.folded?.find((f) => f.id === selectedId);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const content = drafts[selectedId] ?? selected?.body ?? detail.body;
   const [saving, setSaving] = useState(false);
   const accepted = detail.status === 'accepted';
   const submit = async () => {
@@ -90,7 +93,10 @@ function DetailBody({
     setError('');
     try {
       if (accepted) {
-        const changed = await controller.actions.appendPerspective(detail, content);
+        const changed = await controller.actions.appendPerspective(
+          selected ? { ...detail, ...selected } : detail,
+          content,
+        );
         onAppended?.(changed);
         return;
       }
@@ -150,7 +156,7 @@ function DetailBody({
         <div className="mt-3 space-y-2 rounded-xl border border-yj-line bg-yj-surface p-3 text-sm">
           <div className="font-medium text-yj-muted">
             {tr(
-              '同源合并共 {{count}} 条（收录或忽略将一并结算这组普通候选；交叉评议不受影响）',
+              '同篇共 {{count}} 份推荐。收录、忽略和恢复适用于整组，独立评议单独审核。',
               { count: detail.folded.length },
             )}
           </div>
@@ -173,6 +179,21 @@ function DetailBody({
               {tr('查看正式记录')}
             </Button>
           )}
+          {detail.folded && detail.folded.length > 1 && (
+            <Field label={tr('观点来源')}>
+              <Select
+                aria-label={tr('观点来源')}
+                value={selectedId}
+                onChange={(e) => selectSource(e.target.value)}
+              >
+                {detail.folded.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.source} · {f.date} · {f.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field
             label={tr('追加观点或推荐理由')}
             hint={tr('只会在原笔记末尾追加这段文字，并标明来源和推荐日期。')}
@@ -181,7 +202,7 @@ function DetailBody({
               rows={4}
               value={content}
               maxLength={30000}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(e) => setDrafts({ ...drafts, [selectedId]: e.target.value })}
             />
           </Field>
         </div>

@@ -30,7 +30,7 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   修改忽略理由: 'Edit dismiss reason',
   '理由（点选/再点取消）：': 'Reason (click to toggle): ',
   打开原文链接: 'Open original link',
-  '同源合并 {{count}} 条': 'Merged from {{count}} sources',
+  '同篇推荐 {{count}} 条': '{{count}} recommendations',
   '关联：{{id}}（点击查看）': 'About: {{id}} (tap to view)',
   '已把 {{count}} 条系统分享链接投入收件箱': 'Shared links sent to inbox: {{count}}',
   '已投入收件箱，来源 share': 'Sent to inbox (source: share)',
@@ -44,8 +44,8 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   '已在你的 Zotero 文库中（推送时会优先关联已有条目，不重复创建）':
     'Already in your Zotero library (push links to the existing item instead of duplicating)',
   '在 Zotero 中打开': 'Open in Zotero',
-  '同源合并共 {{count}} 条（收录或忽略将一并结算这组普通候选；交叉评议不受影响）':
-    '{{count}} merged items (accept or dismiss settles all normal candidates in this group; cross-reviews unaffected)',
+  '同篇共 {{count}} 份推荐。收录、忽略和恢复适用于整组，独立评议单独审核。':
+    '{{count}} recommendations for this paper. Accept, dismiss and restore apply to the whole group. Reviews remain independent.',
   '收录到正式库（可调整字段）': 'Accept into library (editable fields)',
   记录类型: 'Record type',
   主题: 'Topic',
@@ -72,4 +72,6 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
     'Demo mode active: demo data stays in memory only (no network, nothing written to your repository).',
   '无需登录即可体验：一键载入虚构演示候选，在本机试用忽略理由、收录与统计，不会触碰你的任何仓库。':
     'No sign-in needed: load synthetic demo candidates to try dismiss reasons, accepting and statistics locally without touching your repository.',
+  观点来源: 'Perspective from',
+  '收件箱已更新，请重试': 'The inbox changed. Please try again.',
 };
