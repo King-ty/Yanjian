@@ -172,6 +172,8 @@ export function createNotificationCoordinator(deps: {
         return '当前平台不支持客户端到点定时拉取';
       case 'credential-unavailable':
         return '暂时无法读取凭据（设备可能处于锁屏状态），下次检查重试';
+      case 'incomplete':
+        return '读取未完成，至少发现 ' + found + ' 条新候选，保留原进度，下次重试';
       case 'fetch-failed':
         return '拉取远端候选列表失败，下次检查重试';
       default:

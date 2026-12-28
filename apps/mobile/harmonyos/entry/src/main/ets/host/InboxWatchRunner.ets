@@ -1,3 +1,5 @@
+import { InboxTree, TreeEntry } from './InboxTree';
+import { WatchGitHub } from './WatchGitHub';
 import { http } from '@kit.NetworkKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { common, wantAgent } from '@kit.AbilityKit';
@@ -6,9 +8,6 @@ import { fileIo as fs } from '@kit.CoreFileKit';
 import { readAllCreds } from './Credentials';
 
 interface HttpText { status: number; text: string; }
-interface DirEntry { name?: string; type?: string; }
-interface InboxItem { title?: string; }
-interface InboxFile { items?: InboxItem[]; }
 
 export interface InboxWatchLabelSet {
   title: string;
@@ -21,6 +20,9 @@ export interface WatchSharedState {
   includeTitles: boolean;
   repoOwner: string;
   repoBranch: string;
+  repoExpectedId: number;
+  watchScope: string;
+  knownInboxTree: TreeEntry[];
   labelTitle: string;
   labelBodyCount: string;
   labelBodyTitles: string;
@@ -37,7 +39,6 @@ export interface WatchSharedState {
 
 const STATE_FILE_NAME: string = 'yanjian_inbox_watch_state.json';
 const WATCH_NOTIF_ID: number = 62003;
-const MAX_DETAIL_FETCH: number = 12;
 
 function statePath(context: common.Context): string {
   return context.filesDir + '/' + STATE_FILE_NAME;
@@ -49,6 +50,9 @@ function defaultState(): WatchSharedState {
     includeTitles: false,
     repoOwner: '',
     repoBranch: 'main',
+    repoExpectedId: -1,
+    watchScope: '',
+    knownInboxTree: [],
     labelTitle: '研笺收件箱有新候选',
     labelBodyCount: '新增 {n} 条候选，点开同步查看',
     labelBodyTitles: '新增 {n} 条：',
@@ -90,12 +94,15 @@ export function readWatchState(context: common.Context): WatchSharedState {
       includeTitles: typeof o.includeTitles === 'boolean' ? o.includeTitles : d.includeTitles,
       repoOwner: typeof o.repoOwner === 'string' ? o.repoOwner : d.repoOwner,
       repoBranch: typeof o.repoBranch === 'string' && o.repoBranch ? o.repoBranch : d.repoBranch,
+      repoExpectedId: Number.isSafeInteger(o.repoExpectedId) ? o.repoExpectedId : -1,
+      watchScope: typeof o.watchScope === 'string' ? o.watchScope : '',
+      knownInboxTree: Array.isArray(o.knownInboxTree) ? o.knownInboxTree : [],
       labelTitle: typeof o.labelTitle === 'string' && o.labelTitle ? o.labelTitle : d.labelTitle,
       labelBodyCount: typeof o.labelBodyCount === 'string' && o.labelBodyCount.indexOf('{n}') >= 0 ? o.labelBodyCount : d.labelBodyCount,
       labelBodyTitles: typeof o.labelBodyTitles === 'string' && o.labelBodyTitles.indexOf('{n}') >= 0 ? o.labelBodyTitles : d.labelBodyTitles,
       appForeground: typeof o.appForeground === 'boolean' ? o.appForeground : d.appForeground,
       appForegroundAt: typeof o.appForegroundAt === 'number' ? o.appForegroundAt : 0,
-      baselineDone: o.baselineDone === true,
+      baselineDone: o.baselineDone === true && Array.isArray(o.knownInboxNames) && o.knownInboxNames.every((x: string) => typeof x === 'string'),
       knownInboxNames: Array.isArray(o.knownInboxNames) ? o.knownInboxNames.filter((x: string) => typeof x === 'string') : [],
       lastCheckAt: typeof o.lastCheckAt === 'number' ? o.lastCheckAt : 0,
       lastFound: typeof o.lastFound === 'number' && Number.isInteger(o.lastFound) ? o.lastFound : 0,
@@ -125,10 +132,22 @@ export function writeWatchState(context: common.Context, st: WatchSharedState): 
   }
 }
 
-export function updateWatchConfigState(context: common.Context, enabled: boolean, includeTitles: boolean, ownerRepo: string, branch: string, labels?: InboxWatchLabelSet): void {
+export function updateWatchConfigState(context: common.Context, enabled: boolean, includeTitles: boolean, ownerRepo: string, branch: string, labels?: InboxWatchLabelSet, expectedId: number = -1): void {
   const st = readWatchState(context);
   st.watchEnabled = enabled;
   st.includeTitles = includeTitles;
+  if (st.repoOwner.toLowerCase() !== ownerRepo.toLowerCase() || st.repoBranch !== branch ||
+      (st.repoExpectedId > 0 && st.repoExpectedId !== expectedId)) {
+    st.knownInboxNames = [];
+    st.knownInboxTree = [];
+    st.baselineDone = false;
+    st.watchScope = '';
+    st.lastFound = 0;
+    st.lastCheckAt = 0;
+    st.lastCheckSummary = 'never';
+    st.watchDetail = '';
+  }
+  st.repoExpectedId = expectedId;
   st.repoOwner = ownerRepo;
   st.repoBranch = branch;
   if (labels) {
@@ -188,9 +207,9 @@ async function httpsGetText(url: string, token: string, accept: string): Promise
 }
 
 async function publishWatchNotify(context: common.Context, title: string, body: string): Promise<boolean> {
-  const enabled = await notificationManager.isNotificationEnabled();
-  if (!enabled) return false;
   try {
+    const enabled = await notificationManager.isNotificationEnabled();
+    if (!enabled) return false;
     const agent = await wantAgent.getWantAgent({
       wants: [{ bundleName: 'app.yanjian.mobile', abilityName: 'EntryAbility', parameters: { targetHash: '#inbox' } }],
       operationType: wantAgent.OperationType.START_ABILITY,
@@ -208,7 +227,7 @@ async function publishWatchNotify(context: common.Context, title: string, body: 
     });
     return true;
   } catch (err) {
-    hilog.warn(0, 'YanjianWatch', 'publish failed %{public}s', JSON.stringify(err));
+    hilog.warn(0, 'YanjianWatch', 'notification unavailable');
     return false;
   }
 }
@@ -246,122 +265,71 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
   }
 
   const baseUrl = 'https://api.github.com/repos/' + ownerRepo;
-  const currentNames: string[] = [];
+  const git = new WatchGitHub(async (path: string, raw: boolean): Promise<string> => {
+    const res = await httpsGetText(baseUrl + path, token, raw ? 'application/vnd.github.raw' : 'application/vnd.github+json');
+    if (res.status !== 200) throw new Error('watch request failed');
+    return res.text;
+  });
+  const scan = new InboxTree();
+  const current = (s: WatchSharedState): boolean => {
+    return s.repoOwner === ownerRepo && s.repoBranch === branch && s.repoExpectedId === st0.repoExpectedId && (forceRun || s.watchEnabled);
+  };
+  let baseline = false;
   try {
-    const ref = encodeURIComponent(branch);
-    const dirResp = await httpsGetText(baseUrl + '/contents/inbox?ref=' + ref, token, 'application/vnd.github+json');
-    if (dirResp.status === 200) {
-      const arr = JSON.parse(dirResp.text) as DirEntry[];
-      if (Array.isArray(arr)) {
-        for (const it of arr) {
-          if (it && it.type === 'file' && typeof it.name === 'string' && it.name) currentNames.push(it.name);
-        }
-      }
-    } else if (dirResp.status !== 404) {
-      patchStatus(context, 'fetch-failed', 0, 'http ' + String(dirResp.status));
-      return;
-    }
+    const root = await git.root(ownerRepo,branch,st0.repoExpectedId);
+    baseline = st0.baselineDone && (!st0.watchScope || st0.watchScope === git.scope);
+    await scan.scan(root, baseline ? st0.knownInboxTree : [], baseline ? new Set<string>(st0.knownInboxNames) : null, git);
   } catch (err) {
-    patchStatus(context, 'fetch-failed', 0, String(err));
+    if (current(readWatchState(context))) patchStatus(context,scan.found > 0 ? 'incomplete' : 'fetch-failed',scan.found,'');
     return;
   }
-
-  const st1 = readWatchState(context);
-  if (!st1.baselineDone) {
-    st1.baselineDone = true;
-    st1.knownInboxNames = currentNames.slice();
-    writeWatchState(context, st1);
-    patchStatus(context, 'baseline', 0, '');
-    return;
-  }
-  const knownSet = new Set<string>(st1.knownInboxNames);
-  const newNames = currentNames.filter((n: string) => !knownSet.has(n));
-  if (newNames.length === 0) {
-    st1.knownInboxNames = mergeUnique(st1.knownInboxNames, currentNames);
-    writeWatchState(context, st1);
-    patchStatus(context, 'no-new', 0, '');
-    return;
-  }
-
-  const includeTitles = st1.includeTitles;
-  const fetchCount = Math.min(newNames.length, MAX_DETAIL_FETCH);
-  const counts: number[] = [];
-  const perFileTitles: string[][] = [];
-  try {
-    const ref = encodeURIComponent(branch);
-    for (let i = 0; i < fetchCount; i++) {
-      const encName = encodeURIComponent(newNames[i]);
-      const fResp = await httpsGetText(baseUrl + '/contents/inbox/' + encName + '?ref=' + ref, token, 'application/vnd.github.raw');
-      if (fResp.status !== 200) {
-        patchStatus(context, 'fetch-failed', 0, 'file http ' + String(fResp.status));
-        return;
-      }
-      const ts: string[] = [];
-      let cnt = 1;
-      try {
-        const obj = JSON.parse(fResp.text) as InboxFile;
-        const items = obj && Array.isArray(obj.items) ? obj.items : [];
-        cnt = items.length > 0 ? items.length : 1;
-        for (const it of items) {
-          const t = it && typeof it.title === 'string' ? it.title.trim() : '';
-          if (t && !ts.includes(t)) ts.push(t);
-        }
-      } catch (_) {
-        cnt = 1;
-      }
-      counts.push(cnt);
-      perFileTitles.push(ts);
-    }
-  } catch (err) {
-    patchStatus(context, 'fetch-failed', 0, String(err));
-    return;
-  }
-
-  // Re-read shared state file right before notifying so cross-process runs never double-notify.
+  const save = (s: WatchSharedState): void => {
+    s.knownInboxNames = baseline || s.watchScope === git.scope ? mergeUnique(s.knownInboxNames,scan.names) : scan.names;
+    s.knownInboxTree = scan.entries;
+    s.watchScope = git.scope;
+    s.baselineDone = true;
+    writeWatchState(context,s);
+  };
   const st2 = readWatchState(context);
-  const freshKnown = new Set<string>(st2.knownInboxNames);
-  const stillIdx: number[] = [];
-  for (let i = 0; i < newNames.length; i++) {
-    if (!freshKnown.has(newNames[i])) stillIdx.push(i);
-  }
-  if (stillIdx.length === 0) {
-    st2.knownInboxNames = mergeUnique(st2.knownInboxNames, currentNames);
-    writeWatchState(context, st2);
-    patchStatus(context, 'no-new', 0, '');
+  if (!current(st2)) return;
+  if (!baseline) {
+    save(st2);
+    patchStatus(context,'baseline',0,'');
     return;
   }
-
+  // A second process can finish while we are fetching earlier days.
+  const freshKnown = new Set<string>(st2.knownInboxNames);
   let totalNewItems = 0;
   const titles: string[] = [];
-  for (const idx of stillIdx) {
-    if (idx < fetchCount) {
-      totalNewItems += counts[idx];
-      if (includeTitles) {
-        for (const t of perFileTitles[idx]) {
-          if (t && titles.length < 2 && !titles.includes(t)) titles.push(t);
-        }
-      }
-    } else {
-      totalNewItems += 1;
+  const includeTitles = st2.includeTitles;
+  for (const file of scan.pending) {
+    if (freshKnown.has(file.name)) continue;
+    totalNewItems += file.titles.length;
+    for (const title of file.titles) {
+      if (includeTitles && titles.length < 2 && !titles.includes(title)) titles.push(title);
     }
   }
-
+  if (totalNewItems === 0) {
+    save(st2);
+    patchStatus(context,'no-new',0,'');
+    return;
+  }
   const fgAt = st2.appForegroundAt;
   const isFg = st2.appForeground && Number.isFinite(fgAt) && Date.now() - fgAt < 3 * 60 * 1000;
   if (isFg) {
-    st2.knownInboxNames = mergeUnique(st2.knownInboxNames, currentNames);
-    writeWatchState(context, st2);
+    save(st2);
     patchStatus(context, 'foreground-no-notify', totalNewItems, '');
     return;
   }
 
   const body = buildWatchBody(st2.labelBodyCount, st2.labelBodyTitles, totalNewItems, titles, includeTitles);
   const posted = await publishWatchNotify(context, st2.labelTitle, body);
+  if (!current(readWatchState(context))) return;
   if (posted) {
     const after = readWatchState(context);
-    after.knownInboxNames = mergeUnique(after.knownInboxNames, currentNames);
+    if (!current(after)) return;
     after.lastNotifyAt = Date.now();
-    writeWatchState(context, after);
+    save(after);
     patchStatus(context, 'notified', totalNewItems, '');
   } else {
     patchStatus(context, 'notify-blocked', totalNewItems, '通知权限未开启或系统拒绝发布');

@@ -214,7 +214,12 @@ export function NotificationsSection() {
           {new Date(view.lastCheckAt).toLocaleTimeString(
             locale === 'en' ? 'en-US' : 'zh-CN',
           )}{' '}
-          · {view.lastCheckSummary}
+          ·{' '}
+          {view.lastCheckSummary === 'incomplete'
+            ? tr('读取未完成，至少发现 {{count}} 条新候选，保留原进度，下次重试', {
+                count: view.lastFound,
+              })
+            : view.lastCheckSummary}
         </p>
       )}
       {view.detail && (

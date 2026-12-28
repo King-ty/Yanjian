@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Check all new reports across both layouts on Android and HarmonyOS. Keep the previous checkpoint on an incomplete read. 安卓与鸿蒙提醒识别新旧目录和跨日补投，中断时保留进度并标明已确认的下限。
 - Read both dated and flat reports across the app, Agent tools and Gateway, with stable IDs and conflict checks. 应用、Agent 工具和网关兼容新旧路径，保留候选编号并检查冲突。
 - Preview and restore backups locally, preserve a safety copy, and reconcile remote changes after explicit reconnection. 备份导入先预览并保留操作前副本，在本机核对后再主动重连合并。
 - Add local history with manual and periodic snapshots, sizes and selective export. 增加手动和定期快照，显示历史副本大小并支持单份导出。

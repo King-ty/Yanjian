@@ -70,6 +70,11 @@ export function localizeSystemMessage(text: string, tr: TrFn): string {
     names: string[];
   }> = [
     {
+      re: /^读取未完成，至少发现 (\d+) 条新候选，保留原进度，下次重试$/,
+      key: '读取未完成，至少发现 {{count}} 条新候选，保留原进度，下次重试',
+      names: ['count'],
+    },
+    {
       re: /^本次拉取发现有 (\d+) 条新候选，已发出通知$/,
       key: '本次拉取发现有 {{count}} 条新候选，已发出通知',
       names: ['count'],

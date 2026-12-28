@@ -266,4 +266,6 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   预览恢复差异: 'Preview changes',
   '已恢复到本机，尚未上传。': 'Restored locally. Nothing uploaded.',
   完成核对: 'Finish review',
+  '读取未完成，至少发现 {{count}} 条新候选，保留原进度，下次重试':
+    'Incomplete check. Found at least {{count}} new candidates. The last successful checkpoint is kept for retry.',
 };
