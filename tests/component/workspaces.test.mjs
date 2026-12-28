@@ -17,6 +17,7 @@ import {
 } from '../helpers/react-env.mjs';
 import { createMockController } from '../helpers/mock-controller.mjs';
 import { ControllerContext } from '../../hooks/controller-context.tsx';
+import { calendarDay, dayOffset } from '../../lib/domain/inbox-groups.ts';
 import InboxWorkspace from '../../components/inbox-workspace.tsx';
 import MobileLinkDock from '../../components/mobile-link-dock.tsx';
 import LibraryWorkspace from '../../components/library-workspace.tsx';
@@ -60,7 +61,7 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
   })));
   void view;
 
-  const listCards = () => [...document.querySelectorAll('[data-testid="candidate-list"] > li')];
+  const listCards = () => [...document.querySelectorAll('[data-testid="candidate-list"] ul > li')];
   assert.equal(listCards().length, 3, 'default pending tab shows 3 pending cards');
   assert.ok(document.querySelector('[data-testid="inbox-stats"]').textContent.includes('待确认 3'));
 
@@ -194,10 +195,10 @@ test('InboxWorkspace pagination load-more, goSettings when disconnected and empt
   let goSettings = 0;
   const { controller } = createMockController({ feed, githubConnected: false, ready: true });
   const v1 = await renderInDom(wrap(controller, React.createElement(InboxWorkspace, { goSettings: () => { goSettings++; } })));
-  assert.equal(document.querySelectorAll('[data-testid="candidate-list"] > li').length, 50);
+  assert.equal(document.querySelectorAll('[data-testid="candidate-list"] ul > li').length, 50);
   const moreBtn = document.querySelector('[data-action="load-more"]');
   await clickEl(moreBtn);
-  assert.equal(document.querySelectorAll('[data-testid="candidate-list"] > li').length, 55);
+  assert.equal(document.querySelectorAll('[data-testid="candidate-list"] ul > li').length, 55);
   await clickEl(findButton('连接 GitHub 同步', v1.container));
   assert.equal(goSettings, 1);
   await v1.unmount();
@@ -357,7 +358,7 @@ test('InboxWorkspace renders folded source badge, searches/filters folded metada
     onOpenRecord: () => {},
   })));
 
-  const listCards = () => [...document.querySelectorAll('[data-testid="candidate-list"] > li')];
+  const listCards = () => [...document.querySelectorAll('[data-testid="candidate-list"] ul > li')];
   assert.equal(listCards().length, 3);
 
   const gCard = document.querySelector('[data-candidate-id="G_MAIN"]');
@@ -634,6 +635,42 @@ test('Zotero batch confirms only checked records, allows cancel and reports part
   assert.deepEqual(sent,[['B1','B3']]);
   assert.match(document.body.textContent,/Zotero 已完成 1 \/ 2 篇/);
   assert.equal(choices().length,0);
+});
+
+test('InboxWorkspace opens the latest pending period, resets date windows per filter and keeps paging independent',async t=>{
+  t.after(cleanupDom);
+  const day=calendarDay(new Date());
+  const items=[cand('A',{date:day,status:'accepted'}),cand('Y',{date:dayOffset(day,-1)}),cand('R',{date:dayOffset(day,-6)}),...Array.from({length:51},(_,i)=>cand('Old'+i,{date:dayOffset(day,-7)}))];
+  const {controller}=createMockController({ready:true,feed:{items,records:[],counts:{pending:53,accepted:1,dismissed:0,total:54}}});
+  await renderInDom(wrap(controller,React.createElement(InboxWorkspace, {goSettings:()=>{}})));
+  const count=()=>document.querySelectorAll('[data-candidate-id]').length;
+  const period=key=>document.querySelector('[data-period="'+key+'"] h2 button');
+  assert.equal(count(),1);
+  assert.equal(period('yesterday').getAttribute('aria-expanded'),'true');
+  await clickEl(document.querySelectorAll('[role="tab"]')[2]);
+  assert.equal(period('today').getAttribute('aria-expanded'),'false');
+  assert.equal(period('yesterday').getAttribute('aria-expanded'),'true');
+  assert.deepEqual([...document.querySelectorAll('[data-testid="period-count"]')].map(el=>Number(el.textContent)),[1,1,1,51]);
+  await clickEl(period('earlier'));
+  assert.equal(count(),51);
+  await clickEl(document.querySelector('[data-action="load-more"]'));
+  assert.equal(count(),52);
+  await clickEl(period('yesterday'));
+  assert.equal(count(),51);
+  const from=document.querySelector('[data-testid="inbox-from"]');
+  const to=document.querySelector('[data-testid="inbox-through"]');
+  await typeInto(from,day);
+  assert.equal(count(),1);
+  await typeInto(to,dayOffset(day,-1));
+  assert.match(document.body.textContent,/起始日期不能晚于截止日期/);
+  await typeInto(from,dayOffset(day,-5));
+  await typeInto(to,dayOffset(day,-2));
+  assert.match(document.body.textContent,/没有符合筛选条件/);
+  await clickEl(findButton('清除筛选条件'));
+  assert.equal(from.value,'');
+  assert.equal(to.value,'');
+  await clickEl(period('earlier'));
+  assert.equal(count(),51);
 });
 
 test('removing a keyboard-reviewed card focuses the adjacent action, then the active tab', async (t) => {

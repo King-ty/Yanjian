@@ -9,6 +9,7 @@ import type { TrFn } from '@/lib/i18n/index.ts';
 
 export interface CandidateCardProps {
   item: CandidateItem;
+  match?: { date: string; source: string };
   onAccept: (item: CandidateItem) => void;
   onDismiss: (item: CandidateItem, reason?: string) => void;
   onToggleReason: (item: CandidateItem, tag: string) => void;
@@ -102,6 +103,7 @@ export function CandidateCard({
   onOpenDetail,
   onOpenUrl,
   onOpenAbout,
+  match,
 }: CandidateCardProps) {
   const { tr, locale } = useI18n();
   const sep = locale === 'en' ? ', ' : '、';
@@ -141,6 +143,16 @@ export function CandidateCard({
             <span>{item.source || item.task}</span>
             <span>·</span>
             <time>{item.date}</time>
+            {match &&
+              (match.date !== item.date ||
+                match.source !== (item.source || item.task)) && (
+                <span className="text-yj-link" data-testid="matched-delivery">
+                  {tr('匹配推荐 {{date}} · {{source}}', {
+                    date: match.date,
+                    source: match.source,
+                  })}
+                </span>
+              )}
             {item.status !== 'pending' && (
               <span
                 className={

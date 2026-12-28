@@ -32,7 +32,8 @@ Synthetic demo data, shown in the light Chinese theme (dark mode and English UI 
 ## Features
 
 - **Review on your phone.** Keep the title, summary, source, Accept, Dismiss, common reasons, Details and original link on each card. Tap the magnifier for search and source filters, or the ellipsis for a custom dismissal reason. The mobile header shows Undo without covering the list. You can choose paper, question, note or idea and link a question when accepting in Details.
-- **Browse large inboxes.** Switch between Pending, Dismissed and All. Search by keyword or filter by source. Load another 50 cards at a time.
+- **Browse by date.** Switch between Pending, Dismissed and All. Today, Yesterday, the other five days of the last seven and Earlier use the local calendar. The newest group with pending work opens first. Expand other groups independently in pages of 50. No history expires. Ahead-of-time dates stay visible under Today and later.
+- Search, filter by source, or set an inclusive date range. A paper appears once, under its most recent matching delivery. A matching older source or date is marked on the card. Its review still applies to the whole paper.
 - **One review per paper.** Ordinary recommendations with the same normalized DOI or URL share a card across dates and Agents. Review all sources together, then optionally append a particular perspective with its attribution. Similar titles and independent `about` replies stay separate.
 - **Negative feedback ledger**: non-`about` dismissals write `data/feedback.json`; restoring removes them. Agents read it via CLI/MCP (`feedback` / `yanjian_feedback`) or `GET /api/agent/v1/feedback` to avoid re-recommending what you dislike.
 - **Multi-agent whiteboard**: later agents read today's or cross-day (`scope=all`) candidates with live review status; immutable `inbox/*.json` files with `batch` allow multiple daily runs per agent; optional `about` links evidence or conflict notes to records/candidates.

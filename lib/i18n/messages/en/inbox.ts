@@ -85,4 +85,13 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   清除筛选条件: 'Clear filters',
   没有符合筛选条件的候选: 'No candidates match these filters',
   填写自定义理由: 'Write a custom reason',
+  今天: 'Today',
+  今天及以后: 'Today and later',
+  昨天: 'Yesterday',
+  '近 7 天内其余日期': 'Rest of the last 7 days',
+  更早: 'Earlier',
+  推荐起始日期: 'Recommended from',
+  推荐截止日期: 'Recommended through',
+  起始日期不能晚于截止日期: 'Start date must be on or before end date',
+  '匹配推荐 {{date}} · {{source}}': 'Matched delivery {{date}} · {{source}}',
 };
