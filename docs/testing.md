@@ -12,7 +12,7 @@
 
 同一测试还模拟移除、移位、更正和损坏的投递，对照热缓存、重开与新设备，检查快照、本机独有内容、并发改动及撤销记录。只有上次已校验版本中能确认归属的旧副本才参与刷新。
 
-断点续传用 `npm run bench:resume`。临时 Chromium 资料夹、真实 IndexedDB、模拟仓库和浏览器进程重开，分别在下载 5,000 条记录和 1,000 份投递的 80% 时模拟断网、HTTP 429 和退出进程。恢复前改一条、删一条、另加一条。每轮应复用 4,798 个文件，只拉取 1,202 个文件。核对草稿、实际记录、投递数量和清理后的暂存行。`tests/unit/resume-downloads.test.mjs` 补测串库、已损坏的本机内容、返回缺文件与数据库配额异常。
+全量浏览器测试会复核断点续传，也可用 `E2E_ONLY=resume npm run test:e2e` 或 `npm run bench:resume` 单跑。临时 Chromium 资料夹、真实 IndexedDB、模拟仓库和浏览器进程重开，分别在下载 5,000 条记录和 1,000 份投递的 80% 时模拟断网、HTTP 429 和退出进程。恢复前改一条、删一条、另加一条。每轮应复用 4,798 个文件，只拉取 1,202 个文件。核对草稿、实际记录、投递数量和清理后的暂存行。恢复后应只提交一次，逐块校验正式索引，并核实 1,000 份报告的讨论目录与源文件版本。`tests/unit/resume-downloads.test.mjs` 补测串库、已损坏的本机内容、返回缺文件与数据库配额异常。
 
 报告兼容读取用 `node --test tests/unit/dated-inbox.test.mjs tests/unit/gateway-inbox-parity.test.mjs`。比较平铺与按日路径、跨月补投、重复及冲突、目录剪枝、跨格式游标、统计和备份。GitHub 与本机使用同一批虚构报告。
 
@@ -137,6 +137,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 | `papers` | 三来源跨月统一审核、换设备恢复、选择来源追加并保留独立草稿 | Chromium |
 | `recovery` | 两个模拟私库，两台设备。同步期间编辑、换库与恢复当月最后一条忽略，检查网关请求次数和远端内容 | Chromium |
 | `append` | 同一 DOI 不同来源手动追加，核对模拟远端原备注、星标和关联，刷新后跳转正式记录 | Chromium |
+| `resume` | 6,000 个文件在断网、限流、退出后续传，校验提交次数、分块索引与讨论目录 | Chromium |
 | `batches` | 上传期间继续审核、手动模式下刷新保留计数、开启自动推送后只补一批、核对远端 8 条决定 | Chromium |
 | `workspace` | 两个模拟私库、双标签页、断开后 A → B → A、刷新及远端文件核对。配合 `node --test tests/unit/workspace-identity.test.mjs` 检查切分支、重命名、并发连接及旧缓存恢复 | Chromium |
 | `chromium` / `webkit` | 手机 390×844 收件箱筛选/忽略/撤销标签/收录/库内删除恢复/about 跳转/页面无溢出/CLI verify | Chromium / WebKit |

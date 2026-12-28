@@ -591,6 +591,11 @@ const allSuites = [
   ['question', () => runQuestionRelations({ chromium, webkit, siteUrl, bridgeGitHub, shotDir })],
   ['demo', () => runDemo({ chromium, webkit, siteUrl, bridgeGitHub, shotDir })],
   ['batches', () => runUploadBatches({ chromium, siteUrl, bridgeGitHub })],
+  ['resume', async () => {
+    console.log('\n=== E2E resume a 6,000-file sync and publish indexes [Chromium] ===');
+    await import('./benchmark-resume.mjs');
+    console.log('E2E interrupted sync and rebuilt indexes PASSED');
+  }],
 ];
 try {
   const only = selectSuites(process.env.E2E_ONLY, allSuites);
