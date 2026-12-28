@@ -185,4 +185,8 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
     'Only enable your own gateway. Managing agent tokens sends your current GitHub token to this address. Disabling the gateway leaves issued tokens valid.',
   停用网关: 'Disable gateway',
   确认地址并启用网关: 'Confirm address and enable gateway',
+  '每个私库和分支独立保存。未关联的旧版缓存保留在本机，可切回查看和导出。':
+    'Each repository and branch has separate storage. You can return to unlinked data on this device to inspect and export it.',
+  '断开 GitHub 并打开本机资料': 'Disconnect GitHub and open local data',
+  工作区已切换: 'The workspace has changed.',
 };

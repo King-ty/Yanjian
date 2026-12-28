@@ -157,6 +157,9 @@ export class SyncEngine {
       const snap = this.store.getSnapshot();
       const branchName = this.branchName();
       const remoteHead = await transport.getBranchHead(branchName);
+      // Never mix a replacement repo's files into an established local workspace.
+      if (this.expectedRepoId && snap.base.headOid !== remoteHead)
+        await this.checkRepoOnce(transport, repoCache);
       const remotePathShas = await transport.listTrackedPaths(remoteHead);
 
       let remoteState: WorkspaceState;

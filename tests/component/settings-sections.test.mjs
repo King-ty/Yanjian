@@ -289,8 +289,10 @@ test('AgentTokensPanel auto-load, mint, clipboard success/failure and revoke flo
 
 test('SettingsWorkspace renders sub-sections together with controller provider', async (t) => {
   t.after(cleanupDom);
-  const { controller } = createMockController({ githubConnected: true, gatewayUrl: 'https://gw.example' });
+  const { controller } = createMockController({ githubConnected: true, workspaceKey:'repo:42:main', gatewayUrl: 'https://gw.example' });
   await renderInDom(wrap(controller, React.createElement(SettingsWorkspace)));
+  await clickEl(findButton('断开 GitHub 并打开本机资料'));
+  assert.ok(controller.calls.some(c=>c.method==='openLocalWorkspace'));
   await actFlush();
   await waitFor(() => txt().includes('设置与连接'), 2500, 'text present');
   assert.equal(controller.calls.some(c=>c.method==='listAgentTokens'),false);

@@ -66,12 +66,9 @@ async function run() {
     });
     if (result.ownerRepo) {
       try {
-        const prevRaw = window.localStorage.getItem('yanjian.connection.v1');
-        const prev = prevRaw ? (JSON.parse(prevRaw) as Record<string, unknown>) : {};
         window.localStorage.setItem(
           'yanjian.connection.v1',
           JSON.stringify({
-            ...prev,
             ownerRepo: result.ownerRepo,
             branch: result.branch,
             ownerRepoFromGateway: true,

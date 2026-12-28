@@ -13,6 +13,7 @@ import { createFakeGitHub } from '../tests/helpers/fake-github.mjs';
 import { handleGateway } from '../gateway/worker.ts';
 import { runExtraJourneys } from './e2e-journeys.mjs';
 import { runConcurrencyScaleE2E } from './e2e-concurrency-scale.mjs';
+import { runWorkspaceSwitch } from './e2e-workspace.mjs';
 import { runQualityE2E } from './e2e-quality.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -543,6 +544,7 @@ const allSuites = [
   ['webkit', () => runBrowser(webkit, 'WebKit')],
   ['oauth', () => runOAuthCallbackFlow(chromium)],
   ['agent-token', () => runAgentTokenWebFlow(chromium)],
+  ['workspace', () => runWorkspaceSwitch({ chromium, siteUrl, bridgeGitHub })],
 ];
 try {
   const only = (process.env.E2E_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);

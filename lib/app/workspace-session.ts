@@ -1,0 +1,156 @@
+import type { Platform, LocalStore } from '../platform/types.ts';
+import type { StorageLike, CredentialPort } from '../platform/credentials.ts';
+import { createMemoryLocalStore } from '../platform/memory-store.ts';
+import { createGitHubTransport } from '../sync/github-transport.ts';
+import { createSyncCoordinator } from './sync-coordinator.ts';
+import { createExternalServices } from './external-services.ts';
+import { createActions } from '../usecases.ts';
+import type { ConnectionConfig, ExternalNotice, LifecyclePort } from './types.ts';
+
+export function workspaceKey(c: ConnectionConfig): string {
+  return c.ownerRepo &&
+    Number.isSafeInteger(c.expectedRepoId) &&
+    (c.expectedRepoId ?? 0) > 0
+    ? 'repo:' + c.expectedRepoId + ':' + encodeURIComponent(c.branch)
+    : '';
+}
+
+export function workspaceFactory(platform: Platform) {
+  const memory = new Map<string, LocalStore>();
+  return (key: string) => {
+    if (!key) return platform.workspace;
+    if (platform.workspaceFor) return platform.workspaceFor(key);
+    let store = memory.get(key);
+    if (!store) {
+      store = createMemoryLocalStore();
+      memory.set(key, store);
+    }
+    return store;
+  };
+}
+
+// A running operation owns its original store, branch and transport for its entire
+// lifetime. A retired session can never resolve a new repository through a getter.
+export function createWorkspaceSession(deps: {
+  platform: Platform;
+  storage: StorageLike;
+  connection: ConnectionConfig;
+  store: LocalStore;
+  allowed: () => boolean;
+  current: () => boolean;
+  lifecycle?: LifecyclePort;
+  onChange: () => void;
+  onData: () => void;
+  onNotice: (notice: ExternalNotice) => void;
+}) {
+  const { platform, store, connection } = deps;
+  const key = workspaceKey(connection);
+  let active = true;
+  const aborter = new AbortController();
+  const notify = () => {
+    if (active) deps.onChange();
+  };
+  const githubToken = () =>
+    active && deps.current() ? platform.credentials.read('github').token : '';
+  const guardedFetch: typeof fetch = async (input, init) => {
+    if (!active || !deps.current()) throw new Error('工作区已切换');
+    const response = await platform.fetch(input, {
+      ...init,
+      signal: init?.signal
+        ? AbortSignal.any([aborter.signal, init.signal])
+        : aborter.signal,
+    });
+    if (!active || !deps.current()) throw new Error('工作区已切换');
+    return response;
+  };
+  const credentials: CredentialPort = {
+    ...platform.credentials,
+    read(slot) {
+      const value = platform.credentials.read(slot);
+      if (slot === 'github' || !value.token) return value;
+      const binding = deps.storage.getItem('yanjian.credential.owner.' + slot);
+      return binding === JSON.stringify([key, value.generation])
+        ? value
+        : { token: '', generation: '', remembered: false };
+    },
+    save(slot, value) {
+      if (!active || !deps.current()) throw new Error('工作区已切换');
+      const cred = platform.credentials.save(slot, value);
+      deps.storage.setItem(
+        'yanjian.credential.owner.' + slot,
+        JSON.stringify([key, cred.generation]),
+      );
+      return cred;
+    },
+    clear(slot) {
+      if (active && this.read(slot).token) platform.credentials.clear(slot);
+    },
+  };
+  const syncCoord = createSyncCoordinator({
+    store,
+    getTransport() {
+      const token = githubToken();
+      if (!key || !token) return null;
+      return createGitHubTransport({
+        ownerRepo: connection.ownerRepo,
+        token,
+        fetchImpl: guardedFetch,
+      });
+    },
+    lock: platform.syncLock,
+    getBranch: () => connection.branch,
+    getExpectedRepoId: () => connection.expectedRepoId,
+    canAutoSync: () => active && !!key && !!githubToken() && deps.allowed(),
+    now: () => platform.now(),
+    ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
+    onChange: notify,
+  });
+  const baseActions = createActions({
+    store,
+    onLocalEdit: () => {
+      syncCoord.notifyLocalEdit();
+    },
+    now: () => new Date(platform.now()),
+    deviceId: 'web-' + crypto.randomUUID().slice(0, 8),
+  });
+
+  // Single canonical actions object (accept wraps autoPush; never two divergent entries).
+  const actions = {
+    ...baseActions,
+    accept: async (...args: Parameters<typeof baseActions.accept>): Promise<string> => {
+      const id = await baseActions.accept(...args);
+      const rec = store.getSnapshot().state.records[id];
+      if (
+        id === args[0].id &&
+        rec &&
+        store.getSnapshot().state.integrations.zotero?.autoPush &&
+        credentials.read('zotero').token
+      ) {
+        void external.pushZotero(rec);
+      }
+      return id;
+    },
+  };
+
+  const external = createExternalServices({
+    store,
+    credentials,
+    fetchImpl: guardedFetch,
+    getGithubToken: githubToken,
+    getOwnerRepo: () => connection.ownerRepo,
+    actions: baseActions,
+    onChange: notify,
+    onNotice: (n) => {
+      if (active) deps.onNotice(n);
+    },
+  });
+
+  const unsubscribe = store.subscribe(deps.onData);
+  function stop() {
+    active = false;
+    aborter.abort();
+    syncCoord.stop();
+    unsubscribe();
+  }
+  return { store, key, credentials, actions, external, syncCoord, stop };
+}

@@ -4,10 +4,12 @@ import { ObsidianSection } from './settings/obsidian-section.tsx';
 import { SyncSection } from './settings/sync-section.tsx';
 import { NotificationsSection } from './settings/notifications-section.tsx';
 import { AppearanceSection } from './settings/appearance-section.tsx';
+import { useControllerState } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 
 export default function SettingsWorkspace() {
   const { tr } = useI18n();
+  const { workspaceKey } = useControllerState();
   return (
     <div className="space-y-5">
       <div>
@@ -20,10 +22,10 @@ export default function SettingsWorkspace() {
       </div>
       <AppearanceSection />
       <GitHubSection />
-      <ZoteroSection />
-      <ObsidianSection />
-      <NotificationsSection />
-      <SyncSection />
+      <ZoteroSection key={'ZoteroSection' + workspaceKey} />
+      <ObsidianSection key={'ObsidianSection' + workspaceKey} />
+      <NotificationsSection key={'NotificationsSection' + workspaceKey} />
+      <SyncSection key={'SyncSection' + workspaceKey} />
     </div>
   );
 }

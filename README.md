@@ -81,6 +81,8 @@ Open `../demo-desk/inbox/` to see the candidate report. Identical retries return
 
 In Settings, enter your private repo, branch and a fine-grained personal access token restricted to that repo with read/write access to Contents. You can also start offline. Confirm the gateway again if you replace your personal token.
 
+The verified GitHub repository ID and branch select a local workspace. Switch back by reconnecting to the same repository and branch. Unlinked data from earlier versions stays on this device. To inspect and export it, use **Settings → Sync → Disconnect GitHub and open local data**. Credentials for external services may need to be entered again in the intended workspace.
+
 ### Optional self-hosted gateway
 
 Deploy a personal gateway for OAuth or HTTP agent token management. See the full runbook in [`docs/architecture-v2.md`](docs/architecture-v2.md) §6.

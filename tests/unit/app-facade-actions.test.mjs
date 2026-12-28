@@ -340,7 +340,8 @@ test('AppFacade applyOAuthResult and oauthFlowRunner handle repo switching, expe
   ctx1.facade.setGatewayUrl('https://gw.example');
   await ctx1.facade.startOAuth(true);
   assert.equal(seenHash, '#inbox');
-  assert.equal(ctx1.platform.workspace.getSnapshot().state.records.Q1.title, 'Q one');
+  assert.equal(ctx1.facade.getState().feed.records.find(r=>r.id==='Q1').title,'Q one');
+  assert.equal(ctx1.platform.workspace.getSnapshot().state.records.Q1,undefined);
   assert.equal(ctx1.platform.credentials.read('github').expiresAt, 1735200000000 + 3600 * 1000);
 
   const ctx2 = build({
@@ -357,15 +358,13 @@ test('AppFacade applyOAuthResult and oauthFlowRunner handle repo switching, expe
   assert.equal(seenHash, '#library');
   assert.equal(ctx2.platform.credentials.read('github').expiresAt, undefined);
 
-  // 3. Switching ownerRepo without expectedRepoId drops old expectedRepoId (rewrite fetch to serve other repo via fake)
+  // 3. Refuse a mismatched repository returned during an OAuth switch.
   const ctx3 = build({
     oauthFlowRunner: async (o) => {
       await o.applyResult({ token: 'tok_other_1234567', remembered: true, returnHash: '#inbox', ownerRepo: 'other/repo', branch: 'main', redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
     },
   }, { from: 'https://api.github.com/repos/other/repo', to: 'https://api.github.com/repos/me/data' });
   ctx3.facade.setGatewayUrl('https://gw.example');
-  await ctx3.facade.startOAuth(true);
-  const savedConn = JSON.parse(ctx3.storage.getItem('yanjian.connection.v1'));
-  assert.equal(savedConn.ownerRepo, 'other/repo');
-  assert.equal(savedConn.expectedRepoId, undefined);
+  await assert.rejects(ctx3.facade.startOAuth(true), /数字 ID/);
+  assert.equal(ctx3.storage.getItem('yanjian.connection.v1'), null);
 });

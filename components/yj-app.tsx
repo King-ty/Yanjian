@@ -230,6 +230,7 @@ function Shell({
         )}
 
         <Suspense
+          key={route.page === 'settings' ? 'settings' : state.workspaceKey}
           fallback={
             <div className="rounded-2xl border border-yj-line p-8 text-center text-sm text-yj-muted">
               {tr('加载页面…')}
