@@ -78,5 +78,5 @@ export function createReviewContext(
     }
     return toCandidateItems(report, ids, await task);
   }
-  return { candidates, entries, ledger };
+  return { candidates, entries, ledger, aliases: state.aliases };
 }

@@ -1,3 +1,6 @@
+import {DiscussionIndexError} from '../lib/domain/discussion-index.ts';
+import {RelationError} from '../lib/domain/relation-query.ts';
+import {ReportConflict} from '../lib/domain/report-files.ts';
 import {LibraryIndexError} from '../lib/domain/index-format.ts';
 import {FilterError} from '../lib/domain/record-query.ts';
 import {isAgentTarget} from '../lib/domain/submissions.ts';
@@ -6,14 +9,14 @@ import { constants } from 'node:fs';
 import { link, lstat, mkdir, open, readdir, realpath, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import {reportPath,inboxDirectory,reportLocation,validIsoDate} from '../lib/domain/reports.ts';
+import {reportPath,inboxDirectory,reportLocation,validIsoDate,isDiscussionPath} from '../lib/domain/reports.ts';
 import { decisionsPathRe } from '../lib/domain/workspace.ts';
 
 class UserError extends Error {}
 export function check(ok, message) {
   if (!ok) throw new UserError(message);
 }
-export const safeError = e => e instanceof UserError || e instanceof LibraryIndexError || e instanceof FilterError ? e.message : 'Could not access the library. Check credentials, permissions and data format.';
+export const safeError = e => e instanceof UserError || e instanceof RelationError || e instanceof DiscussionIndexError || e instanceof ReportConflict || e instanceof LibraryIndexError || e instanceof FilterError ? e.message : 'Could not access the library. Check credentials, permissions and data format.';
 const decoder = new TextDecoder('utf-8', {fatal:true});
 
 function regular(bytes, max) {
@@ -46,10 +49,21 @@ async function localStore(dir) {
         } finally { await f.close(); }
       } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
     },
-    async list(relDir) {
+    async list(relDir, namesOnly=false) {
       let p = root;
       try {
         for (const segment of relDir.split('/')) p = await folder(join(p, segment));
+        if (namesOnly) {
+          // Relations need membership, not a stat for every report. Selected
+          // bodies go through the full path, size and blob checks in read().
+          const entries = await readdir(p,{withFileTypes:true});
+          check(entries.length <= 50000, 'Directory listing is too large.');
+          return entries.flatMap(entry=>{
+            const path=relDir+'/'+entry.name;
+            if(entry.isDirectory() && inboxDirectory(path))return [{path,directory:true}];
+            return entry.isFile() && reportLocation(path)?[{path}]:[];
+          });
+        }
         const names = await readdir(p);
         check(names.length <= 50000, 'Directory listing is too large.');
         const out = [];
@@ -148,8 +162,8 @@ async function githubStore(env, fetcher) {
       if (!entries) return [];
       return entries.flatMap(v=>{
         const path=relDir+'/'+v.path;
-        if(v.type==='tree'&&v.mode==='040000'&&inboxDirectory(path))return [{path,directory:true}];
-        return v.type==='blob'&&v.mode==='100644'&&Number.isSafeInteger(v.size)?[{path,size:v.size}]:[];
+        if(v.type==='tree'&&v.mode==='040000'&&inboxDirectory(path))return [{path,directory:true,sha:sha(v.sha)}];
+        return v.type==='blob'&&v.mode==='100644'&&Number.isSafeInteger(v.size)?[{path,size:v.size,sha:sha(v.sha)}]:[];
       });
     },
     async create(path, bytes) {
@@ -170,11 +184,37 @@ export async function openStore(env, fetcher) {
   const store = env.YANJIAN_DIR ? await localStore(env.YANJIAN_DIR) : await githubStore(env, fetcher);
   return {
     read(path, max) {
-      check(reportPath.test(path) || path === 'interests.md' || path === 'data/desk.json' || /^data\/index\/[a-f0-9]{64}\.json$/.test(path) ||
+      check(reportPath.test(path) || path === 'interests.md' || path === 'data/desk.json' || isDiscussionPath(path) || /^data\/index\/[a-f0-9]{64}\.json$/.test(path) ||
         path === 'data/state.json' || decisionsPathRe.test(path) ||
         path === 'data/aliases.json' || path === 'data/feedback.json' ||
         /^records\/(paper|question|note|idea)\/[\w-]{1,64}\.md$/.test(path), 'Unexpected read path.');
       return store.read(path, max);
+    },
+    async discussionFiles(catalog) {
+      const paths=new Map(), unchanged=new Set();
+      async function visit(dir){
+        for(const row of await store.list(dir,true)) {
+          if(row.directory) {
+            if(row.sha && row.sha===catalog.directories[row.path]){
+              unchanged.add(row.path);
+            } else await visit(row.path);
+          } else if(reportLocation(row.path)) {
+            // Existing reports are immutable in a plain checkout. Every selected
+            // report is still checked against its recorded Git blob before use.
+            paths.set(row.path,row.sha || catalog.reports.get(row.path)?.sha || '');
+          }
+        }
+      }
+      await visit('inbox');
+      // Expand unchanged subtrees in a single pass over the catalog.
+      if(unchanged.size)for(const [path,info] of catalog.reports){
+        let prefix=path;
+        while(prefix.includes('/')){
+          prefix=prefix.slice(0,prefix.lastIndexOf('/'));
+          if(unchanged.has(prefix)){ paths.set(path,info.sha);break; }
+        }
+      }
+      return paths;
     },
     async list(dir,date='') {
       check(dir === 'inbox' || dir === 'data/decisions', 'Unexpected list path.');

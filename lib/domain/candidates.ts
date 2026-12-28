@@ -78,6 +78,18 @@ export function parseReportText(text: string): unknown {
   }
 }
 
+export function resolveCandidateId(
+  key: string,
+  report: Pick<Report, 'date' | 'task'>,
+  aliases: Record<string, string>,
+) {
+  const mapped = typeof aliases[key] === 'string' ? aliases[key] : key;
+  return marker.test(mapped) &&
+    mapped.startsWith('AUTO-' + report.date + '-' + report.task + '-')
+    ? mapped
+    : null;
+}
+
 export async function reportCandidateIds(
   report: unknown,
   path: string,
@@ -87,14 +99,8 @@ export async function reportCandidateIds(
   const out: Array<Record<string, unknown> & { id: string }> = [];
   for (const item of report.items) {
     const key = await candidateId(report, item);
-    const mapped = aliases && typeof aliases[key] === 'string' ? aliases[key] : key;
-    if (
-      typeof mapped !== 'string' ||
-      !marker.test(mapped) ||
-      !mapped.startsWith('AUTO-' + report.date + '-' + report.task + '-')
-    ) {
-      return null;
-    }
+    const mapped = resolveCandidateId(key, report, aliases);
+    if (!mapped) return null;
     out.push({ ...item, id: mapped });
   }
   return out;

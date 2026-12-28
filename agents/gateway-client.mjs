@@ -42,6 +42,7 @@ async function gwRequest(cfg, path, method, body, fetcher) {
 }
 
 export async function invokeGateway(command, input, cfg, fetcher = fetch) {
+  if (command === 'relations') return gwRequest(cfg,'/relations?'+new URLSearchParams(input).toString(),'GET',undefined,fetcher);
   if (command === 'interests') return gwRequest(cfg, '/interests', 'GET', undefined, fetcher);
   if (command === 'list'||command === 'search') {
     const { query, offset = 0, limit = 10, ...rest } = input;

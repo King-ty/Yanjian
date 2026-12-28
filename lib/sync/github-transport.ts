@@ -181,7 +181,7 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
       const out = new Map<string, string>();
       const dirs = opts.directories ?? {};
       if (opts.date && !validIsoDate(opts.date)) throw new Error('Invalid inbox date');
-      const previous = opts.reviewOnly || opts.date ? undefined : opts.previous;
+      const previous = opts.date ? undefined : opts.previous;
       const isTrackedDir = (dir: string) =>
         inboxDirectory(dir, opts.date) ||
         dir === 'data' ||

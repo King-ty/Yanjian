@@ -1,3 +1,5 @@
+import { RelationError } from '../lib/domain/relation-query.ts';
+import { DiscussionIndexError } from '../lib/domain/discussion-index.ts';
 import { LibraryIndexError } from '../lib/domain/index-format.ts';
 import { FilterError } from '../lib/domain/record-query.ts';
 import { ReportConflict } from '../lib/domain/report-files.ts';
@@ -65,6 +67,8 @@ export async function handleGateway(
 
     return fail(404, 'Not found');
   } catch (e) {
+    if (e instanceof RelationError) return fail(e.status, e.message);
+    if (e instanceof DiscussionIndexError) return fail(409, e.message);
     if (e instanceof FilterError) return fail(400, e.message);
     if (e instanceof LibraryIndexError) return fail(502, e.message);
     if (e instanceof ReportConflict) return fail(409, e.message);

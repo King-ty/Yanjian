@@ -1,3 +1,5 @@
+import { relationQuery, queryRelations } from '../../lib/domain/relation-query.ts';
+import { assertRepositoryIdentity } from '../../lib/sync/github-transport.ts';
 import { paginateCandidates, QueryError } from '../../lib/domain/candidates.ts';
 import { parseFeedback, FEEDBACK_PATH } from '../../lib/domain/feedback.ts';
 import { idOK, parseRecord, recordPath } from '../../lib/domain/records.ts';
@@ -23,6 +25,49 @@ export async function handleAgentReadRoutes(
   if (ctx.request.method !== 'GET') return null;
   const { pathname: path } = ctx.url;
   const { branch, transport, readTextAt, loadDayItems, loadAllItems } = deps;
+
+  if (path === '/api/agent/v1/relations') {
+    const args: Record<string, unknown> = {};
+    for (const [key, value] of ctx.url.searchParams) {
+      if (
+        !['id', 'offset', 'limit', 'candidate'].includes(key) ||
+        Object.hasOwn(args, key)
+      )
+        return ctx.fail(400, 'Unexpected or repeated query parameter');
+      const number = key === 'limit' || key === 'offset';
+      if (number && !/^\d+$/.test(value))
+        return ctx.fail(400, 'Expected a numeric page parameter');
+      args[key] = number ? Number(value) : value;
+    }
+    const input = relationQuery(args);
+    const meta = await transport.getRepoMeta();
+    const expected = ctx.env.DATA_REPO_ID;
+    try {
+      assertRepositoryIdentity(
+        meta,
+        transport.ownerRepo,
+        expected === undefined ? undefined : Number(expected),
+      );
+    } catch {
+      return ctx.fail(403, 'Expected the configured private repository');
+    }
+    const sha = await transport.getBranchHead(branch);
+    const result = await queryRelations(input, {
+      read: (p, max) => readTextAt(p, sha, max),
+      maxDelta: 16,
+      list: (catalog) =>
+        transport.listTrackedPaths(sha, {
+          reviewOnly: true,
+          previous: {
+            directories: catalog.directories,
+            files: Object.fromEntries(
+              [...catalog.reports].map(([p, row]) => [p, row.sha]),
+            ),
+          },
+        }),
+    });
+    return ctx.send(200, { ...result, sha });
+  }
 
   if (path === '/api/agent/v1/inbox') {
     const status = (ctx.url.searchParams.get('status') || 'all') as

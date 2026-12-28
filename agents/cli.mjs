@@ -28,6 +28,17 @@ async function parse(){
   }
   if(cmd==='get'&&args.length===1)return {id:args[0]};
   if(cmd==='interests'&&!args.length)return {};
+  if(cmd==='relations'){
+    const input={id:args.shift()};
+    for(const arg of args){
+      const match=/^--(limit|offset|candidate)=(.+)$/.exec(arg);
+      check(match&&!Object.hasOwn(input,match[1]),'Invalid or duplicate relation flag.');
+      const [,name,value]=match;
+      check(name==='candidate'||/^\d+$/.test(value),'Expected a numeric offset or limit.');
+      input[name]=name==='candidate'?value:Number(value);
+    }
+    return input;
+  }
   if(cmd==='inbox'||cmd==='feedback'){
     const allowed=cmd==='feedback'?new Set(['query','limit']):new Set(['date','task','source','status','query','limit','cursor']);
     const input={};
@@ -65,6 +76,7 @@ if (['-h','--help','help'].includes(cmd)) {
     '  inbox [--date=YYYY-MM-DD] [--status=pending|accepted|dismissed|all] [--task=daily] [--source=slug] [--query=words] [--limit=20] [--cursor=...]',
     '  feedback [--limit=30] [--query=words] | check < items.json (or {urls:[...]})',
     '  get <record-id> | interests',
+    '  relations <question-id> [--offset=0] [--limit=8] [--candidate=reply-id]',
     '  validate < candidate.json | submit < candidate.json',
     '  submit supports optional batch, source on report and about on each item',
     'Set YANJIAN_DIR, or GitHub direct vars, or YANJIAN_GATEWAY_URL + YANJIAN_AGENT_TOKEN for the HTTP gateway (inbox defaults to today).',

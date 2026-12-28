@@ -24,7 +24,13 @@ export type IndexPage = {
   total: number;
 };
 export type IndexedRecord = { entry: RecordEntry; partial: boolean };
+export type QuestionView = {
+  question?: ReturnType<typeof indexHit>;
+  linked: ReturnType<typeof indexHit>[];
+  entries: { id: string; url: string }[];
+};
 export interface RecordRetrieval {
+  forQuestion(id: string): Promise<QuestionView>;
   sources(): Promise<{ id: string; url: string }[]>;
   lookup(id: string): Promise<IndexedRecord | null>;
   search(input: RecordQuery): Promise<IndexPage>;
