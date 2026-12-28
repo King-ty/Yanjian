@@ -91,6 +91,7 @@ New canonical managed files written by V2 sync (small files only):
 - `data/tombstones.json` — `{ "version": 1, "items": [{ id, kind, deletedAt, deviceId }] }` for deleted formal records (prevents resurrection from stale device caches).
 
 Compatibility bridges:
+- Review queries use the same revision for aliases, library metadata, feedback and each report's month. The in-memory decision map remains available offline. Restoring the last dismissal in a shard writes an empty `items` object alongside feedback. A missing tracked metadata file or invalid review payload aborts the sync before merge. Keep the local edits and repair the bad file before retrying.
 - Legacy `data/state.json.dismissed`, `data/desk.json.dismissed`, and `data/feedback.json` entries are imported into `decisions` when read, so dismissals performed by the old v0.4.0 Worker during parallel run appear in V2 automatically.
 - V2 derives `data/feedback.json` from `decisions` and writes `data/state.json` (`{version:1, order}`) and `data/desk.json` (`{version:1, entries, partial?}`) **without** `dismissed`, keeping `state.order === desk.entries.map(e => e.id)` and both `dismissed === undefined` (consistent v1 index invariants) and passing untouched `scripts/library.mjs verify` (verified in tests via real subprocess).
 - `desk.json` is **never downloaded** during pull (`listTrackedPaths` tracks its blob SHA only) and is **only rewritten when formal `records` change** (or missing on remote). Dismissing candidates only updates small decision/feedback/state files in **one commit**.

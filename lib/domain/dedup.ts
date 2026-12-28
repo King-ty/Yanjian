@@ -120,6 +120,8 @@ export interface DedupContext {
     id?: string;
     dedupKey?: string;
     status?: string;
+    about?: string;
+    reason?: string;
   }>;
 }
 
@@ -138,7 +140,8 @@ export function checkCandidatesAgainst(
   const inboxByKey = new Map<string, NonNullable<DedupContext['inboxItems']>[number]>();
   for (const it of inboxItems) {
     if (!it || !it.dedupKey) continue;
-    if (!inboxByKey.has(it.dedupKey)) inboxByKey.set(it.dedupKey, it);
+    if (!inboxByKey.has(it.dedupKey) || (!it.about && it.status === 'dismissed'))
+      inboxByKey.set(it.dedupKey, it);
   }
   return inputItems.map((raw) => {
     const url = typeof raw.url === 'string' ? raw.url : '';
@@ -153,6 +156,17 @@ export function checkCandidatesAgainst(
         strong,
         status: 'accepted',
         existingId: recordKeys.get(key),
+      };
+    const decision = inboxByKey.get(key);
+    if (decision?.status === 'dismissed' && !decision.about)
+      return {
+        url,
+        title,
+        key,
+        strong,
+        status: 'dismissed',
+        existingId: decision.id,
+        reason: decision.reason || '',
       };
     if (fbByKey.has(key)) {
       const f = fbByKey.get(key)!;

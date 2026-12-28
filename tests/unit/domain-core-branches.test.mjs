@@ -339,7 +339,7 @@ test('parseWorkspaceFromFiles warning matrix and v1 feedback/state bridges', () 
   assert.ok(badTombJson.warnings.includes('Invalid tombstones file ignored'));
   const nonObjAliases = parseWorkspaceFromFiles({ 'data/aliases.json': '[1,2]' });
   assert.deepEqual(nonObjAliases.state.aliases, {});
-  assert.deepEqual(nonObjAliases.warnings, []);
+  assert.deepEqual(nonObjAliases.warnings, ['Invalid aliases.json ignored']);
 });
 
 test('serializeWorkspaceFiles buckets decisions by candidate date or decision month and sorts months', async () => {

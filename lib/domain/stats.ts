@@ -1,5 +1,6 @@
 import { reportPath } from './reports.ts';
-import { reportCandidateIds, toCandidateItems, statusSets } from './candidates.ts';
+import { reportCandidateIds, toCandidateItems } from './candidates.ts';
+import { reviewSets } from './review.ts';
 import { deriveFeedbackLedger, type WorkspaceState } from './workspace.ts';
 import type { CandidateItem } from './types.ts';
 
@@ -70,11 +71,7 @@ export async function computeReviewStats(
     !startDate || (date >= startDate && date <= endDate);
 
   const records = Object.values(state.records);
-  const dismissedIds = Object.entries(state.decisions)
-    .filter(([, d]) => d.status === 'dismissed')
-    .map(([cid]) => cid);
-  const ledger = await deriveFeedbackLedger(state);
-  const sets = statusSets({ entries: records, dismissed: dismissedIds }, ledger);
+  const sets = reviewSets(records, state.decisions, await deriveFeedbackLedger(state));
 
   const paths = Object.keys(state.reports)
     .filter((p) => reportPath.test(p))

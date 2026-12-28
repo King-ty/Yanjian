@@ -154,7 +154,7 @@ function evaluateCandidate(
     return {
       status: 'dismissed' as const,
       recordId: id,
-      reason: sets.feedbackById?.get(id)?.reason || '',
+      reason: sets.reasons?.get(id) ?? sets.feedbackById?.get(id)?.reason ?? '',
       key,
     };
   }

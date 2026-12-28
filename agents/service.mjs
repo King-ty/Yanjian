@@ -1,14 +1,14 @@
 import { isDeepStrictEqual } from 'node:util';
-import { categories, reportLimit as REPORT_LIMIT, validURL } from '../lib/domain/reports.ts';
+import { categories, reportPath, reportLimit as REPORT_LIMIT, validURL } from '../lib/domain/reports.ts';
 import { parseRecord, recordPath, readIndex, preview, sameEntry, searchIndexEntries } from '../lib/domain/records.ts';
 import {
-  reportCandidateIds, toCandidateItems, statusSets, paginateCandidates,
+  paginateCandidates,
   validIsoDate, TASK_RE, plainObject, QueryError,
 } from '../lib/domain/candidates.ts';
 import { parseFeedback, FEEDBACK_PATH } from '../lib/domain/feedback.ts';
 import { checkCandidatesAgainst } from '../lib/domain/dedup.ts';
 import { buildSubmission, submissionIds, SubmitError } from '../lib/domain/submissions.ts';
-import { decisionsPathRe, parseWorkspaceFromFiles } from '../lib/domain/workspace.ts';
+import { createReviewContext } from '../lib/domain/review.ts';
 import { check, openStore } from './store.mjs';
 import { gatewayConfigFromEnv, invokeGateway } from './gateway-client.mjs';
 
@@ -126,7 +126,20 @@ export async function invoke(command,input={},env=process.env,fetcher=fetch) {
     return {...await submit(built,await openStore(env,fetcher)),ids};
   }
   if(command==='inbox'||command==='check'||command==='feedback'){
-    const store=await openStore(env,fetcher);
+    const sourceStore=await openStore(env,fetcher);
+    const observed = new Map();
+    const store={ ...sourceStore, async read(path, max) {
+      const text = await sourceStore.read(path, max);
+      if(env.YANJIAN_DIR && path.startsWith('data/')) observed.set(path, {text,max});
+      return text;
+    }};
+    async function confirmSnapshot(result) {
+      // Local tools have no Git commit pin. Verify exactly the status files consumed.
+      for (const [path,{text,max}] of observed) {
+        check(await sourceStore.read(path,max)===text,'Review data changed during read. Please retry.');
+      }
+      return result;
+    }
     const fbText=await store.read(FEEDBACK_PATH,1024*1024);
     const fbLedger=readLedgerText(fbText);
     if(command==='feedback'){
@@ -145,30 +158,23 @@ export async function invoke(command,input={},env=process.env,fetcher=fetch) {
     for(const [p,t] of [['data/state.json',await store.read('data/state.json',1024*1024)],[FEEDBACK_PATH,fbText],['data/aliases.json',JSON.stringify(aliases)],['data/desk.json',source]]){
       if(typeof t==='string')smallFiles.set(p,t);
     }
-    for(const f of await store.list('data/decisions')){
-      if(!decisionsPathRe.test(f.path))continue;
-      const t=await store.read(f.path,1024*1024);
-      if(typeof t==='string')smallFiles.set(f.path,t);
-    }
-    const parsed=parseWorkspaceFromFiles(smallFiles).state;
-    const dismissedIds=Object.entries(parsed.decisions).filter(([,d])=>d.status==='dismissed').map(([cid])=>cid);
-    const sets=statusSets({...index.data,dismissed:dismissedIds},fbLedger);
+    const review=createReviewContext(smallFiles, path=>store.read(path,1024*1024), index.data.entries);
     const files=await store.list('inbox');
     const loader=async file=>{
       const text=await store.read(file.path,REPORT_LIMIT);
       if(typeof text!=='string')return {skip:true};
       let r;
       try { r=JSON.parse(text); } catch { return {skip:true}; }
-      const withIds=await reportCandidateIds(r,file.path,aliases);
-      if(!withIds)return {skip:true};
-      return {items:toCandidateItems(r,withIds,sets)};
+      const items=await review.candidates(file.path,r);
+      return items ? {items} : {skip:true};
     };
     if(command==='check'){
       const items=input.items.map(x=>({url:typeof x.url==='string'?x.url:'',title:typeof x.title==='string'?x.title:''}));
       check(items.every(x=>(x.url||x.title)&&(!x.url||validURL(x.url))),'Each check item needs an https URL or a title.');
-      const recent=await paginateCandidates(files,loader,{status:'all',limit:50,maxScan:20});
-      const results=checkCandidatesAgainst(items,{entries:index.data.entries,feedbackItems:fbLedger.items,inboxItems:recent.items||[]});
-      return {results};
+      const recent=files.filter(f=>reportPath.test(f.path)).sort((a,b)=>a.path>b.path?-1:1).slice(0,12);
+      const rows=await Promise.all(recent.map(loader));
+      const results=checkCandidatesAgainst(items,{entries:review.entries,feedbackItems:review.ledger.items,inboxItems:rows.flatMap(r=>r.items||[])});
+      return confirmSnapshot({results});
     }
     const {date='',task='',source:srcFilter='',status='all',query='',cursor='',limit=20}=input;
     check(!date||validIsoDate(date),'Invalid date. Use a real YYYY-MM-DD calendar date.');
@@ -180,7 +186,7 @@ export async function invoke(command,input={},env=process.env,fetcher=fetch) {
     check(Number.isInteger(limit)&&limit>=1&&limit<=50,'Invalid limit.');
     try {
       const page=await paginateCandidates(files,loader,{status,date,task,source:srcFilter,q:query,limit,cursor});
-      return {scope:'inbox',date:date||null,status,...page};
+      return confirmSnapshot({scope:'inbox',date:date||null,status,...page});
     } catch(e) {
       if(e instanceof QueryError)check(false,e.message);
       throw e;

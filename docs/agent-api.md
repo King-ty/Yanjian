@@ -60,6 +60,8 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 
 ### 读取收件箱白板（去重感知状态）
 
+收件箱和查重一次请求固定一个提交。正式记录、旧版状态、别名、反馈和报告所属月份的审核决定都来自这个提交。反馈摘要已截断时仍从当月决定读取忽略理由。跨天每页最多扫描 14 份报告，按需读取月份，同月仅读一次。即使一页没有匹配项，仍需按 `nextCursor` 继续翻页。
+
 `GET /api/agent/v1/inbox?date=YYYY-MM-DD&status=<all|pending|accepted|dismissed>&task=<task>&source=<slug>&q=<词>&limit=<1..50，默认 20>&cursor=<...>` -> `{sha, items, nextCursor, totalFiles, skipped, scanned, date}`（`totalFiles` 是该日期范围内匹配的报告文件数，不是条目数；条目分页请用 `nextCursor` 翻页到 `null`）
 
 - `date`：可选 `YYYY-MM-DD`；省略时返回 UTC 当天的单日白板（严格限制单日扫描，保证一次请求远低于 Cloudflare Workers 的 50 子请求上限，适合高频轮询）。本地时区跨午夜时段（如北京时间 00:00–08:00）建议显式传本地日期 `&date=<本地今天 YYYY-MM-DD>`。
@@ -92,7 +94,7 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 返回 `{sha, results: [{url, title, key, strong, status, existingId?, reason?, itemStatus?}]}`：
 - 优先级：正式库已收录 URL/DOI -> `'accepted'`；负反馈已忽略 URL -> `'dismissed'`；最近窗口内收件箱已有同一规范化 URL -> `'inbox'`（并附 `itemStatus` 表示该收件箱条目的当前审核状态）；否则 `'new'`。
 - 只有 `strong: true`（规范化 URL 或 DOI）会做强匹配；无链接只有标题的项返回 `strong: false, status: 'new'`，不会误判合并。arXiv 的 `/abs/`、`/pdf/`、`/html/`（含 `vN`、`.pdf` 后缀）统一归一到 `/abs/<小写 id>`，历史负反馈里存量的旧 arXiv `key` 也会双键兼容。
-- **收件箱匹配范围**：覆盖按文件名倒序的**最近 12 个收件箱报告文件**（跨最近多天，不按服务器 UTC 当天日期截断，也不只截取前 50 条候选；单次请求 GitHub 子请求约 20–25 个，安全低于 Cloudflare Workers 的 50 上限）。更老、落在最近 12 个报告之外的未审历史候选不在本接口窗口内——返回 `'new'` 表示「正式库、负反馈与最近窗口均未命中」。
+- **收件箱匹配范围**：覆盖按文件名倒序的**最近 12 个收件箱报告文件**（跨最近多天，不按服务器 UTC 当天日期截断，也不只截取前 50 条候选；同月审核文件只读一次）。更老、落在最近 12 个报告之外的未审历史候选不在本接口窗口内——返回 `'new'` 表示「正式库、负反馈与最近窗口均未命中」。
 
 ### 投递候选（多批次与幂等）
 

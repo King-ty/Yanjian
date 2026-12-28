@@ -27,7 +27,10 @@ export interface GitHubTransport {
   readonly ownerRepo: string;
   getRepoMeta(): Promise<RepoMeta>;
   getBranchHead(branch: string): Promise<string>;
-  listTrackedPaths(ref: string): Promise<Map<string, string>>;
+  listTrackedPaths(
+    ref: string,
+    opts?: { reviewOnly?: boolean },
+  ): Promise<Map<string, string>>;
   readFilesAt(ref: string, paths: string[]): Promise<Map<string, string | null>>;
   commitFiles(opts: {
     branch: string;
@@ -124,7 +127,7 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
       return sha;
     },
 
-    async listTrackedPaths(ref: string) {
+    async listTrackedPaths(ref: string, opts: { reviewOnly?: boolean } = {}) {
       if (!SHA40.test(ref)) throw new Error('Expected 40-char commit SHA');
       const commit = await getJson<{ tree?: { sha?: string } }>(
         '/git/commits/' + encodeURIComponent(ref),
@@ -171,7 +174,7 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
         }
       }
 
-      if (findTree('records')) {
+      if (!opts.reviewOnly && findTree('records')) {
         const recordsRoot = await listTreeDir(getTree, rootSha, 'records');
         const kinds = recordsRoot
           .filter(

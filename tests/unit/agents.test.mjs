@@ -407,4 +407,17 @@ test('local inbox reads v2 decisions shards so dismissed about reviews keep stat
 
   const checked=await invoke('check',{items:[{url:'https://example.com/paper-a'}]},env);
   assert.notEqual(checked.results[0].status,'dismissed');
+  // Lose descriptive feedback rows as in a bounded ledger. The decisions still have full reasons.
+  await writeFile(join(env.YANJIAN_DIR,'data/feedback.json'),JSON.stringify({version:1,items:[]}));
+  const cli=run('cli',['inbox','--date=2026-01-05'],'',env);
+  const rpc=(id,method,params)=>JSON.stringify({jsonrpc:'2.0',id,method,params});
+  const mcp=run('mcp',[],[
+    rpc(1,'initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'test',version:'1'}}),
+    rpc(2,'tools/call',{name:'yanjian_inbox',arguments:{}}),
+  ].join('\n')+'\n',env);
+  assert.equal(cli.status,0,cli.stderr);
+  assert.equal(mcp.status,0,mcp.stderr);
+  for(const page of [JSON.parse(cli.stdout),JSON.parse(JSON.parse(mcp.stdout.trim().split('\n')[1]).result.content[0].text)]) {
+    assert.deepEqual(page.items.map(i=>[i.id,i.status,i.reason]),board.items.map(i=>[i.id,i.status,i.reason]));
+  }
 });

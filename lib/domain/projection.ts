@@ -1,5 +1,6 @@
 import { reportPath } from './reports.ts';
-import { reportCandidateIds, statusSets, toCandidateItems } from './candidates.ts';
+import { reportCandidateIds, toCandidateItems } from './candidates.ts';
+import { reviewSets } from './review.ts';
 import { deriveFeedbackLedger, type WorkspaceState } from './workspace.ts';
 import type { CandidateItem, RecordEntry } from './types.ts';
 
@@ -60,12 +61,7 @@ export async function projectFeed(state: WorkspaceState): Promise<ProjectedFeed>
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 
-  const dismissedIds = Object.entries(state.decisions)
-    .filter(([, d]) => d.status === 'dismissed')
-    .map(([cid]) => cid);
-
-  const ledger = await deriveFeedbackLedger(state);
-  const sets = statusSets({ entries: records, dismissed: dismissedIds }, ledger);
+  const sets = reviewSets(records, state.decisions, await deriveFeedbackLedger(state));
 
   const paths = Object.keys(state.reports)
     .filter((p) => reportPath.test(p))
