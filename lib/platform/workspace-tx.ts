@@ -27,6 +27,9 @@ export interface DirtyMaps {
 export function cloneStoredBase(b: StoredBase): StoredBase {
   return {
     headOid: b.headOid,
+    ...(b.cache
+      ? { cache: { ...b.cache, directories: { ...b.cache.directories } } }
+      : {}),
     state: cloneWorkspace(b.state),
     fileShas: { ...b.fileShas },
     fileTexts: { ...b.fileTexts },

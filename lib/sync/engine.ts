@@ -1,3 +1,9 @@
+import {
+  isVerifiedBase,
+  noPendingChanges,
+  cacheScope,
+  sealBase,
+} from './base-cache.ts';
 import { acknowledgeEdits, editVersion } from '../platform/workspace-tx.ts';
 import type { LocalStore } from '../platform/types.ts';
 import type { SyncLock } from '../platform/locks.ts';
@@ -160,17 +166,48 @@ export class SyncEngine {
       const snap = this.store.getSnapshot();
       const branchName = this.branchName();
       const remoteHead = await transport.getBranchHead(branchName);
-      // Never mix a replacement repo's files into an established local workspace.
-      if (this.expectedRepoId && snap.base.headOid !== remoteHead)
-        await this.checkRepoOnce(transport, repoCache);
-      const remotePathShas = await transport.listTrackedPaths(remoteHead);
+      const expected =
+        typeof this.expectedRepoId === 'function'
+          ? this.expectedRepoId()
+          : this.expectedRepoId;
+      const scope = cacheScope(transport.ownerRepo, branchName, expected);
+      const valid = await isVerifiedBase(snap.base, scope);
+      const same = valid && remoteHead === snap.base.headOid;
+      // BroadcastChannel delivery can lag behind another tab's committed edit.
+      // Check the persisted revision without taking a write lock.
+      if (same && noPendingChanges(snap)) await this.store.ensureBase?.(true);
+      const latest = this.store.getSnapshot();
+      if (same && latest.revision === snap.revision && noPendingChanges(latest)) {
+        this.onProgress?.({ phase: 'done' });
+        return { status: 'noop', pushedFiles: 0, conflictCount: 0, remoteHead };
+      }
+      // Even a clean cached head grants no permission to read new content or
+      // write. Validate identity, visibility and archive status before either.
+      await this.checkRepoOnce(transport, repoCache);
+      const directories: Record<string, string> = same
+        ? { ...snap.base.cache!.directories }
+        : {};
+      const remotePathShas = same
+        ? new Map(Object.entries(snap.base.fileShas!))
+        : await transport.listTrackedPaths(remoteHead, {
+            directories,
+            previous: valid
+              ? {
+                  directories: snap.base.cache!.directories,
+                  files: snap.base.fileShas!,
+                }
+              : undefined,
+          });
+      const input = valid
+        ? snap.base
+        : { headOid: '', state: emptyWorkspace(), fileShas: {}, fileTexts: {} };
 
       let remoteState: WorkspaceState;
       let remoteTexts = new Map<string, string>();
-      let baseFileShas = snap.base.fileShas || {};
-      let baseFileTexts = snap.base.fileTexts || {};
+      const baseFileShas = input.fileShas || {};
+      const baseFileTexts = input.fileTexts || {};
 
-      if (snap.base.headOid === remoteHead && Object.keys(baseFileShas).length > 0) {
+      if (same) {
         // Remote unchanged since last known base: zero blob downloads needed.
         remoteState = snap.base.state;
         for (const [p, t] of Object.entries(baseFileTexts)) {
@@ -206,11 +243,9 @@ export class SyncEngine {
             total: fetchList.length,
           });
         }
-        const asm = await assembleRemoteState(snap.base, remotePathShas, changedTexts);
+        const asm = await assembleRemoteState(input, remotePathShas, changedTexts);
         remoteState = asm.state;
         remoteTexts = asm.remoteTexts;
-        baseFileShas = asm.fileShas;
-        baseFileTexts = asm.fileTexts;
       }
 
       // Read local snapshot AFTER network awaits: concurrent local edits saved during pull
@@ -283,12 +318,16 @@ export class SyncEngine {
       );
 
       if (!changes.length) {
-        const cleanBase: StoredBase = {
-          headOid: remoteHead,
-          state: cloneWorkspace(remoteState),
-          fileShas: Object.fromEntries(remotePathShas),
-          fileTexts: Object.fromEntries(remoteTexts),
-        };
+        const cleanBase: StoredBase = await sealBase(
+          {
+            headOid: remoteHead,
+            state: cloneWorkspace(remoteState),
+            fileShas: Object.fromEntries(remotePathShas),
+            fileTexts: Object.fromEntries(remoteTexts),
+          },
+          scope,
+          directories,
+        );
         await this.store.transact((tx) => {
           tx.setBase(cleanBase);
           tx.updateMeta({
@@ -339,13 +378,19 @@ export class SyncEngine {
         const recordsChanged = changes.some(
           (c) => c.path.startsWith('records/') || c.path === 'data/desk.json',
         );
-        await this.store.transact((tx) => {
-          tx.setBase({
+        const committedBase = await sealBase(
+          {
             headOid: commitSha,
             state: afterState,
             fileShas: nextShas,
             fileTexts: nextTexts,
-          });
+          },
+          scope,
+          directories,
+          changes.map((c) => c.path),
+        );
+        await this.store.transact((tx) => {
+          tx.setBase(committedBase);
           tx.updateMeta({
             ...acknowledgeEdits(tx.original.meta, included),
             unverifiedOps: tx.original.meta.unverifiedOps.filter((o) => o !== opId),

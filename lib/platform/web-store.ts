@@ -114,6 +114,7 @@ export function createIndexedDbStore(
   function readBase(raw?: Partial<StoredBase>): StoredBase {
     return cloneStoredBase({
       headOid: raw?.headOid || '',
+      cache: raw?.cache,
       state: raw?.state || emptyWorkspace(),
       fileShas: raw?.fileShas,
       fileTexts: raw?.fileTexts,
@@ -248,22 +249,23 @@ export function createIndexedDbStore(
       }
     },
 
-    async ensureBase() {
+    async ensureBase(checkRevision = false) {
       if (!opened) await api.open();
       const run = storeQueue.then(async () => {
-        if (snapshot.base.loaded !== false) return;
+        const cold = snapshot.base.loaded === false;
+        if (!cold && !checkRevision) return;
         const db = await database();
         const tx = db.transaction(['meta', 'kv'], 'readonly');
         const [revision, raw] = await Promise.all([
           requestToPromise(tx.objectStore('meta').get('revision')),
-          requestToPromise(tx.objectStore('kv').get('base')),
+          cold ? requestToPromise(tx.objectStore('kv').get('base')) : undefined,
           txDone(tx),
         ]);
         if ((revision ?? 0) !== snapshot.revision) {
           // A different tab advanced both the revision and its matching base.
           snapshot = await loadFromDb(true);
           emit();
-        } else {
+        } else if (cold) {
           if (!raw) throw Error('Stored sync base is missing');
           snapshot = { ...snapshot, base: readBase(raw) };
         }
