@@ -134,6 +134,7 @@ npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆�
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）
 npm run test:e2e      # 全量浏览器测试并生成当次截图索引
 npm run bench:quick   # 小规模固定样本
+npm run bench:triage  # 测量 Node、Chromium 和 WebKit 的本地审核开销
 npm run bench:compare -- --base HEAD^ --web  # 干净工作树下对比两个版本，各运行 3 次
 ```
 

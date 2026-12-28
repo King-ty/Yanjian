@@ -177,6 +177,14 @@ async function runBrowser(browserType, name) {
 
     const commitsBefore = fake.commitCount();
     const deskBefore = fake.readFileAtHead('data/desk.json');
+    await page.evaluate(() => {
+      const origin = crypto.subtle.digest.bind(crypto.subtle);
+      window.candidateComputations = 0;
+      crypto.subtle.digest = (algorithm, data) => {
+        if (new TextDecoder().decode(data).startsWith('["20')) window.candidateComputations++;
+        return origin(algorithm, data);
+      };
+    });
     const firstDismissBtn = page.locator('[data-action="dismiss"]').first();
     await firstDismissBtn.click();
 
@@ -187,6 +195,8 @@ async function runBrowser(browserType, name) {
       { timeout: 1500 },
     );
 
+    assert.equal(await page.evaluate(() => window.candidateComputations), 0,
+      'a warm local dismissal reuses stable candidate identities');
     // AutoSyncQueue batches and pushes in background.
     await page.waitForFunction((n) => false, null, { timeout: 1500 }).catch(() => {});
     const deadline = Date.now() + 45000;
