@@ -60,6 +60,7 @@ function ready(s: LocalSnapshot, job: ZoteroJob) {
   if (mode === 'immediate') return true;
   // A successful unrelated push cannot acknowledge a newer local edition.
   return (
+    s.base.loaded !== false &&
     !!s.base.headOid &&
     editVersion(s.meta) - pendingEdits(s.meta) >= job.version &&
     canonical(current) === canonical(s.base.state.records[id])
@@ -302,7 +303,20 @@ export function createZoteroDelivery(deps: {
     try {
       const seen = new Set<string>();
       while (active()) {
-        const s = store.getSnapshot();
+        let s = store.getSnapshot();
+        if (
+          s.base.loaded === false &&
+          zoteroMode(s) === 'after-sync' &&
+          Object.values(s.meta.zoteroJobs ?? {}).some(
+            (j) =>
+              j.mode === 'after-sync' &&
+              j.phase === 'waiting' &&
+              j.version <= editVersion(s.meta) - pendingEdits(s.meta),
+          )
+        ) {
+          await store.ensureBase?.();
+          s = store.getSnapshot();
+        }
         const job = Object.values(s.meta.zoteroJobs ?? {}).find(
           (j) => !running.has(j.id) && !seen.has(j.token) && ready(s, j),
         );

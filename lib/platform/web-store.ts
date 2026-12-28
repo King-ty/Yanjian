@@ -1,5 +1,5 @@
 import type { BackupInfo, LocalSnapshot, LocalStore, SyncMeta } from './types.ts';
-import type { WorkspaceState } from '../domain/workspace.ts';
+import type { StoredBase, WorkspaceState } from '../domain/workspace.ts';
 import { emptyWorkspace, cloneWorkspace } from '../domain/workspace.ts';
 import { createDraftSession, cloneStoredBase } from './workspace-tx.ts';
 import { journalDiffAgainstState, type UnsyncedJournal } from './unsynced-journal.ts';
@@ -111,7 +111,30 @@ export function createIndexedDbStore(
     return dbPromise;
   }
 
-  async function loadFromDb(): Promise<LocalSnapshot> {
+  function readBase(raw?: Partial<StoredBase>): StoredBase {
+    return cloneStoredBase({
+      headOid: raw?.headOid || '',
+      state: raw?.state || emptyWorkspace(),
+      fileShas: raw?.fileShas,
+      fileTexts: raw?.fileTexts,
+    });
+  }
+
+  function deferredBase(headOid: string): StoredBase {
+    const unavailable = () => {
+      throw Error('Call ensureBase() before reading the stored base');
+    };
+    return Object.defineProperties(
+      { headOid, loaded: false },
+      {
+        state: { get: unavailable },
+        fileTexts: { get: unavailable },
+        fileShas: { get: unavailable },
+      },
+    ) as StoredBase;
+  }
+
+  async function loadFromDb(withBase = false): Promise<LocalSnapshot> {
     const db = await database();
     const tx = db.transaction(ALL_STORES, 'readonly');
     const done = txDone(tx);
@@ -121,41 +144,43 @@ export function createIndexedDbStore(
         requestToPromise(tx.objectStore(name).getAllKeys()),
         requestToPromise(tx.objectStore(name).getAll()),
       ]);
-    const [recP, decP, tombP, repP, kvP, metaP] = await Promise.all([
-      readPairs('records'),
-      readPairs('decisions'),
-      readPairs('tombstones'),
-      readPairs('reports'),
-      readPairs('kv'),
-      readPairs('meta'),
-    ]);
+    const kv = tx.objectStore('kv');
+    const [recP, decP, tombP, repP, auxRaw, baseKey, head, baseRaw, metaP] =
+      await Promise.all([
+        readPairs('records'),
+        readPairs('decisions'),
+        readPairs('tombstones'),
+        readPairs('reports'),
+        requestToPromise(kv.get('aux')),
+        requestToPromise(kv.getKey('base')),
+        requestToPromise(kv.get('base-head')),
+        withBase ? requestToPromise(kv.get('base')) : undefined,
+        readPairs('meta'),
+      ]);
     await done;
 
     const toRecord = <T>([ks, vs]: [IDBValidKey[], T[]]): Record<string, T> => {
-      const out: Record<string, T> = {};
-      for (let i = 0; i < ks.length; i++) out[String(ks[i])] = vs[i] as T;
-      return out;
+      return Object.fromEntries(ks.map((key, i) => [String(key), vs[i] as T]));
     };
     const toMap = ([ks, vs]: [IDBValidKey[], unknown[]]) => {
       const m = new Map<string, unknown>();
       for (let i = 0; i < ks.length; i++) m.set(String(ks[i]), vs[i]);
       return m;
     };
-    const kvMap = toMap(kvP);
     const metaMap = toMap(metaP);
     const aux = {
       ...DEFAULT_AUX,
-      ...(kvMap.get('aux') as Partial<typeof DEFAULT_AUX> | undefined),
+      ...(auxRaw as Partial<typeof DEFAULT_AUX> | undefined),
     };
-    const baseRaw = (kvMap.get('base') as StoredBaseLike | undefined) || undefined;
-    const base = baseRaw
-      ? cloneStoredBase({
-          headOid: baseRaw.headOid || '',
-          state: baseRaw.state || emptyWorkspace(),
-          fileShas: baseRaw.fileShas,
-          fileTexts: baseRaw.fileTexts,
-        })
-      : { headOid: '', state: emptyWorkspace(), fileShas: {}, fileTexts: {} };
+    if (
+      (typeof head === 'string' && baseKey === undefined) ||
+      (withBase && baseKey !== undefined && !baseRaw)
+    )
+      throw Error('Stored sync base is missing');
+    const base =
+      baseKey !== undefined && !withBase
+        ? deferredBase(typeof head === 'string' ? head : '')
+        : readBase(baseRaw);
 
     return {
       state: {
@@ -177,13 +202,6 @@ export function createIndexedDbStore(
       revision: (metaMap.get('revision') as number | undefined) || 0,
     };
   }
-
-  type StoredBaseLike = {
-    headOid?: string;
-    state?: WorkspaceState;
-    fileShas?: Record<string, string>;
-    fileTexts?: Record<string, string>;
-  };
 
   function emit(): void {
     for (const fn of listeners) fn(snapshot);
@@ -228,6 +246,30 @@ export function createIndexedDbStore(
           void api.reload().catch(() => {});
         });
       }
+    },
+
+    async ensureBase() {
+      if (!opened) await api.open();
+      const run = storeQueue.then(async () => {
+        if (snapshot.base.loaded !== false) return;
+        const db = await database();
+        const tx = db.transaction(['meta', 'kv'], 'readonly');
+        const [revision, raw] = await Promise.all([
+          requestToPromise(tx.objectStore('meta').get('revision')),
+          requestToPromise(tx.objectStore('kv').get('base')),
+          txDone(tx),
+        ]);
+        if ((revision ?? 0) !== snapshot.revision) {
+          // A different tab advanced both the revision and its matching base.
+          snapshot = await loadFromDb(true);
+          emit();
+        } else {
+          if (!raw) throw Error('Stored sync base is missing');
+          snapshot = { ...snapshot, base: readBase(raw) };
+        }
+      });
+      storeQueue = run.catch(() => {});
+      return run;
     },
 
     getSnapshot() {
@@ -292,8 +334,10 @@ export function createIndexedDbStore(
                 'aux',
               );
             }
-            if (session.baseChanged)
+            if (session.baseChanged) {
               idbTx.objectStore('kv').put(nextSnapshot.base, 'base');
+              idbTx.objectStore('kv').put(nextSnapshot.base.headOid, 'base-head');
+            }
             if (session.conflictsChanged)
               idbTx.objectStore('meta').put(nextSnapshot.conflicts, 'conflicts');
             if (session.undoChanged)

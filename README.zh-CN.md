@@ -141,6 +141,7 @@ npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不�
 npm run test:e2e      # 全量浏览器测试并生成当次截图索引
 npm run bench:quick   # 小规模固定样本
 npm run bench:triage  # 测量 Node、Chromium 和 WebKit 的本地审核开销
+npm run bench:transactions  # 核对单次事务的集合复制、基线读取和实际入库数量
 npm run bench:compare -- --base HEAD^ --web  # 干净工作树下对比两个版本，各运行 3 次
 ```
 

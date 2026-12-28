@@ -269,7 +269,10 @@ test('IndexedDB store base fallback from partial kv base row, subscribe/unsubscr
   let listenerCalled = 0;
   const s2 = createIndexedDbStore({ factory, dbName });
   await s2.open();
+  assert.equal(s2.getSnapshot().base.loaded,false);
+  await s2.ensureBase();
   assert.equal(s2.getSnapshot().base.headOid, '', 'partial base row fallback applied');
+  assert.deepEqual(s2.getSnapshot().base.fileShas,{});
   const unsub = s2.subscribe(() => { listenerCalled++; });
   await s2.transact((tx) => tx.setInterests('trigger subscriber'));
   assert.ok(listenerCalled >= 1);

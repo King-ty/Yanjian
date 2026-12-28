@@ -39,8 +39,16 @@ function putInto<T>(
   value: T,
   dirty: Map<string, T | null>,
 ): Record<string, T> {
+  // The first dirty key takes ownership. Later writes are private to this draft.
+  const next = dirty.size ? map : { ...map };
+  Object.defineProperty(next, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
   dirty.set(key, value);
-  return { ...map, [key]: value };
+  return next;
 }
 
 function removeFrom<T>(
@@ -49,8 +57,8 @@ function removeFrom<T>(
   dirty: Map<string, T | null>,
 ): Record<string, T> | null {
   if (!Object.hasOwn(map, key)) return null;
+  const next = dirty.size ? map : { ...map };
   dirty.set(key, null);
-  const next = { ...map };
   delete next[key];
   return next;
 }
@@ -104,7 +112,7 @@ export function acknowledgeEdits(meta: SyncMeta, captured: number): Partial<Sync
 
 export function createDraftSession(prev: LocalSnapshot): DraftSession {
   const s: DraftSession = {
-    // putInto/removeFrom replace touched maps. Retain the rest to identify
+    // putInto/removeFrom copy each touched map only once. Retain the rest to identify
     // metadata-only transactions without walking all candidates.
     state: { ...prev.state },
     base: prev.base,
@@ -250,31 +258,31 @@ export function createDraftSession(prev: LocalSnapshot): DraftSession {
     updateMeta,
     applyWorkspace: (next) => {
       diffMap(
-        prev.state.records,
+        s.state.records,
         next.records,
         (_k, r) => s.tx.putRecord(r),
         (id) => s.tx.deleteRecord(id),
       );
       diffMap(
-        prev.state.decisions,
+        s.state.decisions,
         next.decisions,
         (cid, d) => s.tx.putDecision(cid, d),
         (cid) => s.tx.deleteDecision(cid),
       );
       diffMap(
-        prev.state.tombstones,
+        s.state.tombstones,
         next.tombstones,
         (_id, t) => s.tx.putTombstone(t),
         (id) => s.tx.deleteTombstone(id),
       );
       for (const path of Object.keys(next.reports)) {
-        if (!prev.state.reports[path]) s.tx.addReport(path, next.reports[path]);
+        if (!s.state.reports[path]) s.tx.addReport(path, next.reports[path]);
       }
-      if (canonical(prev.state.aliases) !== canonical(next.aliases))
+      if (canonical(s.state.aliases) !== canonical(next.aliases))
         s.tx.setAliases(next.aliases);
-      if (canonical(prev.state.integrations) !== canonical(next.integrations))
+      if (canonical(s.state.integrations) !== canonical(next.integrations))
         s.tx.setIntegrations(next.integrations);
-      if (prev.state.interests !== next.interests) s.tx.setInterests(next.interests);
+      if (s.state.interests !== next.interests) s.tx.setInterests(next.interests);
     },
   };
 
