@@ -42,3 +42,11 @@ export function randomBase64Url(byteLength = 32): string {
   crypto.getRandomValues(bytes);
   return bytesToBase64Url(bytes);
 }
+
+export async function sha256Hex(data: string | Uint8Array) {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+  const sha = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
+  return Array.from(new Uint8Array(sha), (b) => b.toString(16).padStart(2, '0')).join(
+    '',
+  );
+}

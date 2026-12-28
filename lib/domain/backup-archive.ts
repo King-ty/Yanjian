@@ -1,4 +1,8 @@
-import { bytesToBase64, base64UrlToBytes } from '../utils/encoding.ts';
+import {
+  bytesToBase64,
+  base64UrlToBytes,
+  sha256Hex as checksum,
+} from '../utils/encoding.ts';
 
 export const FORMAT = 'yanjian-data-v1';
 export const MAX_ARCHIVE = 128 * 1024 * 1024;
@@ -77,14 +81,6 @@ export function rejectCredentials(text: string) {
       text,
     ),
     'Possible private credential in data. Inspect locally before backing up.',
-  );
-}
-
-async function checksum(data: string | Uint8Array) {
-  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
-  const sha = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
-  return Array.from(new Uint8Array(sha), (b) => b.toString(16).padStart(2, '0')).join(
-    '',
   );
 }
 

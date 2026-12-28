@@ -16,6 +16,8 @@
 
 提醒读取器用 `node --test tests/unit/inbox-tree-mobile.test.mjs tests/unit/notification-coordinator.test.mjs`。需要 JDK 17 或以上来编译 Android 的纯 Java 逻辑。鸿蒙测试直接执行可擦除类型的 ArkTS 源码，另用 SDK 构建 HAP。用 999、1,000、1,001 份历史文件和 15 份补投检查增量目录、跨年、截断、详情中断、重复移动和重试。在隔离模拟器里核对持久化及首次和冷启动。前台检查与系统后台发布通知分别记结果。
 
+资料索引用 `node --test tests/unit/library-index.test.mjs` 和 `node scripts/benchmark-library.mjs`。新旧索引与相同预览范围的线性扫描对照。用 1,500、3,000、10,000 条中文长文核对来源键、关键词、分页和正文截断，记录分块体积与请求量。参见[格式说明](library-index.md)。
+
 备份互通用 `node --test tests/unit/portable-backup.test.mjs tests/unit/backup-script.test.mjs`。用临时目录往返校验应用与命令行归档，核对长正文、关系、决定、星标、冲突和待同步数，并验证损坏、敏感字段、越界路径、符号链接和已有目录会被拒绝。
 
 日常先跑 `npm run test:quick`、`npm run bench:quick` 和改动涉及的专项用例。提交前执行 `npm run verify` 和清除 `E2E_ONLY` 后的 `npm run test:e2e`。完整浏览器流程要求本轮生成 8 张截图，包括手机 Chromium 与 WebKit、320 / 390 / 1280 宽度、长弹窗、键盘测试和英文暗色。筛选运行标记为 partial。
