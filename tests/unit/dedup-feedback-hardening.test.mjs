@@ -128,7 +128,8 @@ test('arxiv /html/ URLs canonicalize with abs/pdf and legacy HTML feedback keys 
   const firstId = await actions.accept(before.items[0]);
   assert.equal(firstId, mainCardId);
   const afterFirst = await projectFeed(store.getSnapshot().state);
-  assert.equal(afterFirst.items.length, 2, 'non-pending items are not folded');
+  assert.equal(afterFirst.items.length, 1, 'accepted duplicates stay on one card');
+  assert.equal(afterFirst.items[0].folded.length, 2);
   assert.ok(afterFirst.items.every((it) => it.status === 'accepted' && it.recordId === firstId));
 
   // Direct duplicate accept of the folded sibling candidate ID still reuses the existing formal record.
@@ -498,8 +499,8 @@ test('gateway /check tolerates missing small files, missing report bodies, bad J
   assert.equal(j.results[1].status, 'new');
 });
 
-test('foldPendingDuplicates folds only pending non-about strong-key duplicates without mutating inputs, and group dismiss/restore converges cleanly', async () => {
-  const { foldPendingDuplicates } = await import('../../lib/domain/projection.ts');
+test('foldRecommendations folds all ordinary strong-key duplicates without mutating inputs, and group dismiss/restore converges cleanly', async () => {
+  const { foldRecommendations } = await import('../../lib/domain/projection.ts');
   const mk = (id, over = {}) => ({
     id,
     status: 'pending',
@@ -520,7 +521,7 @@ test('foldPendingDuplicates folds only pending non-about strong-key duplicates w
   const items = [
     mk('C1'),
     mk('C2', { source: '', task: 'agent-beta' }), // source '' falls back to task in summary
-    mk('C3', { status: 'dismissed', dedupKey: 'url:https://example.com/p' }), // non-pending with same key stays separate card
+    mk('C3', { status: 'dismissed', dedupKey: 'url:https://example.com/p' }), // a legacy decision wins over pending siblings
     mk('C4', { about: 'Q1', dedupKey: 'url:https://example.com/p' }), // about never folds nor joins group
     mk('C5', { dedupKey: 'title:weak title', url: '', title: 'weak title' }),
     mk('C6', { dedupKey: 'title:weak title', url: '', title: 'weak title' }), // weak title keys never fold
@@ -528,16 +529,17 @@ test('foldPendingDuplicates folds only pending non-about strong-key duplicates w
     mk('C8', { dedupKey: 'doi:10.1000/xyz' }), // doi: strong key folds
     mk('C9', { dedupKey: 'url:https://example.com/solo' }), // singleton stays without folded prop
   ];
-  const out = foldPendingDuplicates(items);
+  const out = foldRecommendations(items);
   assert.equal('folded' in items[0], false, 'input items never mutated');
 
   const c1 = out.find((x) => x.id === 'C1');
-  assert.equal(c1.folded.length, 2);
+  assert.equal(c1.folded.length, 3);
+  assert.equal(c1.status, 'dismissed');
   assert.equal(c1.folded[1].id, 'C2');
   assert.equal(c1.folded[1].source, 'agent-beta');
-  assert.ok(out.some((x) => x.id === 'C3'), 'dismissed sibling remains its own card');
+  assert.ok(c1.folded.some((x) => x.id === 'C3'), 'dismissed sibling joins the group');
   assert.ok(out.some((x) => x.id === 'C4'), 'about item remains its own card');
-  assert.equal(c1.folded.some((f) => f.id === 'C3' || f.id === 'C4'), false);
+  assert.equal(c1.folded.some((f) => f.id === 'C4'), false);
   assert.ok(out.some((x) => x.id === 'C5') && out.some((x) => x.id === 'C6'), 'weak title keys not folded');
   assert.equal(out.find((x) => x.id === 'C7').folded.length, 2);
   assert.equal('folded' in out.find((x) => x.id === 'C9'), false, 'singleton has no folded property');
@@ -573,7 +575,8 @@ test('foldPendingDuplicates folds only pending non-about strong-key duplicates w
   await actions.dismiss(groupCard.id, '重复');
   const f1 = await projectFeed(store.getSnapshot().state);
   assert.equal(f1.counts.pending, 1, 'whole folded group dismissed together');
-  assert.equal(f1.items.filter((x) => x.status === 'dismissed').length, 2);
+  assert.equal(f1.items.filter((x) => x.status === 'dismissed').length, 1);
+  assert.equal(f1.items.find((x) => x.status === 'dismissed').folded.length, 2);
   assert.equal(f1.items.find((x) => x.about).status, 'pending', 'about cross-review untouched by group dismiss');
 
   // Restore main -> both return to pending and re-fold into one group.

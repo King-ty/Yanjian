@@ -349,7 +349,7 @@ test('InboxWorkspace renders folded source badge, searches/filters folded metada
   const gCard = document.querySelector('[data-candidate-id="G_MAIN"]');
   const badge = gCard.querySelector('[data-testid="folded-sources"]');
   assert.ok(badge, 'folded group badge rendered');
-  assert.ok(badge.textContent.includes('同源合并 2 条') && badge.textContent.includes('kimi、claude'));
+  assert.ok(badge.textContent.includes('同篇推荐 2 条') && badge.textContent.includes('kimi、claude'));
   assert.equal(document.querySelector('[data-candidate-id="PLAIN1"] [data-testid="folded-sources"]'), null, 'non-folded card has no badge');
 
   // Source filter includes folded sources from useMemo and matches via folded summary.
@@ -377,7 +377,7 @@ test('InboxWorkspace renders folded source badge, searches/filters folded metada
   await clickEl(aboutCard.querySelector('[data-action="about"]'));
   const dialog = document.querySelector('[role="dialog"]');
   assert.ok(dialog, 'detail dialog opened from about pointing into folded summary');
-  assert.ok(dialog.textContent.includes('同源合并共 2 条'));
+  assert.ok(dialog.textContent.includes('同篇共 2 份推荐'));
   assert.ok(dialog.textContent.includes('SpecialFoldedKeyword 来自 Claude 的理由'));
   assert.ok(dialog.textContent.includes('Alt paper title'));
 

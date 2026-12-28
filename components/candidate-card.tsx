@@ -142,7 +142,7 @@ export function CandidateCard({
               data-testid="folded-sources"
               className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[var(--yj-topic-bg)] px-2.5 py-1 text-xs text-[var(--yj-topic-fg)]"
             >
-              {tr('同源合并 {{count}} 条', { count: item.folded.length })} ·{' '}
+              {tr('同篇推荐 {{count}} 条', { count: item.folded.length })} ·{' '}
               {[...new Set(item.folded.map((f) => f.source))].join(sep)}
             </div>
           )}

@@ -336,6 +336,14 @@ class YanjianInboxView extends ItemView {
       card.createEl('p', {
         text: item.body.length > 220 ? item.body.slice(0, 220) + '…' : item.body,
       }).style.fontSize = '12px';
+      if (item.folded?.length) {
+        const details = card.createEl('details');
+        details.createEl('summary', { text: tr('同篇推荐 {{count}} 条', { count: item.folded.length }) });
+        for (const view of item.folded) {
+          details.createEl('strong', { text: view.source + ' · ' + view.date + ' · ' + view.title });
+          details.createEl('p', { text: view.body });
+        }
+      }
       const statusText =
         item.status === 'pending'
           ? tr('待确认')
