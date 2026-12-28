@@ -1330,3 +1330,37 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - **Pages 手动部署与线上 bundle 核验**：
   - 手动 `gh workflow run pages.yml --ref main` 触发 run **`52249918037`**，结论 **`success`**（`headSha = ff622e7496236d14ea30634f3cc412d8b8085a78`）。
   - 线上实时拉取核验（直接 HTTP 请求 `https://king-ty.github.io/Yanjian/`）：首页 **200**，其引用主 bundle `assets/main-MY4QzCqx.js` 内含 `不感兴趣`；主 bundle 引用的懒加载 chunk `assets/inbox-workspace-Hf6Q1Qog.js` 内含 `自定义忽略` 与 `自定义理由`；`https://king-ty.github.io/Yanjian/auth/callback/` 返回 **200**。网页版与 `v0.7.5` Release 源码树一致。
+
+---
+
+## 18. 首次连接产生空提交 bug 修复与线上零提交复验（2026-12-28）
+
+### 18.1 现象、根因与修复
+
+- **线上现象（真实私库实测抓出）**：全新浏览器在设置页首次连接已规范化的私有数据仓库并同步时，每次都会在远端 `main` 多产生一笔消息为 `yanjian: sync (1 files)` 的提交（实测两笔：`5095c715`、`599bd7f7`），但其 `tree` SHA 与父提交完全相同（`27efa6aa…`）、`compare` `files` 为空（0 字节文件差异）。Owner 判定这是 bug 并要求从代码上根治（两笔空提交已从私库 `main` 历史用 `--force-with-lease` 安全退回至共同祖先 `4701401` 并删除，文件树 SHA 不变）。
+- **根因**：
+  1. `lib/sync/engine.ts` 在调用 `computeOutgoingChanges` 时传入 `forceDeskWrite = !snap.base.headOid || recordsChangedNow`。`snap.base.headOid` 是**本机浏览器的本地同步游标**，全新浏览器本地缓存为空时它为空，与远端 `data/desk.json` 是否过期没有任何逻辑关系。
+  2. `lib/sync/remote-state.ts` 的 `computeOutgoingChanges` 对 `data/desk.json` 走 `if (forceDeskWrite || ...)` 分支时**无条件塞入待提交列表并跳过派生内容比较**，把远端内容本就完全相同的 `data/desk.json` 推给 GitHub GraphQL `createCommitOnBranch`；而 GitHub GraphQL 即使新提交树与父树完全相同也会创建提交对象（Web 端为省带宽从不下载 `data/desk.json`，因此 `prev` 原始文本不在缓存中）。
+  3. 原单测只断言首次同步 `pushedFiles <= 8`、`commitCount - before <= 1`（允许一次多文件物化提交），未覆盖「远端已是规范 V2、首次连接无任何物化文件差异时必须 0 提交」，所以一直漏过。
+- **修复（`lib/sync/engine.ts` + 注释同步 `lib/sync/remote-state.ts`）**：传入 `computeOutgoingChanges` 的第 6 参改为 `recordsChangedNow`（去掉 `!snap.base.headOid`）。`data/desk.json` 只在远端不存在、`state.json` 被重写或派生内容与远端 `records` 派生结果确有差异时才写入。**保留 Web 拉取从不下载 `desk.json` 的约束**（单测断言 `requestLog` 不含 `data/desk.json` URL），增量同步与大库下载预算零影响。
+- **回归断言（挂在现有 `initial pull` 测试块内，测试总数不变）**：`tests/unit/sync-engine.test.mjs` 在原测试收敛到规范 V2 仓库后，新建一台全新 IndexedDB 设备（空 `base.headOid`）连同一 `fake` 仓库执行 `sync()`，硬断言：
+  - `out.pushedFiles === 0`、`out.status === 'noop'`；
+  - `fake.commitCount()` 零增加（**0 个新提交对象**）；
+  - 请求日志中不含 `data/desk.json` 拉取。
+
+### 18.2 本地门禁、CI 过程与线上 Pages 复验
+
+- **本地门禁（macOS Node 24）**：`npm run verify` 13 步全部通过（隐私扫描 317 文件通过、246 测试全过、覆盖率 **行 99.92%（11824/11834）、函数 97.15%（1159/1193）**——仅注释行数使分母从 11833 变为 11834，`AGENTS.md` 与本文当前统计行已同步，历史段落不动）；本地 `npm run test:e2e` 12 套全部 PASS。
+- **CI 过程（如实记录红/绿两次）**：修复提交 `b7c8a3e5d4e945ac9fd5784261d63cf3eee40498` 推送 `main` 后，CI run `52257152975`：
+  - **第 1 次运行（attempt 1）**：`test (22)`、`test (24)` `success`，`local-first` 在 `npm run verify` 通过后跑 `npm run test:e2e` 时 **WebKit 套件在 `scripts/e2e-web.mjs:191`（`accept produced a remote commit`）45 秒轮询超时失败**（`test` job 通过、Chromium 套件先 PASS）。排查：代码上 `accept` 会新增 `records/*.md`，与 `desk.json` 是否强写无关；本地同代码 WebKit 套件连续跑 **5 次全部 PASS**（每次全流程约 5 秒）。推断为 WebKit CI 下自动同步串行队列/网络请求或 IndexedDB 瞬态卡滞导致的偶发超时（机制边界：`AutoSyncQueue` 串行 `tail` 链若某次运行长时间不 settle，后续自动任务排在链后；且前端 `quickAccept` 是 `void controller.actions.accept(...)` 裸调用无 `.catch` 与用户错误提示，若 Promise 挂起或 reject 不会显式呈现——此项仅记录为已知边界，未在本轮顺手改契约）。
+  - **第 2 次运行（attempt 2，`gh run rerun --failed`，代码未改）**：`local-first`、`test (22)`、`test (24)` 三个 job **全部 `success`**。
+- **Pages 部署与线上实测（全部实测通过）**：
+  - 手动 `gh workflow run pages.yml --ref main` run **`52258269510`** 结论 `success`（`headSha = b7c8a3e…`）；线上 `https://king-ty.github.io/Yanjian/` 引用的新主 bundle 为 `assets/main-0jdbGhPo.js`（与修复前 `main-MY4QzCqx.js` 不同，确认部署生效）。
+  - 在**线上正式站点**连开 **2 个全新空白 Playwright Chromium 上下文**（全新 IndexedDB、`base.headOid` 为空、取消记住 Token 勾选），分别通过设置页 UI 连接真实正式私库并同步收件箱、各额外等待 12 秒观察延迟后台推送：
+    - 两个上下文连接前远端正式库 `main` HEAD 为 `470140100d10…`，第 1 次连接同步后仍为 `470140100d10…`，第 2 次连接同步后**仍为 `470140100d10…`**——**远端提交数零增加，彻底不再产生空提交**；两次收件箱均正常拉到 `待确认 40 · 已收录 1 · 已忽略 0`。
+  - 同版本线上页面在专用合成 QA 私库实测 `不感兴趣` 忽略 + `恢复候选`：忽略与恢复均正常产生新远端提交（证明真实写路径未受影响），忽略提交文件列表**只含 `data/decisions` 与 `data/feedback.json`**，不含 `data/desk.json`、`inbox/`、`records/`；测试后候选已恢复至原待确认状态，临时脚本已删除。
+
+### 18.3 边界说明
+
+- **已安装的原生手机 App（`v0.7.5` 及更早安装包）**：其内嵌 JS 早于本次修复，`SyncEngine` 仍是旧逻辑——只在「全新安装 App 后首次连接私库」时可能再产生一笔同样的无差异 `desk.json` 提交（不产生数据变化，仅多一条提交历史）；包含本修复的手机安装包需等下次发版打包后自然生效。本次未改 `package.json` 版本号、未发 `v0.7.6`、未重打手机安装包。
+- `v0.7.5` tag 及其 Release 附件、GitHub Pages 历史部署不受影响（Pages 已指向最新 `main` 修复版）。
