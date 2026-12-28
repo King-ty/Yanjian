@@ -159,6 +159,8 @@ test('SyncEngine initial pull on 2,000-record repo uses non-recursive trees and 
   assert.ok(fake.commitCount() - commitsBefore <= 1, 'at most one small metadata bridge commit on initial pull');
   assert.ok(initialChanged.length <= 5, 'initial bridge touches at most a few small metadata files (got ' + initialChanged.length + ')');
   assert.ok(initialChanged.every((p) => !p.startsWith('records/') && !p.startsWith('inbox/')), 'never bulk-rewrites records/ or immutable inbox/ on initial pull: ' + initialChanged.join(','));
+  for (const path of ['data/state.json', 'data/desk.json'])
+    assert.ok(afterInitialFiles[path] === filesBeforeInitial[path], 'unchanged verified legacy view: ' + path);
   assert.ok(maxBatch <= 20, `readFilesAt batches capped at <=20 paths (max was ${maxBatch})`);
   assert.ok(readCalls < 2000 / 5, `batched download uses far fewer calls than files (calls=${readCalls} for ~2000 files)`);
   assert.ok(fake.requestLog.every((r) => !r.url.includes('recursive=1')), 'never calls recursive=1 full-tree API');

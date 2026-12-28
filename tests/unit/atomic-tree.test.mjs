@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryLocalStore } from '../../lib/platform/memory-store.ts';
+import { gitBlobSha } from '../../lib/sync/git-sha.ts';
+import { computeOutgoingChanges } from '../../lib/sync/remote-state.ts';
+import { makeDataset } from '../../scripts/benchmark-data.mjs';
 import { SyncEngine } from '../../lib/sync/engine.ts';
-import { emptyWorkspace, serializeWorkspaceFiles } from '../../lib/domain/workspace.ts';
+import {
+  parseWorkspaceFromFiles,
+  emptyWorkspace,
+  serializeWorkspaceFiles,
+} from '../../lib/domain/workspace.ts';
 import { createFakeGitHub } from '../helpers/fake-github.mjs';
 import { createGitHubTransport } from '../../lib/sync/github-transport.ts';
 import { HeadMovedError, AmbiguousCommitError } from '../../lib/sync/errors.ts';
@@ -260,4 +267,34 @@ test('engine restarts after interrupted staging, merges a late report and recove
   assert.equal(store.getSnapshot().meta.unverifiedOps.length, 0);
   assert.equal(repo.head(), commit);
   assert.deepEqual(store.getSnapshot().state.reports[incoming], JSON.parse(text));
+});
+
+test('metadata-only pulls keep a verified oversized legacy view but repair an inconsistent pair', async () => {
+  const files = await makeDataset(1200, 0);
+  const { state } = parseWorkspaceFromFiles(files);
+  const next = await serializeWorkspaceFiles(state);
+  const desk = 'data/desk.json',
+    meta = 'data/state.json';
+  const sha = await gitBlobSha(files[desk]);
+  const paths = new Map(
+    Object.keys(files).map((p) => [p, p === desk ? sha : 'existing']),
+  );
+  const f = JSON.parse(files[meta]);
+  async function pair(input, oldSha = sha) {
+    const changes = await computeOutgoingChanges(
+      state,
+      state,
+      new Map(paths).set(desk, oldSha),
+      new Map(Object.entries(files)).set(meta, JSON.stringify(input)),
+      next,
+    );
+    return changes
+      .map((c) => c.path)
+      .filter((p) => p === desk || p === meta)
+      .sort();
+  }
+  assert.deepEqual(await pair(f), []);
+  assert.deepEqual(await pair(f, 'damaged'), [desk, meta]);
+  assert.deepEqual(await pair({ ...f, order: f.order.slice(1) }), [desk, meta]);
+  assert.deepEqual(await pair({ ...f, dismissed: ['sample'] }), [desk, meta]);
 });
