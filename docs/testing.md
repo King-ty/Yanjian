@@ -20,9 +20,9 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`）、中/英词表一致性与占位符校验、字面量 `tr('...')` 全仓扫描、`locale`/`theme`/外观协调器、DOM 主题与浏览器外观初始化适配、原生通知 labels 校验与透传/格式化、Obsidian 翻译与原生标签契约（`i18n-appearance.test.mjs`） | 57 个文件，270 个用例 |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`）、中/英词表一致性与占位符校验、字面量 `tr('...')` 全仓扫描、`locale`/`theme`/外观协调器、DOM 主题与浏览器外观初始化适配、原生通知 labels 校验与透传/格式化、Obsidian 翻译与原生标签契约（`i18n-appearance.test.mjs`） | 57 个文件，275 个用例 |
 | 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） 含外观与语言设置卡及英文界面下分拣仍写中文存储标签值（`settings-sections.test.mjs`） | 11 个文件，46 个用例（合计 Node 测试 **321** 个用例） |
-| 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs` + `e2e-i18n-dark.mjs` + `e2e-papers.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量、暗色模式与中/英切换（系统跟随与持久化、英文下忽略仍写中文 `REASON_TAGS` 值、暗色英文全页 WCAG 审计、320px 英文零横向溢出） | 19 套流程（19 个 `E2E_ONLY` key + 组合别名 `journeys`） |
+| 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs` + `e2e-i18n-dark.mjs` + `e2e-papers.mjs` + `e2e-undo.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量、暗色模式与中/英切换（系统跟随与持久化、英文下忽略仍写中文 `REASON_TAGS` 值、暗色英文全页 WCAG 审计、320px 英文零横向溢出） | 19 套流程（19 个 `E2E_ONLY` key + 组合别名 `journeys`） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
 ### 分工原则
@@ -47,7 +47,7 @@
 npm test
 
 # 分层单跑
-npm run test:unit        # 270 个用例（纯 Node，禁止引入 jsdom）
+npm run test:unit        # 275 个用例（纯 Node，禁止引入 jsdom）
 npm run test:component   # 40 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
