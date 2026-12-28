@@ -279,7 +279,7 @@ export class NotifyBridge {
     p.putSync('repoBranch', branch);
     p.putSync('repoExpectedId', expectedId);
     p.flush();
-    updateWatchConfigState(context, enabled, args.includeTitles === true, ownerRepo, branch, labels);
+    updateWatchConfigState(context, enabled, args.includeTitles === true, ownerRepo, branch, labels, expectedId);
 
     scheduleNextTimeTimer(context);
     let scheduleError = '';

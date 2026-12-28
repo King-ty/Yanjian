@@ -7,7 +7,6 @@ import android.util.Base64;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -16,7 +15,7 @@ import java.util.Set;
 
 public final class InboxWatchRunner {
     private static final String PREF_KNOWN_NAMES = "knownInboxNames";
-    private static final int MAX_DETAIL_FETCH = 12;
+    private static final String MANIFEST = "knownInboxTreeV1";
 
     static String formatWatchBody(String bodyCountTpl, String bodyTitlesTpl, int totalNewItems, List<String> titles, boolean includeTitles) {
         String n = String.valueOf(totalNewItems);
@@ -51,17 +50,39 @@ public final class InboxWatchRunner {
             JSONArray arr = new JSONArray(p.getString(PREF_KNOWN_NAMES, "[]"));
             for (int i = 0; i < arr.length(); i++) out.add(arr.getString(i));
         } catch (Exception ignored) {
+            return null; // A damaged list cannot prove which historical files are new.
         }
         return out;
     }
 
-    private static void saveKnown(SharedPreferences p, List<String> names) {
-        JSONArray arr = new JSONArray();
-        for (String n : names) arr.put(n);
-        p.edit().putString(PREF_KNOWN_NAMES, arr.toString()).commit();
+    private static List<InboxTree.Entry> cached(SharedPreferences p) {
+        List<InboxTree.Entry> rows = new ArrayList<>();
+        try {
+            JSONArray saved = new JSONArray(p.getString(MANIFEST, "[]"));
+            for (int i = 0; i < saved.length(); i++) {
+                JSONArray e = saved.getJSONArray(i);
+                rows.add(new InboxTree.Entry(e.getString(0), e.getString(1), e.getBoolean(2)));
+            }
+        } catch (Exception ex) { rows.clear(); }
+        return rows;
     }
 
-    private static JSONObject httpGet(String url, String token, String accept) throws Exception {
+    private static void saveKnown(SharedPreferences p, String scope, InboxTree scan, Set<String> known) {
+        JSONArray rows = new JSONArray();
+        for (InboxTree.Entry e : scan.entries)
+            rows.put(new JSONArray().put(e.path).put(e.sha).put(e.tree));
+        Set<String> all = new LinkedHashSet<>(scan.names);
+        if (known != null) all.addAll(known);
+        p.edit().putString(PREF_KNOWN_NAMES, new JSONArray(all).toString())
+            .putString("watchScope",scope).putString(MANIFEST,rows.toString()).commit();
+    }
+
+    private static boolean current(SharedPreferences p, String owner, String branch, long expected, boolean forced) {
+        return owner.equals(p.getString("repoOwner","")) && branch.equals(p.getString("repoBranch","main")) &&
+            p.getLong("repoExpectedId",-1L) == expected && (forced || p.getBoolean("watchEnabled",true));
+    }
+
+    static JSONObject httpGet(String url, String token, String accept) throws Exception {
         JSONObject headers = new JSONObject();
         headers.put("User-Agent", "Yanjian-Mobile/1.0");
         headers.put("Accept", accept);
@@ -96,7 +117,7 @@ public final class InboxWatchRunner {
             JSONObject gh = slots != null ? slots.optJSONObject("github") : null;
             if (gh != null) token = gh.optString("token", "");
         } catch (Exception e) {
-            putStatus(p, now, "credential-unavailable", 0, e.getMessage());
+            putStatus(p, now, "credential-unavailable", 0, "");
             return NotificationBridge.status(app);
         }
 
@@ -108,89 +129,32 @@ public final class InboxWatchRunner {
             return NotificationBridge.status(app);
         }
 
-        String baseUrl = "https://api.github.com/repos/" + ownerRepo;
-        List<String> currentNames = new ArrayList<>();
+        InboxTree scan = new InboxTree();
+        long expected = p.getLong("repoExpectedId", -1L);
+        Set<String> known;
+        String scope;
         try {
-            String ref = URLEncoder.encode(branch, "UTF-8");
-            JSONObject dirResp = httpGet(baseUrl + "/contents/inbox?ref=" + ref, token, "application/vnd.github+json");
-            int st = dirResp.getInt("status");
-            if (st == 200) {
-                JSONArray arr = new JSONArray(dirResp.getString("text"));
-                for (int i = 0; i < arr.length(); i++) {
-                    JSONObject item = arr.optJSONObject(i);
-                    if (item != null && "file".equals(item.optString("type", ""))) {
-                        String name = item.optString("name", "");
-                        if (!name.isEmpty()) currentNames.add(name);
-                    }
-                }
-            } else if (st == 404) {
-                // No inbox directory yet -> empty candidate set.
-            } else {
-                putStatus(p, now, "fetch-failed", 0, "http " + st);
-                return NotificationBridge.status(app);
-            }
+            WatchGitHub git = new WatchGitHub(ownerRepo,branch,expected,token);
+            scope = git.scope;
+            boolean previous = scope.equals(p.getString("watchScope",scope));
+            List<String> saved = previous && p.contains(PREF_KNOWN_NAMES) ? readKnown(p) : null;
+            known = saved == null ? null : new LinkedHashSet<>(saved);
+            scan.scan(git.root, known == null ? new ArrayList<>() : cached(p), known, git);
         } catch (Exception e) {
-            putStatus(p, now, "fetch-failed", 0, String.valueOf(e.getMessage()));
+            if (current(p,ownerRepo,branch,expected,forceRun))
+                putStatus(p,now,scan.found > 0 ? "incomplete" : "fetch-failed",scan.found,"");
             return NotificationBridge.status(app);
         }
-
-        boolean hadBaseline = p.contains(PREF_KNOWN_NAMES);
-        List<String> known = hadBaseline ? readKnown(p) : new ArrayList<String>();
-        Set<String> knownSet = new LinkedHashSet<>(known);
-        if (!hadBaseline) {
-            saveKnown(p, currentNames);
-            putStatus(p, now, "baseline", 0, "");
+        // A settings change during network awaits must not leak the previous
+        // workspace's notification or advance the new workspace's cursor.
+        if (!current(p,ownerRepo,branch,expected,forceRun))
             return NotificationBridge.status(app);
-        }
-
-        List<String> newNames = new ArrayList<>();
-        for (String n : currentNames) if (!knownSet.contains(n)) newNames.add(n);
-        if (newNames.isEmpty()) {
-            saveKnown(p, currentNames);
-            putStatus(p, now, "no-new", 0, "");
-            return NotificationBridge.status(app);
-        }
-
-        int totalNewItems = 0;
-        List<String> titles = new ArrayList<>();
+        int totalNewItems = scan.found;
+        List<String> titles = scan.titles;
         boolean includeTitles = p.getBoolean("includeTitles", false);
-        int fetchCount = Math.min(newNames.size(), MAX_DETAIL_FETCH);
-        try {
-            String ref = URLEncoder.encode(branch, "UTF-8");
-            for (int i = 0; i < fetchCount; i++) {
-                String encName = URLEncoder.encode(newNames.get(i), "UTF-8").replace("+", "%20");
-                JSONObject fileResp = httpGet(baseUrl + "/contents/inbox/" + encName + "?ref=" + ref, token, "application/vnd.github.raw");
-                if (fileResp.getInt("status") != 200) {
-                    putStatus(p, now, "fetch-failed", totalNewItems, "file http " + fileResp.getInt("status"));
-                    return NotificationBridge.status(app);
-                }
-                try {
-                    JSONObject obj = new JSONObject(fileResp.getString("text"));
-                    JSONArray items = obj.optJSONArray("items");
-                    int n = items != null && items.length() > 0 ? items.length() : 1;
-                    totalNewItems += n;
-                    for (int j = 0; j < (items != null ? items.length() : 0); j++) {
-                        JSONObject it = items.optJSONObject(j);
-                        String t = it != null ? it.optString("title", "").trim() : "";
-                        if (includeTitles && !t.isEmpty() && titles.size() < 2 && !titles.contains(t)) titles.add(t);
-                    }
-                } catch (Exception parseErr) {
-                    totalNewItems += 1;
-                }
-            }
-            if (newNames.size() > fetchCount) {
-                // Excess files beyond detail budget: count at least 1 per file conservatively.
-                totalNewItems += (newNames.size() - fetchCount);
-            }
-        } catch (Exception e) {
-            putStatus(p, now, "fetch-failed", totalNewItems, String.valueOf(e.getMessage()));
-            return NotificationBridge.status(app);
-        }
-
-        if (NotificationBridge.isAppForeground()) {
-            saveKnown(p, currentNames);
-            p.edit().putLong("lastNotifyAt", p.getLong("lastNotifyAt", 0)).commit();
-            putStatus(p, now, "foreground-no-notify", totalNewItems, "");
+        if (known == null || totalNewItems == 0 || NotificationBridge.isAppForeground()) {
+            saveKnown(p,scope,scan,known);
+            putStatus(p,now,known == null ? "baseline" : totalNewItems == 0 ? "no-new" : "foreground-no-notify",totalNewItems,"");
             return NotificationBridge.status(app);
         }
 
@@ -202,9 +166,15 @@ public final class InboxWatchRunner {
             titles,
             includeTitles
         );
-        boolean posted = NotificationBridge.postBasic(app, "inbox-watch", labelTitle, body, "#inbox");
+        boolean posted;
+        try {
+            posted = NotificationBridge.postBasic(app, "inbox-watch", labelTitle, body, "#inbox");
+        } catch (RuntimeException denied) {
+            posted = false;
+        }
+        if (!current(p,ownerRepo,branch,expected,forceRun)) return NotificationBridge.status(app);
         if (posted) {
-            saveKnown(p, currentNames);
+            saveKnown(p,scope,scan,known);
             p.edit().putLong("lastNotifyAt", now).commit();
             putStatus(p, now, "notified", totalNewItems, "");
         } else {

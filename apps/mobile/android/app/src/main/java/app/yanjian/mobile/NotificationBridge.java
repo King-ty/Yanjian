@@ -243,6 +243,13 @@ public final class NotificationBridge {
             .putString("repoOwner", ownerRepo)
             .putString("repoBranch", branch)
             .putLong("repoExpectedId", expectedRepoId);
+        SharedPreferences previous = prefs(ctx);
+        if (!ownerRepo.equalsIgnoreCase(previous.getString("repoOwner","")) ||
+            !branch.equals(previous.getString("repoBranch","main")) ||
+            (previous.getLong("repoExpectedId",-1L)>0 && previous.getLong("repoExpectedId",-1L)!=expectedRepoId)) {
+            editor.remove("knownInboxNames").remove("watchScope").remove("knownInboxTreeV1")
+                .remove("lastFound").remove("lastCheckAt").remove("lastCheckSummary").remove("watchDetail");
+        }
         if (labelTitle != null) {
             editor.putString("labelTitle", labelTitle)
                 .putString("labelBodyCount", labelBodyCount)
