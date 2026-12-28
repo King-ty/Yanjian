@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Query an explicit question thread from CLI, MCP, gateway or the research skill. CLI、MCP、网关与研究 Skill 可按问题检索，按需核对原文、审核状态与忽略原因。
 - Reconcile removed, moved or corrected remote reports without dropping independent local copies. 远端投递移除、移位或更正后刷新已核实的缓存，保留独立本机资料。
 - Publish checked reply references from immutable reports during human sync. 同步时从原始报告生成可重建的讨论索引，保留独立的别名和审核规则。
 - Show linked records, explicit review threads and dismissal reasons inside saved questions. 研究问题中可反查正式资料与多级回复，离线阅读正文并核对忽略原因。

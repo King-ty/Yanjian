@@ -62,6 +62,16 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 
 列表和搜索可同时传入 `kind`、`topic`、`starred=true|false`、`link`、`from`、`to`。前四项精确匹配。起止日期包含边界，取记录更新时间中的日期部分。例如 `GET /api/agent/v1/records?kind=paper&link=Q1&from=2026-01-01`。索引版本不支持、缺少所需分块、摘要或长度错误时请求失败。全文读取根据精确编号在同一版本查找 Markdown，即使索引需要重建仍可取回原文。
 
+### 问题关联与讨论
+
+`GET /api/agent/v1/relations?id=Q1&offset=0&limit=8` 查询已收录的研究问题。使用网关现有的只读 Agent 权限，核对配置的私库与可选数字 ID。同一次请求固定在返回的 `sha`，翻页时若版本变化，请从头重查。
+
+- `question` 是问题摘要，`linked` 是反向关联的正式记录，按最近编辑时间排序。另用 `GET /api/agent/v1/records/{id}` 获取正文。
+- `discussion` 按明确的父子关系读取问题和关联材料的评议与回复，含 `id`、`about`、`depth`、`source`、`path`、`status`、`reason`。检查 `cycle`、`missing` 标记。讨论不会仅因网址或关键词相同而关联。用 `GET /api/agent/v1/relations?id=Q1&candidate=<候选ID>` 读取其中一条原文。
+- `linkedTotal` 与 `discussionTotal` 分别计数。两组共用偏移量，`limit` 默认 8、范围 1 至 12。用 `next` 接着查，直至返回 `null`。选择单条候选时省略偏移量。
+- 404 表示问题不存在、类型不符或候选与该问题无关。未知字段或重复参数返回 400。索引有误、双路径冲突或待补索引报告过多会报错。网关一次最多补读 16 份报告，CLI 本地或直连上限为 32。补读预算包括未入索引的报告和核对新旧路径差异所需的原件。过多时请由资料库所有者同步后重试。不会把缺页包装成空结果。
+- 若使用的网关部署限制子请求数，分块特别多的资料库可能提前达到额度。可减小每页数量或使用已授权的本地副本。
+
 ### 读取收件箱白板（去重感知状态）
 
 收件箱和查重一次请求固定一个提交。正式记录、旧版状态、别名、反馈和报告所属月份的审核决定都来自这个提交。反馈摘要已截断时仍从当月决定读取忽略理由。单日每页最多扫描 30 份报告，跨天每页最多扫描 14 份报告，按需读取月份，同月仅读一次。即使一页没有匹配项，仍需按 `nextCursor` 继续翻页。

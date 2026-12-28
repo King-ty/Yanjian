@@ -22,6 +22,7 @@ import {
   type IndexPage,
   type RecordRetrieval,
   type IndexedRecord,
+  type QuestionView,
 } from './record-query.ts';
 
 export {
@@ -33,11 +34,37 @@ export {
   INDEX_PATH,
 } from './index-format.ts';
 
+// Scan each bounded preview at most once for all reverse links. Retain no
+// body text after this step, even if a question has hundreds of attachments.
+function questionView(id: string) {
+  const view: QuestionView = { entries: [], linked: [] };
+  const ids = new Set<string>();
+  return {
+    view,
+    add(record: IndexedRecord) {
+      const { entry, partial } = record;
+      indexOk(!ids.has(entry.id.toLowerCase()));
+      ids.add(entry.id.toLowerCase());
+      view.entries.push({ id: entry.id, url: entry.url });
+      if (entry.id === id && entry.kind === 'question')
+        view.question = indexHit(entry, partial);
+      if (entry.id !== id && entry.links.includes(id))
+        view.linked.push(indexHit(entry, partial));
+    },
+  };
+}
+
 function legacyIndex(value: unknown): RecordRetrieval {
   try {
     const { data, partial } = readIndex(value);
     const shortened = new Set(partial);
     return {
+      async forQuestion(id) {
+        const scan = questionView(id);
+        for (const entry of data.entries)
+          scan.add({ entry, partial: shortened.has(entry.id) });
+        return scan.view;
+      },
       async sources() {
         return data.entries.map(({ id, url }) => ({ id, url }));
       },
@@ -129,6 +156,12 @@ export async function openLibraryIndex(
   }
   return {
     sources,
+    async forQuestion(id) {
+      const scan = questionView(id);
+      for (let n = m.previews.length - 1; n >= 0; n--)
+        for (const record of (await previews(n)).reverse()) scan.add(record);
+      return scan.view;
+    },
     async lookup(id) {
       const rows = await sources();
       const at = rows.findIndex((e) => e.id === id);
