@@ -1414,3 +1414,35 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - **Obsidian 宿主内新语言下拉未实开**：本轮未启动真实 Obsidian 桌面宿主手动切换插件语言下拉查看界面重绘（`npm run build:obsidian` 真 esbuild 打包通过；插件 `github-store` 数据层既有单测全过；共享 `createI18n` 英文词表、`reasonTagLabel` 映射及源码中 `value` 保持中文 `r` 的契约均有单测断言；插件语言值归一化 `languagePreference` 有单测覆盖）。界面即时重绘在宿主内表现属待实测边界。
 - **iOS**：后台定时拉取仍不支持（`unsupported-background-check`）；未签名 IPA 仍未在物理 iPhone 通过 SideStore/AltStore 实测；语言切换在 WKWebView 内复用共享 `mobile/` bundle（Web E2E 已覆盖同一 React 与偏好代码）。
 - 语言/外观偏好仅本机保存（不进 `data/` 同步、不产生 Git 提交）；跨设备语言/外观不跟随同步属刻意设计，非缺陷。
+
+### 19.6 GitHub CI、`v0.8.0` Release 与线上 Pages 上线核验（全部实测通过）
+
+- **发版提交与 `main` CI**：发版提交 `4dd46d1efc0fda4111162376e725e20448f851a0`（`feat(release): dark mode, Chinese/English i18n and release v0.8.0`，版本统一 `0.8.0`/`800`）以普通 `git push origin main` 推送（非强推，`allow_force_pushes: false` 保持不变）。push 触发的 GitHub CI run **`52266807390`** **第 1 次运行（attempt 1）即三个 job 全部 `success`**（`local-first` 含安装前隐私扫描、`npm run verify` 与 13 套 Playwright `npm run test:e2e`；`test (22)`、`test (24)` 亦全绿）。
+- **tag 与 tag CI（如实记录 CDN 卡顿与重跑）**：在该提交上创建 annotated tag **`v0.8.0`**（tag 对象 `4fe1dcfbf712ae007038be1812610cf21ac4bf4f` → commit `4dd46d1efc0fda4111162376e725e20448f851a0`）并普通 `git push origin v0.8.0` 推送。tag CI run **`52267356093`**：
+  - attempt 1 的 `test (22)`、`test (24)` 快速 `success`，`local-first` 在 `npm run verify` 完成后卡在第 7 步 `Install Playwright browsers for mobile E2E`（`npx playwright install --with-deps chromium webkit`）超过 9 分钟无进展（GitHub runner 下载 Playwright CDN 偶发挂死的基础设施现象，非代码问题；该现象此前在 CI 中亦偶发出现过）。
+  - 主动取消 attempt 1 并执行 `gh run rerun`（代码未改）后，**attempt 2 三个 job 全部 `success`**（`local-first` 顺利完成 Playwright 安装、`npm run test:e2e` 13 套全过；实测 attempt 2 约 3 分 13 秒全绿）。历史 tag（含 `v0.7.5` 仍指向 `ff622e7496236d14ea30634f3cc412d8b8085a78`）均未强推改变。
+  - 坑位记录：当前 `ci.yml` 的 `Install Playwright browsers` 步骤既无 `actions/cache` 缓存 `~/.cache/ms-playwright`，也无 shell 级 `timeout` 快速失败重试，一旦撞上 CDN 挂死要耗到 20 分钟 job 超时才失败；建议在后续维护小提交中为该步骤加缓存与超时重试（本轮保持 Release 源码边界不混入 CI 改动）。
+- **GitHub Release 元数据与回下复核**：
+  - 地址：<https://github.com/King-ty/Yanjian/releases/tag/v0.8.0>；API 核验 `tag_name == "v0.8.0"`、`draft == false`、`prerelease == false`、标题为双语 `研笺 v0.8.0 · 暗色模式与中英双语界面 | Dark mode & Chinese/English UI`、`/releases/latest` 返回 **`v0.8.0`**；附件**恰好 4 个**：`yanjian-android-0.8.0-release.apk`、`yanjian-harmonyos-0.8.0-unsigned.hap`、`yanjian-ios-0.8.0-unsigned.ipa`、`SHA256SUMS.txt`。
+  - 上传附件为发版提交干净源码树上全新构建并经深度预检通过的 4 件套（§19.3 列的是预提交试构建时本地哈希，提交树重打后 HAP/IPA 因 zip 内文件时间戳产生新 SHA256，**以本节最终 Release 实际 SHA256 为准**；三包大小逐字节相同）。用 `gh release download v0.8.0` 回下到全新临时目录：
+    - `shasum -a 256 -c SHA256SUMS.txt` **三包全部 OK**，且回下的 `SHA256SUMS.txt` 与本地构建暂存目录中的文件**逐字节一致**；三包回下文件 SHA256 与本地暂存逐一相等。
+    - 回下 APK 经 `apksigner verify --print-certs` 与 `aapt dump badging` 复核证书 SHA-256 为 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`、`versionName=0.8.0` / `versionCode=800`。
+    - 回下 HAP 复核未签名、`versionName=0.8.0` / `versionCode=800`、`requestPermissions` 仅 `ohos.permission.INTERNET`。
+    - 回下 IPA 复核包含 `PlugIns/YanjianShare.appex/YanjianShare`，主/扩展二进制零 `/Users/`、`/home/`、`Objects-normal/` 字符串。
+  - **最终 Release 三包 SHA256（与 GitHub 附件 `SHA256SUMS.txt` 逐字一致）**：
+    - `yanjian-android-0.8.0-release.apk`：`3ccef9898ef1ce6a1c4abb479f6baf5ae825a732bc8f0cda62e35f8c313b51b5`（236,777 字节）
+    - `yanjian-harmonyos-0.8.0-unsigned.hap`：`d1406ecdcb07b0b56e633dcb94fa8d52c56eec000394983cc6eb122cf135d31e`（801,432 字节）
+    - `yanjian-ios-0.8.0-unsigned.ipa`：`c5fc4242de9ec1bd5d4b128d5a6fae7048364361f9a5361870cfa7d8c2efd0fd`（400,896 字节）
+- **Pages 手动部署与线上真浏览器实测**：
+  - 手动执行 `gh workflow run pages.yml --ref main`，run **`52269709322`** 结论 **`success`**（`headSha = 4dd46d1efc0fda4111162376e725e20448f851a0`）。
+  - 用真实 Chromium（Playwright，本机模式**不登录 GitHub**）在 `https://king-ty.github.io/Yanjian/` 线上站点实测全部通过：
+    - 全新 context（`locale: 'zh-CN'`，`colorScheme: 'light'`，语言/外观均 `auto`）首屏实测 `{lang: "zh-CN", dark: false, scheme: "light"}`。
+    - 在「外观与语言」卡片下拉切主题 `dark`、语言 `en` → `html.dark`、`colorScheme: "dark"`、body 计算背景 `rgb(15, 21, 34)`、`document.documentElement.lang === "en"`、`document.title === "Yanjian · Research Inbox"` 全部成立。
+    - **在线上页面直接执行 `runA11yDomAudit`（暗色英文设置页）通过**（WCAG 文本对比度、按钮/链接可访问名、表单 label、无重复 ID 等全部通过）；跨 `reload()` 后仍保持 `{dark: true, lang: "en"}`（本机持久化成立）。
+    - 暗色英文下 `#inbox`/`#library`/`#stats`/`#settings` 在 390px 与 320px 宽度均零横向溢出；手动切回中文浅色生效，恢复 `auto` 后回到中文浅色跟随系统。
+    - 全新 context（`locale: 'en-US'`、`colorScheme: 'dark'`）首屏默认 `{lang: "en", dark: true}`（跟随系统英文与深色），`emulateMedia({colorScheme:'light'})` 后无需刷新自动切为浅色（`matchMedia` 监听生效）。
+    - 两个 context 全程未捕获 `pageerror` 均为 **0**。
+    - **正式私库零写入核验**：线上测试前后正式数据私库 `main` HEAD 均为 `470140100d109d864bacc931ff8880f90fc8ac6d`，整库 tree SHA 均为 `27efa6aa17e37e8daaeae4e5aec92f4e94edebc3`，`inbox` 与 `records` 子树 SHA 也均未变化。
+- **边界与未触碰项核验**：
+  - Worker 未重部署：只读 `wrangler deployments list` 显示线上 `research-desk` 最新部署仍为 **`2026-12-28T06:13:10.438Z`**（版本 `fb682422-11a5-4122-bea2-b70c66c603e4`，早于本 goal 开始时间）；`git diff d66afa8..4dd46d1 -- gateway wrangler.jsonc` 为空（`gateway/` 与默认 `wrangler.jsonc` 未改一行）。
+  - 华为 AGC 审核线未做任何操作（`0.7.4 (704)` 上架与公开测试继续按原流程审核）；LifeLog 目录仅只读查阅未修改任何文件；私有数据仓库 `Yanjian-data` 历史与内容未被本轮功能或测试写入改动（HEAD 保持 `4701401`）。
