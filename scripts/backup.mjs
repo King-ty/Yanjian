@@ -1,16 +1,13 @@
 #!/usr/bin/env node
-// Self-contained offline backup. No network, shell commands or configured credentials.
+// Offline backup using the same archive format as the app. No network, shell commands or configured credentials.
 import * as fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 
-const FORMAT = 'yanjian-data-v1'
-const MAX_ARCHIVE = 128 * 1024 * 1024
-const MAX_FILES = 50_000
-const FILES = ['interests.md', 'README.md', 'config/tasks.json']
-const DIRS = ['data', 'records', 'inbox', '.checks']
+import {FORMAT,MAX_ARCHIVE,MAX_FILES,FILES,DIRS,allowed,validateNames,requireOk,manifestText,verifyArchive,rejectCredentials} from '../lib/domain/backup-archive.ts'
+import {workspaceArchive,oldLocalBackup,backupFromFiles,diffBackup} from '../lib/domain/backup.ts'
+
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
-const requireOk = (ok, reason) => { if (!ok) throw new Error(reason) }
 const stat = file => fs.lstatSync(file, { throwIfNoEntry: false })
 const cleanTarget = file => requireOk(!stat(file), 'Destination already exists. Choose a new path.')
 const within = (root, file) => {
@@ -40,39 +37,7 @@ function readRegular(file, maxSize) {
     return data
   } finally { fs.closeSync(fd) }
 }
-function allowed(file) {
-  if (typeof file !== 'string' || file.length > 1024) return false
-  if (FILES.includes(file)) return true
-  const [folder, ...parts] = file.split('/')
-  if (!DIRS.includes(folder) || !parts.length || parts.length > 32) return false
-  if (parts.some(part => !part || part.startsWith('.') || /[. ]$/.test(part) ||
-        /[\\:*?"<>|\x00-\x1f\x7f]/.test(part) ||
-        /^(?:node_modules|aux|con|prn|nul|lpt\d|com\d)(?:\.|$)/i.test(part) ||
-        /^(?:credentials?|private[-_]?key|api[-_]?key|secrets?|session[-_]?key|token|password|oauth|auth|env)(?:\.|$)/i.test(part))) return false
-  if (folder === '.checks') return parts.length === 1 && file.endsWith('.json')
-  if (folder === 'inbox') return file.endsWith('.json')
-  return /\.(json|jsonl|md)$/.test(file)
-}
-function validateNames(files) {
-  const names = new Set()
-  for (const {path: file} of files) {
-    requireOk(allowed(file), 'Disallowed, absolute or unsafe path.')
-    const key = file.normalize('NFC').toLowerCase()
-    requireOk(!names.has(key), 'Duplicate or case-conflicting path.')
-    names.add(key)
-  }
-  for (const name of names) {
-    const parts = name.split('/')
-    for (let i = 1; i < parts.length; i++) {
-      requireOk(!names.has(parts.slice(0,i).join('/')), 'Path conflicts with another file.')
-    }
-  }
-  requireOk(files.some(f => f.path === 'data/desk.json'), 'Missing data/desk.json.')
-}
-
-function manifest(files) {
-  return sha256(JSON.stringify([FORMAT, ...files.map(f => [f.path, f.size, f.sha256])]))
-}
+const manifest=files=>sha256(manifestText(files))
 
 function snapshot(root, withContent) {
   safeDirectory(root)
@@ -83,7 +48,7 @@ function snapshot(root, withContent) {
     bytes += data.length
     requireOk(files.length < MAX_FILES, 'Too many files for a single backup.')
     // Fail closed on recognizable credentials rather than silently dropping user data.
-    requireOk(!/(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"(?:client_secret|access_token|private_key|SESSION_KEY|GITHUB_TOKEN)"\s*:\s*"[^"]+"/.test(data.toString('utf8')), 'Possible private credential in data. Inspect locally before backing up.')
+    rejectCredentials(data.toString('utf8'))
     files.push({ path: file, size: data.length, sha256: sha256(data),
       ...(withContent ? {content: data.toString('base64')} : {}) })
   }
@@ -107,48 +72,38 @@ function snapshot(root, withContent) {
   return { format: FORMAT, files, sha256: manifest(files) }
 }
 
-function verified(archive) {
+async function verified(archive) {
   safeDirectory(path.dirname(archive))
   let parsed
   const bytes = readRegular(archive, MAX_ARCHIVE)
   try { parsed = JSON.parse(bytes.toString('utf8')) }
   catch { throw new Error('Invalid backup JSON.') }
-  requireOk(parsed?.format === FORMAT && Array.isArray(parsed.files) &&
-    parsed.files.length <= MAX_FILES, 'Invalid backup format.')
-  validateNames(parsed.files)
-  let total = 0
-  for (const file of parsed.files) {
-    requireOk(typeof file.content === 'string', 'Missing file contents.')
-    const data = Buffer.from(file.content, 'base64')
-    total += data.length
-    requireOk(total <= MAX_ARCHIVE / 2 && file.content === data.toString('base64') &&
-      file.size === data.length && file.sha256 === sha256(data), 'File size, encoding or checksum mismatch.')
-  }
-  requireOk(parsed.sha256 === manifest(parsed.files), 'Manifest checksum mismatch.')
-  return parsed
+  if(parsed && !Object.hasOwn(parsed,'format'))parsed=await workspaceArchive(oldLocalBackup(parsed))
+  const contents=await verifyArchive(parsed)
+  return {...parsed,contents}
 }
-function stage(destination, action) {
+async function stage(destination, action) {
   safeDirectory(path.dirname(destination))
   cleanTarget(destination)
   const tmp = fs.mkdtempSync(path.join(path.dirname(destination), '.yanjian-stage-'))
-  try { return action(tmp) }
+  try { return await action(tmp) }
   finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 const writeNew = (p, data) => fs.writeFileSync(p, data, { flag: 'wx', mode: 0o600, flush: true })
 function create(root, out) {
   requireOk(!within(root,out), 'Keep backups outside the source repository.')
-  return stage(out, tmp => {
+  return stage(out, async tmp => {
     const bundle = snapshot(root, true)
     const staged = path.join(tmp, 'snapshot')
     writeNew(staged, JSON.stringify(bundle) + '\n')
-    const checked = verified(staged)
+    const checked = await verified(staged)
     requireOk(snapshot(root, false).sha256 === checked.sha256, 'Source changed during backup. Retry on a stable checkout.')
     fs.linkSync(staged, out) // Exclusively publish the already verified file.
     return checked
   })
 }
-function restore(archive, out) {
-  const bundle = verified(archive)
+async function restore(archive, out) {
+  const bundle = await verified(archive)
   return stage(out, tmp => {
     for (const file of bundle.files) {
       const target = path.join(tmp, file.path)
@@ -163,19 +118,32 @@ function restore(archive, out) {
   })
 }
 
+async function preview(archive,dir){
+  const bundle=await verified(archive)
+  const saved=backupFromFiles(bundle.contents)
+  const summary={records:Object.keys(saved.state.records).length,reports:Object.keys(saved.state.reports).length,conflicts:saved.conflicts.length,pending:saved.pending,partial:saved.partial}
+  if(dir){
+    const files=await verifyArchive(snapshot(dir,true))
+    const diff=diffBackup(backupFromFiles(files).state,saved.state)
+    Object.assign(summary,diff.records,{diff})
+  }
+  return {...bundle,summary}
+}
+
 const HELP = `Usage:
   node scripts/backup.mjs create  <data-dir> <new-archive.json>
   node scripts/backup.mjs verify  <archive.json>
+  node scripts/backup.mjs preview <archive.json> [data-dir]
   node scripts/backup.mjs restore <archive.json> <new-directory>`
 try {
   const [cmd, ...args] = process.argv.slice(2)
   if (cmd === '--help' || cmd === 'help') console.log(HELP)
   else {
-    const action = {create, verify: verified, restore}[cmd]
-    requireOk(['create','verify','restore'].includes(cmd) && action.length === args.length &&
+    const action = {create, verify: verified, restore,preview}[cmd]
+    requireOk(['create','verify','restore','preview'].includes(cmd) && (action.length === args.length||(cmd==='preview'&&args.length===1)) &&
       args.every(Boolean), HELP)
-    const bundle = action(...args.map(s => path.resolve(s)))
-    console.log(JSON.stringify({ operation: cmd, files: bundle.files.length, sha256: bundle.sha256 }))
+    const bundle = await action(...args.map(s => path.resolve(s)))
+    console.log(JSON.stringify({ operation: cmd, files: bundle.files.length, sha256: bundle.sha256,...bundle.summary }))
   }
 } catch (e) {
   console.error('Backup operation failed:', e.code || e.message)

@@ -86,7 +86,7 @@ test('demo session handle provides isolated offline triage, accept, stats, sync 
     assert.equal(c.supportsShareInbox, false);
 
     await assert.rejects(c.fetchGitHubRepoMeta('owner/repo'), /network_failed/);
-    c.exportLocalBackup();
+    await c.exportLocalBackup();
     c.openExternalUrl('https://example.com/privacy');
     assert.equal(opened, 1);
 

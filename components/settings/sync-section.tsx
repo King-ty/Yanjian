@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
@@ -28,6 +28,7 @@ function InterestsEditor({ initial }: { initial: string }) {
 export function SyncSection() {
   const controller = useController();
   const state = useControllerState();
+  const [failed, setFailed] = useState(false);
   const { tr } = useI18n();
   return (
     <SectionCard title={tr('同步与本地数据')}>
@@ -62,11 +63,21 @@ export function SyncSection() {
         <Button
           size="sm"
           variant="secondary"
-          onClick={() => controller.exportLocalBackup()}
+          onClick={async () => {
+            setFailed(false);
+            try {
+              await controller.exportLocalBackup();
+            } catch {
+              setFailed(true);
+            }
+          }}
         >
           <Download className="h-4 w-4" /> {tr('导出本机备份 JSON（不含 Token）')}
         </Button>
       </div>
+      {failed && (
+        <p role="alert">{tr('备份失败，请检查资料格式、敏感字段和文件大小。')}</p>
+      )}
     </SectionCard>
   );
 }

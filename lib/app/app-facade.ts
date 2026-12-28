@@ -1,3 +1,4 @@
+import { workspaceArchive } from '../domain/backup.ts';
 import { zoteroMode } from './zotero-delivery.ts';
 import { describeUndo } from '../domain/review-undo.ts';
 import type { Platform } from '../platform/types.ts';
@@ -514,16 +515,21 @@ export function createAppFacade(deps: {
       if (gatewayUrl) gatewayUrl = configStore.setGatewayUrl('');
       await activate({ ownerRepo: '', branch: 'main' }, seq);
     },
-    exportLocalBackup() {
-      const data = {
+    async exportLocalBackup() {
+      const active = session;
+      const snap = active.store.getSnapshot();
+      const archive = await workspaceArchive({
         exportedAt: new Date(platform.now()).toISOString(),
-        state: session.store.getSnapshot().state,
-        conflicts: session.store.getSnapshot().conflicts,
-        note: '本导出不含任何 GitHub/Zotero Token',
-      };
+        state: snap.state,
+        conflicts: snap.conflicts,
+        pending: pendingEdits(snap.meta),
+        source: active.key ? connection : null,
+      });
+      if (active !== session) throw Error('工作区已切换');
       platform.downloadFile(
         'yanjian-local-backup-' + Date.now() + '.json',
-        JSON.stringify(data, null, 2) + '\n',
+        JSON.stringify({ ...archive, note: '本导出不含任何 GitHub/Zotero Token' }) +
+          '\n',
       );
     },
 
