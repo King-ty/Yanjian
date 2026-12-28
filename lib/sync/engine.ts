@@ -1,3 +1,4 @@
+import { DISCUSSIONS_PATH, isDiscussionPath } from '../domain/reports.ts';
 import { expandIndexChanges } from './index-publication.ts';
 import { mergeRestored } from './restore-merge.ts';
 import { downloadChecked } from './downloads.ts';
@@ -178,8 +179,16 @@ export class SyncEngine {
           ? this.expectedRepoId()
           : this.expectedRepoId;
       const scope = cacheScope(transport.ownerRepo, branchName, expected);
-      const valid = await isVerifiedBase(snap.base, scope);
-      const same = valid && remoteHead === snap.base.headOid;
+      const match = await isVerifiedBase(snap.base, scope);
+      // A v2 cache predates the discussion catalog. Relist root and data
+      // once, but preserve verified Markdown, inbox and decision subtrees.
+      const valid =
+        match ||
+        (await isVerifiedBase(
+          snap.base,
+          cacheScope(transport.ownerRepo, branchName, expected, 2),
+        ));
+      const same = match && remoteHead === snap.base.headOid;
       // BroadcastChannel delivery can lag behind another tab's committed edit.
       // Check the persisted revision without taking a write lock.
       if (same && noPendingChanges(snap)) await this.store.ensureBase?.(true);
@@ -200,7 +209,9 @@ export class SyncEngine {
             directories,
             previous: valid
               ? {
-                  directories: snap.base.cache!.directories,
+                  directories: match
+                    ? snap.base.cache!.directories
+                    : { ...snap.base.cache!.directories, '': '', data: '' },
                   files: snap.base.fileShas!,
                 }
               : undefined,
@@ -225,7 +236,7 @@ export class SyncEngine {
       } else {
         const toFetch: string[] = [];
         for (const [p, sha] of remotePathShas) {
-          if (p === 'data/desk.json') continue; // never download derived full preview index
+          if (p === 'data/desk.json' || isDiscussionPath(p)) continue; // never download derived full preview index
           if (baseFileShas[p] !== sha) toFetch.push(p);
         }
         // Also need base.fileTexts for unchanged small files -> they come from cache.
@@ -318,6 +329,27 @@ export class SyncEngine {
         remoteTexts,
         desiredFiles,
       );
+
+      if (
+        !same &&
+        (!match ||
+          directories.inbox !== snap.base.cache!.directories.inbox ||
+          directories['data/discussions'] !==
+            snap.base.cache!.directories['data/discussions'] ||
+          remotePathShas.get(DISCUSSIONS_PATH) !== baseFileShas[DISCUSSIONS_PATH]) &&
+        (Object.keys(remoteState.reports).length ||
+          remotePathShas.has(DISCUSSIONS_PATH))
+      ) {
+        const { publishDiscussions } = await import('./discussion-publication.ts');
+        await publishDiscussions(
+          changes,
+          transport,
+          remoteHead,
+          directories,
+          remotePathShas,
+          remoteState,
+        );
+      }
 
       if (!changes.length) {
         const cleanBase: StoredBase = await sealBase(

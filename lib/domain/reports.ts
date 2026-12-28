@@ -1,5 +1,9 @@
 import type { Report } from './types.ts';
 
+export const DISCUSSIONS_PATH = 'data/discussions.json';
+export const isDiscussionPath = (path: string) =>
+  path === DISCUSSIONS_PATH || /^data\/discussions\/[0-9a-f]{64}\.json$/.test(path);
+
 const tasks = '(daily|weekly|start|agent-[a-z0-9][a-z0-9-]{0,23})';
 const base = '([0-9]{4}-[0-9]{2}-[0-9]{2})-' + tasks;
 export const reportPath = new RegExp(

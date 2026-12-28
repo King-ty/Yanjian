@@ -6,6 +6,8 @@ import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual as equal} from 'node:util'
 import {formatRecord,parseRecord,recordPath,indexText,stateText,viewOf,readIndex,validDesk} from '../lib/domain/records.ts'
 import {verifyIndexParts,buildLibraryIndex} from '../lib/domain/index-format.ts'
+import {buildDiscussionIndex,discussionParts,DISCUSSIONS_PATH} from '../lib/domain/discussion-index.ts'
+import {gitBlobSha} from '../lib/sync/git-sha.ts'
 import {workspaceReportPaths} from '../lib/domain/report-files.ts'
 import {validateReport,candidateId,reportPath,marker,inboxDirectory} from '../lib/domain/reports.ts'
 
@@ -43,13 +45,14 @@ if(cmd==='init'){
  save('config/tasks.json','{}\n')
 }
 const idx='data/desk.json',state='data/state.json',aliases='data/aliases.json'
-const byPath={}
+const byPath={},rawReports=new Map()
 function visitReports(dir){
  for(const name of files(dir)){
   const p=dir+'/'+name
   if(inboxDirectory(p)&&lstatSync(file(p)).isDirectory()){visitReports(p);continue}
   if(!reportPath.test(p))continue
-  const r=json(p)
+  const raw=read(p),r=JSON.parse(raw)
+  if(cmd==='rebuild')rawReports.set(p,raw)
   if(!validateReport(r,p))throw Error('Invalid report '+p)
   byPath[p]=r
  }
@@ -103,10 +106,24 @@ try{sharded=JSON.parse(current)?.version===2}catch{if(cmd!=='rebuild')throw Erro
 if(cmd==='rebuild'){
  // Publish the header last. Preserve any legacy embedded dismissals until
  // the owner has moved them to the monthly decisions format.
+ const hasCatalog=existsSync(file(DISCUSSIONS_PATH))
+ const previousCatalog=hasCatalog?read(DISCUSSIONS_PATH):null
+ if(hasCatalog)await discussionParts(previousCatalog)
+ const blobs=new Map()
+ for(const [path,text] of rawReports)blobs.set(path,await gitBlobSha(text))
+ const discussion=blobs.size||hasCatalog?await buildDiscussionIndex(byPath,blobs,{}):new Map()
+ for(const [path,text] of rawReports)if(read(path)!==text)throw Error('Report changed during rebuild')
  const outputs=full.dismissed?.length?new Map([[idx,indexText(view)]]):await buildLibraryIndex(view,sharded)
  for(const [p,text] of outputs)if(p!==idx&&(!existsSync(file(p))||read(p)!==text))save(p,text,true)
  save(state,stateText(full),true)
  save(idx,outputs.get(idx),true)
+ // Offline checkouts have no verified remote tree IDs. Leave them out.
+ for(const [p,text] of discussion)if(p!==DISCUSSIONS_PATH)save(p,text)
+ if(discussion.size){
+  const before=existsSync(file(DISCUSSIONS_PATH))?read(DISCUSSIONS_PATH):null
+  if(before!==previousCatalog)throw Error('Discussion index changed during rebuild')
+  save(DISCUSSIONS_PATH,discussion.get(DISCUSSIONS_PATH),hasCatalog)
+ }
 }
 if(!equal(s.order,order)&&cmd!=='rebuild')throw Error('Index drift: rebuild after checking Markdown changes')
 if(json(idx).version===2)await verifyIndexParts(read(idx),full,async(p,limit)=>{
