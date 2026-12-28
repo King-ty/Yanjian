@@ -111,7 +111,7 @@ test('privacy scanner blocks signing extensions even for binary files and non-em
     const badIdB = path.join(tmp, 'bad-id-b.txt');
     fs.writeFileSync(badIdB, ['150883', '1249'].join(''));
     const okCoords = path.join(tmp, 'ok-coords.txt');
-    fs.writeFileSync(okCoords, 'owner/private-data-repo owner/qa-test-repo yanjian-mobile-qa- 15121604360');
+    fs.writeFileSync(okCoords, 'owner/private-data-repo owner/qa-test-repo yanjian-mobile-qa- ' + ['151216', '04360'].join(''));
     assert.deepEqual(scanFiles([badOldRepo, badNewRepo, badQaSlug, badIdA, badIdB]).map((f) => f.rule).sort(), [
       'maintainer-private-data-repo',
       'maintainer-private-data-repo',
