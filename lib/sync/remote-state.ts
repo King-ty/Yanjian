@@ -177,11 +177,24 @@ export async function computeOutgoingChanges(
   const deskText = desiredFiles.get('data/desk.json');
   if (deskText) {
     const stateJsonChanged = changes.some((c) => c.path === 'data/state.json');
-    if (forceDeskWrite || stateJsonChanged || !remotePathShas.has('data/desk.json')) {
+    // Reuse the per-record diff above. Comparing both sorted record sets
+    // again makes a one-item review pay for the entire library twice.
+    const recordsChanged =
+      Object.keys(desiredState.records).length !== remoteRecordByPath.size ||
+      changes.some((c) => recordFileRe.test(c.path));
+    if (
+      forceDeskWrite ||
+      recordsChanged ||
+      stateJsonChanged ||
+      !remotePathShas.has('data/desk.json')
+    ) {
       changes.push({ path: 'data/desk.json', content: deskText });
     } else {
       const expectedRemoteDesk = serializeDerivedDeskText(remoteState.records);
-      if (!canonicalJsonEqual(deskText, expectedRemoteDesk)) {
+      if (
+        deskText !== expectedRemoteDesk &&
+        !canonicalJsonEqual(deskText, expectedRemoteDesk)
+      ) {
         changes.push({ path: 'data/desk.json', content: deskText });
       }
     }

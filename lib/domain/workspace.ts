@@ -37,6 +37,7 @@ export type TombstoneValue = import('./types.ts').Tombstone;
 export interface StoredBase {
   /** False only for a disk-backed base whose contents have not been read yet. */
   loaded?: boolean;
+  cache?: { scope: string; directories: Record<string, string>; digest: string };
   headOid: string;
   state: WorkspaceState;
   fileShas?: Record<string, string>;

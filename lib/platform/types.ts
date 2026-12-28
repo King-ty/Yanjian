@@ -69,7 +69,7 @@ export interface WorkspaceTx {
 
 export interface LocalStore {
   /** Call before inspecting the base contents. Memory stores keep them resident. */
-  ensureBase?(): Promise<void>;
+  ensureBase?(checkRevision?: boolean): Promise<void>;
   open(): Promise<void>;
   getSnapshot(): LocalSnapshot;
   subscribe(listener: (snapshot: LocalSnapshot) => void): () => void;

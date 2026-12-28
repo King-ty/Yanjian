@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Reuse unchanged Git subtrees and skip workspace writes on a verified clean head. 仓库无变化时跳过本机写入，有变化时复用未变目录。
 - Copy each touched map once per local transaction and read the saved sync base only on demand. 本地事务内同一集合只复制一次，按需读取同步基线。
 - Undo cancels unsent Zotero requests, reconciles in-flight results read-only and keeps external annotations and collections. 撤销仅影响研笺，取消未发出的 Zotero 任务，只读核对在途结果，保留外部批注与收藏夹。
 - Choose immediate, GitHub-confirmed (default), or fully manual Zotero delivery. Retry explicitly and send selected records in a batch. Zotero 支持收录后立即推送、对应版本同步到 GitHub 后推送（默认）与完全手动单篇或批量推送。

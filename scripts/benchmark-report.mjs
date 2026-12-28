@@ -40,6 +40,8 @@ const counts = new Set([
   'extraBlobPaths',
   'pushedFiles',
   'initialRequests',
+  'unchangedRequests',
+  'unchangedWrites',
   'incrementalRequests',
   'treeCalls',
 ]);

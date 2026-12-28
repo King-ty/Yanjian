@@ -1,4 +1,4 @@
-import { listTreeDir } from '../domain/git-trees.ts';
+import { listTreeDir, treeShaOK, TreeReadError } from '../domain/git-trees.ts';
 import { reportPath } from '../domain/reports.ts';
 import {
   recordFileRe,
@@ -23,14 +23,17 @@ export interface RepoMeta {
   archived?: boolean;
 }
 
+export type TreeOptions = {
+  reviewOnly?: boolean;
+  directories?: Record<string, string>;
+  previous?: { directories: Record<string, string>; files: Record<string, string> };
+};
+
 export interface GitHubTransport {
   readonly ownerRepo: string;
   getRepoMeta(): Promise<RepoMeta>;
   getBranchHead(branch: string): Promise<string>;
-  listTrackedPaths(
-    ref: string,
-    opts?: { reviewOnly?: boolean },
-  ): Promise<Map<string, string>>;
+  listTrackedPaths(ref: string, opts?: TreeOptions): Promise<Map<string, string>>;
   readFilesAt(ref: string, paths: string[]): Promise<Map<string, string | null>>;
   commitFiles(opts: {
     branch: string;
@@ -127,7 +130,7 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
       return sha;
     },
 
-    async listTrackedPaths(ref: string, opts: { reviewOnly?: boolean } = {}) {
+    async listTrackedPaths(ref: string, opts: TreeOptions = {}) {
       if (!SHA40.test(ref)) throw new Error('Expected 40-char commit SHA');
       const commit = await getJson<{ tree?: { sha?: string } }>(
         '/git/commits/' + encodeURIComponent(ref),
@@ -137,63 +140,41 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
         throw new SyncError('retry', 'GitHub commit tree 返回异常');
 
       const out = new Map<string, string>();
-      const rootRows = await listTreeDir(getTree, rootSha, '');
-      const findTree = (name: string) =>
-        rootRows.find(
-          (e) => e.path === name && e.type === 'tree' && e.mode === '040000',
-        );
-
-      const interests = rootRows.find(
-        (e) => e.fullPath === 'interests.md' && e.type === 'blob',
-      );
-      if (interests) out.set('interests.md', interests.sha);
-
-      if (findTree('inbox')) {
-        const inboxRows = await listTreeDir(getTree, rootSha, 'inbox');
-        for (const e of inboxRows) {
-          if (e.type === 'blob' && e.fullPath && isTrackedSyncPath(e.fullPath)) {
-            out.set(e.fullPath, e.sha);
+      const dirs = opts.directories ?? {};
+      const previous = opts.reviewOnly ? undefined : opts.previous;
+      const isTrackedDir = (dir: string) =>
+        dir === 'inbox' ||
+        dir === 'data' ||
+        dir === 'data/decisions' ||
+        (!opts.reviewOnly &&
+          /^(?:records|records\/(?:paper|note|idea|question))$/.test(dir));
+      // Follow the child's tree SHA directly. Reusing a directory also
+      // accounts for deletions because only children of the new root survive.
+      async function visit(sha: string, dir: string): Promise<void> {
+        if (!treeShaOK(sha)) throw new TreeReadError();
+        const prefix = dir ? dir + '/' : '';
+        dirs[dir] = sha;
+        if (previous && previous.directories[dir] === sha) {
+          for (const [path, oid] of Object.entries(previous.directories))
+            if (path.startsWith(prefix)) dirs[path] = oid;
+          for (const [path, oid] of Object.entries(previous.files))
+            if (path.startsWith(prefix) && isTrackedSyncPath(path)) out.set(path, oid);
+          return;
+        }
+        const rows = await listTreeDir(getTree, sha);
+        for (const row of rows) {
+          if (!row.path || row.path.includes('/') || row.path.includes('\\'))
+            throw new TreeReadError();
+          const p = prefix + row.path;
+          if (row.type === 'tree' && row.mode === '040000' && isTrackedDir(p)) {
+            await visit(row.sha, p);
+          } else if (row.type === 'blob' && isTrackedSyncPath(p)) {
+            if (!treeShaOK(row.sha)) throw new TreeReadError();
+            out.set(p, row.sha);
           }
         }
       }
-
-      if (findTree('data')) {
-        const dataRows = await listTreeDir(getTree, rootSha, 'data');
-        for (const e of dataRows) {
-          if (e.type === 'blob' && e.fullPath && isTrackedSyncPath(e.fullPath)) {
-            out.set(e.fullPath, e.sha);
-          }
-        }
-        if (dataRows.some((e) => e.path === 'decisions' && e.type === 'tree')) {
-          const decRows = await listTreeDir(getTree, rootSha, 'data/decisions');
-          for (const e of decRows) {
-            if (e.type === 'blob' && e.fullPath && decisionsPathRe.test(e.fullPath)) {
-              out.set(e.fullPath, e.sha);
-            }
-          }
-        }
-      }
-
-      if (!opts.reviewOnly && findTree('records')) {
-        const recordsRoot = await listTreeDir(getTree, rootSha, 'records');
-        const kinds = recordsRoot
-          .filter(
-            (e) =>
-              e.type === 'tree' &&
-              ['paper', 'question', 'note', 'idea'].includes(e.path),
-          )
-          .map((e) => e.path)
-          .sort();
-        for (const kind of kinds) {
-          const rows = await listTreeDir(getTree, rootSha, 'records/' + kind);
-          for (const e of rows) {
-            if (e.type === 'blob' && e.fullPath && recordFileRe.test(e.fullPath)) {
-              out.set(e.fullPath, e.sha);
-            }
-          }
-        }
-      }
-
+      await visit(rootSha, '');
       return out;
     },
 

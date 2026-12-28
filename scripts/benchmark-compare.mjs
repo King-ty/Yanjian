@@ -69,7 +69,7 @@ function prepare(sha, which) {
     copyFileSync(join('scripts', script), join(cwd, 'scripts', script));
   return cwd;
 }
-function measure(cwd) {
+function measure(cwd, baseline) {
   const file = join(cwd, 'sample.json');
   execFileSync(
     process.execPath,
@@ -79,6 +79,7 @@ function measure(cwd) {
       '--json',
       file,
       ...(quick ? ['--quick'] : []),
+      ...(baseline ? ['--measure-baseline'] : []),
     ],
     {
       cwd,
@@ -92,7 +93,8 @@ function includeScreens(source, names, kind) {
   let stamp = {};
   const manifest = join(source, 'run.json');
   if (existsSync(manifest)) stamp = JSON.parse(readFileSync(manifest, 'utf8'));
-  if (stamp.sha === candidate.sha && stamp.dirty === false && stamp.status === 'passed') checks[kind] = 'passed';
+  if (stamp.sha === candidate.sha && stamp.dirty === false && stamp.status === 'passed')
+    checks[kind] = 'passed';
   const rows = screenshotIndex(source, names);
   for (const row of rows) {
     if (row.status === 'ok' && checks[kind] === 'passed')
@@ -120,7 +122,7 @@ try {
           [a, base],
           [b, candidate],
         ])
-      run.raw.push(measure(cwd));
+      run.raw.push(measure(cwd, run === base));
   }
 } catch (e) {
   error = 'Benchmark or evidence collection failed';

@@ -91,6 +91,22 @@ async function runScale(recordCount, reportCount) {
     .slice(treeCounterStart)
     .filter((r) => r.url.includes('/git/trees/')).length;
 
+  const prior = store.getSnapshot();
+  const checkStart = performance.now();
+  const beforeCheck = fake.requestLog.length;
+  const unchanged = await engine.sync();
+  const unchangedMs = performance.now() - checkStart;
+  const unchangedRequests = fake.requestLog.length - beforeCheck;
+  const unchangedWrites = store.getSnapshot().revision - prior.revision;
+  if (
+    unchanged.status !== 'noop' ||
+    (!process.argv.includes('--measure-baseline') &&
+      (unchangedRequests !== 1 ||
+        unchangedWrites !== 0 ||
+        store.getSnapshot() !== prior))
+  )
+    throw Error('unchanged head must use a single request and zero local writes');
+
   let pullBlobsOnIncr = 0;
   const tBase = baseT.readFilesAt;
   baseT.readFilesAt = async (ref, paths) => {
@@ -112,6 +128,11 @@ async function runScale(recordCount, reportCount) {
     ['projectFeed', projMs, `${feed.items.length} candidates`],
     ['mergeWorkspaces (disjoint edits)', mergeMs, ''],
     ['SyncEngine initial pull', initialSyncMs, `treeCalls=${treeCalls}`],
+    [
+      'SyncEngine unchanged',
+      unchangedMs,
+      `requests=${unchangedRequests}, writes=${unchangedWrites}`,
+    ],
     [
       'SyncEngine incremental dismiss+sync',
       incrSyncMs,
@@ -141,6 +162,9 @@ async function runScale(recordCount, reportCount) {
       heapBytes: heapAfterParse - heap0,
       peakRssBytes: process.resourceUsage().maxRSS * 1024,
       initialRequests,
+      unchangedRequests,
+      unchangedWrites,
+      unchangedMs,
       treeCalls,
       incrementalRequests: fake.requestLog.length - incrementalStart,
       extraBlobPaths: pullBlobsOnIncr,
