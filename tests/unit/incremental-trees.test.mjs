@@ -212,3 +212,73 @@ test('a truncated directory cannot replace the prior snapshot or mark it current
   await engine.sync();
   assert.equal(store.getSnapshot().state.records.NEW.title, 'Study NEW');
 });
+
+test('a revision change inside the merge write lock keeps local bytes and creates an explicit conflict', async (t) => {
+  const { fake, store, engine, transport } = await setup(t);
+  await engine.sync();
+  await fake.externalCommit({
+    'records/paper/R1.md': formatRecord({ ...rec('R1'), body: 'REMOTE' }),
+  });
+  const read = transport.readFilesAt;
+  transport.readFilesAt = async (...args) => {
+    const result = await read(...args);
+    await store.reload();
+    return result;
+  };
+  const write = store.transact.bind(store);
+  let once = true;
+  store.transact = async (mutator, opts) => {
+    if (once && opts?.reason === 'pre-merge-sync') {
+      once = false;
+      await write((tx) => {
+        tx.putRecord({ ...rec('R1'), body: 'LOCAL' });
+        tx.putRecord(rec('RACE'));
+      });
+    }
+    return write(mutator, opts);
+  };
+  await engine.sync();
+  assert.equal(once, false);
+  assert.ok(fake.readFileAtHead('records/paper/RACE.md'));
+  assert.ok(fake.readFileAtHead('records/paper/R1.md').includes('REMOTE'));
+  const conflict = store.getSnapshot().conflicts.find((c) => c.entityId === 'R1');
+  assert.equal(conflict.local.body, 'LOCAL');
+  assert.equal(conflict.remote.body, 'REMOTE');
+});
+test('malformed immutable content cannot grant the one-request shortcut', async (t) => {
+  const fake = createFakeGitHub({
+    initialFiles: { ...files(), 'inbox/2026-12-25-agent-bad.json': 'not json' },
+  });
+  const { store, engine } = await setup(t, fake);
+  await engine.sync();
+  assert.equal(store.getSnapshot().base.cache, undefined);
+  clear(fake);
+  await engine.sync();
+  assert.ok(trees(fake).length > 0);
+});
+
+test('a remote tombstone and a new path converge to the same snapshot as a new device', async (t) => {
+  const { fake, store, engine } = await setup(t);
+  await engine.sync();
+  await fake.externalCommit({
+    'records/note/R2.md': null,
+    'data/tombstones.json': JSON.stringify({
+      version: 1,
+      items: [
+        {
+          id: 'R2',
+          kind: 'note',
+          deletedAt: '2026-12-26T12:00:00.000Z',
+          deviceId: 'other',
+        },
+      ],
+    }),
+    'records/note/MOVED.md': formatRecord(rec('MOVED', 'note')),
+  });
+  await engine.sync();
+  const fresh = await setup(t, fake);
+  await fresh.engine.sync();
+  assert.equal(store.getSnapshot().state.records.R2, undefined);
+  assert.equal(fake.readFileAtHead('records/note/R2.md'), null);
+  assert.deepEqual(store.getSnapshot().state, fresh.store.getSnapshot().state);
+});
