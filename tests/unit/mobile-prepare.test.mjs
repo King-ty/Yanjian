@@ -16,6 +16,7 @@ import {
   containsSigningPassword,
   scanFiles,
 } from '../../scripts/check-source-privacy.mjs';
+import { loadQaCoords } from '../../scripts/qa/qa-coords.mjs';
 
 test('prepare-mobile validates bundles, blocks unsafe destinations and copies to target dirs', () => {
   const root = path.resolve(import.meta.dirname, '../..');
@@ -98,6 +99,51 @@ test('privacy scanner blocks signing extensions even for binary files and non-em
     const clean = execFileSync(process.execPath, ['scripts/check-source-privacy.mjs'], { cwd: path.resolve(import.meta.dirname, '../..'), encoding: 'utf8' });
     assert.ok(clean.includes('Source privacy check passed'));
     assert.throws(() => execFileSync(process.execPath, ['scripts/check-source-privacy.mjs', '--nope'], { stdio: 'pipe' }), /Command failed/);
+
+    const badOldRepo = path.join(tmp, 'bad-old-repo.txt');
+    fs.writeFileSync(badOldRepo, ['King-ty', 'research-desk'].join('/'));
+    const badNewRepo = path.join(tmp, 'bad-new-repo.txt');
+    fs.writeFileSync(badNewRepo, ['King-ty', 'Yanjian-data'].join('/'));
+    const badQaSlug = path.join(tmp, 'bad-qa-slug.txt');
+    fs.writeFileSync(badQaSlug, 'yanjian-mobile-qa-' + '20261226');
+    const badIdA = path.join(tmp, 'bad-id-a.txt');
+    fs.writeFileSync(badIdA, ['151216', '0436'].join(''));
+    const badIdB = path.join(tmp, 'bad-id-b.txt');
+    fs.writeFileSync(badIdB, ['150883', '1249'].join(''));
+    const okCoords = path.join(tmp, 'ok-coords.txt');
+    fs.writeFileSync(okCoords, 'owner/private-data-repo owner/qa-test-repo yanjian-mobile-qa- 15121604360');
+    assert.deepEqual(scanFiles([badOldRepo, badNewRepo, badQaSlug, badIdA, badIdB]).map((f) => f.rule).sort(), [
+      'maintainer-private-data-repo',
+      'maintainer-private-data-repo',
+      'maintainer-private-repo-id',
+      'maintainer-private-repo-id',
+      'maintainer-qa-repo-slug',
+    ]);
+    assert.deepEqual(scanFiles([okCoords]), []);
+
+    const cfgPath = path.join(tmp, 'qa-coords.json');
+    fs.writeFileSync(cfgPath, JSON.stringify({ fullName: 'alice/qa-repo', repoId: 123456789, branch: 'main', formalRepo: 'alice/data-repo' }));
+    assert.deepEqual(loadQaCoords({}, { configPath: cfgPath }), { qaRepo: 'alice/qa-repo', qaRepoId: 123456789, formalRepo: 'alice/data-repo', branch: 'main' });
+    const fromEnv = loadQaCoords({ YANJIAN_QA_REPO: 'bob/qa', YANJIAN_QA_REPO_ID: '987654321', YANJIAN_FORMAL_REPO: 'bob/data' }, { configPath: path.join(tmp, 'missing.json') });
+    assert.deepEqual(fromEnv, { qaRepo: 'bob/qa', qaRepoId: 987654321, formalRepo: 'bob/data', branch: 'main' });
+    const envOverride = loadQaCoords({ YANJIAN_QA_REPO: 'env/qa' }, { configPath: cfgPath });
+    assert.equal(envOverride.qaRepo, 'env/qa');
+    assert.equal(envOverride.formalRepo, 'alice/data-repo');
+    const noIdOk = loadQaCoords({ YANJIAN_QA_REPO: 'bob/qa', YANJIAN_FORMAL_REPO: 'bob/data' }, { configPath: path.join(tmp, 'missing.json'), requireQaRepoId: false });
+    assert.equal(noIdOk.qaRepoId, null);
+    assert.throws(() => loadQaCoords({}, { configPath: path.join(tmp, 'missing.json') }), /QA target repo is missing/);
+    assert.throws(() => loadQaCoords({ YANJIAN_QA_REPO: 'bob/qa' }, { configPath: path.join(tmp, 'missing.json') }), /Formal private repo/);
+    assert.throws(() => loadQaCoords({ YANJIAN_QA_REPO: 'bad', YANJIAN_FORMAL_REPO: 'bob/data', YANJIAN_QA_REPO_ID: '1' }, { configPath: path.join(tmp, 'missing.json') }), /QA target repo is missing or invalid/);
+    assert.throws(() => loadQaCoords({ YANJIAN_QA_REPO: 'Bob/qa', YANJIAN_FORMAL_REPO: 'bob/QA', YANJIAN_QA_REPO_ID: '1' }, { configPath: path.join(tmp, 'missing.json') }), /must not be the same repository/);
+    assert.throws(() => loadQaCoords({ YANJIAN_QA_REPO: 'bob/qa', YANJIAN_FORMAL_REPO: 'bob/data', YANJIAN_QA_REPO_ID: '0' }, { configPath: path.join(tmp, 'missing.json') }), /numeric ID is missing or invalid/);
+    assert.throws(() => loadQaCoords({ YANJIAN_QA_REPO: 'bob/qa', YANJIAN_FORMAL_REPO: 'bob/data' }, { configPath: path.join(tmp, 'missing.json') }), /numeric ID is missing or invalid/);
+    const badJsonPath = path.join(tmp, 'bad.json');
+    fs.writeFileSync(badJsonPath, '{broken');
+    assert.throws(() => loadQaCoords({}, { configPath: badJsonPath }), /Unable to read QA coordinate config/);
+    const nullJsonPath = path.join(tmp, 'null.json');
+    fs.writeFileSync(nullJsonPath, 'null');
+    assert.throws(() => loadQaCoords({}, { configPath: nullJsonPath }), /QA target repo is missing/);
+    assert.throws(() => loadQaCoords({ YANJIAN_QA_REPO: 'bob/qa' }, { configPath: tmp }), /Unable to read QA coordinate config/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

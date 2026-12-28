@@ -77,7 +77,7 @@ tests/
   component/               jsdom + React act component/hook tests via tsx-hooks.mjs loader & mock-controller.mjs (9 files, 38 tests)
 ```
 
-## 2. Data format compatibility (private repo `research-desk`)
+## 2. Data format compatibility (private data repository)
 
 The data repository **does not need migration or renaming** and remains **Private**.
 
@@ -209,9 +209,9 @@ You can rehearse the real GitHub OAuth round-trip on `http://127.0.0.1:<port>` w
 1. Open the existing private GitHub App settings page (`https://github.com/settings/apps/<slug>`) → add Callback URL:
    `https://king-ty.github.io/Yanjian/auth/callback` (GitHub Apps allow multiple `callback_urls`; keep a Worker callback URL only if you intentionally run a legacy Worker in parallel — note the production cutover used a separate dedicated Pages OAuth App so the legacy App was not modified).
 2. In GitHub repo `King-ty/Yanjian`: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Optionally add repository **variable** `VITE_GATEWAY_URL` (or rely on `pages.yml` env) and `VITE_DEFAULT_REPO` (`owner/private-data-repo` or leave blank so users enter their own repo) for Pages build.
+3. Optionally add repository **variable** `VITE_GATEWAY_URL` (or rely on `pages.yml` env) and `VITE_DEFAULT_REPO` (`owner/your-data-repo` or leave blank so users enter their own repo) for Pages build.
 4. Trigger **Actions → "Deploy static web app to GitHub Pages" → Run workflow** (manual dispatch only). Verify `https://king-ty.github.io/Yanjian/` loads, and `https://king-ty.github.io/Yanjian/auth/callback` returns the static callback page (not 404).
-5. In Pages Settings, configure gateway URL + repo and test with a fine-grained PAT first (read-only / test repo first, then real `research-desk` once confident). Old Worker remains untouched and usable as fallback.
+5. In Pages Settings, configure gateway URL + repo and test with a fine-grained PAT first (read-only / test repo first, then real private data repo once confident). Old Worker remains untouched and usable as fallback.
 
 ### Step D. Verify OAuth one-click login on preview gateway, then cut over `research-desk` slot
 1. Test one-click OAuth against the preview gateway URL from Settings on `https://king-ty.github.io/Yanjian/` (or deploy Pages once final `VITE_GATEWAY_URL` is known so CSP `connect-src` already contains the final gateway origin). Confirm `https://king-ty.github.io/Yanjian/auth/callback` exchange succeeds and token works on `research-desk`.
@@ -220,7 +220,7 @@ You can rehearse the real GitHub OAuth round-trip on `http://127.0.0.1:<port>` w
    - Do **not** delete `DeskVault` via `deleted_classes` migrations (that deletes stored DO data). Use `gateway/cutover-entry.ts` on existing DO slots as verified below.
    - Set `name: "research-desk"`, `main: "gateway/cutover-entry.ts"`, `AGT_KV` namespace ID and `vars` in your gitignored `wrangler.cutover-prod.local.jsonc` (and sync `wrangler.local.jsonc` to the same content so a later local deploy using `wrangler.local.jsonc` does not silently revert to legacy). Verify with `wrangler deploy --dry-run` then deploy with `npx wrangler deploy --config wrangler.cutover-prod.local.jsonc --message "<label>"` (note: `wrangler deploy` supports `--message`, **not** `-m`).
    - Rollback if anything fails: `npx wrangler rollback <previous-version-id> --name research-desk -y` (restores legacy Worker immediately; Pages V2 pages with local data remain usable during rollback).
-3. Post-cutover cleanup status: legacy monolithic Worker code and its dedicated tests have been retired from the repository working tree (retrievable in git history and owner backups outside the repo). Cloudflare-side old DO data and bindings were intentionally left intact (no `deleted_classes`) so they are never destroyed. The `research-desk` private data repository and external scheduled cron tasks require **zero changes** throughout.
+3. Post-cutover cleanup status: legacy monolithic Worker code and its dedicated tests have been retired from the repository working tree (retrievable in git history and owner backups outside the repo). Cloudflare-side old DO data and bindings were intentionally left intact (no `deleted_classes`) so they are never destroyed. The private data repository and external scheduled cron tasks require **zero changes** throughout.
 
 #### Verified staging rehearsal and production cutover facts (2026-12-25)
 

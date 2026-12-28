@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { connectWebView, adb, getAdbPath } from './android-cdp.mjs';
+import { loadQaCoords } from './qa-coords.mjs';
 
 const SERIAL = process.env.QA_ANDROID_SERIAL || 'emulator-5562';
 if (!/^emulator-\d+$/.test(SERIAL)) throw new Error('QA_ANDROID_SERIAL must be emulator-<port>');
@@ -14,8 +15,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../.
 const SHOT_DIR = path.join(ROOT, 'test-results/mobile-qa');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
-const QA_REPO = process.env.YANJIAN_QA_REPO || 'owner/qa-test-repo';
-const FORMAL_REPO = process.env.YANJIAN_FORMAL_REPO || 'owner/private-data-repo';
+const { qaRepo: QA_REPO, formalRepo: FORMAL_REPO } = loadQaCoords(process.env, { requireQaRepoId: false });
 
 function ghApi(p, jq) {
   const args = ['api', p];

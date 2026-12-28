@@ -303,7 +303,7 @@ test('example', async (t) => {
   - 独立 staging Worker 上完成真实预演：legacy+DO+assets → `gateway/cutover-entry.ts`（`/auth/config` 200）→ `wrangler rollback <preCutoverVersionId> --name <slot> -y` **约 12 秒恢复 legacy 登录页与 DO 解密**，预演后 staging Worker 与 KV 全部删除（结果 JSON 存 gitignored `test-results/cutover/rehearsal-result.json`）。
   - 正式切槽前发现线上版本号已被后续 `wrangler secret put` 推进（`1b875088` → `c0d1817e`），版本号护栏正确拦下并中止；更新回滚目标为含全部 4 个 secret 的健康 legacy 版本 **`c0d1817e-fc21-4d27-b05c-77092d29f49a`** 后切槽成功。另验证 CLI 细节：`wrangler deploy` 支持 `--message` 不支持 `-m`（第一次带 `-m` 在参数解析阶段即被拒绝，未发布任何代码，自动回滚确认 legacy 健康）。
   - **OAuth App 与 secret**：由于旧 App 设置页未渲染 `Client secrets` 入口，改用官方 GitHub App Manifest 流程新建 Pages 专用私有 OAuth App（slug `yanjian-pages-oauth-8df0`，`client_id` `Iv23liNEw0kwOZizFDEn`，权限仅 `contents: write`，回调地址含 `https://king-ty.github.io/Yanjian/auth/callback` 与带尾斜杠形式）。其 `client_secret` 在脚本内存里直接管道传给 `wrangler secret put GITHUB_CLIENT_SECRET` stdin，**从未打印、落盘或进入聊天**；旧 GitHub App、DO 内旧 `app` 记录、`SESSION_KEY`、`OWNER_EMAIL` 均未改动。
-  - **Vault token 来源透明说明**：`GITHUB_VAULT_TOKEN` 由脚本在内存中直接读取本机已登录 `gh` CLI 令牌（`King-ty`，`repo` scope），先经 GitHub API 验证对私库 `owner/private-data-repo`（数字 ID `1508800000` 匹配）有读写权限后，管道传给 `wrangler secret put` stdin（不打印、不落盘）。权限范围比单库 fine-grained PAT 宽，owner 日后可随时用一条 `npx wrangler secret put GITHUB_VAULT_TOKEN --config wrangler.cutover-prod.local.jsonc` 替换为单库 PAT。
+  - **Vault token 来源透明说明**：`GITHUB_VAULT_TOKEN` 由脚本在内存中直接读取本机已登录 `gh` CLI 令牌（`King-ty`，`repo` scope），先经 GitHub API 验证对私库（坐标仅存于本机私有配置，按数字 repoId 匹配）有读写权限后，管道传给 `wrangler secret put` stdin（不打印、不落盘）。权限范围比单库 fine-grained PAT 宽，owner 日后可随时用一条 `npx wrangler secret put GITHUB_VAULT_TOKEN --config wrangler.cutover-prod.local.jsonc` 替换为单库 PAT。
   - **旧 Agent 口令迁移**：先在 owner 未登录旧后台时验证 `GET /api/v1/agent-tokens` 返回 `401 {"error":"Sign in required"}`（解释了用户直接打开链接只看到 error 的原因）；owner 登录旧后台粘贴真实导出 JSON 后，`convertLegacyAgentTokens` 解析出 **`count: 0`、`skippedExpired: 0`**（旧 DO 中无在用的 `agt:` 口令，非勾跳过框），故 0 条写入正式 KV。正式 `AGT_KV` namespace ID `b27961b7c0a2442aa67923b4844f8185`；账号 KV 列表核对只剩这一个正式 KV（无测试临时 KV 残留）。切槽 helper 本地服务（43826）在完成后已 `TaskStop` 关闭以释放内存。
   - **本机配置防误回滚**：`wrangler.local.jsonc` 已同步为线上切槽配置（与 `wrangler.cutover-prod.local.jsonc` 字节一致，`cmp` 通过），原 legacy 版 `wrangler.local.jsonc` 字节备份在 gitignored `test-results/cutover/backup/wrangler.local.jsonc.bak` 并校验 sha256；两者均 gitignored 不进 git。仓库提交的 `wrangler.jsonc` 仍保留 legacy 安全默认值（name `yanjian`），文档已在 README 与 `architecture-v2.md` 明确警告不得用默认 `wrangler.jsonc` 部署 `research-desk`。
 - **切槽后生产边缘实测（全部真实线上请求，非 mock）**：
@@ -314,7 +314,7 @@ test('example', async (t) => {
   - **回滚路径复核**：`wrangler rollback` 回滚的是 Cloudflare 云端已上传的版本快照（不依赖本地仓库是否保留旧源码）；旧版登录读取 DO `app` 记录里的 `clientId`/`clientSecret`（不读 Worker `GITHUB_CLIENT_SECRET`），而旧 App、DO `app` 记录与 `SESSION_KEY` 在云端均未改动，所以回滚到 `c0d1817e` 后旧版 OAuth 登录仍可原样工作。一键回滚命令：`npx wrangler rollback c0d1817e-fc21-4d27-b05c-77092d29f49a --name research-desk -y`。
   - **Pages 正式环境真人 OAuth 登录与首次私库同步闭环（2026-12-25T15:21Z，生产 `wrangler tail` 实测 + 远端提交元信息核验）**：
     - owner 在桌面 Chrome 打开 `https://king-ty.github.io/Yanjian/`，点「使用 GitHub 一键登录」完成 GitHub 授权后，生产边缘 tail 依次记录：`GET /auth/config` **200**（Origin `https://king-ty.github.io`）→ `OPTIONS /auth/oauth/exchange` **204** → `POST /auth/oauth/exchange` **200**（`outcome: "ok"`、`exceptions: []`、wallTime 1587ms / cpuTime 6ms）。证明新 App `client_secret` 换码、`/user` owner 身份校验和浏览器跨域回跳换 token 全链路在正式环境真实通过。
-    - 换码后 **16 秒内**浏览器用拿到的 token 直连 GitHub 向正式私库 `owner/private-data-repo` 推送真实 GraphQL CAS 提交 **`64d5328b17`**（首行 `yanjian: sync (4 files)`，提交时间 `2026-12-25T15:21:22Z`）。只读核对该提交改动的文件路径仅为 `data/desk.json`、`data/feedback.json`、`data/integrations.json`、`data/tombstones.json` 4 个 `data/` 元数据文件——**`inbox/` 与 `records/` 零改动**，正式数据硬不变量在线上真人登录中成立。验收完成后生产 `wrangler tail` 与本地监听器均已停止。
+    - 换码后 **16 秒内**浏览器用拿到的 token 直连 GitHub 向正式私库 `<正式数据私库>` 推送真实 GraphQL CAS 提交 **`64d5328b17`**（首行 `yanjian: sync (4 files)`，提交时间 `2026-12-25T15:21:22Z`）。只读核对该提交改动的文件路径仅为 `data/desk.json`、`data/feedback.json`、`data/integrations.json`、`data/tombstones.json` 4 个 `data/` 元数据文件——**`inbox/` 与 `records/` 零改动**，正式数据硬不变量在线上真人登录中成立。验收完成后生产 `wrangler tail` 与本地监听器均已停止。
 
 #### I. Zotero 云端 `api.zotero.org` 真实个人库写入、查重与无痕恢复（已测完并 100% 还原）
 
@@ -351,7 +351,7 @@ test('example', async (t) => {
   - vault 私库预置**手写同名笔记** `Yanjian/碰撞测试笔记.md`（内容常量 `HANDWRITTEN`）；数据私库用 `scripts/library.mjs init` 初始化并写入 1 条标题同为「碰撞测试笔记」的合成候选，`scripts/library.mjs verify` 通过后用非强推提交推送。
   - 本机服务以 `/Yanjian/` base 托管真实 V2 构建产物（Playwright context 设置 `serviceWorkers: 'block'` 防缓存干扰），用 390×844 手机视口真 Chromium 走完整界面。
 - **通过项（`ok: true`）**：
-  1. 在「设置」页填 `owner/repo` 与访问令牌密码框，点「验证并保存连接」→ 显示「已验证仓库权限并连接成功！」，浏览器直连 GitHub 从**临时数据私库**完成首次同步（对正式 `research-desk` 零调用）。
+  1. 在「设置」页填 `owner/repo` 与访问令牌密码框，点「验证并保存连接」→ 显示「已验证仓库权限并连接成功！」，浏览器直连 GitHub 从**临时数据私库**完成首次同步（对正式数据私库零调用）。
   2. 收件箱找到候选点「收录」（及确认面板）→ 正式库 `#library` 列表真实出现该条记录。
   3. 「设置」页 Obsidian 区块通过真实表单填入临时 vault 私库、目录 `Yanjian`、vault 名与 token（界面自动通过 `fetchGitHubRepoMeta` 补数字 `repoId`）→ 点「保存 Obsidian 配置」→ 显示「Obsidian 配置已保存。」。
   4. 正式库列表点该记录的「推 Obsidian」→ 浏览器直连 `api.github.com` 真实执行私有库门禁检查与非强推 `createCommitOnBranch` → 界面提示 **`Obsidian 已创建`**。
@@ -401,7 +401,7 @@ test('example', async (t) => {
 
 以下边界是**当前真实剩余未闭合**的项（已完成项如正式切槽、Zotero 云端真实写入无痕恢复、`zotero://` 隔离拉起、真 GitHub vault 推送与真 Obsidian 渲染等不再列入）：
 
-1. **OAuth GitHub App 安装范围（非代码缺陷的平台规则）**：三端原生 App 壳的真实 OAuth 登录与同步分拣均已在模拟器打通（见 §6.1–6.3：鸿蒙与 iOS 由用户在模拟器模态 WebView 亲手登录，Android 模态 WebView 登录一次后凭 Cookie 秒过；三端 `oauth.exchange` 经生产网关真实换码 `200` 且 token 入原生安全存储）。此前 5.3.L 中「ArkWeb 换码后拉取超时/Android 未自动走完 OAuth」已随原生模态 + 共享 `exchangeOAuthCode` + 超时参数透传修复而解决。**仍存在的边界**：正式 GitHub App `yanjian-pages-oauth-8df0` 仅安装在 owner 正式私库等已授权仓库，未安装到新建的独立测试私库 `owner/qa-test-repo`，因此 OAuth 换到的 `ghu_` token 请求测试私库元数据按 GitHub 规则返回 404（目标确为测试仓，未触碰正式私库）。实际自用只需把 OAuth GitHub App 安装到对应私有数据仓库（或用 PAT 连接）即可用 OAuth 直连同步。
+1. **OAuth GitHub App 安装范围（非代码缺陷的平台规则）**：三端原生 App 壳的真实 OAuth 登录与同步分拣均已在模拟器打通（见 §6.1–6.3：鸿蒙与 iOS 由用户在模拟器模态 WebView 亲手登录，Android 模态 WebView 登录一次后凭 Cookie 秒过；三端 `oauth.exchange` 经生产网关真实换码 `200` 且 token 入原生安全存储）。此前 5.3.L 中「ArkWeb 换码后拉取超时/Android 未自动走完 OAuth」已随原生模态 + 共享 `exchangeOAuthCode` + 超时参数透传修复而解决。**仍存在的边界**：正式 GitHub App `yanjian-pages-oauth-8df0` 仅安装在 owner 正式私库等已授权仓库，未安装到新建的独立测试私库 `<QA 测试私库>`，因此 OAuth 换到的 `ghu_` token 请求测试私库元数据按 GitHub 规则返回 404（目标确为测试仓，未触碰正式私库）。实际自用只需把 OAuth GitHub App 安装到对应私有数据仓库（或用 PAT 连接）即可用 OAuth 直连同步。
 2. **`zotero://` 系统原生确认框自动点击与 Zotero UI 选中高亮态**：协议经 LaunchServices 与 Chromium 触达隔离实例且不串真实 profile 已验证（5.3.J）；macOS 原生确认框自动点击需辅助功能 TCC 权限（刻意未申请），UI 内部选中高亮未断言。另 `external-push.ts` 面向云端 `api.zotero.org`，原生直连 Zotero Local API（`userID=0` / `Zotero-Server-ID`）需产品决定是否加适配器（5.3.D 用桥接 `fetchImpl` 测的）。
 3. **物理手机真机 OS 边界与三端原生 App 真机安装（iOS/Android/HarmonyOS 物理设备，owner 拍板不做专项真机 QA、后续靠用户报 issue）**：模拟器层已覆盖手机 WebView（系统浏览器）与三端独立原生 App 安装包（`apps/mobile/`，见 §6）的 OAuth、同步分拣、分享投递、杀进程持久化与离线（鸿蒙/Android 真断网已测；iOS 模拟器断网边界见 §6.3）；物理真机上的自签/开发者签名安装、OS 存储压力驱逐 IndexedDB、PWA 主屏安装容器、自定义 scheme 系统权限确认仍未测。**按 owner 2026-12-26 拍板：不再把物理真机测试列为本项目主动待办，保持物理手机全程零命令零触碰，真机兼容问题交由用户反馈 GitHub issue 后跟进。**
 4. **Obsidian 插件自身在真宿主里向真实 GitHub 数据私库推送审核/投递**：真 vault 推送（Web `pushRecordToObsidian`）+ 真 Obsidian 打开渲染已完整真测通过（5.3.K）；插件侧边栏数据层 `obsidian-plugin/src/github-store.ts` 在真 Obsidian 加载点按时对端为本机假 GitHub server（5.3.C），插件内 `SyncEngine` 直连真 GitHub 仓库推送未在宿主里单独跑（共用同一 `SyncEngine` 与非强推 CAS，已在浏览器与单测覆盖）。
@@ -414,7 +414,7 @@ test('example', async (t) => {
 
 纯代码层可补的已达 99.92% 行覆盖，剩余 9 行均为刻意保留防御代码，**不建议再为提高数字而写破坏封装的 mock 测试**。若继续增强信心，按价值排序（真机主动手测已按 owner 拍板移出计划，靠用户报 issue）：
 
-1. **模拟器回归脚本复跑与扩展**：长期保留 QA 私库 `owner/qa-test-repo` 与专用模拟器，改动 `lib/`、`components/` 或原生桥后用 `scripts/qa/android-sim-verify.mjs` 与 `scripts/qa/ios-sim-verify.mjs` 复跑模拟器验收（复跑方法见 §7.4）。
+1. **模拟器回归脚本复跑与扩展**：长期保留 QA 私库 `<QA 测试私库>` 与专用模拟器，改动 `lib/`、`components/` 或原生桥后用 `scripts/qa/android-sim-verify.mjs` 与 `scripts/qa/ios-sim-verify.mjs` 复跑模拟器验收（复跑方法见 §7.4）。
 2. ~~iOS 原生 Share Extension 与鸿蒙第三方分享面板联动~~（**已在 `0.7.0` 本地版本完成并在三端模拟器实测通过，见 §9**；物理真机与公开安装包分发仍按 owner 发布节奏跟进）。
 3. **可选 `zotero://` 系统弹窗人工确认**：打开 V2 记录「在 Zotero 打开」链接，人工点一次系统「允许」，确认 Zotero 选中对应条目即可（隔离自动化已完成协议与安全性验证）。
 
@@ -461,12 +461,12 @@ test('example', async (t) => {
 
 ### 6.0 三端共用 QA 隔离护栏与测试私库（2026-12-26）
 
-- **专用测试私库**：新建私有仓 `owner/qa-test-repo`（数字 `repoId = 1512100000`，`main` 分支），只含 2 条合成正式记录（`Q-QA-1` 研究问题、`N-QA-1` 笔记）与 2 份合成候选报告（共 5 个候选，其中 1 条带 `about: 'Q-QA-1'` 交叉评议）；种子文件经 `scripts/library.mjs verify` 校验通过（`verified: true`）。**远端测试私库按 owner 决定长期保留在 GitHub 供后续持续 QA 使用（不删除，坐标另存于本机 `~/.config/yanjian-qa/qa-repo.json`）。** 多轮测试后仓内已累积真实测试产生的分享候选与裁决账本（非纯初始种子状态），因此验收脚本一律断言**相对计数变化、远端新增文件名集合差与远端提交变更文件白名单**，绝不写死初始绝对计数。
+- **专用测试私库**：新建私有仓 `<QA 测试私库>`（数字 `repoId = <QA_REPO_ID>`，`main` 分支），只含 2 条合成正式记录（`Q-QA-1` 研究问题、`N-QA-1` 笔记）与 2 份合成候选报告（共 5 个候选，其中 1 条带 `about: 'Q-QA-1'` 交叉评议）；种子文件经 `scripts/library.mjs verify` 校验通过（`verified: true`）。**远端测试私库按 owner 决定长期保留在 GitHub 供后续持续 QA 使用（不删除，坐标另存于本机 `~/.config/yanjian-qa/qa-repo.json`）。** 多轮测试后仓内已累积真实测试产生的分享候选与裁决账本（非纯初始种子状态），因此验收脚本一律断言**相对计数变化、远端新增文件名集合差与远端提交变更文件白名单**，绝不写死初始绝对计数。
 - **三重防误写正式私库护栏**：
   1. QA 构建（`YANJIAN_QA_REPO` / `YANJIAN_QA_REPO_ID` 编译期注入）预置连接并把 OAuth 换码结果的 `ownerRepo` 强制覆盖为测试私库（正式网关 OAuth 默认返回正式私库名，已被覆盖）；
-  2. 连接写入 `expectedRepoId = 1512100000`，`SyncEngine` 每次同步核对远端数字 `repoId` 不一致即拒绝；
+  2. 连接写入 `expectedRepoId = <QA_REPO_ID>`，`SyncEngine` 每次同步核对远端数字 `repoId` 不一致即拒绝；
   3. `lib/platform/mobile/qa-guard.ts` 包装 `platform.fetch`：所有非 GET/HEAD 请求仅允许指向 `api.github.com` 上精确匹配测试仓名的 REST 路径或 GraphQL `variables.input.branch.repositoryNameWithOwner`（其余一律本地抛错拦截，已有单测覆盖各种绕过形状）。
-- **正式私库零写入核验**：测试前后 `owner/private-data-repo` 的 `main` HEAD 均为 `96b752d593293b1799d9c47c92db8250ddebd6e2`（零变化）；物理手机全程零命令零触碰。
+- **正式私库零写入核验**：测试前后 `<正式数据私库>` 的 `main` HEAD 均为 `96b752d593293b1799d9c47c92db8250ddebd6e2`（零变化）；物理手机全程零命令零触碰。
 
 ### 6.1 阶段 1：鸿蒙 NEXT ArkTS 原生壳（模拟器实测通过）
 
@@ -501,7 +501,7 @@ test('example', async (t) => {
      - **本地离线可用证据**：`am force-stop` 后冷启动，离线渲染「收件箱」标题与本地 IndexedDB 持久化计数 `待确认 3 · 已收录 0 · 已忽略 3`，离线状态下 Keystore token 仍在（长度 40）且未落 `localStorage`。截图 `android-03-offline-cold-start.png`（状态栏 Wi-Fi 已断开）已人工核对。
   7. **强杀重开持久化与恢复同步**：恢复网络后再次 `force-stop` 冷启动，`credentials.readAll` 从 Keystore 读回凭证（`credLen: 40`、`remembered: true`、`tokenInLs: false`），点击「立即同步」后正常同步到最新远端计数 `[4, 0, 3]`（包含了断网期间/其他客户端写入的最新状态合并）。
   8. **真实系统分享 Intent（`ACTION_SEND` → `onNewIntent` → `share.consume` → 远端 `agent-share`）**：App 在前台运行时执行 `am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "https://example.com/qa-android-share-intent-<ts>" -n app.yanjian.mobile/.MainActivity`（日志返回 `Activity not started, intent has been delivered to currently running top-most instance`，即真实走 `onNewIntent` 路径）→ `MobileLinkDock` 轮询消费 `share.consume` → 测试私库自动生成 `inbox/2026-12-26-agent-share-s3dc31b.json`（`source: 'share'`、URL 精确匹配），`records/` 零改动（`systemShareIntent.recordsUnchanged: true`）。截图 `android-05-share-intent.png` 显示分享卡已出现在收件箱待审列表、计数更新为 `待确认 (4) / 全部 (7)`。
-  9. **正式私库零写入核验**：本轮 `android-sim-verify.mjs` 运行前后 `owner/private-data-repo` `main` HEAD 均为 `96b752d593293b1799d9c47c92db8250ddebd6e2`（`formalRepoUnchanged: true`）。
+  9. **正式私库零写入核验**：本轮 `android-sim-verify.mjs` 运行前后 `<正式数据私库>` `main` HEAD 均为 `96b752d593293b1799d9c47c92db8250ddebd6e2`（`formalRepoUnchanged: true`）。
 - **本阶段实测抓出并已修复的真实缺陷**：
   - **原生桥超时参数丢失（跨端共享 TS 入口 bug）**：`mobile/main.tsx` 里 `bridgeCall` 箭头函数只写了 `(command, args) => client.call(command, args)`，把 `oauth.authorize` 传入的 `{ timeoutMs: 300_000 }` 和 `http.request` 的 `{ timeoutMs: 45_000 }` 吞掉，导致模态授权等用户输密码时前端 30 秒就先超时。修复为 `(command, args, opts) => client.call(command, args, opts)` 后实测通过（修复前鸿蒙/安卓首次 OAuth 均因等用户输入超过 30 秒触发过一次前端超时）。
   - **Android 原生 HTTP 异常被误分类为 `auth_failed`**：`NativeBridge.java` 把不在 `ALLOWED_CODES` 里的 `Exception.getMessage()` 一律兜底为 `auth_failed`，而 `HttpURLConnection` 断网抛出的 `UnknownHostException`/`ConnectException` 的 message 是主机名等普通文本，导致断网时原生桥返回 `auth_failed` 而非 `network_failed`。修复：`NativeHttp.java` 显式把 `SocketTimeoutException` 映射为 `timeout`、`UnknownHostException`/`ConnectException`/`IOException` 映射为 `network_failed`、超大响应映射为 `invalid_response`，未知兜底码改为 `native_error`；重跑真离线验收确认返回 `code: 'network_failed'`。
@@ -526,7 +526,7 @@ test('example', async (t) => {
   1. **真实编译、安装与首屏离线包/本地优先渲染**：`xcodebuild` 真编译产出 `.app` 并用 `simctl install` 安装启动成功；`YanjianBridge command=appInfo result=ok`、`credentials.readAll result=ok`。收件箱标题、5 个底栏 tab 与「链接快速投递」区正常渲染（`ios-01-inbox-initial.png`）。手动投递链接经页面内 `input` + `dispatchEvent` 触发 React `onChange` 点击投递（非外部鼠标事件）。
   2. **真实一键 OAuth 登录（用户在模拟器亲手登录 + 生产网关真实换码 + Keychain 持久化）**：设置页拉起原生模态 `WKWebView` 加载 `https://github.com/login/oauth/authorize?...`（截图 `ios-02-oauth-modal.png` 确认完整渲染官方「Sign in to GitHub to continue to Yanjian Pages OAuth 8df0」页面）。owner 在 `DeviceHub` 模拟器窗口亲手完成 GitHub 登录；首次登录后原生模态 `onLoad` 拦截 Pages 回调未请求 Pages（`oauth.authorize result=ok`），但因共享 `lib/platform/mobile/oauth.ts` 当时 `oauth.authorize` 调用漏传第 3 参 `{ timeoutMs: 300_000 }`（`http.request` 同样漏传 `45_000`），导致 `bridgeCall` 按默认 30s 先超时（UI 明确报 `Bridge command timed out: oauth.authorize`，`OAUTH_FLOW_KEY` 保留在 `sessionStorage`）。**修复 `oauth.ts`/`http.ts` 透传 `{ timeoutMs }`（并补单测断言 `300_000`/`60_000`/`45_000`）后**，重新发起一键登录，凭 WKWebView 默认 Data Store Cookie **约 1.6 秒自动完成授权回调与换码**：unified log 顺序出现 `oauth.authorize result=ok` → `oauth.exchange result=ok`（生产网关真实换码成功）→ `credentials.write result=ok`（写入 iOS Keychain）。
   3. **OAuth Token Keychain 存储、localStorage 零泄漏与杀进程重启保留**：桥 `credentials.readAll` 实测 `tokenPrefix = 'ghu_'`、长度 `40`、`remembered: true`、`tokenInLocalStorage: false`（把真实 token 字符串与全部 `localStorage` 值逐一比对确认不含；`localStorage` 只有非敏感键 `yanjian.connection.v1`、`yanjian.gateway.url.v1`）。`simctl terminate` 强杀后重新 `simctl launch` 冷启动，`credentials.readAll` 再次从 Keychain 读回相同 `ghu_` token（长度 40，`tokenInLs` 仍为 `false`）。**页面内 WebView 直接 `fetch('https://api.github.com/rate_limit')` 被严格 CSP `connect-src 'self'` 拦截失败（`directWebViewFetchBlockedByCSP: true`）**——证明 UI 不依赖任何远端前端资源/直连，全部外网请求只经原生桥。OAuth token 请求测试私库元数据返回 HTTP `404`（原因同鸿蒙/Android：正式 GitHub App 未安装到独立测试私库，非代码 bug）。完整证据在 `test-results/mobile-qa/ios-oauth-keychain-evidence.json`（`beforeRestart` 与 `afterTerminateAndLaunch` 两组字段一致），截图 `ios-03-oauth-keychain-verified.png` 已人工查看。
-  4. **QA 仓库数字 `repoId` 锁 + PAT 连接与同步分拣**：自动化脚本 `scripts/qa/ios-sim-verify.mjs`（可重复全绿运行，无鼠标/键盘操作）在设置页填入 PAT（进程内存注入 React 受控输入框，不打印不落盘）点「验证并保存连接」→ 显示「已验证仓库权限并连接成功！」，且 `localStorage['yanjian.connection.v1']` 精确为 `ownerRepo = 'owner/qa-test-repo'`、`expectedRepoId = 1512100000`、`branch = 'main'`（结果 JSON 中 `connectionLock` 断言通过）。
+  4. **QA 仓库数字 `repoId` 锁 + PAT 连接与同步分拣**：自动化脚本 `scripts/qa/ios-sim-verify.mjs`（可重复全绿运行，无鼠标/键盘操作）在设置页填入 PAT（进程内存注入 React 受控输入框，不打印不落盘）点「验证并保存连接」→ 显示「已验证仓库权限并连接成功！」，且 `localStorage['yanjian.connection.v1']` 精确为 `ownerRepo = '<QA 测试私库>'`、`expectedRepoId = <QA_REPO_ID>`、`branch = 'main'`（结果 JSON 中 `connectionLock` 断言通过）。
   5. **首次同步与交叉评议可见**：收件箱同步测试私库候选，多次完整重跑初始计数分别为 `[5,0,3]`、`[6,0,5]`、`[6,0,6]`、`[6,0,7]`（随多轮测试投递累积自然增长，状态与远端裁决账本一致），交叉评议卡 `QA Cross Review On Alpha` 在待审可见（`crossReviewVisible: true`），远端分享卡亦在列表可见（跨平台共享同一测试私库白板成立）。截图 `ios-04-inbox-synced.png` 已人工查看。
   6. **忽略分拣不触碰 `inbox/`/`records/`/`desk.json`**：忽略非 `about` 候选后等待远端新 commit，`dismissChangedFiles` 精确为 `['data/decisions/2026-12.json', 'data/feedback.json']`；`inboxRecordsUnchangedOnDismiss: true`；计数精确收敛（如最终完整轮 `(6,0,7) → (5,0,8)`，`afterRestartStats` 与远端一致）。结果 JSON `test-results/mobile-qa/ios-qa-results.json` 已生成并断言通过。
   7. **手动贴链接投递 `agent-share`**：在「链接快速投递」输入框填合成链接点「投递」→ 测试私库生成新的 `inbox/2026-12-26-agent-share-*.json`（最终完整轮 `inbox/2026-12-26-agent-share-sb07c70.json`，`source: 'share'`、`task` 前缀 `agent-share-`、item URL 精确匹配），`records/` 文件集合前后不变（`recordsUnchanged: true`）。截图 `ios-05-after-manual-share.png`。
@@ -589,8 +589,8 @@ test('example', async (t) => {
 ### 7.4 测试仓坐标、签名位置与三端 QA 复跑手册（后续测试直接用）
 
 - **长期保留的测试私库**（owner 明确保留不删，后续测试继续用）：
-  - 仓库：`owner/qa-test-repo`（**Private 私有仓**，`main` 分支），数字 `repoId = 1512100000`，本机坐标文件 `~/.config/yanjian-qa/qa-repo.json`。
-  - 隔离护栏：QA 前端包通过编译期环境变量 `YANJIAN_QA_REPO="owner/qa-test-repo"`、`YANJIAN_QA_REPO_ID="1512100000"` 注入；`mobile/main.tsx` 预置连接并在 OAuth 后强制覆盖 `ownerRepo`/`expectedRepoId`；`lib/platform/mobile/qa-guard.ts` 拦截一切非测试仓的非 GET/HEAD 请求。即使代码被改错也写不进正式私库（`owner/private-data-repo`）。
+  - 仓库：`<QA 测试私库>`（**Private 私有仓**，`main` 分支），数字 `repoId = <QA_REPO_ID>`，本机坐标文件 `~/.config/yanjian-qa/qa-repo.json`。
+  - 隔离护栏：QA 前端包通过编译期环境变量 `YANJIAN_QA_REPO="<QA 测试私库>"`、`YANJIAN_QA_REPO_ID="<QA_REPO_ID>"` 注入；`mobile/main.tsx` 预置连接并在 OAuth 后强制覆盖 `ownerRepo`/`expectedRepoId`；`lib/platform/mobile/qa-guard.ts` 拦截一切非测试仓的非 GET/HEAD 请求。即使代码被改错也写不进正式私库（`<正式数据私库>`）。
   - **打包公开安装包前务必清掉 QA 环境变量**：必须运行 `env -u YANJIAN_QA_REPO -u YANJIAN_QA_REPO_ID npm run mobile:web:build` 重打 `dist-mobile/`；Android release 构建脚本内置 `assertReleaseBundleHasNoQaLock`（发现 QA 测试仓 slug 直接拒绝打包）。
 - **各端签名与密钥材料位置（全部在仓库外、已设 `0600`/`0700` 权限，绝不入库）**：
   - **Android 正式自签 release keystore**（免费自签，用于直接安装到 Android 手机的 release APK）：
@@ -603,10 +603,11 @@ test('example', async (t) => {
     - **华为鸿蒙商用真机（HarmonyOS NEXT 零售手机）**：模拟器用的 OpenHarmony 调试根 CA **不被真机信任**。真机安装需要 owner 的**华为开发者账号**（完成实名认证；调试用途一般免费，需注册设备 UDID）：通过 DevEco Studio「自动签名」（登录华为账号）或 AppGallery Connect 申请**调试证书 + 绑定真机 UDID 的调试 `.p7b` 描述文件**后签名 HAP。公开发布/上架华为应用市场另需发布证书、应用审核与应用备案（不在当前阶段范围）。项目 `apps/mobile/harmonyos` 源码保持 `signingConfigs: []` 干净，签名配置放 gitignored 的本地文件或 DevEco 本地配置中。
   - **iOS**：模拟器 `.app` 使用 `xcodebuild` `"Sign to Run Locally"`（ad-hoc）签名即可在本机模拟器跑（Keychain 也正常），**不能直接装到物理 iPhone**；物理 iPhone 需要 Apple 开发者账号（个人免费证书 7 天重签限制或 $99/年开发者计划）+ Xcode 开发者签名描述文件，TestFlight 需 $99/年账号。
 - **三端模拟器 QA 复跑要点**（全程显式指定模拟器目标，物理手机零命令零触碰）：
+  - **仓库坐标来源（不入库）**：`android-sim-verify.mjs`、`ios-sim-verify.mjs`、`android-notif-verify.mjs` 通过共享 `scripts/qa/qa-coords.mjs` 解析坐标，优先级为环境变量（`YANJIAN_QA_REPO` / `YANJIAN_QA_REPO_ID` / `YANJIAN_FORMAL_REPO`）> 本机私有配置文件（默认 `~/.config/yanjian-qa/qa-repo.json`，权限 `0600`，字段 `fullName` / `repoId` / `formalRepo`；可用 `YANJIAN_QA_CONFIG` 指定其他路径）。缺少任一项、格式非法、或 QA 目标仓与正式数据私库相同时脚本直接报错退出（绝不猜默认仓库）；`privacy:check` 会拦截维护者私人仓库名与数字 ID 进入仓库。
   - **鸿蒙**：用 `/Applications/DevEco-Studio.app/Contents/tools/emulator/Emulator -start "Pura 70" -hdcPort 15555` 启动模拟器（先确认 `hdc list targets` 只出现 `127.0.0.1:15555`）；后续 `hdc` 每条命令都带显式 `-t 127.0.0.1:15555`。若重新打鸿蒙 QA HAP，先带 QA 环境变量跑 `npm run mobile:web:build` 再 `npm run mobile:harmony:build` 与 `mobile:harmony:sign`，测完用 `Emulator -stop "Pura 70"` 关机。
   - **Android**：临时 AVD 需重建时创建专用 AVD（如 `YanjianMobileQA_API36`，port `5562`，序列 `emulator-5562`）并确保 App 内已有 OAuth token 在 Keystore（首轮人工 OAuth 后脚本才能跑前置断言），然后运行 `node scripts/qa/android-sim-verify.mjs`（可设 `QA_ANDROID_SERIAL=emulator-5562`）。脚本无头经 CDP 完成 PAT 连接/分拣/分享/真断网/系统分享 Intent/重启持久化。测完 `adb -s emulator-5562 emu kill`、移除 `adb forward`、删除临时 AVD（用户原 3 个 AVD 不要动）。
   - **iOS**：专用模拟器 `YanjianMobileQA-iPhone`（UDID `AE8BC196-BD52-4EAB-B7CB-234FB7531807`）已保留为 Shutdown 状态，复跑时 `xcrun simctl boot <UDID>` 启动。先按 QA 环境变量构建前端与 QA 包（`node scripts/build-ios-sim.mjs --qa`）安装启动；OAuth token 若需重新获取可打开 OAuth 模态（模拟器 Cookie 在时可秒过，否则用 `DeviceHub` 窗口请用户手动登录一次，**不要代点鼠标**）。随后运行 `QA_IOS_UDID=AE8BC196-BD52-4EAB-B7CB-234FB7531807 node scripts/qa/ios-sim-verify.mjs`（全绿后写 `test-results/mobile-qa/ios-qa-results.json`）。若需验证 URL scheme 分享并愿意亲手点系统弹窗，可额外带 `--scheme`（或直接跳过该项用既有验证结果）。最后 `xcrun simctl shutdown <UDID>`。
-  - 每次测试收尾都顺手核验一次正式私库 `gh api repos/owner/private-data-repo/commits/main --jq .sha` 与 `origin/main` 状态（除非本轮任务明确授权 push/release，否则 `research-desk` HEAD 必须零变化）。
+  - 每次测试收尾都顺手核验一次正式数据私库 `gh api repos/<正式数据私库>/commits/main --jq .sha` 与 `origin/main` 状态（除非本轮任务明确授权 push/release，否则正式数据私库 HEAD 必须零变化）。
 
 - **第一阶段本地通知 QA 复跑命令（`0.7.0` 起，详见 §8 实测记录）**：
   - **Android 通知复跑**：临时 AVD 启动在 `emulator-5562` 后，先带 QA 环境变量 `YANJIAN_QA_REPO` / `YANJIAN_QA_REPO_ID` 跑 `npm run mobile:web:build`，再跑 `env -u YANJIAN_QA_REPO -u YANJIAN_QA_REPO_ID` **之外的** QA debug APK 构建（`scripts/qa/android-notif-verify.mjs` 使用 `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`）；若本机 `~/.gradle` 不存在，先下载校验官方 Gradle 8.14.3 并传 `GRADLE_BIN=/tmp/yj-gradle-dist/gradle-8.14.3/bin/gradle GRADLE_USER_HOME=/tmp/yj-gradle-home ANDROID_HOME=$HOME/Library/Android/sdk`。运行 `QA_ANDROID_SERIAL=emulator-5562 node scripts/qa/android-notif-verify.mjs`，结果写 `test-results/mobile-qa/android-notif-results.json` 与截图 `android-notif-*.png`（脚本末尾已 `c.close()` 关 WebSocket）。脚本内 PAT 只从 `gh auth token` 内存读取，写入前断言 `ownerRepo`/`expectedRepoId` 锁。
@@ -654,10 +655,10 @@ test('example', async (t) => {
    - 系统 `force-stop` 语义边界（如实记录）：`am force-stop` **确实清除了闹钟**（`alarmClearedBySystemForceStop: true`，Android 系统设计如此）；随后重新启动 App，`MainActivity` 启动幂等恢复逻辑自动重排闹钟（`alarmRestoredAfterForceStopRelaunch: true`），开机 `BOOT_COMPLETED` receiver 亦已声明与重排。
    - **真实系统触发**：排到临近整分钟（实测 `17:14`），真实等待系统 `AlarmManager` 触发，在 `dumpsys notification` 中匹配到每日提醒通知（标题 `研笺每日提醒` / 正文 `打开研笺快速过目新候选`，`dailyFiredBySystemAlarmManager: true`），且接收后已自动重排次日闹钟（`dailyRearmedForNextDay: true`）；随后 `setDailyReminder({ enabled: false })` 取消成功，`scheduled: false` 且活动闹钟消失（`alarmRemovedAfterCancel: true`）。**截图说明（诚实标注）**：`android-notif-04-daily-fired.png` 画面拍到的已是 App 收件箱页而非通知栏，因此每日触发结论**依据 `dumpsys notification` 文案匹配与重排状态**，不把该图冒充通知栏截图。
 4. **协调器同步新候选 → 默认数量文案、不含隐私标题**：
-   - 用 PAT 连接 QA 测试私库成功，`localStorage` 连接锁精确为 `{ ownerRepo: 'owner/qa-test-repo', branch: 'main', expectedRepoId: 1512100000 }`。
+   - 用 PAT 连接 QA 测试私库成功，`localStorage` 连接锁精确为 `{ ownerRepo: '<QA 测试私库>', branch: 'main', expectedRepoId: <QA_REPO_ID> }`。
    - 基线同步后用 `buildShareCandidate` 向 **QA 测试私库**写入带隐私标记 `notif-privacy-marker-1798276533590` 的新候选 `inbox/2026-12-26-agent-share-s6fe6ad.json`，触发同步后候选标记在收件箱可见（`syncCandidateVisibleInInbox: true`，截图 `android-notif-05-inbox-after-new-candidate-sync.png` 已查看显示收件箱与候选 URL）。
    - 通知栏收到标题 `研笺收件箱有新候选`、正文 **`有 7 条新候选待过目（当前共 7 条待审）`**（`syncNotificationBodyMatched`），**不含隐私标记**（`privacyMarkerAbsentFromSyncNotification: true`）。正文 N=7 的来源如实说明：协调器持久化基线是在 PAT 拉取这批远端候选前建立的（初始本地待审为 0），基线后首个非冷却窗口的同步完成时按 `pending - base.pending` 净增汇总发一条计数通知（随后基线更新、冷却 60s 防刷屏），不是伪造「精确单条 +1」。
-5. **正式私库零写入**：测试前后 `owner/private-data-repo` `main` HEAD 均为 `96b752d593293b1799d9c47c92db8250ddebd6e2`（`formalRepoUnchanged: true`）。测完临时 AVD `YanjianMobileQA_API36` 已删除、`adb devices` 为空。
+5. **正式私库零写入**：测试前后 `<正式数据私库>` `main` HEAD 均为 `96b752d593293b1799d9c47c92db8250ddebd6e2`（`formalRepoUnchanged: true`）。测完临时 AVD `YanjianMobileQA_API36` 已删除、`adb devices` 为空。
 
 ### 8.2 iOS 专用模拟器实测（`YanjianMobileQA-iPhone`，UDID `AE8BC196-BD52-4EAB-B7CB-234FB7531807`）
 
@@ -705,12 +706,12 @@ test('example', async (t) => {
 
 #### 8.3.3 鸿蒙 `notifications.postLocal` 与协调器同步新候选端到端（QA 测试私库）
 
-- 设置页通过「方式二：粘贴 Fine-grained Token」用 `gh auth token`（仅进程内存传给模拟器内 `uitest` 输入，不打印不落盘）点「验证并保存连接」→ 显示「已验证仓库权限并连接成功！」（QA 编译期锁与 `qa-guard` 强制只连 `owner/qa-test-repo` / `repoId 1512100000`）。
+- 设置页通过「方式二：粘贴 Fine-grained Token」用 `gh auth token`（仅进程内存传给模拟器内 `uitest` 输入，不打印不落盘）点「验证并保存连接」→ 显示「已验证仓库权限并连接成功！」（QA 编译期锁与 `qa-guard` 强制只连 `<QA 测试私库>` / `repoId <QA_REPO_ID>`）。
 - 先做基线同步拉入远端候选，再用 `buildShareCandidate` 向 QA 测试私库上传含隐私标记 `hm-postlocal-secret-marker-1798279379` 的新候选文件 `inbox/2026-12-26-agent-share-s81e3a5.json`，点击收件箱顶部「立即同步」：
   - 协调器净增 +1 触发桥调用，原生日志精确记录 **`12-26 18:03:11.657 ... YanjianNotify: [a92ab790df94c84 0 0]postLocal ok key=new-candidates`**；
   - 拉开系统通知中心可见通知 **`研笺收件箱有新候选`** / **`有 1 条新候选待过目（当前共 10 条待审）`**（精确净增 1 条、只含数量摘要、**隐私标记不在通知文本中** `markerAbsentInShade: true`，截图 `harmony-notif-08-new-candidate-shade.jpeg` 已人工查看）；
   - 深链验证：先退回 App 切到设置页（非收件箱页），再拉开通知中心点击该 `研笺收件箱有新候选` 通知（`Row` bounds `[54,685][1202,905]`）→ 成功路由回收件箱（`landedOnInbox: true`，可见候选 URL 卡片，截图 `harmony-notif-09-postlocal-tap-inbox.jpeg` 已人工查看）。
-- **正式私库与安全核验**：前后 `owner/private-data-repo` `main` HEAD 均为 `96b752d593293b1799d9c47c92db8250ddebd6e2`（零写入）。汇总 JSON 在 `test-results/mobile-qa/harmony-notif-results.json`（含 `macMouseOrKeyboardEventsSent: false`、`physicalDevicesTargeted: false`）。测试结束后清理设备 `/data/local/tmp` 临时文件并执行 `Emulator -stop "Pura 70"` 正常关机（`hdc list targets` 为 `[Empty]`，无模拟器进程残留；`Pura 70` 实例与镜像按既定策略保留）；随后已在非 QA 环境变量下重跑 `npm run mobile:web:build` 恢复非 QA `dist-mobile`。
+- **正式私库与安全核验**：前后 `<正式数据私库>` `main` HEAD 均为 `96b752d593293b1799d9c47c92db8250ddebd6e2`（零写入）。汇总 JSON 在 `test-results/mobile-qa/harmony-notif-results.json`（含 `macMouseOrKeyboardEventsSent: false`、`physicalDevicesTargeted: false`）。测试结束后清理设备 `/data/local/tmp` 临时文件并执行 `Emulator -stop "Pura 70"` 正常关机（`hdc list targets` 为 `[Empty]`，无模拟器进程残留；`Pura 70` 实例与镜像按既定策略保留）；随后已在非 QA 环境变量下重跑 `npm run mobile:web:build` 恢复非 QA `dist-mobile`。
 
 ### 8.4 通知阶段新踩坑速查（接 §7 表格继续看，全部实测踩过）
 
@@ -741,7 +742,7 @@ test('example', async (t) => {
 
 ## 9. 三端跨 App 分享面板与本地通知补齐实测（`0.7.0` 本地源码，2026-12-26）
 
-> 本节全部为本地实现与专用模拟器实测，测试在本地完成，随后经 owner 拍板随 `v0.7.0` 提交发布（Pages 与 Worker 未部署更新）。三端投递测试只写长期保留的 QA 测试私库 `owner/qa-test-repo`（`repoId = 1512100000`，三重 QA 护栏），正式私库 `owner/private-data-repo` 前后 HEAD 保持 `96b752d593293b1799d9c47c92db8250ddebd6e2` 零写入。全程物理手机零命令零触碰、零 Mac 鼠标移动/点击或键盘模拟事件。
+> 本节全部为本地实现与专用模拟器实测，测试在本地完成，随后经 owner 拍板随 `v0.7.0` 提交发布（Pages 与 Worker 未部署更新）。三端投递测试只写长期保留的 QA 测试私库 `<QA 测试私库>`（`repoId = <QA_REPO_ID>`，三重 QA 护栏），正式私库 `<正式数据私库>` 前后 HEAD 保持 `96b752d593293b1799d9c47c92db8250ddebd6e2` 零写入。全程物理手机零命令零触碰、零 Mac 鼠标移动/点击或键盘模拟事件。
 
 ### 9.1 iOS 原生 Share Extension（`YanjianShare`）实现与 Safari 分享面板端到端实测
 
@@ -754,7 +755,7 @@ test('example', async (t) => {
   - Xcode `"Sign to Run Locally"` 正确生成了 `-Simulated.xcent` 与 `.xcent.der`，两者均含 **`application-identifier` 与 `com.apple.security.application-groups: [group.app.yanjian.mobile]`**，且 Mach-O 二进制中同样包含这两个键（`codesign -d --entitlements :-` 默认读的非模拟 XML 槽显示空 `<dict/>` 属已知槽位现象，以 `-Simulated.xcent` 和运行结果为准）。源码 `.pbxproj` 与 `.entitlements` **零个人 Team ID**（Team ID 只出现在 gitignored 的 DerivedData 构建产物中）。
   - `pluginkit -m` 在模拟器内确认系统已注册扩展 **`app.yanjian.mobile.ShareExtension(0.7.0)`**。主 App 全新卸载安装 QA `.app` 后首屏收件箱正常渲染（截图 `ios-share-00-launch.png` 已人工查看），Keychain 正常工作无 `-34018` 安全页；添加主 App entitlements 后 Keychain 持久化 PAT 与跨重启读取正常。
 - **XCUITest 真实 Safari 系统分享面板 E2E（`scripts/qa/ios-uitest/UITests/YanjianShareUITests.swift`）**：
-  - 测试前通过 QA 回环 `evalIos` 在设置页连好 QA 测试私库 PAT（`ownerRepo`/`expectedRepoId 1512100000` 锁断言通过）；宿主脚本向 `/tmp/yj-share-qa-config.json` 写入本次唯一测试 URL 并用 `xcrun simctl openurl <UDID> <url>` 在模拟器 Safari 打开 `https://example.com/ios-share-ext-<ts>`（不碰 Mac 键盘鼠标）。
+  - 测试前通过 QA 回环 `evalIos` 在设置页连好 QA 测试私库 PAT（`ownerRepo`/`expectedRepoId <QA_REPO_ID>` 锁断言通过）；宿主脚本向 `/tmp/yj-share-qa-config.json` 写入本次唯一测试 URL 并用 `xcrun simctl openurl <UDID> <url>` 在模拟器 Safari 打开 `https://example.com/ios-share-ext-<ts>`（不碰 Mac 键盘鼠标）。
   - XCUITest 点 Safari 底部 `MoreMenuButton`（AX label **`页面菜单`**，因 iOS 27 紧凑液态玻璃底栏把分享收进 `≡` 菜单）→ 菜单中真实点击 **`共享`**（`ShareButton`，中文 label 是「共享」）→ 系统分享面板第一屏直接出现 **`研笺`** 图标（无需进「更多」编辑添加）→ 真实 `.tap()` 点击 → 扩展窗口显示「已保存到研笺投递队列」状态与测试 URL → 回主 App 激活 → 轮询 `document.body.innerText` 确认测试 URL 候选出现在收件箱，DOM 标记计数 **`1->1`** 稳定不重复。
   - 连跑两轮全新 URL 均 `TEST SUCCEEDED`（第二轮 `passed (47.950 seconds)`，`SHARE_QA_INBOX_MARKER_COUNTS=1->1`）。远端 `gh api` 核实 QA 测试私库生成真实 `agent-share` 不可变文件：`inbox/2026-12-26-agent-share-s9dec9f.json`（URL `https://example.com/ios-share-ext-1798291093`）与 `inbox/2026-12-26-agent-share-s1d34f6.json`（commit `66fd3d6768f4b09a2dac209b6296e76e64476d4e`，URL `https://example.com/ios-share-ext-1798291197`，`source: "share"`）。汇总存于 gitignored `test-results/mobile-qa/ios-share-e2e-summary.json`。
   - **截图（均经 ReadMediaFile 人工核对）**：`ios-share-02-share-sheet-with-icon.png`（系统分享面板应用行直接展示 News/提醒事项/Safari浏览器/**研笺** 图标）、`ios-share-03-extension-saved.png`（扩展卡片「研笺 · 已保存到研笺投递队列（共 1 条待投递）」+ 完整测试 URL + 蓝色「完成」按钮）、`ios-share-04-inbox-with-shared-candidate.png`（主 App 收件箱顶部「已把 1 条系统分享链接投入收件箱」提示、待确认计数刷新）。
@@ -766,7 +767,7 @@ test('example', async (t) => {
 - **关键系统行为（首轮失败抓到）**：AOSP `ResolverActivity` 点「研笺」行后只是**选中该行高亮**，底部 **`Just once` / `Always`** 按钮由灰变蓝点亮，**必须再点一次 `Just once`（或 `Always`）**才会真正向目标 App 投递 Intent。首轮脚本漏点 `Just once`，截图对比显示研笺行已选中且两按钮点亮但面板未关闭、远端 65s 无候选；补点 `Just once`（每次临时选一次，不把研笺设为默认关联）后两个场景立即全部闭环。
 - **场景 1（App 在后台，`onNewIntent`）**：研笺在前台后按 `HOME` 退后台 → 调起系统 Sharesheet → 模拟器内点「研笺」→ 点 `Just once` → QA 测试私库生成 `inbox/2026-12-26-agent-share-sb7f911.json`（commit `660adc810d92d8328be9c589236f8dd2953dfcf8`，`source: "share"`，URL `https://example.com/and-sharesheet-warm-1798292089270` 精确匹配）。
 - **场景 2（`am force-stop` 强杀后冷启动，`onCreate`）**：确认研笺未运行后调起 Sharesheet → 点「研笺」→ 点 `Just once` → 冷启动拉起研笺并在 QA 测试私库生成 `inbox/2026-12-26-agent-share-s6dc113.json`（commit `1cb294ee9bd9e38f79c61b7c8c508c354ed7c5c5`，URL `https://example.com/and-sharesheet-cold-1798292113367` 精确匹配）。冷启动前 Keystore 凭证已持久化（自动同步正常，无需重新登录 PAT）。
-- **证据**：结果汇总 `test-results/mobile-qa/android-sharesheet-results.json`（含连接锁 `ownerRepo`/`expectedRepoId 1512100000` 断言）；截图 `android-share-01-warm-sharesheet.png`（列表含研笺）与 `android-share-02-cold-sharesheet.png`（顶部「Share with 研笺」选中态与可用的 `Just once`/`Always`）、`android-share-02-cold-after-tap.png`（回到研笺收件箱界面）均已人工 ReadMediaFile 查看。测完已 `emu kill` 并用 `avdmanager delete avd -n YanjianShareQA_API36` 删除临时 AVD（用户保留的 `LifeLog_PublicRelease_API36` 全程未动）。
+- **证据**：结果汇总 `test-results/mobile-qa/android-sharesheet-results.json`（含连接锁 `ownerRepo`/`expectedRepoId <QA_REPO_ID>` 断言）；截图 `android-share-01-warm-sharesheet.png`（列表含研笺）与 `android-share-02-cold-sharesheet.png`（顶部「Share with 研笺」选中态与可用的 `Just once`/`Always`）、`android-share-02-cold-after-tap.png`（回到研笺收件箱界面）均已人工 ReadMediaFile 查看。测完已 `emu kill` 并用 `avdmanager delete avd -n YanjianShareQA_API36` 删除临时 AVD（用户保留的 `LifeLog_PublicRelease_API36` 全程未动）。
 
 ### 9.3 鸿蒙系统 Share Kit 分享面板跨 App 拉起与自动落库实测（含两处真问题修复）
 
@@ -958,7 +959,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - `yanjian-android-0.7.2-release.apk`：签名证书 SHA-256 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（同前版可覆盖升级），`versionCode=702` / `versionName=0.7.2`，`icon='res/BW.xml'` 经 `aapt dump xmltree` 确认为 `<adaptive-icon>`；
   - `yanjian-harmonyos-0.7.2-unsigned.hap`：未签名；
   - `yanjian-ios-0.7.2-unsigned.ipa`：**379,974 B**，`Payload/YanjianMobile.app/YanjianMobile` 与内嵌 `PlugIns/YanjianShare.appex/YanjianShare` 经拆包 `file` 均为 `Mach-O 64-bit executable arm64`、`vtool` 均为 `platform IOS`（`minos 17.0`），`codesign -dv` 返回 `code object is not signed at all`，两个 `Info.plist` 均为 `CFBundleSupportedPlatforms=[iPhoneOS]`、`DTPlatformName=iphoneos`、版本 `0.7.2`/`702`，均含 `Assets.car`；
-  - **解压后逐文件扫描**（不是只扫压缩包原始字节）：三个 zip 包分别解出 22 / 22 / 30 个文件，逐个读取字节确认**不含 `yanjian-mobile-qa-` 也不含 QA 数字 `repoId 1512100000`**；源码无硬编码个人 Team ID/邮箱（`privacy:check` 与 `mobile:project:check` 通过）。
+  - **解压后逐文件扫描**（不是只扫压缩包原始字节）：三个 zip 包分别解出 22 / 22 / 30 个文件，逐个读取字节确认**不含 `yanjian-mobile-qa-` 也不含 QA 数字 `repoId <QA_REPO_ID>`**；源码无硬编码个人 Team ID/邮箱（`privacy:check` 与 `mobile:project:check` 通过）。
   - `SHA256SUMS.txt` 本地 `shasum -a 256 -c` 三个全 `OK`：
     - `8c6fe9cdcd85ea863bcd2d208d2d22c59ab3f49718e55477d55eb5ebe971b993  yanjian-android-0.7.2-release.apk`
     - `0b5f21486b10991e857a83b54abedb17890fe8477453ce93e26e4067f2a21e2d  yanjian-harmonyos-0.7.2-unsigned.hap`
@@ -1018,7 +1019,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 
 ### 12.3 Android 模拟器实测结果（全部 PASS，7/7）
 
-- **环境**：无窗口临时 AVD（`-d pixel_6`、`android-36;default;arm64-v8a`，`-no-window -memory 2048`），安装非 QA debug 包，`pm grant` 授予 `POST_NOTIFICATIONS`；通过 `scripts/qa/android-cdp.mjs` 连接 WebView CDP，直接调原生桥写 `credentials.write` 把 `gh auth token` 内存值写入 Keystore（**全程不打印、不落盘 token**），检查目标设为专用 QA 测试私库 `owner/qa-test-repo`（`repoId=1512100000`，Runner 只发 GET 不写任何仓库）。证据目录（仓库外）：`~/.config/yanjian-qa/watch-notify/`（`android-watch-results.json`、`android-notif-dump.txt`、`android-after-watch-app.png`，复跑脚本 `qa-android-watch.mjs`）。
+- **环境**：无窗口临时 AVD（`-d pixel_6`、`android-36;default;arm64-v8a`，`-no-window -memory 2048`），安装非 QA debug 包，`pm grant` 授予 `POST_NOTIFICATIONS`；通过 `scripts/qa/android-cdp.mjs` 连接 WebView CDP，直接调原生桥写 `credentials.write` 把 `gh auth token` 内存值写入 Keystore（**全程不打印、不落盘 token**），检查目标设为专用 QA 测试私库 `<QA 测试私库>`（`repoId=<QA_REPO_ID>`，Runner 只发 GET 不写任何仓库）。证据目录（仓库外）：`~/.config/yanjian-qa/watch-notify/`（`android-watch-results.json`、`android-notif-dump.txt`、`android-after-watch-app.png`，复跑脚本 `qa-android-watch.mjs`）。
 
 | 用例 | 实测结果（原生返回 JSON / 系统 dump） | 结论 |
 | --- | --- | --- |
@@ -1052,7 +1053,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
    - 测试脚本细节如实记录：脚本在观察到 `found=2 posted=true` 日志后调桥 `status()` 时，因手动触发后又有后续空差集检查把 `lastCheckSummary` 刷新为 `no-new`/`lastFound: 0`（后一次空跑覆盖了上一次瞬时摘要文本，但通知已发出且基线已推进未重复弹）。 Runner 随后已补 `watchSerial` 串行锁进一步消除并发重入，并通过 hvigor 编译与全量测试。
    - 另一个设计取舍如实记录：测试中曾尝试给 `runNow` 附加一个 `earliestStartTime: 20000`（20 秒）的一次性 `workId=6202` 兜底任务，120 秒内未被系统调度（官方说明 `earliestStartTime` 只是「最早可触发时间」而非定时必执行承诺，系统会合并调度窗口），因此已将该一次性兜底**从生产代码中移除**，保持设计简单（`runNow` 本身就在桥后台线程同步跑完返回）。自然 2 小时周期到点自动唤醒未在测试中干等 2 小时（注册回读 + 官方 1904 强制触发回调已完整验证调度链路）。
 3. **模拟器与私库清理核验**：QA 私库测试文件全部删除并复查无 `watch-qa-`/`hm-*` 残留；`Emulator -stop "Pura 70"` 正常关机，`hdc list targets` 为 `[Empty]`，无残留 `Emulator -start` 进程；fport 转发已移除；临时签名 HAP 与许可输入临时文件已删除。
-4. **正式私库变动说明（非测试写入）**：测试期间查询正式私库 `owner/private-data-repo` 发现 HEAD 从 `96b752d…` 变为 `0944d2e8…`，经 GitHub API 查提交详情核实为 **owner 自己的 Kimi 定时 Agent 正常投递 `inbox/2026-12-27-agent-demo-0000.json`**（`message: Submit Yanjian candidate inbox/...`，`author: King-ty`），与测试脚本无关（测试脚本全程只向 QA 私库写测试文件）。**未对该正式投递做任何回滚或改动。**
+4. **正式私库变动说明（非测试写入）**：测试期间查询正式私库 `<正式数据私库>` 发现 HEAD 从 `96b752d…` 变为 `0944d2e8…`，经 GitHub API 查提交详情核实为 **owner 自己的 Kimi 定时 Agent 正常投递 `inbox/2026-12-27-agent-demo-0000.json`**（`message: Submit Yanjian candidate inbox/...`，`author: King-ty`），与测试脚本无关（测试脚本全程只向 QA 私库写测试文件）。**未对该正式投递做任何回滚或改动。**
 
 ### 12.5 本轮新踩坑速查（全部实测实锤）
 
@@ -1097,7 +1098,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 
 ### 13.2 Android 模拟器实测（API 36 无窗口临时 AVD，真实系统闹钟自动触发）
 
-- **环境与方法**：临时 AVD `pixel_6` + `system-images;android-36;default;arm64-v8a`，`-no-window -no-audio -memory 2048 -no-snapshot-save`，安装 `0.7.3` 非 QA debug APK 并 `pm grant ... POST_NOTIFICATIONS`；启动后通过 WebView CDP（`scripts/qa/android-cdp.mjs`）仅做一次性初始化（`credentials.write` 写内存 `gh auth token` 到 Keystore、首次 `notifications.configureWatch` 配置时间点与 QA 私库 `owner/qa-test-repo`（`repoId=1512100000`）并 `runNow` 建基线）。**退后台后的等待期完全不碰 WebView/CDP**（避免后台 JS 节流干扰计时），改为每数秒 `adb shell run-as app.yanjian.mobile cat shared_prefs/yanjian_notify_prefs.xml` 毫秒级直读原生 SharedPreferences，并用 `dumpsys alarm` 解析系统真实 `Alarm` 记录（`tag=*walarm*:app.yanjian.mobile.CHECK_TIME` 块中的 `origWhen <epochMs>` 与 `window=+...`）与 `dumpsys notification --noredact` 中的通知 `when=` 交叉验证。系统闹钟超时按 **`origWhen + 系统实际 windowMs + 60s 余量`** 计算，不靠拍脑袋固定秒数。
+- **环境与方法**：临时 AVD `pixel_6` + `system-images;android-36;default;arm64-v8a`，`-no-window -no-audio -memory 2048 -no-snapshot-save`，安装 `0.7.3` 非 QA debug APK 并 `pm grant ... POST_NOTIFICATIONS`；启动后通过 WebView CDP（`scripts/qa/android-cdp.mjs`）仅做一次性初始化（`credentials.write` 写内存 `gh auth token` 到 Keystore、首次 `notifications.configureWatch` 配置时间点与 QA 私库 `<QA 测试私库>`（`repoId=<QA_REPO_ID>`）并 `runNow` 建基线）。**退后台后的等待期完全不碰 WebView/CDP**（避免后台 JS 节流干扰计时），改为每数秒 `adb shell run-as app.yanjian.mobile cat shared_prefs/yanjian_notify_prefs.xml` 毫秒级直读原生 SharedPreferences，并用 `dumpsys alarm` 解析系统真实 `Alarm` 记录（`tag=*walarm*:app.yanjian.mobile.CHECK_TIME` 块中的 `origWhen <epochMs>` 与 `window=+...`）与 `dumpsys notification --noredact` 中的通知 `when=` 交叉验证。系统闹钟超时按 **`origWhen + 系统实际 windowMs + 60s 余量`** 计算，不靠拍脑袋固定秒数。
 - **实测数据**（时间均为 Asia/Shanghai 本地时间；原始 JSON 与 dump 保存在仓库外 `~/.config/yanjian-qa/watch-timepoints/`，文件 `android-timepoint-results.json`、`android-timepoint-verified.json`、`android-tp5-t1-notification-dump.txt`、`android-tp5-t2-notification-dump.txt`、`android-tp5-mid-alarm-dump.txt`）：
 
 | 用例 | 设定与操作 | 实测系统/原生证据 | 结论 |
@@ -1111,7 +1112,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 
 ### 13.3 鸿蒙模拟器实测（Pura 70 `-noWindow`，含跨进程去重真 bug 修复）
 
-- **环境**：自有 `Pura 70` 实例 `-noWindow -hdcPort 15555` 无窗口运行，本地 OpenHarmony 离线调试签名 `0.7.3` debug HAP（源码 `signingConfigs: []` 未动），目标私库为专用 QA 库 `owner/qa-test-repo`（`repoId=1512100000`）。零 Mac 全局鼠标键盘事件；App 内权限弹窗按钮通过 `hdc shell uitest dumpLayout -p /data/local/tmp/...` + `hdc file recv` 解析 `attributes.bounds` 后 `uitest uiInput click` 点击设备内坐标完成。证据目录（仓库外）`~/.config/yanjian-qa/watch-timepoints/`（`harmony-timepoint-results-v3.json` 及三张截图、`harmony-tp3-hilog-*.txt`）。
+- **环境**：自有 `Pura 70` 实例 `-noWindow -hdcPort 15555` 无窗口运行，本地 OpenHarmony 离线调试签名 `0.7.3` debug HAP（源码 `signingConfigs: []` 未动），目标私库为专用 QA 库 `<QA 测试私库>`（`repoId=<QA_REPO_ID>`）。零 Mac 全局鼠标键盘事件；App 内权限弹窗按钮通过 `hdc shell uitest dumpLayout -p /data/local/tmp/...` + `hdc file recv` 解析 `attributes.bounds` 后 `uitest uiInput click` 点击设备内坐标完成。证据目录（仓库外）`~/.config/yanjian-qa/watch-timepoints/`（`harmony-timepoint-results-v3.json` 及三张截图、`harmony-tp3-hilog-*.txt`）。
 - **分阶段实测说明（如实保留演进过程，不拿脚本自身 bug 冒充实测结论）**：
   - **首轮 v1 脚本问题**：试图用 `hdc shell ls /data/app/el2/100/base/app.yanjian.mobile/preferences` 读私有目录轮询（非 root 权限返回空，且 stderr 被吞，误以为目录为空），导致 C1 轮询拿不到状态——但原生日志与 CDP `status` 仍暴露出真 bug：WorkScheduler `:workScheduler` 进程跑完通知 W1（2 条）后，主进程 T1 拉到 `found=4`（把 W1 已通知的 2 条重复算入），根因是 `preferences` 进程内缓存跨进程不自动刷新且 `flush` 异步覆盖写。同时截图 `harmony-timepoint-work-notif.jpeg` 已清晰拍到锁屏卡片「新增 2 条：HM兜底窗口标题甲；HM兜底窗口标题乙」。
   - **二轮 v2 全新卸载重装**：验证了全新安装首跑确实记 `baseline`、`lastFound: 0`（`B0` PASS）；并意外但有效地验证了**权限未开时的不丢提醒策略**：卸载重置通知权限后，原生返回 `notify-blocked`、`detail="通知权限未开启或系统拒绝发布"`，**基线不推进**，后续补跑仍会继续尝试这批新文件；同时共享状态文件的跨进程可见性已生效（`:workScheduler` 写的 `notify-blocked`/`lastFound` 被主进程 `status` 立即读到），两个主进程定时器也在退后台后准点触发（仅因权限关而未弹通知）。
@@ -1129,7 +1130,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 | C1 T1 时间点主进程后台自然触发，只通知真正新增 | T1 前仍在 Home 后台上传含 2 items 新文件（`HM时间点新甲/乙`）。T1 设定 `17:14:00.000`，主进程自动完成拉取：完成时间 `lastCheckAt=1798362841330`（`17:14:01.330`，**含 HTTPS 拉取与发布在内总耗时偏差仅 +1.33s**），返回 `lastCheckSummary: "notified"`、**`lastFound: 2`（不再混入 W1 变 4）**；主进程日志 `17:14:01.330 ... app.yanjian.mobile/YanjianWatch: inbox watch done found=2 posted=true`。锁屏截图 **`harmony-tp3-t1-notif.jpeg`** 人工核对：同一固定 id 卡片更新为「研笺收件箱有新候选 · 刚刚 / **新增 2 条：HM时间点新甲；HM时间点新乙**」，不含旧 W1 标题 | PASS |
 | C2 T2 时间点无新增不弹新通知 | T1 之后不再上传任何新文件，App 保持后台。T2 设定 `17:16:00.000`，于 `17:16:00.848`（**+0.848s**）完成检查：`lastCheckSummary: "no-new"`、`lastFound: 0`；全量 `hilog` 中 `posted=true` 日志条数从 T1 后的 **`2` 保持为 `2`**（零新增发布）；`nextTriggerAt` 推进到明天 T1（`1798449240000`）。截图 **`harmony-tp3-t2-notif.jpeg`** 人工核对：仍是 T1 那条卡片，右上角时间变为「**1 分钟前**」而非「刚刚」——铁证未发新通知 | PASS |
 
-- **清理与正式库核验**：`finally` 已删除 QA 库全部 `hm-tp*` 测试文件并复查 `inbox/` 无任何 `hm-tp`/`time` 残留；`Emulator -stop "Pura 70"` 正常关机，`hdc list targets` 输出 `[Empty]`，`ps` 无 `Emulator -start` 或 QEMU 进程；`fport` 转发与临时签名 HAP/许可文件已清理。正式私库 `owner/private-data-repo` HEAD 全程保持 `0944d2e8…`（owner 自己的 Kimi 定时 Agent 正常投递），测试未向正式库做任何写入或回滚。
+- **清理与正式库核验**：`finally` 已删除 QA 库全部 `hm-tp*` 测试文件并复查 `inbox/` 无任何 `hm-tp`/`time` 残留；`Emulator -stop "Pura 70"` 正常关机，`hdc list targets` 输出 `[Empty]`，`ps` 无 `Emulator -start` 或 QEMU 进程；`fport` 转发与临时签名 HAP/许可文件已清理。正式私库 `<正式数据私库>` HEAD 全程保持 `0944d2e8…`（owner 自己的 Kimi 定时 Agent 正常投递），测试未向正式库做任何写入或回滚。
 
 ### 13.4 本轮新踩坑速查（全部实测实锤）
 
@@ -1154,7 +1155,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - `yanjian-android-0.7.3-release.apk`：`versionCode='703' versionName='0.7.3'`，签名证书 SHA-256 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与历史版本同一 keystore 可覆盖升级），4 权限，自适应图标 XML 为 `<adaptive-icon>`（注意 aapt 编译后图标资源路径是混淆名如 `res/BW.xml`，用 `aapt dump badging` 取实际 `icon=` 路径再 `dump xmltree`，不要写死 `res/mipmap-anydpi-v26/ic_launcher.xml`）。
   - `yanjian-harmonyos-0.7.3-unsigned.hap`：未签名，内含 `module.json` `versionName: "0.7.3"`、`versionCode: 703`、`extensionAbilities` 含 `InboxWatchWork`（`type: "workScheduler"`），与模拟器 8/8 实测通过的代码同源构建。
   - `yanjian-ios-0.7.3-unsigned.ipa`：Mach-O `arm64` 且 `vtool` 为 `platform IOS`（非模拟器）、`CFBundleShortVersionString=0.7.3`/`CFBundleVersion=703`、含 `PlugIns/YanjianShare.appex`、零 `_CodeSignature`、零 `embedded.mobileprovision`。
-  - 三个包解压后逐文件扫描 `yanjian-mobile-qa-` 与 `1512100000` **全部 0 命中**（无 QA 测试私库编译期锁）。三者 SHA256 分别为 `5592a4769d385637926593e01389ea6339cd25a1fd5c312afac3403c857d25c3`、`1eac62832c838c571eaefa4b988d321b8ab2caacbe332b796708963fd2f92a88`、`b2617ae24c9b3612ae615b6d368857abec073bf8673de3adea9fdfad134f0b13`（GitHub 回下复核结果见 §13.6）。
+  - 三个包解压后逐文件扫描 `yanjian-mobile-qa-` 与 `<QA_REPO_ID>` **全部 0 命中**（无 QA 测试私库编译期锁）。三者 SHA256 分别为 `5592a4769d385637926593e01389ea6339cd25a1fd5c312afac3403c857d25c3`、`1eac62832c838c571eaefa4b988d321b8ab2caacbe332b796708963fd2f92a88`、`b2617ae24c9b3612ae615b6d368857abec073bf8673de3adea9fdfad134f0b13`（GitHub 回下复核结果见 §13.6）。
 - **旧 QA 脚本提醒**：`scripts/qa/android-notif-verify.mjs` 与 `scripts/qa/ios-uitest/.../YanjianNotifUITests.swift` 内部仍调用已删除的 `notifications.setDailyReminder` / `intervalMinutes` 断言，**不可直接用来验收 v0.7.3**（`scripts/qa/harmony-notif-verify.py` 的 `tap-text`/`layout`/`shot` 等子命令本身是通用设备 UI 驱动工具，仍可用于手工辅助操作，但其 `--self-check` 之外针对旧闹钟的专用断言流程同样不适用）。本轮可复跑逻辑要点已完整记录于本节。
 - **诚实未测边界**：
   - **物理真机全程未触碰**：Android/鸿蒙/iPhone 真机上的通知送达、权限弹窗、后台唤醒/省电策略与华为零售机自签安装均未实测（按项目约定不做专项真机阶段，交由用户实测提 issue）。
@@ -1218,7 +1219,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - `yanjian-android-0.7.4-release.apk`：`versionCode='704' versionName='0.7.4'`，证书 SHA-256 仍为 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与历史版本同 keystore 可直接覆盖升级），4 权限不变。
   - `yanjian-harmonyos-0.7.4-unsigned.hap`：未签名，`versionName=0.7.4`/`versionCode=704`，权限只有 `ohos.permission.INTERNET`。
   - `yanjian-ios-0.7.4-unsigned.ipa`：构建脚本自检 `version=0.7.4` 通过；`vtool` 确认 `platform IOS`（非模拟器），结构校验同 `mobile:ios:ipa`。
-  - 三包解压后全文件扫描确认：**0 命中** `yanjian-mobile-qa-` / `1512100000` / `PUBLISH_AGENT_REMINDER` / 手机完整 UDID。`SHA256SUMS.txt` 自验通过，三者本地 SHA256 分别为：`c173c136592f7afe46541c2757e327cf1eeb4608c89c12f45d4d1854df405c11`、`efa6387924362d968923d057a19caccaca06f480b76949e529aad1acd6ba7077`、`357ef5fc27a7dd370499528b4f4417f2ed5cafed2201b795bdcd67258799497f`。
+  - 三包解压后全文件扫描确认：**0 命中** `yanjian-mobile-qa-` / `<QA_REPO_ID>` / `PUBLISH_AGENT_REMINDER` / 手机完整 UDID。`SHA256SUMS.txt` 自验通过，三者本地 SHA256 分别为：`c173c136592f7afe46541c2757e327cf1eeb4608c89c12f45d4d1854df405c11`、`efa6387924362d968923d057a19caccaca06f480b76949e529aad1acd6ba7077`、`357ef5fc27a7dd370499528b4f4417f2ed5cafed2201b795bdcd67258799497f`。
 
 ### 14.4 本轮签名踩坑速查
 

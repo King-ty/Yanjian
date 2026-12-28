@@ -6,12 +6,11 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { evalIos, simctl, screenshot, sleep } from './ios-sim.mjs';
+import { loadQaCoords } from './qa-coords.mjs';
 
 const UDID = process.env.QA_IOS_UDID || 'AE8BC196-BD52-4EAB-B7CB-234FB7531807';
 if (!/^[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$/.test(UDID)) throw new Error('QA_IOS_UDID invalid');
-const QA_REPO = process.env.YANJIAN_QA_REPO || 'owner/qa-test-repo';
-const QA_REPO_ID = Number(process.env.YANJIAN_QA_REPO_ID || '1512100000');
-const FORMAL_REPO = process.env.YANJIAN_FORMAL_REPO || 'owner/private-data-repo';
+const { qaRepo: QA_REPO, qaRepoId: QA_REPO_ID, formalRepo: FORMAL_REPO } = loadQaCoords();
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const OUT_DIR = path.join(ROOT, 'test-results/mobile-qa');
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -207,7 +206,7 @@ if (process.argv.includes('--scheme')) {
   screenshot(UDID, path.join('test-results/mobile-qa', 'ios-06-after-url-scheme-share.png'));
   console.log('STEP5 OK yanjian:// URL scheme share ->', res.schemeShare.file);
 } else {
-  res.schemeShare = { skippedInHeadlessRun: true, verifiedSeparatelyOnRemote: 'inbox/2026-12-26-agent-share-s685c22.json' };
+  res.schemeShare = { skippedInHeadlessRun: true, verifiedSeparatelyOnRemote: true };
 }
 
 // 6. Restart persistence (kill + cold launch with network ON).

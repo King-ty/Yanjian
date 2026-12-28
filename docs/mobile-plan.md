@@ -9,7 +9,7 @@
 - **桥协议**：统一 `window.YanjianNative` 单 `postMessage` + `yanjian-native-result` 事件回包。原薄壳一期为 10 个命令；`0.7.0` 本地版本新增 4 个 `notifications.*` 命令后共 **14 个**（`appInfo`、`credentials.readAll`、`credentials.write`、`credentials.remove`、`http.request`、`oauth.authorize`、`oauth.exchange`、`openExternal`、`share.consume`、`exportText`、`notifications.status`、`notifications.requestPermission`、`notifications.postLocal`、`notifications.setDailyReminder`），三端原生处理集合与 TS `MOBILE_BRIDGE_COMMANDS` 由 `npm run mobile:project:check` 强制双向一致。超时由 TS 显式传参：`oauth.authorize` 300s、`oauth.exchange` 60s、`http.request` 45s、`notifications.status`/`postLocal` 15s、`notifications.requestPermission` 120s、`notifications.setDailyReminder` 20s。
 - **分享与投递落地范围**：三端均有「链接快速投递」区（`MobileLinkDock` 手动贴链接）并经 `transport.createImmutableInboxFile` 写 `agent-share` 不可变候选进收件箱（`source: 'share'`），不写正式库。系统分享接收：Android 声明并实现 `ACTION_SEND text/plain`（`MainActivity` `onCreate`/`onNewIntent` → `share.consume`，已在模拟器用真实 Intent 实测落库）；iOS 原实现自定义 URL scheme `yanjian://` 经 `SceneDelegate.openURLContexts` 分享，并在 `0.7.0` 本地版本**新增原生 Share Extension（`YanjianShare` + App Group `group.app.yanjian.mobile`）**（已在模拟器经 Safari 分享面板真实点击研笺实测落库）；鸿蒙 `sendData` 已改为 `utd` 声明 + `systemShare.getSharedData` 解析并**在模拟器系统 Share Kit 分享面板真实点选研笺实测落库**（热后台与冷启动均不碰屏幕自动投递，详见 `docs/testing.md` §9）。
 - **通知**：方案评审一期曾暂不包含通知；后续在 `0.7.0` 本地源码版本已补**第一阶段本地通知**（仅本机通知，不含服务端远程推送）：同步新候选净增提醒（默认只显数量、可手动 opt-in 显示标题）与每日定时提醒（默认关），点击路由 `#inbox`，网页端隐藏零行为变化。三端模拟器实测明细见 `docs/testing.md` §8：Android `AlarmManager` 与 iOS `UNCalendarNotificationTrigger` 均已系统级到点触发验证；鸿蒙 `reminderAgentManager` 受系统 `ReminderControl` 配额 `limit[0]` 限制返回 `1700002`，已降级为已实测触发的应用存活期 `app-timer-fallback` 定时器并如实披露进程存活边界。
-- **QA 隔离与编译期测试开关**：专用私有测试仓 `owner/qa-test-repo`（`repoId = 1512100000`）配合三重护栏（编译期 `ownerRepo`/`expectedRepoId` 覆盖、`expectedRepoId` 数字校验、`qa-guard.ts` 非测试仓写请求本地拦截）。iOS 自动化驱动另用 `YANJIAN_QA_DRIVER` 条件编译宏提供回环 JS 求值接口——**默认 `npm run mobile:ios:build` 不编译该宏**（构建脚本断言二进制不含 QA 端点且非 QA 实包返回 405）。
+- **QA 隔离与编译期测试开关**：专用私有测试仓（具体 `owner/repo` 与数字 `repoId` 通过本机私有配置或环境变量 `YANJIAN_QA_REPO` / `YANJIAN_QA_REPO_ID` 注入，不入库）配合三重护栏（编译期 `ownerRepo`/`expectedRepoId` 覆盖、`expectedRepoId` 数字校验、`qa-guard.ts` 非测试仓写请求本地拦截）。iOS 自动化驱动另用 `YANJIAN_QA_DRIVER` 条件编译宏提供回环 JS 求值接口——**默认 `npm run mobile:ios:build` 不编译该宏**（构建脚本断言二进制不含 QA 端点且非 QA 实包返回 405）。
 目标读者：维护者与实施 Agent。所有引用的现有接口、网关校验规则均已对照当前 `main` 源码核实。
 
 ---
@@ -381,7 +381,7 @@ Yanjian/
 - **网页 OAuth 重构回归**：现有 `tests/unit/` 中 OAuth 测试（`admin-client-oauth-flow.test.mjs` 等）+ 全量 12 套 Playwright E2E（尤其 OAuth callback 链 E2E）必须全绿、数值与覆盖行数不下降，保证网页行为零变化。
 
 ### 10.2 模拟器端到端验收（隔离数据）
-- **只用专用测试数据仓**：新建临时私有 GitHub 测试仓（或复用此前 QA 用的独立测试仓），**绝不连接、绝不读写用户的 `owner/private-data-repo` 正式私库**。测试脚本与提示词内置断言仓库名不等于正式私库。
+- **只用专用测试数据仓**：新建临时私有 GitHub 测试仓（或复用此前 QA 用的独立测试仓），**绝不连接、绝不读写正式数据私库**。测试脚本与提示词内置断言测试仓不等于正式私库，且仓库坐标只从环境变量或本机私有配置读取。
 - **鸿蒙模拟器**（Mac 已装 DevEco SDK 与模拟器）：
   - 所有 `hdc` / 安装命令显式指定模拟器目标（如 `-t 127.0.0.1:5555` 或启动时的模拟器端口），先核对 `hdc list targets` 确认目标是模拟器而非物理设备。
   - 验证场景清单（真构建 HAP 安装，非 Node 模拟）：
@@ -455,4 +455,4 @@ Yanjian/
 5. **分享投递落点**：系统分享或 App 内「贴链接」统一投 `task: 'agent-share'`、`source: 'share'` 的收件箱候选（走 `transport.createImmutableInboxFile`），**不直接进正式库**；不自动读系统剪贴板（避开鸿蒙剪贴板权限/弹窗），用手动粘贴输入框保底。
 6. **通知一期范围**：一期不上后台定时拉取和代理提醒，只做打开自动同步；二期再申请鸿蒙 `agentreminder` 并走本地 `.p7b` 签名。
 7. **签名与私钥存放**：一律放仓库外或 gitignored `apps/mobile/*/signing/`（推荐用户主目录下专用配置目录如 `~/.config/yanjian-signing/`，彻底与仓库隔离）；源码 `signingConfigs` 恒为空数组。
-8. **模拟器/测试私库隔离**：所有模拟器自动化只用专用测试私库与显式模拟器序列号；正式私库 `research-desk` 与物理手机不进入自动化脚本。
+8. **模拟器/测试私库隔离**：所有模拟器自动化只用专用测试私库与显式模拟器序列号；正式数据私库与物理手机不进入自动化脚本。

@@ -20,6 +20,9 @@ const RULES = [
   { id: 'slack-token', re: /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/ },
   { id: 'local-wrangler-prod-name', re: /"name"\s*:\s*"research-desk"/ },
   { id: 'local-wrangler-legacy-origin', re: /"DESK_ORIGIN"\s*:\s*"https:\/\/research-desk\.yanjian-lab\.workers\.dev"/ },
+  { id: 'maintainer-private-data-repo', re: new RegExp(`(?:${['King-ty', 'research-desk'].join('/')}|${['King-ty', 'Yanjian-data'].join('/')})`) },
+  { id: 'maintainer-qa-repo-slug', re: new RegExp(`yanjian-mobile-qa-${'20261226'}`) },
+  { id: 'maintainer-private-repo-id', re: new RegExp(`\\b(?:${['151216', '0436'].join('')}|${['150883', '1249'].join('')})\\b`) },
 ];
 
 const SIGNING_EXTS = new Set(['.p12', '.p7b', '.jks', '.keystore', '.mobileprovision', '.p8', '.pfx']);

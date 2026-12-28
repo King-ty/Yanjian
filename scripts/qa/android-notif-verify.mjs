@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { connectWebView, adb, getAdbPath } from './android-cdp.mjs';
 import { buildShareCandidate } from '../../lib/app/share-submit.ts';
+import { loadQaCoords } from './qa-coords.mjs';
 
 const SERIAL = process.env.QA_ANDROID_SERIAL || 'emulator-5562';
 if (!/^emulator-\d+$/.test(SERIAL)) throw new Error('QA_ANDROID_SERIAL must be emulator-<port>');
@@ -14,9 +15,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../.
 const OUT_DIR = path.join(ROOT, 'test-results/mobile-qa');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const QA_REPO = process.env.YANJIAN_QA_REPO || 'owner/qa-test-repo';
-const QA_REPO_ID = Number(process.env.YANJIAN_QA_REPO_ID || '1512100000');
-const FORMAL_REPO = process.env.YANJIAN_FORMAL_REPO || 'owner/private-data-repo';
+const { qaRepo: QA_REPO, qaRepoId: QA_REPO_ID, formalRepo: FORMAL_REPO } = loadQaCoords();
 const PKG = 'app.yanjian.mobile';
 const APK = path.join(ROOT, 'apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk');
 
