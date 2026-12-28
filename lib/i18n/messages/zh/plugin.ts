@@ -45,4 +45,5 @@ export const zhPlugin = {
   '连接失败：': '连接失败：',
   '提示：如果 vault 本身通过 Obsidian Git 同步到公开 Git 仓库，请在 .gitignore 中加入 .obsidian/plugins/yanjian-inbox/data.json，避免令牌随 vault 外泄。':
     '提示：如果 vault 本身通过 Obsidian Git 同步到公开 Git 仓库，请在 .gitignore 中加入 .obsidian/plugins/yanjian-inbox/data.json，避免令牌随 vault 外泄。',
+  '工作区已切换，请刷新后重试': '工作区已切换，请刷新后重试',
 } as const;

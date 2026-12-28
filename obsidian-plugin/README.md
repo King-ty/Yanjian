@@ -34,6 +34,7 @@ Obsidian 插件的令牌保存在 **`<你的 vault>/.obsidian/plugins/yanjian-in
   ```gitignore
   .obsidian/plugins/yanjian-inbox/data.json
   ```
+- 切换仓库、分支或访问凭据会立即清空旧侧栏，需重新刷新。连接时以 GitHub 数字 ID 和分支隔离内存缓存。切回原仓库并验证身份后才能恢复同一会话的待同步编辑。关闭插件会释放内存，离线操作请在关闭前确认同步成功。
 - 插件只接受 **Private 私有**的数据仓库，PAT 权限请限定为单个数据仓库的 `Contents: Read and write`。
 
 ## 开发

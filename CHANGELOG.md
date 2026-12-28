@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Pin Obsidian sessions to the verified repository ID and branch, clear stale cards on changes and protect unsynced edits. 插件切换连接立即清除旧侧栏，按已核验的仓库 ID 和分支隔离会话内的缓存与待同步操作。
 - Publish new submissions into day folders across Agent tools, Gateway, mobile sharing and Obsidian. Recognize legacy retries without copying or overwriting them. 各端新投递按日期分目录，重试识别原件，历史文件保持原位。
 - Check all new reports across both layouts on Android and HarmonyOS. Keep the previous checkpoint on an incomplete read. 安卓与鸿蒙提醒识别新旧目录和跨日补投，中断时保留进度并标明已确认的下限。
 - Read both dated and flat reports across the app, Agent tools and Gateway, with stable IDs and conflict checks. 应用、Agent 工具和网关兼容新旧路径，保留候选编号并检查冲突。
