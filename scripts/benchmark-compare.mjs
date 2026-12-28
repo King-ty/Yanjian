@@ -1,21 +1,16 @@
 #!/usr/bin/env node
 // Use one workload driver for both committed revisions, independent of the working tree.
+import { verificationSummary } from './verification.mjs';
 import { execFileSync } from 'node:child_process';
-import {
-  mkdtempSync,
-  mkdirSync,
-  readFileSync,
-  copyFileSync,
-  rmSync,
-  existsSync,
-} from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
   browserShots,
   nativeShots,
   saveReport,
-  screenshotIndex,
+  collectScreens,
+  resetCaptures,
 } from './benchmark-report.mjs';
 
 const args = process.argv.slice(2);
@@ -38,17 +33,23 @@ const revision = (rev) =>
     .trim();
 const candidate = { sha: revision(option('--candidate', 'HEAD')), raw: [] };
 const base = { sha: revision(option('--base', 'HEAD^')), raw: [] };
-const dir = resolve('test-results/evidence');
+// CI uses a fresh directory outside the checkout. Never upload unrelated files
+// left in the workspace by other checks or inherited from an earlier run.
+const output = option('--new-output', '');
+const dir = resolve(output || 'test-results/evidence');
+if (output) mkdirSync(dir);
 const temp = mkdtempSync(join(tmpdir(), 'yj-bench-'));
 const shots = join(dir, 'shots');
 const screens = [];
+let receipt;
+try {
+  receipt = JSON.parse(readFileSync('test-results/verify.json', 'utf8'));
+} catch {
+  /* no current verification */
+}
+const verification = verificationSummary(receipt, candidate.sha, process.env.YJ_VERIFY);
 const checks = {
-  verify:
-    process.env.YJ_VERIFY === 'success'
-      ? 'passed'
-      : process.env.YJ_VERIFY
-        ? 'failed'
-        : 'not-run',
+  verify: verification.status,
   web: web ? 'failed' : 'not-run',
   native: native ? 'failed' : 'not-run',
 };
@@ -93,23 +94,13 @@ function measure(cwd, baseline) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 function includeScreens(source, names, kind) {
-  let stamp = {};
-  const manifest = join(source, 'run.json');
-  if (existsSync(manifest)) stamp = JSON.parse(readFileSync(manifest, 'utf8'));
-  if (stamp.sha === candidate.sha && stamp.dirty === false && stamp.status === 'passed')
-    checks[kind] = 'passed';
-  const rows = screenshotIndex(source, names);
-  for (const row of rows) {
-    if (row.status === 'ok' && checks[kind] === 'passed')
-      copyFileSync(join(source, row.name), join(shots, row.name));
-    else if (row.status === 'ok') row.status = 'unverified';
-    screens.push(row);
-  }
-  if (rows.some((r) => r.status !== 'ok')) checks[kind] = 'failed';
+  const rows = collectScreens(source, names, shots, candidate.sha, kind);
+  screens.push(...rows);
+  checks[kind] = rows.every((r) => r.status === 'ok') ? 'passed' : 'failed';
 }
 try {
   // Only the named synthetic captures in this run are published by CI.
-  mkdirSync(shots, { recursive: true });
+  resetCaptures(shots, [...browserShots, ...nativeShots]);
   if (web) includeScreens('test-results/screenshots', browserShots, 'web');
   if (native) includeScreens(native, nativeShots, 'native');
   const a = prepare(base.sha, 'base'),
@@ -132,7 +123,16 @@ try {
   console.error(error, e.message);
 } finally {
   rmSync(temp, { recursive: true, force: true });
-  const report = saveReport(dir, { base, candidate, checks, screens, error });
-  console.log('test-results/evidence/report.md · ' + report.status);
+  const report = saveReport(dir, {
+    base,
+    candidate,
+    checks,
+    screens,
+    error,
+    verification,
+  });
+  console.log(
+    (output ? 'report.md' : 'test-results/evidence/report.md') + ' · ' + report.status,
+  );
   if (report.status === 'failed') process.exitCode = 1;
 }

@@ -125,6 +125,10 @@ async function attempt(mode, resume) {
     assert.equal(r.cached, resume ? 0 : 4800);
     assert.equal(r.records, resume ? 5000 : 0);
     assert.equal(r.reports, resume ? 1000 : 0);
+    assert.equal(r.commits, resume ? 1 : 0);
+    assert.equal(r.discussionReports, r.reports);
+    if (resume) assert.ok(r.indexParts > 1);
+    else assert.equal(r.indexParts, 0);
     if (resume) {
       assert.equal(r.reused, 4798);
       assert.ok(r.changed && r.removed && r.added);

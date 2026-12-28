@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from '@playwright/test';
-import { browserShots, screenshotIndex } from './benchmark-report.mjs';
+import { browserShots, screenshotIndex, selectSuites, resetCaptures } from './benchmark-report.mjs';
 import { createFakeGitHub } from '../tests/helpers/fake-github.mjs';
 import { handleGateway } from '../gateway/worker.ts';
 import { runExtraJourneys } from './e2e-journeys.mjs';
@@ -34,10 +34,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist-web');
 const shotDir = path.join(root,'test-results/screenshots');
 fs.mkdirSync(shotDir,{recursive:true});
-const evidenceSha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
-const dirty=Boolean(execFileSync('git',['status','--porcelain','--untracked-files=normal'],{cwd:root,encoding:'utf8'}).trim());
+const currentSha=()=>execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+const isDirty=()=>Boolean(execFileSync('git',['status','--porcelain','--untracked-files=normal'],{cwd:root,encoding:'utf8'}).trim());
+const evidenceSha=currentSha(), dirty=isDirty();
 const startMs=Date.now();
-const captureState=(status,screens=[])=>fs.writeFileSync(path.join(shotDir,'run.json'),JSON.stringify({sha:evidenceSha,dirty,status,startMs,screens},null,2)+'\n');
+const captureState=(status,screens=[])=>fs.writeFileSync(path.join(shotDir,'run.json'),JSON.stringify({sha:evidenceSha,dirty:dirty||isDirty()||currentSha()!==evidenceSha,status,startMs,screens},null,2)+'\n');
 captureState('failed');
 if (!fs.existsSync(dist)) {
   console.error('dist-web missing — run npm run build first');
@@ -590,9 +591,15 @@ const allSuites = [
   ['question', () => runQuestionRelations({ chromium, webkit, siteUrl, bridgeGitHub, shotDir })],
   ['demo', () => runDemo({ chromium, webkit, siteUrl, bridgeGitHub, shotDir })],
   ['batches', () => runUploadBatches({ chromium, siteUrl, bridgeGitHub })],
+  ['resume', async () => {
+    console.log('\n=== E2E resume a 6,000-file sync and publish indexes [Chromium] ===');
+    await import('./benchmark-resume.mjs');
+    console.log('E2E interrupted sync and rebuilt indexes PASSED');
+  }],
 ];
 try {
-  const only = (process.env.E2E_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const only = selectSuites(process.env.E2E_ONLY, allSuites);
+  if (!only.length) resetCaptures(shotDir, browserShots);
   for (const [key, fn] of allSuites) {
     if (!only.length || only.includes(key)) await fn();
   }

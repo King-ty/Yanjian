@@ -12,7 +12,7 @@
 
 同一测试还模拟移除、移位、更正和损坏的投递，对照热缓存、重开与新设备，检查快照、本机独有内容、并发改动及撤销记录。只有上次已校验版本中能确认归属的旧副本才参与刷新。
 
-断点续传用 `npm run bench:resume`。临时 Chromium 资料夹、真实 IndexedDB、模拟仓库和浏览器进程重开，分别在下载 5,000 条记录和 1,000 份投递的 80% 时模拟断网、HTTP 429 和退出进程。恢复前改一条、删一条、另加一条。每轮应复用 4,798 个文件，只拉取 1,202 个文件。核对草稿、实际记录、投递数量和清理后的暂存行。`tests/unit/resume-downloads.test.mjs` 补测串库、已损坏的本机内容、返回缺文件与数据库配额异常。
+全量浏览器测试会复核断点续传，也可用 `E2E_ONLY=resume npm run test:e2e` 或 `npm run bench:resume` 单跑。临时 Chromium 资料夹、真实 IndexedDB、模拟仓库和浏览器进程重开，分别在下载 5,000 条记录和 1,000 份投递的 80% 时模拟断网、HTTP 429 和退出进程。恢复前改一条、删一条、另加一条。每轮应复用 4,798 个文件，只拉取 1,202 个文件。核对草稿、实际记录、投递数量和清理后的暂存行。恢复后应只提交一次，逐块校验正式索引，并核实 1,000 份报告的讨论目录与源文件版本。`tests/unit/resume-downloads.test.mjs` 补测串库、已损坏的本机内容、返回缺文件与数据库配额异常。
 
 报告兼容读取用 `node --test tests/unit/dated-inbox.test.mjs tests/unit/gateway-inbox-parity.test.mjs`。比较平铺与按日路径、跨月补投、重复及冲突、目录剪枝、跨格式游标、统计和备份。GitHub 与本机使用同一批虚构报告。
 
@@ -36,13 +36,19 @@
 
 备份互通用 `node --test tests/unit/portable-backup.test.mjs tests/unit/backup-script.test.mjs`。用临时目录往返校验应用与命令行归档，核对长正文、关系、决定、星标、冲突和待同步数，并验证损坏、敏感字段、越界路径、符号链接和已有目录会被拒绝。
 
-日常先跑 `npm run test:quick`、`npm run bench:quick` 和改动涉及的专项用例。提交前执行 `npm run verify` 和清除 `E2E_ONLY` 后的 `npm run test:e2e`。完整浏览器流程要求本轮生成 8 张截图，包括手机 Chromium 与 WebKit、320 / 390 / 1280 宽度、长弹窗、键盘测试和英文暗色。筛选运行标记为 partial。
+日常先跑 `npm run test:quick`、`npm run bench:quick` 和改动涉及的专项用例。在干净的候选提交执行 `npm run verify`，清除 `E2E_ONLY` 后执行 `npm run test:e2e`。浏览器全量回归覆盖 Chromium、WebKit，含 320、390 和 1280 像素宽度、长弹窗、键盘操作、演示重置和中英明暗配色。筛选运行标记为 partial，拼错测试名会报错。截图清单以 `scripts/benchmark-report.mjs` 的 `browserShots` 为准。
 
 在干净的候选提交执行全量浏览器测试，然后执行 `npm run bench:compare -- --base HEAD^ --web`。也可用 `--base <SHA>`、`--candidate <SHA>`、`--samples 3` 指定本地可信提交和重复次数。脚本在临时目录分别运行两个版本的代码，交替先后顺序，使用同一套测量脚本。仅比较可信源码。完整样本为 1,000 和 5,000 条正式记录，分别配 1,600 和 8,000 条候选。`--quick` 缩小到 80 条记录和 48 条候选。样本包含经断言验证的跨月、重复来源、中文长文、正式问题关联和两层评议。
 
 对照报告写入 `test-results/evidence/report.md` 和 `report.json`，保留原始读数、环境、两端提交和中位数。请求与写入增加会使检查失败。耗时或内存同时增加超过 25% 和 1 毫秒或 1 MiB 时标记复核。进程峰值内存和解析前后堆差值分开报告。只跑基准不代表完成其他检查。
 
-指定 `--web` 时检查本次全量截图与提交是否一致。可选 `--native <目录>` 读取以 android、ios、harmony 命名的三张合成数据 PNG 和同目录的 `run.json`，其中 sha 为实际测试的完整提交，dirty 为 false，status 为 passed。缺失、损坏、工作树未提交或版本不符均判失败。CI 仅归档当前运行的合成截图与报告，保留 14 天。模拟器验收和物理设备验收分开记录。
+在 `test-results/verify.json` 查看分步结果和通过、失败、跳过的测试数。在 `coverage/summary.json` 查看覆盖率明细。对照报告只收录与候选提交一致的干净验证记录。缺少记录时标明未运行，失败步骤阻止通过。用例失败时保留本轮计数，后续步骤标记为未运行，不沿用旧覆盖率。CI 的验证结果也必须一致。Node 22、24 分别执行测试，完整检查和浏览器流程在 Node 24 执行。
+
+在 macOS 上准备同一干净提交的三端本地构建，完成 `npm run verify`，安装到专用模拟器并切到虚构演示界面。先核对屏幕没有个人信息和系统通知。明确设置 `QA_ANDROID_SERIAL`（Android 模拟器）、`QA_IOS_UDID`（iOS 模拟器 UUID）和 `YANJIAN_HM_SIM_TARGET`（本机回环端口）。需要时用 `YANJIAN_HDC` 指向 SDK 工具。运行 `npm run qa:screens`，按输出路径查看三张截图和 `run.json`，确认页面正确后，把该目录传给 `--native`。每轮新建目录。此命令只采集当前画面，不会安装应用或上传文件。采集时检查源码提交和本机验证记录。模拟器所装包的版本、交互验收和截图脱敏仍须独立核实。
+
+指定 `--web` 时，核对全量截图的提交、工作树和逐图 SHA-256。可选 `--native <目录>` 接收同一次模拟器核验的 android.png、ios.png、harmony.png 和 `run.json`。记录中 sha 是实际构建提交的完整编号，dirty 为 false，status 为 passed。新采集的原生截图建议同时写入 `screens`，用 `screenshotIndex(dir, nativeShots)` 生成。如使用旧版原生清单，报告会标明没有原始校验值，无法核实截图事后是否被替换。缺图、校验不符、工作树有改动或版本不符都会阻止通过。归档前清理旧的同名副本，混合批次不归档。每次只交付脱敏报告和清单内的虚构资料截图。CI 通过 `--new-output <新目录>` 隔离本轮结果，仅归档这个目录并保留 14 天，模拟器和物理设备验收单独记录。
+
+CI 按系统、架构和锁文件缓存 Playwright 浏览器。系统库安装单步限时 15 分钟，子进程退出后最多重试一次。浏览器下载最多三次，每次三分钟并有退避。完整任务上限 35 分钟。不要跳过失败步骤。可用 `node --test tests/unit/quality-evidence.test.mjs` 复查下载中断、缺图、旧截图、错误筛选和性能退化。
 
 ## 1. 测试分层与职责
 
@@ -50,9 +56,9 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`）、中/英词表一致性与占位符校验、字面量 `tr('...')` 全仓扫描、`locale`/`theme`/外观协调器、DOM 主题与浏览器外观初始化适配、原生通知 labels 校验与透传/格式化、Obsidian 翻译与原生标签契约（`i18n-appearance.test.mjs`） | 63 个文件，319 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） 含外观与语言设置卡及英文界面下分拣仍写中文存储标签值（`settings-sections.test.mjs`） | 11 个文件，48 个用例（合计 Node 测试 **367** 个用例） |
-| 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs` + `e2e-i18n-dark.mjs` + `e2e-papers.mjs` + `e2e-undo.mjs` + `e2e-zotero-modes.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量、暗色模式与中/英切换（系统跟随与持久化、英文下忽略仍写中文 `REASON_TAGS` 值、暗色英文全页 WCAG 审计、320px 英文零横向溢出） | 20 套流程（20 个 `E2E_ONLY` key + 组合别名 `journeys`） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`）、中/英词表一致性与占位符校验、字面量 `tr('...')` 全仓扫描、`locale`/`theme`/外观协调器、DOM 主题与浏览器外观初始化适配、原生通知 labels 校验与透传/格式化、Obsidian 翻译与原生标签契约（`i18n-appearance.test.mjs`） | 以 `npm run test:unit` 为准 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） 含外观与语言设置卡及英文界面下分拣仍写中文存储标签值（`settings-sections.test.mjs`） | 以 `npm run test:component` 为准 |
+| 浏览器端到端测试 | `scripts/e2e-web.mjs` 与 `scripts/e2e-*.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量、暗色模式与中/英切换（系统跟随与持久化、英文下忽略仍写中文 `REASON_TAGS` 值、暗色英文全页 WCAG 审计、320px 英文零横向溢出） | 见下方 `E2E_ONLY` 表 |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
 ### 分工原则
@@ -73,12 +79,12 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 367 个用例全部通过）
+# 全量 Node 测试（unit + component，查看 pass、fail、skipped）
 npm test
 
 # 分层单跑
-npm run test:unit        # 319 个用例（纯 Node，禁止引入 jsdom）
-npm run test:component   # 48 个用例（自动带 register-tsx）
+npm run test:unit        # 纯 Node，禁止引入 jsdom
+npm run test:component   # 自动带 register-tsx
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
 node --test tests/unit/merge.test.mjs
@@ -106,7 +112,7 @@ npm run mobile:android:build # Gradle assembleDebug 打 APK
 npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（非 QA，无 QA eval 端点）
 # 仅供自动化 QA 驱动：node scripts/build-ios-sim.mjs --qa（编出 YANJIAN_QA_DRIVER 宏）
 
-# 全部 20 套 Playwright E2E（自动先以 YANJIAN_WEB_BASE=/Yanjian/ 重新构建）
+# 全量 Playwright E2E（自动先以 YANJIAN_WEB_BASE=/Yanjian/ 重新构建）
 npm run test:e2e
 
 # 只跑指定 E2E（支持逗号分隔多个 key）
@@ -115,7 +121,7 @@ E2E_ONLY=chromium,webkit,two-tabs npm run test:e2e
 E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 ```
 
-### `E2E_ONLY` 可用的 key（共 20 套 / 20 个 key + 组合别名 `journeys`）
+### `E2E_ONLY` 可用的 key（含组合别名 `journeys`）
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
@@ -131,6 +137,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 | `papers` | 三来源跨月统一审核、换设备恢复、选择来源追加并保留独立草稿 | Chromium |
 | `recovery` | 两个模拟私库，两台设备。同步期间编辑、换库与恢复当月最后一条忽略，检查网关请求次数和远端内容 | Chromium |
 | `append` | 同一 DOI 不同来源手动追加，核对模拟远端原备注、星标和关联，刷新后跳转正式记录 | Chromium |
+| `resume` | 6,000 个文件在断网、限流、退出后续传，校验提交次数、分块索引与讨论目录 | Chromium |
 | `batches` | 上传期间继续审核、手动模式下刷新保留计数、开启自动推送后只补一批、核对远端 8 条决定 | Chromium |
 | `workspace` | 两个模拟私库、双标签页、断开后 A → B → A、刷新及远端文件核对。配合 `node --test tests/unit/workspace-identity.test.mjs` 检查切分支、重命名、并发连接及旧缓存恢复 | Chromium |
 | `chromium` / `webkit` | 手机 390×844 收件箱筛选/忽略/撤销标签/收录/库内删除恢复/about 跳转/页面无溢出/CLI verify | Chromium / WebKit |
@@ -147,7 +154,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 | `i18n-dark`（`scripts/e2e-i18n-dark.mjs`） | 外观与语言真实下拉切换、localStorage 跨刷新持久化、`html.lang`/`title` 同步、`auto` 切回系统语言/外观、`en-US` + OS dark 默认解析与 `emulateMedia` 实时切深浅色；英文下 3 个标签与自定义文案渲染、点英文「Not interested」远端落盘仍是中文 `不感兴趣`（且不写 `desk.json`）；收件箱/弹窗/图书馆/统计/设置/已忽略页在暗色英文下跑完整 `runA11yDomAudit`（WCAG 对比度、命名、label、ARIA）；320px 英文四页零横向溢出；本机演示一键载入 12 条候选、忽略/收录/统计联动、320px 零溢出且全程零外部网络请求、退出恢复原工作区；登录页与 OAuth 区隐私政策链接可见且指向线上 `privacy.html`；断网（外部请求 abort）点 OAuth 登录显示中文网络友好提示而非 `Native operation failed`；页面零未捕获异常 | Chromium |
 
 补充说明：
-- 组合别名 `E2E_ONLY=journeys` 一次跑 `edit-conflict,external-push,deeplink,offline` 四套；不写 `E2E_ONLY` 时按顺序全跑 20 套。中文断言的老套件在 `browser.newContext` 上显式传 `locale: 'zh-CN'`（因为「语言跟随系统」在无头浏览器默认 `en-US` 下会正确解析成英文）。
+- 组合别名 `E2E_ONLY=journeys` 一次跑 `edit-conflict,external-push,deeplink,offline` 四套；不写 `E2E_ONLY` 时按表运行全部场景。中文断言的老套件在 `browser.newContext` 上显式传 `locale: 'zh-CN'`（因为「语言跟随系统」在无头浏览器默认 `en-US` 下会正确解析成英文）。
 - 新增单套 E2E 时：在 `e2e-journeys.mjs`、`e2e-concurrency-scale.mjs` 或 `e2e-quality.mjs` 中写独立导出函数并在对应 `run*` 入口用 `want('<key>')` 注册，再在 `e2e-web.mjs` 第 534 行的组合触发条件中按需登记（非 `journeys` 子集的新组默认总会调用入口函数，由入口内部 `want` 自行过滤）。
 
 ## 3. 覆盖率门禁与统计口径
@@ -156,10 +163,8 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
-- **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前本地实测（Node 24，CI 在 Node 22 与 Node 24 下运行同一覆盖率门禁与阈值）：
-  - **行覆盖率 99.59%（16196 / 16262）**
-  - **函数覆盖率 97.33%（1496 / 1537）**
-- **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
+- 全项目行覆盖率至少 99.5%，函数覆盖率至少 96%。执行结果以本次 `coverage/summary.json` 为准。
+- 分支覆盖率未纳入门禁。Node 原生分支报告与自定义 TSX 加载器共同运行时无法完整统计。
 - **纳入分母的代码**：
   - `lib/**/*.ts`、`gateway/**/*.ts`
   - `components/**/*.ts(x)`、`hooks/**/*.ts(x)`（当前组件与 hooks 层 **99.65% 行（3727 / 3740）/ 100% 函数**）
@@ -235,22 +240,15 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（macOS **367/367**：unit 319 + component 48；Linux CI 跳过 1 个 swiftc 测试为 366 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.59% 行：16196/16262，97.33% 函数：1496/1537**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（20 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+以下真机和线上验证记录对应当时的版本。新的提交请按本次构建、用例和运行环境分别给出通过、失败、跳过和未覆盖项。Linux 上的 macOS 专属 Swift 用例会跳过。
 
+### 5.1 根据当前提交定位未覆盖的代码
 
-### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
+```sh
+node -e "for (const row of require('./coverage/summary.json').files) if (row.uncoveredLines.length) console.log(row.file, row.uncoveredLines.join(','))"
+```
 
-全项目 **93 个纳入统计的文件中，89 个达到 100% 行覆盖**（包括 `components` 层全部 23 个文件（行/函数均 100%）和 `lib/domain` 全部文件、全部 `lib/sync` 文件；新增通知协调器、通知端口与通知设置卡均 100% 行覆盖）；仅剩 **4 个文件共 9 行**未覆盖，逐行列明如下：
-
-| 位置 | 实测行覆盖与未覆盖行号 | 剩余性质与刻意保留原因 |
-| --- | --- | --- |
-| `gateway/cutover-entry.ts` | 2 行：`11,13` | 已有 `DeskVault` DO 槽位部署专用的薄包装（默认导出复用 `worker.ts` 路由 + `export class DeskVault extends DurableObject {}` 空桩类）。继承 DO 基类需在 **workerd 运行时**实例化，Node 无法 import `cloudflare:workers`；该入口已在真 Cloudflare staging 预演和线上 `research-desk` 正式环境实测运行（见 5.3.H） |
-| `gateway/routes/agent-write.ts` | 2 行：`37,38` | 硬安全不变量 fail-closed 守卫：`buildSubmission` 产出 `built.path` 后再次校验必须匹配 `inbox/YYYY-MM-DD-agent-*.json` 正则，不匹配则 `400`。上游构造器已数学保证路径合规，故属不可达的纵深防御第二层，按安全规范刻意保留 |
-| `lib/app/sync-coordinator.ts` | 4 行：`78,79` 与 `149,150` | 两处防御兜底：`78-79` 是 `retry` 状态 `s.message` 为空时使用的默认文案（「网络暂不可用」与「稍后自动重试」；上游 `AutoSyncQueue` 在 `retry` 状态时总是提供非空 `message`，默认值分支不可达）；`149-150` 是 `syncNow` 对 `queue.flushNow()` 的 `try/catch`（`AutoSyncQueue.enqueueRun` 内部已捕获所有运行异常并返回 `false`，`flushNow` 本身不 reject，catch 块为兜底防御）。保留兜底、不为凑覆盖率去 mock 内部模块类 |
-| `obsidian-plugin/src/github-store.ts` | 1 行：`95` | Obsidian `requestUrl` 桥接适配器中 `init.body` 为非字符串非空对象时的 `String(init.body)` 转换分支：上游 `GitHubTransport` 调用 `fetchImpl` 时 body 恒为 JSON 字符串或 `undefined`，不会传非字符串 body，属通用适配器防御分支 |
-
-补充说明：
-- **函数覆盖率为 97.11%**：`coverage-gate` 统计的函数分母来自 V8 每个脚本区间里的函数条目，其中包含大量空箭头回调（如 `req.onerror = () => {}`、`prev.catch(() => {})` 作用于已 catch 的 Promise）以及内部从未触发的防御性 `.catch` 回调。主业务方法与组件回调已由 Node 单测与组件测试广泛覆盖（组件函数覆盖 **100%**）。
+- 对异常分支优先注入可控失败，检查用户可见状态、持久化结果和恢复路径。对不可到达的防御分支，记录原因并保留保护逻辑。V8 的函数分母也包含回调，行覆盖率和函数覆盖率需要分别看。
 - **维护与门禁脚本自身不在分母**：`verify.mjs`、`typecheck.mjs`、`check-architecture.mjs`、`coverage-gate.mjs`、`smoke-web.mjs` 在每次 `npm run verify` 中直接自举执行验证。`scripts/library.mjs` 与 `scripts/backup.mjs` 已各有 `library-script.test.mjs` 和 `backup-script.test.mjs` 专项单测（含子进程真实调用）。
 
 ### 5.2 不在 Node 覆盖率分母里的前端入口、移动端组合根与原生壳

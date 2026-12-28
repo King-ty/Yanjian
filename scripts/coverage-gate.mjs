@@ -23,6 +23,7 @@ const minFuncs = Number(argVal('functions', process.env.COV_MIN_FUNCS || '95'));
 const reuseDir = argVal('from-dir', '');
 const onlyFilter = argVal('only', ''); // optional comma-separated path prefixes to report (for quick gap analysis)
 
+let tests;
 const covDir = reuseDir || fs.mkdtempSync(path.join(os.tmpdir(), 'yj-v8cov-'));
 
 if (!reuseDir) {
@@ -53,10 +54,19 @@ if (!reuseDir) {
     },
   );
   const out = (r.stdout || '') + (r.stderr || '');
-  const passMatch = /# pass (\d+)/.exec(out);
-  const failMatch = /# fail (\d+)/.exec(out);
+  const passMatch = /^# pass (\d+)$/m.exec(out);
+  const failMatch = /^# fail (\d+)$/m.exec(out);
+  tests = {
+    pass: Number(passMatch?.[1]),
+    fail: Number(failMatch?.[1]),
+    skipped: Number(/^# skipped (\d+)$/m.exec(out)?.[1]),
+  };
   console.log(`Tests exit=${r.status}, pass=${passMatch?.[1] ?? '?'}, fail=${failMatch?.[1] ?? '?'}`);
   if (r.status !== 0) {
+    // Do not leave the previous successful coverage totals beside a failed run.
+    fs.mkdirSync(path.join(root, 'coverage'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'coverage/summary.json'), JSON.stringify({ tests }) + '\n');
+    fs.rmSync(covDir, { recursive: true, force: true });
     console.error(out.slice(-8000));
     process.exit(r.status || 1);
   }
@@ -359,7 +369,7 @@ fs.mkdirSync(path.join(root, 'coverage'), { recursive: true });
 fs.writeFileSync(
   path.join(root, 'coverage/summary.json'),
   JSON.stringify({
-    linePct, funcPct, totalLines, hitLines, totalFuncs, hitFuncs,
+    tests, linePct, funcPct, totalLines, hitLines, totalFuncs, hitFuncs,
     files: fileStats.map((s) => ({ file: s.rel, linePct: pct(s.hl, s.fl), lines: s.fl, coveredLines: s.hl, funcPct: pct(s.hf, s.ff), uncoveredLines: s.uncovered })),
   }, null, 2) + '\n',
 );
