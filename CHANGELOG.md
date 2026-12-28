@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Use revision-pinned review decisions in day and cross-day queries and dedup checks. Write empty months when restoring the last item. / 各端按同一版本读取审核决定，修复当月最后一条恢复后在新设备上仍被忽略的问题。
 - Protect existing annotations, stars and links when accepting a candidate again. Add an explicit, attributed append action. / 重复收录保留笔记、星标和关联，支持手动追加带来源和日期的观点。
 - Confirm only captured edits and batch later changes immediately. 只确认实际上传的编辑，保留后来修改的计数和恢复日志，自动同步开启时合批续传。
 - Isolate device storage, sync and external tasks by repository ID and branch. 按仓库数字 ID 和分支隔离本机数据、同步和外部任务，保留未绑定的旧资料。

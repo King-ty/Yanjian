@@ -128,3 +128,20 @@ test('Obsidian plugin store: private repo gate, triage format compatibility, CAS
   const bundle = readFileSync('dist-obsidian/main.js', 'utf8');
   assert.ok(bundle.includes('require('));
 });
+
+test('restoring the last decision from an Obsidian vault survives opening a clean plugin instance',async () => {
+  const fake = createFakeGitHub({ ownerRepo:'o/data', initialFiles:fixtureFiles() });
+  const fresh=()=>createObsidianStore({ownerRepo:'o/data',branch:'main',token:'test'},bridgeRequestFn(fake));
+  const a=fresh();
+  const [candidate]=(await a.refresh()).items;
+  await a.triage('dismiss',candidate,{reason:'已看过'});
+  const b=fresh();
+  const [item]=(await b.refresh()).items;
+  assert.equal(item.status,'dismissed');
+  assert.equal(item.reason,'已看过');
+  await b.triage('restore',item);
+  assert.deepEqual(JSON.parse(fake.readFileAtHead('data/decisions/2026-12.json')).items,{});
+  assert.deepEqual(JSON.parse(fake.readFileAtHead('data/feedback.json')).items,[]);
+  assert.equal((await fresh().refresh()).items[0].status,'pending');
+  runLibraryVerify(fake.filesAtHead());
+});

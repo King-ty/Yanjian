@@ -144,6 +144,7 @@ export interface CandidateItem {
 }
 
 export interface StatusSets {
+  reasons?: Map<string, string>;
   accepted: Set<string>;
   dismissed: Set<string>;
   recordKeys: Map<string, string>;

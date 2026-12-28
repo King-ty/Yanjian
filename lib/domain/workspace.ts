@@ -188,7 +188,7 @@ export function parseWorkspaceFromFiles(
         throw new Error('schema');
       }
       for (const [cid, d] of Object.entries(parsed.items as Record<string, unknown>)) {
-        if (!validDecision(d)) throw new Error('item');
+        if (!idOK(cid) || !validDecision(d)) throw new Error('item');
         const prev = state.decisions[cid];
         if (!prev || prev.at <= (d as DecisionValue).at)
           state.decisions[cid] = d as DecisionValue;
@@ -220,12 +220,28 @@ export function parseWorkspaceFromFiles(
 
   for (const legacyPath of ['data/state.json', 'data/desk.json']) {
     const text = files.get(legacyPath);
-    if (!text) continue;
+    if (text === undefined) continue;
     try {
-      const obj = JSON.parse(text) as { dismissed?: unknown };
-      if (Array.isArray(obj.dismissed)) {
+      const obj = JSON.parse(text) as {
+        dismissed?: unknown;
+        order?: unknown;
+        version?: unknown;
+      };
+      if (
+        !obj ||
+        typeof obj !== 'object' ||
+        Array.isArray(obj) ||
+        (obj.version !== undefined && obj.version !== 1) ||
+        (obj.dismissed !== undefined &&
+          (!Array.isArray(obj.dismissed) || !obj.dismissed.every(idOK))) ||
+        (obj.order !== undefined &&
+          (!Array.isArray(obj.order) || !obj.order.every(idOK)))
+      ) {
+        warnings.push('Invalid metadata in ' + legacyPath);
+      }
+      if (Array.isArray(obj?.dismissed)) {
         for (const id of obj.dismissed) {
-          if (typeof id === 'string' && !state.decisions[id]) {
+          if (idOK(id) && !state.decisions[id]) {
             state.decisions[id] = {
               status: 'dismissed',
               reason: '',
@@ -241,13 +257,14 @@ export function parseWorkspaceFromFiles(
   }
 
   const aliasText = files.get('data/aliases.json');
-  if (aliasText) {
+  if (aliasText !== undefined) {
     try {
       const parsed = JSON.parse(aliasText) as unknown;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        for (const [k, v] of Object.entries(parsed)) {
-          if (typeof v === 'string') state.aliases[k] = v;
-        }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+        throw new Error('schema');
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v === 'string') state.aliases[k] = v;
+        else warnings.push('Invalid entry in aliases.json');
       }
     } catch {
       warnings.push('Invalid aliases.json ignored');

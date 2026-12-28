@@ -1,13 +1,7 @@
 import { buildSubmission, submissionIds } from '../../lib/domain/submissions.ts';
 import { validURL, validateReport, reportPath } from '../../lib/domain/reports.ts';
-import { parseFeedback, FEEDBACK_PATH } from '../../lib/domain/feedback.ts';
 import { checkCandidatesAgainst } from '../../lib/domain/dedup.ts';
-import {
-  reportCandidateIds,
-  toCandidateItems,
-  statusSets,
-} from '../../lib/domain/candidates.ts';
-import { parseWorkspaceFromFiles } from '../../lib/domain/workspace.ts';
+import { gatewayReview } from '../repo-io.ts';
 import type { CandidateItem } from '../../lib/domain/types.ts';
 import { SyncError } from '../../lib/sync/errors.ts';
 import { HttpFail, readBodyJson } from '../http.ts';
@@ -83,48 +77,18 @@ export async function handleAgentWriteRoutes(
     });
 
     const sha = await transport.getBranchHead(branch);
-    const tracked = await transport.listTrackedPaths(sha);
+    const tracked = await transport.listTrackedPaths(sha, { reviewOnly: true });
     const recentPaths = [...tracked.keys()]
       .filter((p) => reportPath.test(p))
       .sort()
       .reverse()
       .slice(0, CHECK_INBOX_REPORT_LIMIT);
 
-    const [stateText, fbText, aliasText, deskText, reportTexts] = await Promise.all([
-      readTextAt('data/state.json', sha, 1024 * 1024),
-      readTextAt(FEEDBACK_PATH, sha, 1024 * 1024),
-      readTextAt('data/aliases.json', sha, 256 * 1024),
-      readTextAt('data/desk.json', sha, 4 * 1024 * 1024),
+    const [review, reportTexts] = await Promise.all([
+      gatewayReview(sha, tracked, readTextAt),
       transport.readFilesAt(sha, recentPaths),
     ]);
-    const ledger = parseFeedback(fbText);
-    const deskEntries = deskText
-      ? (
-          JSON.parse(deskText) as {
-            entries?: Array<{ id: string; url: string; title: string }>;
-          }
-        ).entries || []
-      : [];
-    const smallFiles = new Map<string, string>();
-    for (const [p, t] of [
-      ['data/state.json', stateText],
-      [FEEDBACK_PATH, fbText],
-      ['data/aliases.json', aliasText],
-      ['data/desk.json', deskText],
-    ] as Array<[string, string | null]>) {
-      if (typeof t === 'string') smallFiles.set(p, t);
-    }
-    const ws = parseWorkspaceFromFiles(smallFiles).state;
-    const dismissedIds = Object.entries(ws.decisions)
-      .filter(([, d]) => d.status === 'dismissed')
-      .map(([cid]) => cid);
-    const sets = statusSets({ entries: deskEntries, dismissed: dismissedIds }, ledger);
-
-    const inboxItems: Array<{
-      id: string;
-      dedupKey: string;
-      status: CandidateItem['status'];
-    }> = [];
+    const inboxItems: CandidateItem[] = [];
     for (const p of recentPaths) {
       const text = reportTexts.get(p);
       if (text == null) continue;
@@ -135,16 +99,13 @@ export async function handleAgentWriteRoutes(
         continue;
       }
       if (!validateReport(report, p)) continue;
-      const ids = await reportCandidateIds(report, p, ws.aliases);
-      if (!ids) continue;
-      for (const it of toCandidateItems(report, ids, sets)) {
-        inboxItems.push({ id: it.id, dedupKey: it.dedupKey, status: it.status });
-      }
+      const row = await review.candidates(p, report);
+      if (row) inboxItems.push(...row);
     }
 
     const results = checkCandidatesAgainst(norm, {
-      entries: deskEntries,
-      feedbackItems: ledger.items,
+      entries: review.entries,
+      feedbackItems: review.ledger.items,
       inboxItems,
     });
     return ctx.send(200, { sha, results });

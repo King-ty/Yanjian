@@ -104,7 +104,7 @@ test('Agent /inbox keeps budget-safe default and supports bounded scope=all cros
   assert.equal(seen.length, 5, 'all 5 items across 4 report files reachable via cross-day cursor pages');
   assert.ok(seen.includes('Historical Nov First') && seen.includes('Yesterday Claude Pick') && seen.includes('Today Daily Gamma'));
 
-  // Even an explicit single request with scope=all scans at most maxScan=25 reports -> stays below 50 GitHub calls.
+  // Even an explicit single request with scope=all scans at most maxScan=14 reports plus their monthly decisions -> stays below 50 GitHub calls.
   fake.requestLog.length = 0;
   assert.equal((await call('/api/agent/v1/inbox?scope=all&limit=50')).status, 200);
   assert.ok(fake.requestLog.length < 45, `scope=all single request used ${fake.requestLog.length} calls (<45)`);
@@ -134,4 +134,87 @@ test('Agent /check keeps bounded subrequest budget and 415 Content-Type contract
   const j = await res.json();
   assert.equal(j.results.length, 1);
   assert.equal(j.results[0].status, 'inbox');
+});
+
+test('pinned monthly decisions and aliases agree across day, cursor, check and local Agent readers without a ledger row',async t=>{
+  const {invoke} = await import('../../agents/service.mjs');
+  const {mkdtemp, mkdir, writeFile, rm} = await import('node:fs/promises');
+  const {tmpdir} = await import('node:os');
+  const {join, dirname} = await import('node:path');
+  const {call, fake} = await setup();
+  const day = '/api/agent/v1/inbox?date=2026-11-01';
+  const first = (await (await call(day)).json()).items[0];
+  const alias = 'AUTO-2026-11-01-daily-1';
+  const shard = 'data/decisions/2026-11.json';
+  const decision = { status: 'dismissed', reason: 'not applicable', at: '2026-12-03T00:00:00.000Z', deviceId: 'B' };
+  await fake.externalCommit({ 'data/aliases.json': JSON.stringify({[first.id]:alias}), [shard]: JSON.stringify({ version:1, items: { [alias]: decision } }) });
+  const dir = await mkdtemp(join(tmpdir(), 'yj-review-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  for (const [path,text] of Object.entries(fake.filesAtHead())) {
+    await mkdir(dirname(join(dir,path)),{recursive:true});
+    await writeFile(join(dir,path),text);
+  }
+  const env={ YANJIAN_DIR:dir };
+  const expected = [alias,'dismissed',decision.reason];
+  for (const [api,opts] of [[day,{date:'2026-11-01'}],['/api/agent/v1/inbox?scope=all',{}]]) {
+    const r = await call(api);
+    assert.equal(r.status,200);
+    const res=await r.json();
+    const local=await invoke('inbox',opts,env);
+    for (const page of [res,local]) {
+      const row=page.items.find(it=>it.date==='2026-11-01');
+      assert.deepEqual([row.id,row.status,row.reason],expected);
+    }
+  }
+  const input={items:[{url:first.url}]};
+  const response=await call('/api/agent/v1/check',undefined,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+  assert.equal(response.status,200);
+  for(const result of [await response.json(),await invoke('check',input,env)]) {
+    const row=result.results[0];
+    assert.deepEqual([row.existingId,row.status,row.reason],expected);
+  }
+  // The commit is pinned before the branch moves, including the lazily loaded month.
+  let moved=false;
+  fake.hooks.onRequest=async({url})=>{
+    if (!moved && url.includes('/contents/'+shard+'?')) {
+      moved=true;
+      await fake.externalCommit({[shard]:JSON.stringify({version:1,items:{}})});
+    }
+  };
+  const old=(await (await call(day)).json()).items[0];
+  assert.equal(moved,true);
+  assert.equal(old.status,'dismissed');
+  assert.equal((await (await call(day)).json()).items[0].status,'pending');
+  await fake.externalCommit({[shard]:'{broken'});
+  assert.equal((await call(day)).status,502);
+  await writeFile(join(dir,shard),'{broken');
+  await assert.rejects(invoke('inbox',{},env),/Invalid review decisions/);
+});
+
+test('cross-month cursor pages stay bounded and reach older months with no repeated shard downloads', async()=>{
+  const {call,fake}=await setup();
+  const files={};
+  for(let n=1;n<=18;n++){
+    const ym=String(2027+Math.floor((n-1)/12))+'-'+String((n-1)%12+1).padStart(2,'0');
+    const date=ym+'-01';
+    files['data/decisions/'+ym+'.json']='{"version":1,"items":{}}';
+    files['inbox/'+date+'-daily.json']=JSON.stringify({date,task:'daily',items:[
+      {title:date,category:'论文',url:'',topic:'Demo',body:'Synthetic'},
+    ]});
+  }
+  await fake.externalCommit(files);
+  const titles=[];
+  let next='';
+  do {
+    fake.requestLog.length=0;
+    const r=await call('/api/agent/v1/inbox?scope=all&limit=50&cursor='+encodeURIComponent(next));
+    assert.equal(r.status,200);
+    const page=await r.json();
+    titles.push(...page.items.map(i=>i.title));
+    next=page.nextCursor;
+    assert.ok(fake.requestLog.length<50, 'request count '+fake.requestLog.length);
+    const shards=fake.requestLog.map(o=>o.url).filter(u=>u.includes('contents/data/decisions/'));
+    assert.equal(new Set(shards).size,shards.length);
+  }while(next);
+  assert.equal(new Set(titles).size,23);
 });

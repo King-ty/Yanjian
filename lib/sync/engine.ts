@@ -7,6 +7,7 @@ import { SyncError, HeadMovedError, AmbiguousCommitError } from './errors.ts';
 import { mergeWorkspaces, pinConflictsForPush } from './merge.ts';
 import {
   assembleRemoteState,
+  checkedMetadata,
   computeOutgoingChanges,
   isSmallCachedPath,
 } from './remote-state.ts';
@@ -174,6 +175,7 @@ export class SyncEngine {
         for (const [p, t] of Object.entries(baseFileTexts)) {
           if (isSmallCachedPath(p)) remoteTexts.set(p, t);
         }
+        checkedMetadata(remoteTexts, remotePathShas);
       } else {
         const toFetch: string[] = [];
         for (const [p, sha] of remotePathShas) {

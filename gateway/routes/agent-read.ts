@@ -61,7 +61,7 @@ export async function handleAgentReadRoutes(
         feed.reportPaths.map((p) => ({ path: p })),
         feed.loadItems,
         scopeAll
-          ? { status, limit, q, date: '', task, source, cursor, maxScan: 25 }
+          ? { status, limit, q, date: '', task, source, cursor, maxScan: 14 }
           : { status, limit, q, date, task, source, cursor, maxScan: 30 },
       );
       return ctx.send(

@@ -4,10 +4,8 @@ import {
   validateReport,
   validIsoDate,
 } from '../lib/domain/reports.ts';
-import { parseFeedback, FEEDBACK_PATH } from '../lib/domain/feedback.ts';
-import { statusSets } from '../lib/domain/candidates.ts';
-import { parseWorkspaceFromFiles } from '../lib/domain/workspace.ts';
-import { reportCandidateIds, toCandidateItems } from '../lib/domain/candidates.ts';
+import { FEEDBACK_PATH } from '../lib/domain/feedback.ts';
+import { createReviewContext } from '../lib/domain/review.ts';
 import type { GitHubTransport } from '../lib/sync/github-transport.ts';
 import type { CandidateItem } from '../lib/domain/types.ts';
 import type { GatewayEnv } from './types.ts';
@@ -41,6 +39,33 @@ export function createRepoTextReader(env: GatewayEnv, fetchImpl: typeof fetch) {
   };
 }
 
+export async function gatewayReview(
+  head: string,
+  tracked: Map<string, string>,
+  readTextAt: (p: string, ref: string, maxBytes?: number) => Promise<string | null>,
+) {
+  const files = new Map<string, string>();
+  await Promise.all(
+    ['data/state.json', FEEDBACK_PATH, 'data/aliases.json', 'data/desk.json'].map(
+      async (path) => {
+        const text = await readTextAt(
+          path,
+          head,
+          path === 'data/desk.json' ? 16 * 1024 * 1024 : 1024 * 1024,
+        );
+        if (text !== null) files.set(path, text);
+        else if (tracked.has(path)) throw new HttpFail(502, 'Missing review metadata');
+      },
+    ),
+  );
+  return createReviewContext(files, async (path) => {
+    if (!tracked.has(path)) return null;
+    const text = await readTextAt(path, head, 1024 * 1024);
+    if (text === null) throw new HttpFail(502, 'Missing review decisions');
+    return text;
+  });
+}
+
 export interface DayFeed {
   reportPaths: string[];
   loadItems: (f: { path: string }) => Promise<{
@@ -60,75 +85,16 @@ export function createDayFeedLoader(
   return async function loadDayItems(date: string, sha = ''): Promise<DayFeed> {
     if (!validIsoDate(date)) throw new HttpFail(400, 'Invalid date');
     const head = sha || (await transport.getBranchHead(branch));
-    const tracked = await transport.listTrackedPaths(head);
+    const tracked = await transport.listTrackedPaths(head, { reviewOnly: true });
     const reportPaths = [...tracked.keys()]
       .filter((p) => reportPath.test(p) && p.startsWith('inbox/' + date + '-'))
       .sort()
       .slice(0, 30);
 
-    const shardPath = `data/decisions/${date.slice(0, 7)}.json`;
-    const [texts, stateText, fbText, aliasText, shardText, deskText] =
-      await Promise.all([
-        transport.readFilesAt(head, reportPaths),
-        readTextAt('data/state.json', head, 1024 * 1024),
-        readTextAt(FEEDBACK_PATH, head, 1024 * 1024),
-        readTextAt('data/aliases.json', head, 256 * 1024),
-        readTextAt(shardPath, head, 1024 * 1024),
-        readTextAt('data/desk.json', head, 2 * 1024 * 1024),
-      ]);
-
-    const smallFiles = new Map<string, string>();
-    for (const [p, t] of [
-      ['data/state.json', stateText],
-      [FEEDBACK_PATH, fbText],
-      ['data/aliases.json', aliasText],
-      [shardPath, shardText],
-      ['data/desk.json', deskText],
-    ] as Array<[string, string | null]>) {
-      if (typeof t === 'string') smallFiles.set(p, t);
-    }
-
-    const parsed = parseWorkspaceFromFiles(smallFiles).state;
-    const dismissedIds = Object.entries(parsed.decisions)
-      .filter(([, d]) => d.status === 'dismissed')
-      .map(([cid]) => cid);
-
-    let deskEntries: Array<{ id: string; url?: string; title?: string }> = [];
-    if (deskText) {
-      try {
-        const d = JSON.parse(deskText) as {
-          entries?: Array<{ id?: unknown; url?: unknown; title?: unknown }>;
-        };
-        if (Array.isArray(d.entries)) {
-          deskEntries = d.entries
-            .filter((e) => e && typeof e.id === 'string')
-            .map((e) => ({
-              id: e.id as string,
-              ...(typeof e.url === 'string' ? { url: e.url } : {}),
-              ...(typeof e.title === 'string' ? { title: e.title } : {}),
-            }));
-        }
-      } catch {
-        // fall back to state.order IDs below
-      }
-    }
-    if (!deskEntries.length && stateText) {
-      try {
-        const st = JSON.parse(stateText) as { order?: unknown };
-        if (Array.isArray(st.order)) {
-          deskEntries = st.order
-            .filter((x): x is string => typeof x === 'string')
-            .map((id) => ({ id }));
-        }
-      } catch {
-        // empty entries fallback
-      }
-    }
-
-    const sets = statusSets(
-      { entries: deskEntries, dismissed: dismissedIds },
-      parseFeedback(fbText),
-    );
+    const [texts, review] = await Promise.all([
+      transport.readFilesAt(head, reportPaths),
+      gatewayReview(head, tracked, readTextAt),
+    ]);
 
     const itemsByPath = new Map<string, CandidateItem[]>();
     for (const p of reportPaths) {
@@ -141,9 +107,8 @@ export function createDayFeedLoader(
         continue;
       }
       if (!validateReport(report, p)) continue;
-      const ids = await reportCandidateIds(report, p, parsed.aliases);
-      if (!ids) continue;
-      itemsByPath.set(p, toCandidateItems(report, ids, sets));
+      const items = await review.candidates(p, report);
+      if (items) itemsByPath.set(p, items);
     }
 
     return {
@@ -166,60 +131,12 @@ export function createAllInboxFeedLoader(
 ) {
   return async function loadAllInboxItems(sha = ''): Promise<DayFeed> {
     const head = sha || (await transport.getBranchHead(branch));
-    const tracked = await transport.listTrackedPaths(head);
+    const tracked = await transport.listTrackedPaths(head, { reviewOnly: true });
     const reportPaths = [...tracked.keys()]
       .filter((p) => reportPath.test(p) && p.startsWith('inbox/'))
       .sort();
 
-    // Only 4 small metadata files (+ lazy per-report reads bounded by maxScan in route) so
-    // even a fully-scanned cross-day request stays far below Cloudflare's 50 subrequest cap.
-    const [stateText, fbText, aliasText, deskText] = await Promise.all([
-      readTextAt('data/state.json', head, 1024 * 1024),
-      readTextAt(FEEDBACK_PATH, head, 1024 * 1024),
-      readTextAt('data/aliases.json', head, 256 * 1024),
-      readTextAt('data/desk.json', head, 2 * 1024 * 1024),
-    ]);
-
-    const smallFiles = new Map<string, string>();
-    for (const [p, t] of [
-      ['data/state.json', stateText],
-      [FEEDBACK_PATH, fbText],
-      ['data/aliases.json', aliasText],
-      ['data/desk.json', deskText],
-    ] as Array<[string, string | null]>) {
-      if (typeof t === 'string') smallFiles.set(p, t);
-    }
-
-    const parsed = parseWorkspaceFromFiles(smallFiles).state;
-    const dismissedIds = Object.entries(parsed.decisions)
-      .filter(([, d]) => d.status === 'dismissed')
-      .map(([cid]) => cid);
-
-    let deskEntries: Array<{ id: string; url?: string; title?: string }> = [];
-    if (deskText) {
-      try {
-        const d = JSON.parse(deskText) as {
-          entries?: Array<{ id?: unknown; url?: unknown; title?: unknown }>;
-        };
-        if (Array.isArray(d.entries)) {
-          deskEntries = d.entries
-            .filter((e) => e && typeof e.id === 'string')
-            .map((e) => ({
-              id: e.id as string,
-              ...(typeof e.url === 'string' ? { url: e.url } : {}),
-              ...(typeof e.title === 'string' ? { title: e.title } : {}),
-            }));
-        }
-      } catch {
-        // fall back to empty entries
-      }
-    }
-
-    const sets = statusSets(
-      { entries: deskEntries, dismissed: dismissedIds },
-      parseFeedback(fbText),
-    );
-
+    const review = await gatewayReview(head, tracked, readTextAt);
     const cache = new Map<
       string,
       Promise<{ items?: CandidateItem[]; skip?: boolean }>
@@ -237,9 +154,8 @@ export function createAllInboxFeedLoader(
             return { skip: true };
           }
           if (!validateReport(report, path)) return { skip: true };
-          const ids = await reportCandidateIds(report, path, parsed.aliases);
-          if (!ids) return { skip: true };
-          return { items: toCandidateItems(report, ids, sets) };
+          const items = await review.candidates(path, report);
+          return items ? { items } : { skip: true };
         })();
         cache.set(path, pending);
       }

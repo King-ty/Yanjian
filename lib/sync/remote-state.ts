@@ -1,12 +1,13 @@
 import {
   parseWorkspaceFromFiles,
+  decisionsPathRe,
   recordFileRe,
   canonical,
   type WorkspaceState,
   type StoredBase,
 } from '../domain/workspace.ts';
 import { parseRecord, recordPath, indexText, viewOf } from '../domain/records.ts';
-import { canonicalJsonEqual } from '../utils/canonical.ts';
+import { canonicalJsonEqual, prettyCanonicalJson } from '../utils/canonical.ts';
 import { reportPath, validateReport } from '../domain/reports.ts';
 import type { Report } from '../domain/types.ts';
 
@@ -17,6 +18,20 @@ export function isSmallCachedPath(p: string): boolean {
   if (p === 'interests.md') return true;
   if (p === 'data/desk.json') return false;
   return p.startsWith('data/') && p.endsWith('.json');
+}
+
+export function checkedMetadata(
+  files: Map<string, string>,
+  tracked: Map<string, string>,
+) {
+  for (const path of tracked.keys()) {
+    if (isSmallCachedPath(path) && !files.has(path))
+      throw new Error('同步文件缺失，已停止写入 · ' + path);
+  }
+  const parsed = parseWorkspaceFromFiles(files);
+  if (parsed.warnings.length)
+    throw new Error('同步文件损坏，已停止写入 · ' + parsed.warnings.join(', '));
+  return parsed.state;
 }
 
 export interface RemoteAssembly {
@@ -46,7 +61,7 @@ export async function assembleRemoteState(
   }
 
   // parseWorkspaceFromFiles handles all small managed files + legacy bridges.
-  const parsedSmall = parseWorkspaceFromFiles(smallFiles).state;
+  const parsedSmall = checkedMetadata(smallFiles, remotePathShas);
 
   const records: WorkspaceState['records'] = {};
   const baseRecordsByPath = new Map<string, WorkspaceState['records'][string]>();
@@ -143,6 +158,16 @@ export async function computeOutgoingChanges(
       ? canonicalJsonEqual(text, prev)
       : text === prev;
     if (!equal) changes.push({ path, content: text });
+  }
+
+  // A missing local bucket means the last dismissal was restored. Keep
+  // the shard (including an already empty one) in the same commit as feedback.
+  for (const path of remotePathShas.keys()) {
+    if (!decisionsPathRe.test(path) || desiredFiles.has(path)) continue;
+    const empty = prettyCanonicalJson({ version: 1, items: {} });
+    const previous = remoteTexts.get(path);
+    if (previous === undefined) throw new Error('审核文件缺失 · ' + path);
+    if (!canonicalJsonEqual(previous, empty)) changes.push({ path, content: empty });
   }
 
   // Structural invariant: whenever state.json is written (including one-time legacy

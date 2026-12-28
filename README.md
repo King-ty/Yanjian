@@ -85,6 +85,8 @@ The verified GitHub repository ID and branch select a local workspace. Switch ba
 
 The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload.
 
+Restoring the final dismissed candidate in a month clears the monthly decisions and updates feedback together. Other devices, agents and Obsidian see the candidate as pending. Invalid review files block writes while preserving local edits for a retry.
+
 Accepting the same candidate again keeps your existing record intact. When another agent recommends the same DOI or URL, open the candidate under All and choose View library record. Edit the suggested text and choose Append to note to include its source and recommendation date.
 
 ### Optional self-hosted gateway
