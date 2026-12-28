@@ -242,7 +242,7 @@ function Shell({
                 : 'border-yj-warn-line bg-yj-warn-bg text-yj-warn')
             }
           >
-            <span>{state.externalNotice.text}</span>
+            <span>{localizeSystemMessage(state.externalNotice.text, tr)}</span>
             <span className="flex items-center gap-1">
               {state.externalNotice.deepLink && (
                 <button

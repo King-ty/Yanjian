@@ -1,3 +1,4 @@
+import { undoZotero } from './platform/zotero-jobs.ts';
 import type { LocalStore, WorkspaceTx } from './platform/types.ts';
 import { canonical } from './utils/canonical.ts';
 import { type ReviewUndo, undoAvailable, reviewDepth } from './domain/review-undo.ts';
@@ -38,6 +39,7 @@ export function reviewUndoActions(
   now: () => string,
   deviceId: string,
   notify: () => void,
+  notice?: (text: string) => void,
 ) {
   function pop(tx: WorkspaceTx, key: string) {
     const steps = tx.original.undo ?? [];
@@ -48,6 +50,7 @@ export function reviewUndoActions(
   }
   return {
     async undoReview(key: string) {
+      let message = '';
       await store.transact((tx) => {
         const step = pop(tx, key);
         if (!undoAvailable(step, tx.state))
@@ -60,6 +63,7 @@ export function reviewUndoActions(
         if (!r) return;
         if (r.before) tx.putRecord(r.before);
         else {
+          message = undoZotero(tx, r.id);
           tx.deleteRecord(r.id);
           tx.putTombstone(
             r.tombstone ?? { id: r.id, kind: r.after.kind, deletedAt: now(), deviceId },
@@ -67,6 +71,7 @@ export function reviewUndoActions(
         }
       });
       notify();
+      if (message) notice?.(message);
     },
     async skipUndo(key: string) {
       await store.transact((tx) => {

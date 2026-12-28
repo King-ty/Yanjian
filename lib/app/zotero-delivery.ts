@@ -9,7 +9,8 @@ import type { CredentialPort } from '../platform/credentials.ts';
 import type { RecordEntry } from '../domain/types.ts';
 import { editVersion, pendingEdits } from '../platform/workspace-tx.ts';
 import { canonical } from '../utils/canonical.ts';
-import { pushRecordToZotero } from '../external-push.ts';
+import { canceled, preserved, uncertain, writeJob } from '../platform/zotero-jobs.ts';
+import { pushRecordToZotero, findExistingZoteroItem } from '../external-push.ts';
 import { toErrorMessage } from '../utils/error.ts';
 import type { ExternalNotice } from './types.ts';
 
@@ -19,13 +20,6 @@ export function zoteroMode(s: LocalSnapshot): ZoteroMode {
   return legacy === undefined ? 'after-sync' : legacy ? 'immediate' : 'manual';
 }
 
-function writeJob(tx: WorkspaceTx, id: string, job?: ZoteroJob) {
-  const jobs = { ...tx.original.meta.zoteroJobs };
-  if (job) jobs[id] = job;
-  else delete jobs[id];
-  tx.updateMeta({ zoteroJobs: jobs });
-}
-
 // Only a new record accepted on this device creates an automatic job.
 // Neither a remote merge nor switching modes scans the existing library.
 export function scheduleZotero(tx: WorkspaceTx, record: RecordEntry) {
@@ -33,6 +27,10 @@ export function scheduleZotero(tx: WorkspaceTx, record: RecordEntry) {
   const cfg = tx.state.integrations.zotero;
   if (!cfg || mode === 'manual' || tx.state.integrations.links?.[record.id]?.zotero)
     return;
+  // An undone POST can still have a live receipt. A repeat acceptance of
+  // the same stable candidate must not replace its idempotency token.
+  const previous = tx.original.meta.zoteroJobs?.[record.id];
+  if (previous?.phase === 'sending' && previous.userId === cfg.userId) return;
   writeJob(tx, record.id, {
     id: record.id,
     userId: cfg.userId,
@@ -41,6 +39,10 @@ export function scheduleZotero(tx: WorkspaceTx, record: RecordEntry) {
     version: editVersion(tx.original.meta) + 1,
     phase: 'waiting',
   });
+}
+
+function hasRecordConflict(s: LocalSnapshot, id: string) {
+  return s.conflicts.some((c) => c.collection === 'records' && c.entityId === id);
 }
 
 function ready(s: LocalSnapshot, job: ZoteroJob) {
@@ -52,7 +54,7 @@ function ready(s: LocalSnapshot, job: ZoteroJob) {
     mode === 'manual' ||
     zoteroMode(s) !== mode ||
     job.userId !== s.state.integrations.zotero?.userId ||
-    s.conflicts.some((c) => c.id === id)
+    hasRecordConflict(s, id)
   )
     return false;
   if (mode === 'immediate') return true;
@@ -105,6 +107,7 @@ export function createZoteroDelivery(deps: {
     deps.pending('zotero:' + id, true);
     let job: ZoteroJob | undefined;
     let record: RecordEntry | undefined;
+    let attempted = false;
     try {
       const cred = deps.credentials.read('zotero');
       await store.transact((tx) => {
@@ -149,7 +152,7 @@ export function createZoteroDelivery(deps: {
             throw Error('工作区已切换');
           const writing = init?.method === 'POST' || init?.method === 'PUT';
           if (writing) {
-            // Re-read the persisted job under the same cross-tab lock as the mode change.
+            // Re-read the persisted job under the same cross-tab lock as undo.
             // A canceled lookup never gets permission to write.
             await store.transact((tx) => {
               const current = tx.original.meta.zoteroJobs?.[id];
@@ -158,11 +161,18 @@ export function createZoteroDelivery(deps: {
                 current?.phase !== 'checking' ||
                 current.token !== task.token ||
                 tx.state.integrations.zotero?.userId !== task.userId ||
-                (automatic && zoteroMode(tx.original) !== task.mode) ||
+                (automatic &&
+                  (zoteroMode(tx.original) !== task.mode ||
+                    hasRecordConflict(tx.original, id))) ||
                 canonical(tx.state.records[id]) !== canonical(expected)
               )
-                throw Error('推送已取消');
-              writeJob(tx, id, { ...current, phase: 'sending', startedAt: Date.now() });
+                throw Error(canceled);
+              writeJob(tx, id, {
+                ...current,
+                phase: 'sending',
+                attempted: true,
+                startedAt: Date.now(),
+              });
             });
           }
           const live = store.getSnapshot();
@@ -171,10 +181,12 @@ export function createZoteroDelivery(deps: {
             deps.credentials.read('zotero').generation !== cred.generation ||
             live.state.integrations.zotero?.userId !== task.userId ||
             live.meta.zoteroJobs?.[id]?.token !== task.token ||
-            (automatic && zoteroMode(live) !== task.mode) ||
+            (automatic &&
+              (zoteroMode(live) !== task.mode || hasRecordConflict(live, id))) ||
             canonical(live.state.records[id]) !== canonical(expected)
           )
             throw Error('推送已取消');
+          if (writing) attempted = true;
           const fetchImpl = deps.fetchImpl;
           return fetchImpl(input, init);
         },
@@ -186,11 +198,27 @@ export function createZoteroDelivery(deps: {
         writeToken: task.token,
         requireLookup: true,
       });
-      let linked = false;
+      let linked = false,
+        removed = false,
+        owned = false;
       await store.transact((tx) => {
         if (tx.original.meta.zoteroJobs?.[id]?.token !== task.token) return;
+        owned = true;
+        removed = !!tx.original.meta.zoteroJobs?.[id]?.undone;
         writeJob(tx, id);
         const current = tx.state.integrations;
+        if (removed) {
+          const restored = tx.state.records[id];
+          if (
+            !restored ||
+            restored.url !== expected.url ||
+            restored.kind !== expected.kind ||
+            restored.title !== expected.title ||
+            current.links?.[id]?.zotero
+          )
+            return;
+          removed = false;
+        }
         if (current.zotero?.userId !== task.userId || !tx.state.records[id]) return;
         const links = current.links ?? {};
         if (links[id]?.zotero?.key === result.key) return;
@@ -200,6 +228,11 @@ export function createZoteroDelivery(deps: {
         });
         linked = true;
       });
+      if (!owned) return;
+      if (removed) {
+        report('ok', preserved);
+        return true;
+      }
       if (linked) deps.onEdit?.();
       report(
         'ok',
@@ -215,13 +248,46 @@ export function createZoteroDelivery(deps: {
       return true;
     } catch (e) {
       const failed = job;
-      if (failed)
+      if (failed) {
+        let removed = false,
+          owned = false;
         await store
           .transact((tx) => {
-            if (tx.original.meta.zoteroJobs?.[id]?.token === failed.token)
-              writeJob(tx, id, { ...failed, phase: 'failed' });
+            const cur = tx.original.meta.zoteroJobs?.[id];
+            if (cur?.token !== failed.token) return;
+            owned = true;
+            removed = !!cur.undone;
+            writeJob(
+              tx,
+              id,
+              removed ? undefined : { ...cur, attempted, phase: 'failed' },
+            );
           })
-          .catch(() => {});
+          .catch(() => {
+            owned = true;
+          });
+        if (!owned) return;
+        if (removed && record) {
+          const key = deps.credentials.read('zotero').token;
+          const match =
+            attempted &&
+            active() &&
+            key &&
+            store.getSnapshot().state.integrations.zotero?.userId === failed.userId
+              ? await findExistingZoteroItem(
+                  deps.fetchImpl,
+                  failed.userId,
+                  key,
+                  record.url,
+                  record.title,
+                  record.id,
+                )
+              : null;
+          if (!attempted) report('ok', canceled);
+          else report(match ? 'ok' : 'err', match ? preserved : uncertain);
+          return;
+        }
+      }
       report('err', 'Zotero：' + toErrorMessage(e));
     } finally {
       running.delete(id);

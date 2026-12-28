@@ -21,6 +21,7 @@ import { buildRecordKeyIndex, canonicalKeyFor } from './domain/dedup.ts';
 export interface ActionDeps {
   store: LocalStore;
   prepareRecord?: (tx: WorkspaceTx, record: RecordEntry) => void;
+  onUndoNotice?: (text: string) => void;
   onCreated?: (record: RecordEntry) => void;
   onLocalEdit?: () => void;
   now?: () => Date;
@@ -63,7 +64,7 @@ export function createActions(deps: ActionDeps) {
   }
 
   return {
-    ...reviewUndoActions(deps.store, nowIso, deviceId, notify),
+    ...reviewUndoActions(deps.store, nowIso, deviceId, notify, deps.onUndoNotice),
     async dismiss(cid: string, reason = '', label = '') {
       if (!idOK(cid)) throw new Error('Invalid candidate id');
       const cleanReason = reason.trim().slice(0, REASON_MAX_LEN);

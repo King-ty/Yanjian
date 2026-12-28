@@ -294,3 +294,193 @@ test('toggling manual and back cancels an in-progress automatic lookup permanent
   assert.equal(posts().length, 0);
   assert.deepEqual(store.getSnapshot().meta.zoteroJobs, {});
 });
+test('undo before the confirming sync removes the job with no external traffic even after reload', async (t) => {
+  const { app, rows, store, calls, start } = await setup(t);
+  await app.actions.accept(rows[0]);
+  await app.actions.undoReview(app.getState().undo.key);
+  assert.equal(app.getState().externalNotice.text, '已取消尚未发送的 Zotero 推送');
+  assert.deepEqual(store.getSnapshot().meta.zoteroJobs, {});
+  await app.syncNow();
+  const next = await start();
+  await next.syncNow();
+  await tick();
+  assert.equal(calls.length, 0);
+});
+test('undo during preflight cancels the write and a late lookup cannot resurrect it', async (t) => {
+  const q = pauseRequest();
+  const { app, rows, calls, store } = await setup(t, {
+    send: async (req) => {
+      if (req.method === 'GET') {
+        q.enter();
+        await q.wait;
+      }
+    },
+  });
+  await app.setZoteroMode('immediate');
+  await app.actions.accept(rows[0]);
+  await q.reached;
+  await app.actions.undoReview(app.getState().undo.key);
+  q.finish();
+  await until(() => !app.getState().pendingExternal['zotero:' + rows[0].id]);
+  assert.deepEqual(
+    calls.map((r) => r.method),
+    ['GET'],
+  );
+  assert.deepEqual(store.getSnapshot().meta.zoteroJobs, {});
+  assert.equal(app.getState().externalNotice.text, '已取消尚未发送的 Zotero 推送');
+});
+test('an in-flight Zotero write which finishes after undo is retained without recreating the local record or link', async (t) => {
+  const q = pauseRequest();
+  const external = [];
+  const { app, rows, calls, store } = await setup(t, {
+    send: async (req) => {
+      if (req.method === 'POST') {
+        q.enter();
+        await q.wait;
+        external.push({ ...req.body[0], tags: ['keep'], attachments: ['notes.pdf'] });
+      }
+    },
+  });
+  await app.setZoteroMode('immediate');
+  await app.actions.accept(rows[0]);
+  await q.reached;
+  await app.actions.undoReview(app.getState().undo.key);
+  assert.match(app.getState().externalNotice.text, /正在核实/);
+  q.finish();
+  await until(() => !app.getState().pendingExternal['zotero:' + rows[0].id]);
+  assert.equal(app.getState().externalNotice.text, '已撤销研笺收录，Zotero 条目已保留');
+  assert.deepEqual(
+    calls.map((r) => r.method),
+    ['GET', 'POST'],
+  );
+  assert.equal(external.length, 1);
+  assert.deepEqual(external[0].tags, ['keep']);
+  assert.deepEqual(external[0].attachments, ['notes.pdf']);
+  assert.equal(store.getSnapshot().state.records[rows[0].id], undefined);
+  assert.equal(app.getState().integrations.links?.[rows[0].id], undefined);
+});
+test('a lost response after undo is reconciled read-only by exact marker and a title alone is inconclusive', async (t) => {
+  for (const exact of [true, false]) {
+    const q = pauseRequest();
+    let posted = false;
+    const { app, rows, calls } = await setup(t, {
+      send: async (req) => {
+        if (req.method === 'POST') {
+          posted = true;
+          q.enter();
+          await q.wait;
+          throw Error('lost receipt');
+        }
+        if (posted)
+          return new Response(
+            JSON.stringify([
+              {
+                key: 'EXISTS01',
+                data: {
+                  title: rows[0].title,
+                  extra: 'Yanjian-ID: ' + rows[0].id + (exact ? '' : 'more'),
+                },
+              },
+            ]),
+          );
+      },
+    });
+    await app.setZoteroMode('immediate');
+    await app.actions.accept(rows[0]);
+    await q.reached;
+    await app.actions.undoReview(app.getState().undo.key);
+    q.finish();
+    await until(() => !app.getState().pendingExternal['zotero:' + rows[0].id]);
+    assert.match(app.getState().externalNotice.text, exact ? /条目已保留/ : /无法确认/);
+    assert.deepEqual(
+      calls.map((r) => r.method),
+      ['GET', 'POST', 'GET'],
+    );
+  }
+});
+test('undo of a linked or confirmed record is local only and retains user-supplied notes and collections', async (t) => {
+  const existing = {
+    key: 'LINKED99',
+    data: {
+      title: 'Original',
+      url: 'https://example.com/papers/0',
+      collections: ['LIBRARY1'],
+      tags: ['annotated'],
+      notes: ['keep me'],
+    },
+  };
+  const { app, rows, calls } = await setup(t, {
+    send: () => new Response(JSON.stringify([existing])),
+  });
+  await app.setZoteroMode('immediate');
+  await app.actions.accept(rows[0]);
+  await until(() => !!app.getState().integrations.links?.[rows[0].id]?.zotero?.key);
+  await app.actions.undoReview(app.getState().undo.key);
+  await app.syncNow();
+  assert.match(app.getState().externalNotice.text, /条目已保留/);
+  assert.deepEqual(
+    calls.map((c) => c.method),
+    ['GET'],
+  );
+  assert.deepEqual(existing.data.notes, ['keep me']);
+});
+
+test('re-accept during an undone write keeps its receipt without a duplicate POST', async (t) => {
+  const q = pauseRequest();
+  const { app, rows, posts, store } = await setup(t, {
+    send: async (req) => {
+      if (req.method === 'POST') {
+        q.enter();
+        await q.wait;
+      }
+    },
+  });
+  await app.setZoteroMode('immediate');
+  const { id } = rows[0];
+  await app.actions.accept(rows[0]);
+  await q.reached;
+  const receipt = store.getSnapshot().meta.zoteroJobs[id].token;
+  await app.actions.undoReview(app.getState().undo.key);
+  await app.actions.accept(rows[0]);
+  q.finish();
+  await until(() => !app.getState().pendingExternal['zotero:' + id]);
+  assert.equal(posts().length, 1);
+  assert.equal(posts()[0].token, receipt.replaceAll('-', ''));
+  assert.equal(app.getState().integrations.links?.[id]?.zotero?.key, 'TEST0002');
+  assert.ok(store.getSnapshot().state.records[id]);
+  assert.deepEqual(store.getSnapshot().meta.zoteroJobs, {});
+});
+
+test('a conflict arriving during automatic lookup prevents the write by record entity ID', async (t) => {
+  const q = pauseRequest();
+  const { app, rows, store, posts } = await setup(t, {
+    send: async (req) => {
+      if (req.method === 'GET') {
+        q.enter();
+        await q.wait;
+      }
+    },
+  });
+  await app.setZoteroMode('immediate');
+  await app.actions.accept(rows[0]);
+  const id = rows[0].id;
+  await q.reached;
+  await store.transact(
+    (tx) =>
+      tx.setConflicts([
+        {
+          collection: 'records',
+          id: 'records:' + id,
+          entityId: id,
+          base: null,
+          local: tx.state.records[id],
+          remote: null,
+        },
+      ]),
+    { remote: true },
+  );
+  q.finish();
+  await until(() => !app.getState().pendingExternal['zotero:' + id]);
+  assert.equal(posts().length, 0);
+  assert.ok(store.getSnapshot().state.records[id]);
+});
