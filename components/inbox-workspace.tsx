@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { ReviewUndoDock } from './review-undo-dock.tsx';
-import { Search } from 'lucide-react';
+import { Search, ChevronDown } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
+import { useReviewFocus } from '@/hooks/use-review-focus.ts';
 import { usePagedList } from '@/hooks/use-paged-list.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from './ui/button.tsx';
@@ -48,16 +49,21 @@ function matches(
 }
 
 export default function InboxWorkspace(props: {
+  reviewSlot?: HTMLDivElement | null;
   goSettings: () => void;
   onOpenRecord?: (id: string) => void;
 }) {
   const controller = useController();
   const state = useControllerState();
+  const reviewFocus = useReviewFocus();
   const demo = useDemoMode();
   const { tr } = useI18n();
   const [tab, setTab] = useState<Tab>('pending');
+  const [expanded, setExpanded] = useState(false);
+  const controlsId = useId();
   const [q, setQ] = useState('');
   const [source, setSource] = useState('');
+  const isFiltered = Boolean(q.trim() || source);
   const [detail, setDetail] = useState<CandidateItem | null>(null);
   const [zoteroHint, setZoteroHint] = useState<{ id: string; key: string } | null>(
     null,
@@ -129,7 +135,7 @@ export default function InboxWorkspace(props: {
   };
 
   return (
-    <div className="space-y-4 pb-20">
+    <div {...reviewFocus} className="space-y-3 pb-20 sm:space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-wide text-yj-ink">
@@ -152,36 +158,73 @@ export default function InboxWorkspace(props: {
 
       <MobileLinkDock />
 
-      <div className="space-y-2.5 rounded-xl border border-yj-line bg-yj-soft p-3">
-        <div
-          className="flex flex-wrap gap-1.5"
-          role="tablist"
-          aria-label={tr('收件箱筛选')}
-        >
-          {(
-            [
-              ['pending', tr('待确认 ({{n}})', { n: state.feed.counts.pending })],
-              ['dismissed', tr('已忽略 ({{n}})', { n: state.feed.counts.dismissed })],
-              ['all', tr('全部 ({{n}})', { n: state.feed.counts.total })],
-            ] as Array<[Tab, string]>
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              className={
-                'min-h-11 rounded-lg px-3.5 text-sm font-medium transition-colors ' +
-                (tab === key
-                  ? 'bg-yj-blue text-white'
-                  : 'text-yj-muted hover:bg-yj-pale hover:text-yj-link')
-              }
-            >
-              {label}
-            </button>
-          ))}
+      <div className="rounded-xl border border-yj-line bg-yj-soft p-1 sm:p-3">
+        <div className="flex items-start gap-0.5">
+          <div
+            className="flex min-w-0 flex-1 flex-wrap gap-0.5 sm:gap-1.5"
+            role="tablist"
+            aria-label={tr('收件箱筛选')}
+          >
+            {(
+              [
+                ['pending', tr('待确认 ({{n}})', { n: state.feed.counts.pending })],
+                ['dismissed', tr('已忽略 ({{n}})', { n: state.feed.counts.dismissed })],
+                ['all', tr('全部 ({{n}})', { n: state.feed.counts.total })],
+              ] as Array<[Tab, string]>
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={
+                  'min-h-11 flex-auto rounded-lg px-1 text-xs font-medium transition-colors sm:flex-none sm:px-3.5 sm:text-sm ' +
+                  (tab === key
+                    ? 'bg-yj-blue text-white'
+                    : 'text-yj-muted hover:bg-yj-pale hover:text-yj-link')
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-yj-link hover:bg-yj-pale sm:hidden"
+            aria-expanded={expanded}
+            aria-controls={controlsId}
+            data-testid="inbox-filters-toggle"
+            aria-label={tr('搜索和筛选')}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Search className="size-4" />
+            {isFiltered && (
+              <span className="absolute top-2 right-2 size-2 rounded-full bg-yj-blue" />
+            )}
+          </button>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        {!expanded && isFiltered && (
+          <button
+            type="button"
+            className="flex w-full min-h-10 items-center gap-2 px-2 text-xs text-yj-link sm:hidden"
+            onClick={() => {
+              setQ('');
+              setSource('');
+            }}
+          >
+            <span className="min-w-0 flex-1 truncate text-left text-yj-muted">
+              {[q.trim(), source].filter(Boolean).join(' · ')}
+            </span>
+            {tr('清除筛选条件')}
+          </button>
+        )}
+        <div
+          id={controlsId}
+          className={
+            (expanded ? 'flex' : 'hidden') +
+            ' mt-2 flex-col gap-2 p-1 sm:mt-2.5 sm:flex sm:flex-row sm:p-0'
+          }
+        >
           <label className="flex min-h-11 flex-1 items-center gap-2 rounded-[10px] border border-yj-input bg-yj-surface px-3 text-yj-muted">
             <Search className="h-4 w-4 shrink-0" />
             <input
@@ -192,19 +235,25 @@ export default function InboxWorkspace(props: {
               className="h-11 w-full bg-transparent text-yj-ink outline-none placeholder:text-yj-placeholder"
             />
           </label>
-          <Select
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-            aria-label={tr('按来源筛选')}
-            className="sm:w-auto"
-          >
-            <option value="">{tr('全部来源')}</option>
-            {sources.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
+          <div className="relative min-w-0 sm:max-w-52">
+            <Select
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              aria-label={tr('按来源筛选')}
+              className="h-11 min-w-0 appearance-none pr-9"
+            >
+              <option value="">{tr('全部来源')}</option>
+              {sources.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-yj-muted"
+              aria-hidden="true"
+            />
+          </div>
         </div>
       </div>
 
@@ -220,6 +269,7 @@ export default function InboxWorkspace(props: {
       )}
       {state.undo && (
         <ReviewUndoDock
+          slot={props.reviewSlot}
           key={state.workspaceKey + '|' + state.undo.key}
           onDone={() => {
             setNotice('');
@@ -228,7 +278,20 @@ export default function InboxWorkspace(props: {
         />
       )}
 
-      {paged.shownCount === 0 ? (
+      {paged.shownCount === 0 && isFiltered ? (
+        <div className="rounded-xl border border-dashed border-yj-line px-4 py-8 text-center text-yj-muted">
+          <p>{tr('没有符合筛选条件的候选')}</p>
+          <Button
+            className="mt-3"
+            onClick={() => {
+              setQ('');
+              setSource('');
+            }}
+          >
+            {tr('清除筛选条件')}
+          </Button>
+        </div>
+      ) : paged.shownCount === 0 ? (
         <div className="rounded-2xl border border-dashed border-yj-line px-4 py-12 text-center text-yj-muted">
           <p className="text-base font-medium">
             {state.ready ? tr('这里暂时没有候选') : tr('正在加载本机数据…')}
@@ -258,7 +321,10 @@ export default function InboxWorkspace(props: {
           )}
         </div>
       ) : (
-        <ul className="space-y-3" data-testid="candidate-list">
+        <ul
+          className="space-y-2 [overflow-anchor:none] sm:space-y-3"
+          data-testid="candidate-list"
+        >
           {paged.shown.map((item) => (
             <CandidateCard
               key={item.id}

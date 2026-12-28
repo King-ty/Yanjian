@@ -77,9 +77,13 @@ export async function runReviewUndo({ chromium, siteUrl, bridgeGitHub }) {
     }
     await dock.getByText('可撤销 10 步').waitFor();
     assert.equal(
-      await dock.evaluate((el) => getComputedStyle(el.parentElement).position),
-      'fixed',
+      await dock.evaluate((el) => getComputedStyle(el.closest('header')).position),
+      'sticky',
     );
+    assert.ok(await dock.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= document.querySelector('header').getBoundingClientRect().bottom;
+    }), 'ten-step history stays in the header');
     await sync();
     assert.match(parseRecord(fake.readFileAtHead(path)).body, /new perspective/);
     await page.reload();
