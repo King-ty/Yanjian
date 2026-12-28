@@ -108,12 +108,8 @@ export function readIndex(d: unknown) {
   if (!d || typeof d !== 'object') throw new Error('Bad index');
   const { partial = [], ...data } = d as Record<string, unknown>;
   if (!validDesk(data) || !Array.isArray(partial)) throw new Error('Bad index');
-  if (
-    !partial.every(
-      (x) => typeof x === 'string' && data.entries.some((e) => e.id === x),
-    ) ||
-    new Set(partial).size !== partial.length
-  )
+  const ids = new Set(data.entries.map((entry) => entry.id));
+  if (!partial.every((x) => ids.has(x)) || new Set(partial).size !== partial.length)
     throw new Error('Bad index');
   return { data, partial: partial as string[] };
 }
@@ -124,6 +120,17 @@ export const sameEntry = (a: RecordEntry, b: RecordEntry): boolean =>
       JSON.stringify(a[k as keyof RecordEntry]) ===
       JSON.stringify(b[k as keyof RecordEntry]),
   );
+
+export function indexFields(e: RecordEntry) {
+  return [e.id, e.kind, e.title, e.topic, e.url, e.body, ...e.links];
+}
+
+export function indexHit(
+  { id, kind, title, topic, updatedAt, starred }: RecordEntry,
+  partial: boolean,
+) {
+  return { id, kind, title, topic, updatedAt, starred, partial };
+}
 
 export function searchIndexEntries(
   desk: { entries?: RecordEntry[]; partial?: string[] },
@@ -138,22 +145,12 @@ export function searchIndexEntries(
   const entries = desk.entries || [];
   const hits = needle
     ? entries.filter((e) =>
-        [e.id, e.kind, e.title, e.topic, e.url, e.body, ...e.links].some((v) =>
-          v.toLowerCase().includes(needle),
-        ),
+        indexFields(e).some((v) => v.toLowerCase().includes(needle)),
       )
     : entries;
   const items = hits
     .slice(offset, offset + limit)
-    .map(({ id, kind, title, topic, updatedAt, starred }) => ({
-      id,
-      kind,
-      title,
-      topic,
-      updatedAt,
-      starred,
-      partial: partial.has(id),
-    }));
+    .map((e) => indexHit(e, partial.has(e.id)));
   return {
     scope: 'index',
     total: hits.length,
