@@ -83,7 +83,9 @@ Open `../demo-desk/inbox/` to see the candidate report. Identical retries return
 
 ## Connect your private library
 
-In Settings, enter your private repo, branch and a fine-grained personal access token restricted to that repo with read/write access to Contents. You can also start offline. Confirm the gateway again if you replace your personal token.
+Use **Continue on this device only** to start offline. To sync, [create a private GitHub repository](https://github.com/new) yourself. A README is optional. In Settings, enter its owner/name, branch and a fine-grained personal access token restricted to that repository with read/write access to Contents. Confirm the gateway again if you replace your personal token.
+
+For a repository with [no branches](https://docs.github.com/en/rest/branches/branches), confirm its name and default branch before Yanjian [creates the first data file](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents) (`data/aliases.json`). You do not need permission to create repositories. If initialization is blocked, create a README on GitHub and verify again. On a populated branch, the usual sync merges data and fills in missing files. An authorization badge alone does not mean your data has synced. Retry a failed first sync in Settings, then go to the inbox. Agent configuration can wait.
 
 The verified GitHub repository ID and branch select a local workspace. Switch back by reconnecting to the same repository and branch. Unlinked data from earlier versions stays on this device. To inspect and export it, use **Settings → Sync → Disconnect GitHub and open local data**. Credentials for external services may need to be entered again in the intended workspace.
 

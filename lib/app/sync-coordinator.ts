@@ -22,6 +22,7 @@ export function createSyncCoordinator(deps: {
 }) {
   const snap: SyncCoordinatorSnapshot = {
     phase: 'idle',
+    repositorySetup: 'checking',
     progress: null,
     message: '',
     lastSyncedAt: null,
@@ -39,6 +40,9 @@ export function createSyncCoordinator(deps: {
     now: deps.now,
     deviceId: 'app-facade',
     onProgress: (p) => {
+      if (!snap.lastSyncedAt && p.phase === 'merging') {
+        snap.repositorySetup = p.needsInitialization ? 'initializing' : 'existing';
+      }
       if (p.phase === 'done') snap.progress = null;
       else {
         snap.progress = {
@@ -61,6 +65,9 @@ export function createSyncCoordinator(deps: {
 
   async function runOnce(): Promise<boolean> {
     const out = await engine.sync();
+    if (!snap.lastSyncedAt)
+      snap.repositorySetup =
+        snap.repositorySetup === 'initializing' ? 'initialized' : 'existing';
     snap.lastSyncedAt = new Date(deps.now()).toISOString();
     snap.lastError = null;
     snap.message = out.pushedFiles ? `已同步 ${out.pushedFiles} 个文件` : '已是最新';

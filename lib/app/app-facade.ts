@@ -230,6 +230,7 @@ export function createAppFacade(deps: {
       pendingEdits: pendingEdits(stateSnap.meta),
       syncing: syncSnap.syncing,
       syncPhase: syncSnap.phase,
+      repositorySetup: syncSnap.repositorySetup,
       syncProgress: syncSnap.progress,
       syncMessage: syncSnap.message,
       lastSyncedAt: syncSnap.lastSyncedAt,
@@ -360,6 +361,7 @@ export function createAppFacade(deps: {
       token: string;
       remembered: boolean;
       expectedRepoId?: number;
+      initializeEmpty?: boolean;
     }): Promise<void> {
       const ownerRepo = opts.ownerRepo
         .trim()
@@ -373,7 +375,12 @@ export function createAppFacade(deps: {
         platform.fetch,
         token,
         { ownerRepo, branch, expectedRepoId: opts.expectedRepoId },
-        { verifyBranch: true, requirePush: true },
+        {
+          verifyBranch: true,
+          requirePush: true,
+          initializeEmpty: opts.initializeEmpty,
+          current: () => seq === intent,
+        },
       );
       await activate(next, seq, { token, remembered: opts.remembered }, true);
     },
