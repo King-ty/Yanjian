@@ -42,7 +42,7 @@ export function createMemoryLocalStore(initial?: Partial<LocalSnapshot>): LocalS
       mutator(session.tx);
       if (!session.hasAnyChange(opts.forceBackup)) return;
 
-      const next = session.finalize(prev, now());
+      const next = session.finalize(prev, now(), opts.remote);
       if (opts.forceBackup) {
         const info: BackupInfo = {
           id: now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),

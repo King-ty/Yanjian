@@ -1,3 +1,4 @@
+import { acknowledgeEdits, editVersion } from '../platform/workspace-tx.ts';
 import type { LocalStore } from '../platform/types.ts';
 import type { SyncLock } from '../platform/locks.ts';
 import { LockBusyError, createNavigatorLock } from '../platform/locks.ts';
@@ -223,7 +224,7 @@ export class SyncEngine {
       const conflictMap = new Map<string, Conflict>();
       for (const c of localSnap.conflicts) conflictMap.set(c.id, c);
       for (const c of merged.conflicts) conflictMap.set(c.id, c);
-      const conflicts = [...conflictMap.values()];
+      let conflicts = [...conflictMap.values()];
 
       const remoteChanged =
         localSnap.base.headOid !== remoteHead && localSnap.base.headOid !== '';
@@ -232,7 +233,18 @@ export class SyncEngine {
       // Apply merged working state + conflicts + protection backup in one local transaction.
       await this.store.transact(
         (tx) => {
-          tx.applyWorkspace(merged.state);
+          // Another tab may have committed to IndexedDB between the pull and this write.
+          if (tx.original.revision !== localSnap.revision) {
+            const latest = mergeWorkspaces(
+              effectiveBaseState,
+              tx.original.state,
+              remoteState,
+            );
+            const all = new Map(tx.original.conflicts.map((c) => [c.id, c]));
+            for (const conflict of latest.conflicts) all.set(conflict.id, conflict);
+            conflicts = [...all.values()];
+            tx.applyWorkspace(latest.state);
+          } else tx.applyWorkspace(merged.state);
           tx.setConflicts(conflicts);
         },
         {
@@ -240,14 +252,13 @@ export class SyncEngine {
             remoteChanged &&
             (localHadEdits || Object.keys(remoteState.records).length > 0),
           reason: 'pre-merge-sync',
+          remote: true,
         },
       );
 
-      const maskedState = pinConflictsForPush(
-        this.store.getSnapshot().state,
-        remoteState,
-        conflicts,
-      );
+      const captured = this.store.getSnapshot();
+      const included = editVersion(captured.meta);
+      const maskedState = pinConflictsForPush(captured.state, remoteState, conflicts);
       const desiredFiles = await serializeWorkspaceFiles(maskedState);
       const recordsChangedNow =
         canonical(
@@ -274,7 +285,10 @@ export class SyncEngine {
         };
         await this.store.transact((tx) => {
           tx.setBase(cleanBase);
-          tx.updateMeta({ dirtySince: null, unverifiedOps: [] });
+          tx.updateMeta({
+            ...acknowledgeEdits(tx.original.meta, included),
+            unverifiedOps: [],
+          });
         });
         this.onProgress?.({ phase: 'done' });
         return {
@@ -327,10 +341,8 @@ export class SyncEngine {
             fileTexts: nextTexts,
           });
           tx.updateMeta({
-            dirtySince: null,
-            unverifiedOps: this.store
-              .getSnapshot()
-              .meta.unverifiedOps.filter((o) => o !== opId),
+            ...acknowledgeEdits(tx.original.meta, included),
+            unverifiedOps: tx.original.meta.unverifiedOps.filter((o) => o !== opId),
           });
         });
 

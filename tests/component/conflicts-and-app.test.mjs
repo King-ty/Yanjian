@@ -117,6 +117,7 @@ test('YanjianApp shell navigation, deep links, badges, progress, update prompt a
   const mock = createMockController({
     githubConnected: true,
     dirty: true,
+    pendingEdits:3,
     conflictsCount: 2,
     syncProgress: { label: '正在提交到 GitHub', done: 2, total: 4 },
     updateAvailable: true,
@@ -131,7 +132,7 @@ test('YanjianApp shell navigation, deep links, badges, progress, update prompt a
   const view = await renderInDom(React.createElement(YanjianApp, { controller }));
   await actFlush();
   await waitFor(() => txt().includes('收件箱'), 2500, 'lazy InboxWorkspace loaded under hash #inbox');
-  await waitFor(() => txt().includes('待同步'), 2500, 'dirty+connected shows pending-sync pill');
+  await waitFor(() => txt().includes('待同步 3'), 2500, 'dirty+connected shows pending-sync pill');
   await waitFor(() => txt().includes('正在提交到 GitHub'), 2500, 'text present');
   await waitFor(() => txt().includes('2 / 4'), 2500, 'text present');
   await waitFor(() => txt().includes('网页新版本已就绪'), 2500, 'text present');

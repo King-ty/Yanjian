@@ -1,4 +1,5 @@
 import type { Platform } from '../platform/types.ts';
+import { pendingEdits } from '../platform/workspace-tx.ts';
 import { createPlatformActions } from './platform-actions.ts';
 import type { Conflict, IntegrationsData } from '../domain/types.ts';
 import type { SyncPhase } from '../sync/auto-sync.ts';
@@ -33,6 +34,7 @@ export interface ControllerState {
   conflictsCount: number;
   conflicts: Conflict[];
   dirty: boolean;
+  pendingEdits: number;
   syncing: boolean;
   syncPhase: SyncPhase['phase'];
   syncProgress: SyncProgressInfo | null;
@@ -234,6 +236,7 @@ export function createAppFacade(deps: {
       conflictsCount: stateSnap.conflicts.length,
       conflicts: stateSnap.conflicts,
       dirty: stateSnap.meta.dirtySince !== null,
+      pendingEdits: pendingEdits(stateSnap.meta),
       syncing: syncSnap.syncing,
       syncPhase: syncSnap.phase,
       syncProgress: syncSnap.progress,
@@ -307,7 +310,7 @@ export function createAppFacade(deps: {
       ) {
         await verifyAndResume();
       } else if (initial === session) {
-        await initial.syncCoord.start(!!githubToken() && !!initial.key);
+        await initial.syncCoord.start(canAutoSync());
       }
       rebuild();
       void refreshFeed();

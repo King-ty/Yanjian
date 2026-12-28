@@ -83,6 +83,8 @@ In Settings, enter your private repo, branch and a fine-grained personal access 
 
 The verified GitHub repository ID and branch select a local workspace. Switch back by reconnecting to the same repository and branch. Unlinked data from earlier versions stays on this device. To inspect and export it, use **Settings → Sync → Disconnect GitHub and open local data**. Credentials for external services may need to be entered again in the intended workspace.
 
+The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload.
+
 ### Optional self-hosted gateway
 
 Deploy a personal gateway for OAuth or HTTP agent token management. See the full runbook in [`docs/architecture-v2.md`](docs/architecture-v2.md) §6.

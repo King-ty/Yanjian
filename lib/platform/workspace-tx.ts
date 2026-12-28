@@ -82,8 +82,22 @@ export interface DraftSession {
   tx: WorkspaceTx;
   hasEntityWrites(): boolean;
   hasAnyChange(forceBackup?: boolean): boolean;
-  finalize(prev: LocalSnapshot, nowMs: number): LocalSnapshot;
+  finalize(prev: LocalSnapshot, nowMs: number, remote?: boolean): LocalSnapshot;
   journalDelta(): JournalDelta | null;
+}
+
+export function pendingEdits(meta: SyncMeta) {
+  return meta.dirtySince === null ? 0 : (meta.pendingEdits ?? 1);
+}
+export function editVersion(meta: SyncMeta) {
+  return meta.editVersion ?? pendingEdits(meta);
+}
+export function acknowledgeEdits(meta: SyncMeta, captured: number): Partial<SyncMeta> {
+  const remaining = Math.min(
+    pendingEdits(meta),
+    Math.max(0, editVersion(meta) - captured),
+  );
+  return { pendingEdits: remaining, dirtySince: remaining ? meta.dirtySince : null };
 }
 
 export function createDraftSession(prev: LocalSnapshot): DraftSession {
@@ -129,9 +143,18 @@ export function createDraftSession(prev: LocalSnapshot): DraftSession {
         s.conflictsChanged
       );
     },
-    finalize(previous: LocalSnapshot, nowMs: number) {
-      if (s.hasEntityWrites() && s.meta.dirtySince === previous.meta.dirtySince) {
-        s.tx.updateMeta({ dirtySince: nowMs, autoBlocked: null });
+    finalize(previous: LocalSnapshot, nowMs: number, remote = false) {
+      if (
+        !remote &&
+        s.hasEntityWrites() &&
+        s.meta.dirtySince === previous.meta.dirtySince
+      ) {
+        s.tx.updateMeta({
+          dirtySince: previous.meta.dirtySince ?? nowMs,
+          autoBlocked: null,
+          editVersion: editVersion(previous.meta) + 1,
+          pendingEdits: pendingEdits(previous.meta) + 1,
+        });
       }
       return {
         state: s.state,
@@ -171,6 +194,7 @@ export function createDraftSession(prev: LocalSnapshot): DraftSession {
   };
 
   s.tx = {
+    original: prev,
     get state() {
       return s.state;
     },

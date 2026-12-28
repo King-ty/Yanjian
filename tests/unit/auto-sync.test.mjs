@@ -177,3 +177,60 @@ test('blocked on 401 stops automatic work until reset, manual flush can retry re
   assert.equal(calls, 2);
   q.dispose();
 });
+
+test('A in flight plus B, C, D starts one immediate follow-up without waiting a new debounce',async()=>{
+  const clock=fakeClock();
+  const gate=Promise.withResolvers();
+  const flags=[],states=[];
+  let allow=true;
+  const q=new AutoSyncQueue(async auto=>{
+    flags.push(auto);if(flags.length===1)await gate.promise;return true;
+  },()=>allow,s=>states.push(s.phase),clock);
+  q.request();
+  clock.advance(999);await tick();assert.equal(flags.length,0);
+  clock.advance(1);await tick();assert.deepEqual(flags,[true]);
+  q.request();q.request();q.request();
+  assert.equal(states.at(-1),'running');
+  assert.equal(clock.pendingCount(),0);
+  gate.resolve();await tick();
+  assert.deepEqual(flags,[true,true]);
+  assert.equal(clock.pendingCount(),0);
+  assert.equal(states.at(-1),'idle');
+  allow=false;
+  q.request();q.request();
+  clock.advance(50000);await tick();assert.equal(flags.length,2);
+  await q.flushNow();assert.deepEqual(flags,[true,true,false]);
+  q.dispose();
+});
+
+test('turning off auto sync mid-flight keeps the follow-up manual, and failures back off',async()=>{
+  const clock=fakeClock(), gate=Promise.withResolvers();
+  let calls=0, allowed=true;
+  const states=[];
+  const q=new AutoSyncQueue(async()=>{
+    calls++;
+    if(calls===1)await gate.promise;
+    if(calls===3)throw Object.assign(new Error('offline'),{kind:'retry',retryAt:clock.now()+4000});
+    return true;
+  },()=>allowed,s=>states.push(s.phase),clock);
+  q.request();clock.advance(1000);await tick();
+  allowed=false;q.pause();q.request();gate.resolve();await tick();
+  assert.equal(calls,1);
+  assert.equal(states.at(-1),'idle');
+  await q.flushNow();
+  allowed=true;q.request();clock.advance(1000);await tick();
+  assert.equal(calls,3);
+  clock.advance(3999);await tick();assert.equal(calls,3);
+  clock.advance(1);await tick();assert.equal(calls,4);
+  q.dispose();
+});
+
+test('a reset during a transfer does not starve a new generation',async()=>{
+  const gate=Promise.withResolvers(), clock=fakeClock();
+  let runs=0;
+  const q=new AutoSyncQueue(async()=>{if(++runs===1)await gate.promise;return true;},()=>true,()=>{},clock);
+  q.request();clock.advance(1000);await tick();
+  q.reset();q.request();clock.advance(1000);gate.resolve();await tick();
+  assert.equal(runs,2);
+  q.dispose();
+});
