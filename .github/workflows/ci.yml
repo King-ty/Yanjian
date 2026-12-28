@@ -28,7 +28,7 @@ jobs:
 
   local-first:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
         with:
@@ -48,7 +48,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Install Linux libraries for Chromium and WebKit
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: node scripts/ci-browsers.mjs --system
       - name: Install Playwright browsers for mobile E2E
         timeout-minutes: 10
@@ -58,11 +58,11 @@ jobs:
         if: always() && !cancelled()
         env:
           YJ_VERIFY: ${{ steps.verify.outcome }}
-        run: npm run bench:compare -- --quick --samples 3 --web
+        run: npm run bench:compare -- --quick --samples 3 --web --new-output "$RUNNER_TEMP/yanjian-evidence-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - uses: actions/upload-artifact@v4
         if: always() && !cancelled()
         with:
           name: yanjian-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: test-results/evidence/
+          path: ${{ runner.temp }}/yanjian-evidence-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: error
           retention-days: 14

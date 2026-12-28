@@ -53,7 +53,7 @@ Synthetic demo data, shown in the light Chinese theme (dark mode and English UI 
 
 | Platform | Implementation & verification | Distribution | Key boundaries |
 | --- | --- | --- | --- |
-| **Web** | React 19 static app; 13 Playwright E2E suites + live Pages verification | [GitHub Pages](https://king-ty.github.io/Yanjian/) or self-host | `supportsNotifications: false` (no native notification card); preferences stay in browser |
+| **Web** | React 19 static app with [Chromium and WebKit regression tests](docs/testing.md) | [GitHub Pages](https://king-ty.github.io/Yanjian/) or self-host | `supportsNotifications: false` (no native notification card); preferences stay in browser |
 | **Android (phone)** | Pure Java WebView shell, 14 bridge commands; API 36 emulator verified (OAuth, triage, share sheet, scheduled pull + new-only alerts, real network-cut cold start) | Self-signed release APK on Releases (direct install; upgrades need same keystore) | Physical phones not specially tested (tracked via user issues); `AlarmManager.setAndAllowWhileIdle` uses inexact windows (tens of seconds to minutes) |
 | **HarmonyOS NEXT (phone)** | ArkTS ArkWeb shell; declares only `ohos.permission.INTERNET`; API 26 emulator verified (timer + `WorkScheduler` pulls, Share Kit, offline start) | Unsigned HAP on Releases ([self-sign guide](docs/mobile-guide.md)); AppGallery `0.7.4` review items addressed in `v0.8.1` (category/tags, local demo, privacy consent); formal release resubmission and invite testing use `0.8.1 (801)` | Physical Huawei phones untested; minimum `WorkScheduler` cycle is 2h (main-process timer handles exact time points when unfrozen); does not use `reminderAgentManager` |
 | **iOS (phone)** | Swift WKWebView loopback shell + `YanjianShare` Share Extension; simulator verified | Unsigned `arm64` device IPA on Releases for SideStore/AltStore (free Apple ID) | **No background timed pulls** (iOS restriction — syncs on open/return); free Apple ID lacks App Groups so Share Extension falls back to Copy link; IPA not tested on physical iPhone |
@@ -168,6 +168,8 @@ npm run bench:transactions  # Count map copies, baseline reads and IndexedDB wri
 npm run bench:resume  # Interrupt a 6,000-file download at 80% and reopen the browser
 npm run bench:compare -- --base HEAD^ --web  # clean HEAD, 3 trials for each version
 ```
+
+On macOS, `npm run qa:screens` captures the current screens of three explicitly selected simulators. Use only fictional data and check each image before including it in a report. See the [testing guide](docs/testing.md) for setup and evidence formats.
 
 Mobile shell build, check and signing commands (`npm run mobile:...`): [`docs/mobile-guide.md`](docs/mobile-guide.md). Contributor conventions: [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
 

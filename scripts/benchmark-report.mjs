@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { existsSync, writeFileSync, mkdirSync, readFileSync, lstatSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  unlinkSync,
+  existsSync,
+  writeFileSync,
+  mkdirSync,
+  readFileSync,
+  lstatSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { arch, platform, release } from 'node:os';
 
@@ -97,9 +105,14 @@ export const browserShots = [
   'i18n-dark-en-settings-390.png',
 ];
 export const nativeShots = ['android.png', 'ios.png', 'harmony.png'];
+function screenshotName(name) {
+  if (!/^[a-z0-9-]+\.png$/.test(name)) throw Error('Invalid screenshot name');
+}
+const fingerprint = (data) => createHash('sha256').update(data).digest('hex');
+
 export function screenshotIndex(dir, names) {
   return names.map((name) => {
-    if (!/^[a-z0-9-]+\.png$/.test(name)) throw new Error('Invalid screenshot name');
+    screenshotName(name);
     const path = join(dir, name);
     if (!existsSync(path)) return { name, status: 'missing' };
     const file = lstatSync(path);
@@ -119,20 +132,108 @@ export function screenshotIndex(dir, names) {
           width: data.readUInt32BE(16),
           height: data.readUInt32BE(20),
           bytes: data.length,
+          sha256: fingerprint(data),
         }
       : { name, status: 'invalid' };
   });
 }
+// Only replace known generated artifacts. Never remove a user-supplied directory.
+export function resetCaptures(dir, names) {
+  mkdirSync(dir, { recursive: true });
+  if (!lstatSync(dir).isDirectory()) throw Error('Expected a screenshot directory');
+  for (const name of names) {
+    screenshotName(name);
+    const path = join(dir, name);
+    if (lstatSync(path, { throwIfNoEntry: false })) unlinkSync(path);
+  }
+}
+
+export function collectScreens(source, names, out, sha, kind) {
+  let stamp;
+  const manifest = join(source, 'run.json');
+  try {
+    const info = lstatSync(manifest);
+    if (info.isFile() && info.size <= 1024 * 1024)
+      stamp = JSON.parse(readFileSync(manifest, 'utf8'));
+  } catch {
+    /* Missing and malformed receipts both invalidate the run. */
+  }
+  const rows = screenshotIndex(source, names);
+  const expected = stamp?.screens;
+  // Earlier simulator receipts contain only the build identity. Check hashes
+  // whenever present. Full browser runs always have a content manifest.
+  const plainNative = kind === 'native' && expected === undefined;
+  const verified =
+    stamp?.sha === sha &&
+    stamp.dirty === false &&
+    stamp.status === 'passed' &&
+    (plainNative || (Array.isArray(expected) && expected.length === rows.length));
+  if (verified && !plainNative) {
+    for (const row of rows) {
+      if (row.status !== 'ok') continue;
+      const entry = expected.find((s) => s?.name === row.name);
+      if (entry?.status !== 'ok' || entry.sha256 !== row.sha256) row.status = 'changed';
+    }
+  }
+  if (!verified || rows.some((r) => r.status !== 'ok')) {
+    for (const row of rows) if (row.status === 'ok') row.status = 'unverified';
+    return rows;
+  }
+  for (const row of rows) {
+    if (plainNative) row.legacy = true;
+    const data = readFileSync(join(source, row.name));
+    if (fingerprint(data) !== row.sha256)
+      throw Error('Screenshot changed while collecting evidence');
+    writeFileSync(join(out, row.name), data, { flag: 'wx' });
+  }
+  return rows;
+}
+
+export function selectSuites(value, primary) {
+  const only = (value || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const supported = new Set([
+    ...primary.map(([key]) => key),
+    'journeys',
+    'offline',
+    'edit-conflict',
+    'external-push',
+    'deeplink',
+    'two-tabs',
+    'large-repo',
+    'a11y-keyboard',
+    'visual-layout',
+    'i18n-dark',
+  ]);
+  if (only.some((key) => !supported.has(key)))
+    throw Error('Unknown E2E_ONLY selection. See docs/testing.md.');
+  return only;
+}
+
 const formatNumber = (n) => Number(n.toFixed(2)).toString();
 
 export function saveReport(
   dir,
-  { base = null, candidate, screens = [], checks = {}, error = '' },
+  { base = null, candidate, screens = [], checks = {}, error = '', verification },
 ) {
   mkdirSync(dir, { recursive: true });
-  const baseline = base?.raw.length ? summarize(base.raw) : [];
-  const results = candidate.raw.length ? summarize(candidate.raw) : [];
-  const rows = baseline.length && results.length ? compare(baseline, results) : [];
+  let baseline = [],
+    results = [],
+    rows = [];
+  try {
+    if (candidate.raw.length) results = summarize(candidate.raw);
+    if (base) {
+      if (base.raw.length) baseline = summarize(base.raw);
+      if (!baseline.length || base.raw.length !== candidate.raw.length)
+        throw Error('Incomplete comparison');
+      rows = compare(baseline, results);
+    }
+  } catch {
+    // Preserve evidence after an interrupted pair or incompatible workloads.
+    error ||= 'Incomplete or inconsistent benchmark samples';
+  }
   const failed =
     Boolean(error) ||
     results.length === 0 ||
@@ -155,6 +256,7 @@ export function saveReport(
     environment,
     at: new Date().toISOString(),
     checks,
+    verification,
     base,
     candidate,
     baseline,
@@ -163,15 +265,52 @@ export function saveReport(
     screens,
     error,
   };
+  const { tests, coverage } = verification ?? {};
   const body = [
     '# Yanjian verification · ' + status,
     '',
     '- Base `' + (base?.sha || 'not selected') + '`',
     '- Candidate `' + candidate.sha + '`',
     '- ' + Object.values(environment).join(' · ') + ' · ' + report.at,
-    '- Samples per revision · ' + candidate.raw.length,
+    '- Samples · base ' +
+      (base?.raw.length ?? 0) +
+      ' · candidate ' +
+      candidate.raw.length,
     ...Object.entries(checks).map(([k, v]) => '- ' + k + ' · ' + v),
+    ...(tests
+      ? [
+          '- Node tests · ' +
+            tests.pass +
+            ' passed · ' +
+            tests.fail +
+            ' failed · ' +
+            tests.skipped +
+            ' skipped',
+        ]
+      : []),
+    ...(coverage
+      ? [
+          '- Coverage · lines ' +
+            coverage.hitLines +
+            '/' +
+            coverage.totalLines +
+            ' · functions ' +
+            coverage.hitFuncs +
+            '/' +
+            coverage.totalFuncs,
+        ]
+      : []),
     ...(error ? ['', 'Failure · ' + error] : []),
+    ...(verification?.results
+      ? [
+          '',
+          '## Verification',
+          '',
+          ...Object.entries(verification.results).map(
+            ([step, outcome]) => '- ' + step + ' · ' + outcome,
+          ),
+        ]
+      : []),
     '',
     '## Workloads',
     '',
@@ -216,7 +355,15 @@ export function saveReport(
     '',
     ...screens.map((s) =>
       s.status === 'ok'
-        ? '- [' + s.name + '](shots/' + s.name + ') · ' + s.width + '×' + s.height
+        ? '- [' +
+          s.name +
+          '](shots/' +
+          s.name +
+          ') · ' +
+          s.width +
+          '×' +
+          s.height +
+          (s.legacy ? ' · legacy simulator receipt, no prior checksum' : '')
         : '- ' + s.name + ' · ' + s.status,
     ),
     ...(screens.length ? [] : ['No screenshots requested.']),

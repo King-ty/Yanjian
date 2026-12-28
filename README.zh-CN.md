@@ -53,7 +53,7 @@
 
 | 平台 | 当前工程与验证 | 分发方式 | 主要边界 |
 | --- | --- | --- | --- |
-| **Web** | React 19 静态应用；13 套 Playwright E2E 与线上 Pages 实测 | [GitHub Pages](https://king-ty.github.io/Yanjian/) 或自部署 | 网页端无原生通知卡（`supportsNotifications: false`）；偏好仅存当前浏览器 |
+| **Web** | React 19 静态应用，提供 [Chromium 和 WebKit 回归测试](docs/testing.md) | [GitHub Pages](https://king-ty.github.io/Yanjian/) 或自部署 | 网页端无原生通知卡（`supportsNotifications: false`）；偏好仅存当前浏览器 |
 | **Android（仅手机）** | 纯 Java WebView 壳、14 个桥命令；API 36 模拟器实测（OAuth、分拣、分享面板、定时拉取有新才弹、真断网冷启） | Release 自签名 APK（开启未知来源安装即可直装；升级需同一 keystore） | 物理真机未专项测试（靠用户 issue 跟进）；`setAndAllowWhileIdle` 非精确闹钟，有数十秒至数分钟窗口 |
 | **HarmonyOS NEXT（仅手机）** | ArkTS ArkWeb 壳；仅声明 `ohos.permission.INTERNET`；API 26 模拟器实测（主进程定时器 + `WorkScheduler` 拉取、Share Kit、断网冷启） | Release 未签名 HAP（[自签方法](docs/mobile-guide.md)）；华为 AppGallery `0.7.4` 驳回项已在 `v0.8.1` 整改（分类/主标签、本机演示、隐私同意），随 `0.8.1 (801)` 重提正式上架并新建邀请测试 | 物理华为真机未测；`WorkScheduler` 最小周期 2 小时（前台未深度冻结时主进程定时器准点）；不使用 `reminderAgentManager` |
 | **iOS（仅手机）** | Swift WKWebView 回环壳 + `YanjianShare` 分享扩展；模拟器实测 | Release 未签名 `arm64` 真机 IPA（SideStore/AltStore 免费 Apple ID 自签） | **不支持后台定时拉取**（iOS 限制，打开或回前台自动同步）；免费账号无 App Group，分享扩展回退「复制链接」兜底；未在物理 iPhone 实测 |
@@ -168,6 +168,8 @@ npm run bench:transactions  # 核对单次事务的集合复制、基线读取�
 npm run bench:resume  # 模拟 6,000 个文件下载 80% 时断网、限流和退出
 npm run bench:compare -- --base HEAD^ --web  # 干净工作树下对比两个版本，各运行 3 次
 ```
+
+在 macOS 上运行 `npm run qa:screens` 可采集三台指定模拟器的当前画面。只用虚构资料，逐张检查后再加入报告。配置方法和报告格式见[测试指南](docs/testing.md)。
 
 三端构建、检查与签名命令（`npm run mobile:...`）见 [`docs/mobile-guide.md`](docs/mobile-guide.md)。贡献前请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
 

@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Record per-step verification results and screenshot checksums for the tested commit. Capture all three simulators locally with `npm run qa:screens`. Isolate CI uploads and flag incomplete benchmark pairs. 支持本机三端模拟器截图，按提交记录各步验证结果和截图校验值，隔离 CI 归档目录，标记不完整的性能对照。
 - Reset the isolated offline demo and explore shared recommendations, ten-step undo, research questions and source trends. 离线演示可一键重置，可体验同篇合并、十步撤销、研究问题和来源趋势。
 - Query an explicit question thread from CLI, MCP, gateway or the research skill. CLI、MCP、网关与研究 Skill 可按问题检索，按需核对原文、审核状态与忽略原因。
 - Reconcile removed, moved or corrected remote reports without dropping independent local copies. 远端投递移除、移位或更正后刷新已核实的缓存，保留独立本机资料。
