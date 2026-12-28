@@ -61,6 +61,7 @@ export function createAppFacade(deps: {
   let connection = configStore.getConnection();
   let gatewayUrl = configStore.getGatewayUrl();
   let autoSyncEnabled = configStore.getAutoSyncEnabled();
+  let demoActive = false;
   let externalNotice: ExternalNotice | null = null;
   let updateApply: (() => void) | null = null;
   let updateAvailable = false;
@@ -100,7 +101,7 @@ export function createAppFacade(deps: {
     return current(connection) ? credentials.read('github').token : '';
   }
   function canAutoSync() {
-    return autoSyncEnabled && !!session.key && !!githubToken();
+    return !demoActive && autoSyncEnabled && !!session.key && !!githubToken();
   }
   function rebuild() {
     uiState = buildUiState();
@@ -113,7 +114,8 @@ export function createAppFacade(deps: {
       store,
       connection: c,
       current: () => current(c),
-      allowed: () => autoSyncEnabled,
+      allowed: () => !demoActive && autoSyncEnabled,
+      held: () => demoActive,
       ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
       onChange: rebuild,
       onData() {
@@ -289,7 +291,7 @@ export function createAppFacade(deps: {
       const initial = session;
       await initial.store.open();
       ready = true;
-      initial.external.resumeZotero();
+      initial.requestDelivery();
       await refreshFeed();
       rebuild();
 
@@ -342,6 +344,14 @@ export function createAppFacade(deps: {
     },
 
     canAutoSync,
+
+    // Pause future automatic work only. Do not persist this temporary state
+    // or cancel an already-submitted operation whose receipt is still pending.
+    setDemoActive(active: boolean) {
+      if (active === demoActive) return;
+      demoActive = active;
+      session.holdBackground(active);
+    },
 
     setGatewayUrl(url: string) {
       gatewayUrl = configStore.setGatewayUrl(url);
@@ -398,7 +408,7 @@ export function createAppFacade(deps: {
       await refreshFeed();
     },
     async consumeSharedUrls(): Promise<string[]> {
-      return deps.consumeSharedRunner ? deps.consumeSharedRunner() : [];
+      return !demoActive && deps.consumeSharedRunner ? deps.consumeSharedRunner() : [];
     },
 
     disconnectGitHub,

@@ -18,7 +18,7 @@ import { useHashRoute, type PageRoute } from '@/hooks/use-hash-route.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import type { DemoSessionHandle } from '@/lib/app/demo-facade.ts';
-import { DemoModeContext } from './demo-context.tsx';
+import { DemoModeContext, useDemoMode } from './demo-context.tsx';
 import { DemoBanner } from './demo-controls.tsx';
 
 const InboxWorkspace = React.lazy(() => import('./inbox-workspace.tsx'));
@@ -33,50 +33,79 @@ export default function YanjianApp({
   controller: Controller;
 }) {
   const { route, navigate } = useHashRoute();
-  const [demoSession, setDemoSession] = useState<DemoSessionHandle | null>(null);
+  const [demoSession, setDemoSession] = useState<{
+    handle: DemoSessionHandle;
+    version: number;
+  } | null>(null);
+  const generation = useRef(0);
   const sessionRef = useRef<DemoSessionHandle | null>(null);
   const enteringRef = useRef(false);
 
-  useEffect(() => {
-    return () => {
-      sessionRef.current?.stop();
-      sessionRef.current = null;
-    };
-  }, []);
-
-  const exit = useCallback(() => {
+  const stopDemo = useCallback(() => {
+    generation.current++;
+    enteringRef.current = false;
     const cur = sessionRef.current;
     sessionRef.current = null;
-    if (cur) cur.stop();
-    setDemoSession(null);
-  }, []);
-
-  const enter = useCallback(async () => {
-    if (enteringRef.current) return;
-    if (sessionRef.current) return;
-    enteringRef.current = true;
-    try {
-      const locale = baseController.getAppearanceState().locale;
-      const { createDemoSessionHandle } = await import('@/lib/app/demo-facade.ts');
-      const handle = await createDemoSessionHandle({
-        appearance: baseController,
-        openExternal: (url) => baseController.openExternalUrl(url),
-        locale,
-      });
-      sessionRef.current = handle;
-      setDemoSession(handle);
-      navigate('inbox');
-    } finally {
-      enteringRef.current = false;
+    if (cur) {
+      cur.stop();
+      baseController.setDemoActive(false);
     }
-  }, [baseController, navigate]);
+  }, [baseController]);
+
+  useEffect(() => stopDemo, [stopDemo]);
+
+  const exit = useCallback(() => {
+    stopDemo();
+    setDemoSession(null);
+    navigate('inbox');
+  }, [stopDemo, navigate]);
+
+  const openDemo = useCallback(
+    async (reset: boolean) => {
+      if (enteringRef.current || reset !== Boolean(sessionRef.current)) return;
+      const version = ++generation.current;
+      enteringRef.current = true;
+      try {
+        const locale = baseController.getAppearanceState().locale;
+        const { createDemoSessionHandle } = await import('@/lib/app/demo-facade.ts');
+        const handle = await createDemoSessionHandle({
+          appearance: baseController,
+          openExternal: () => {},
+          locale,
+        });
+        if (version !== generation.current) {
+          handle.stop();
+          return;
+        }
+        sessionRef.current?.stop();
+        baseController.setDemoActive(true);
+        sessionRef.current = handle;
+        setDemoSession({ handle, version });
+        navigate('inbox');
+      } finally {
+        if (version === generation.current) enteringRef.current = false;
+      }
+    },
+    [baseController, navigate],
+  );
 
   return (
-    <DemoModeContext.Provider value={{ active: !!demoSession, enter, exit }}>
+    <DemoModeContext.Provider
+      value={{
+        active: !!demoSession,
+        enter: () => openDemo(false),
+        reset: () => openDemo(true),
+        exit,
+      }}
+    >
       <ControllerContext.Provider
-        value={demoSession ? demoSession.controller : baseController}
+        value={demoSession ? demoSession.handle.controller : baseController}
       >
-        <Shell route={route} navigate={navigate} />
+        <Shell
+          key={demoSession?.version ?? 'personal'}
+          route={route}
+          navigate={navigate}
+        />
       </ControllerContext.Provider>
     </DemoModeContext.Provider>
   );
@@ -90,6 +119,7 @@ function Shell({
   navigate: (page: PageRoute, params?: { recordId?: string }) => void;
 }) {
   const controller = useController();
+  const demo = useDemoMode();
   const state = useControllerState();
   const { tr } = useI18n();
 
@@ -151,48 +181,57 @@ function Shell({
             ))}
           </nav>
 
-          <div className="flex items-center gap-1.5">
-            {state.dirty && state.githubConnected && (
+          {demo.active ? (
+            <span
+              className="shrink-0 rounded-full bg-yj-pale px-2 py-1 text-xs font-semibold text-yj-link"
+              data-testid="demo-indicator"
+            >
+              {tr('离线演示')}
+            </span>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              {state.dirty && state.githubConnected && (
+                <button
+                  type="button"
+                  onClick={() => void controller.syncNow()}
+                  className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber"
+                  title={tr('本机有尚未上传到 GitHub 的改动，点击立即同步')}
+                >
+                  {tr('待同步')} {state.pendingEdits}
+                </button>
+              )}
               <button
                 type="button"
+                aria-label={tr('立即同步')}
+                title={
+                  state.githubConnected
+                    ? tr('立即同步到私有仓库')
+                    : tr('未连接 GitHub（当前仅本机）')
+                }
                 onClick={() => void controller.syncNow()}
-                className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber"
-                title={tr('本机有尚未上传到 GitHub 的改动，点击立即同步')}
+                disabled={!state.githubConnected || state.syncing}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-yj-muted hover:bg-yj-pale hover:text-yj-link"
               >
-                {tr('待同步')} {state.pendingEdits}
+                <RefreshCw
+                  className={'h-5 w-5 ' + (state.syncing ? 'animate-spin' : '')}
+                />
               </button>
-            )}
-            <button
-              type="button"
-              aria-label={tr('立即同步')}
-              title={
-                state.githubConnected
-                  ? tr('立即同步到私有仓库')
-                  : tr('未连接 GitHub（当前仅本机）')
-              }
-              onClick={() => void controller.syncNow()}
-              disabled={!state.githubConnected || state.syncing}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-yj-muted hover:bg-yj-pale hover:text-yj-link"
-            >
-              <RefreshCw
-                className={'h-5 w-5 ' + (state.syncing ? 'animate-spin' : '')}
-              />
-            </button>
-            <span
-              className={
-                'hidden rounded-full px-2.5 py-1 text-xs sm:inline-block ' +
-                (state.githubConnected
-                  ? 'bg-yj-success-bg text-yj-success'
-                  : 'bg-yj-soft text-yj-muted')
-              }
-            >
-              {state.githubConnected
-                ? state.syncing
-                  ? tr('同步中')
-                  : tr('已连接')
-                : tr('本机模式')}
-            </span>
-          </div>
+              <span
+                className={
+                  'hidden rounded-full px-2.5 py-1 text-xs sm:inline-block ' +
+                  (state.githubConnected
+                    ? 'bg-yj-success-bg text-yj-success'
+                    : 'bg-yj-soft text-yj-muted')
+                }
+              >
+                {state.githubConnected
+                  ? state.syncing
+                    ? tr('同步中')
+                    : tr('已连接')
+                  : tr('本机模式')}
+              </span>
+            </div>
+          )}
         </div>
       </header>
 

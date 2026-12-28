@@ -18,8 +18,8 @@ export const enStats: Record<keyof typeof zhStats, string> = {
   '隔天（1 天）': 'Next day (1d)',
   '2–3 天': '2–3 days',
   '4 天及以上': '4+ days',
-  '全部基于本机已同步数据即时计算，不联网、不打分；用来判断哪个来源和哪种反馈真正有用。':
-    'Computed instantly from locally synced data — no network, no scoring — to show which sources and feedback signals actually help.',
+  '根据本机资料计算来源表现和审核结果，不需要联网。':
+    'Source statistics and review outcomes are calculated offline from your local data.',
   统计时间窗口: 'Time window',
   '近 7 天': 'Last 7 days',
   '近 14 天': 'Last 14 days',

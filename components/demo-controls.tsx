@@ -10,20 +10,36 @@ export function DemoBanner() {
   if (!demo.active) return null;
   return (
     <div
-      className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-yj-line bg-yj-soft px-3.5 py-3"
+      className="mb-3 flex flex-wrap items-center justify-between gap-x-1 rounded-xl border border-yj-info-line bg-yj-pale px-2.5 py-1.5"
       data-testid="demo-banner"
       role="status"
     >
-      <p className="text-sm text-yj-ink">
-        {tr('当前正在体验本机演示数据（仅内存、不联网、不写仓库）。')}
-      </p>
+      <span className="mr-auto hidden text-sm sm:inline font-medium text-yj-ink">
+        {tr('虚构资料 · 仅本机')}
+      </span>
+      <a
+        className="inline-flex min-h-11 items-center text-xs sm:text-sm font-medium text-yj-link underline"
+        href="#library?record=demo-review"
+        data-testid="demo-question"
+      >
+        {tr('示例问题')}
+      </a>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => void demo.reset()}
+        data-testid="demo-reset"
+        aria-label={tr('重置示例')}
+      >
+        {tr('重置')}
+      </Button>
       <Button
         size="sm"
         variant="secondary"
         onClick={() => demo.exit()}
         data-testid="demo-exit"
       >
-        <LogOut className="h-4 w-4" /> {tr('退出演示')}
+        <LogOut className="hidden h-4 w-4 sm:block" /> {tr('退出演示')}
       </Button>
     </div>
   );

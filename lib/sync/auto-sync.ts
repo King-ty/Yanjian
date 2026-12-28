@@ -97,6 +97,10 @@ export class AutoSyncQueue {
     this.cancelTimer();
   }
 
+  resume(): void {
+    if (this.runningGeneration !== this.generation) this.schedule();
+  }
+
   dispose(): void {
     this.disposed = true;
     this.generation++;

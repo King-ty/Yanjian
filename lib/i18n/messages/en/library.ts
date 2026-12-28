@@ -1,8 +1,7 @@
 import type { zhLibrary } from '../zh/library.ts';
 
 export const enLibrary: Record<keyof typeof zhLibrary, string> = {
-  '共 {{count}} 条已收录记录（Markdown 存储于你的私库）':
-    '{{count}} accepted records (stored as Markdown in your private repo)',
+  '共 {{count}} 条已收录记录': '{{count}} saved records',
   新建记录: 'New record',
   仅星标: 'Starred only',
   '搜索正式库…': 'Search library…',
@@ -24,14 +23,14 @@ export const enLibrary: Record<keyof typeof zhLibrary, string> = {
   删除于: 'Deleted',
   新建正式库记录: 'New library record',
   编辑正式库记录: 'Edit library record',
-  '保存后立即写入本机 IndexedDB，并在后台同步到私有 Git 仓库。':
-    'Saved to local IndexedDB immediately and synced to your private Git repo in the background.',
+  '先保存到本机。连接私库后，可手动同步或开启自动同步。':
+    'Saved on this device. Connect a private repository to sync manually or automatically.',
   '类型（创建后不可改）': 'Type (cannot change after creation)',
   'URL（留空或 https://）': 'URL (empty or https://)',
   '正文 / 笔记': 'Body / note',
   关联研究问题: 'Linked research questions',
   星标收藏: 'Starred',
-  '确认删除（可同步墓碑）': 'Confirm delete (syncs tombstone)',
+  确认删除: 'Confirm delete',
   冲突审阅: 'Conflict review',
   '多设备或外部写入同时改动同一处时，研笺不会静默覆盖。无冲突的改动已照常同步，冲突项暂保留双方版本等你裁决。':
     'Yanjian never silently overwrites concurrent changes from multiple devices or external writers. Non-conflicting changes sync normally; conflicting items keep both versions for your decision.',
@@ -66,4 +65,7 @@ export const enLibrary: Record<keyof typeof zhLibrary, string> = {
   引用不存在: 'Missing reference',
   循环引用: 'Circular reference',
   '忽略原因 · {{reason}}': 'Dismissed · {{reason}}',
+  '{{count}} 条示例记录 · 退出后清除': '{{count}} sample records · Cleared on exit',
+  '改动只保留在演示中。重置或退出后清除。':
+    'Changes stay in the demo and are cleared when you reset or exit.',
 };

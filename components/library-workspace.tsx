@@ -1,3 +1,4 @@
+import { useDemoMode } from './demo-context.tsx';
 import { useMemo, useState } from 'react';
 import { Star, Search, Plus, Pencil, BookOpen, ExternalLink } from 'lucide-react';
 import type { RecordEntry, RecordKind } from '@/lib/domain/types.ts';
@@ -20,6 +21,7 @@ export default function LibraryWorkspace(props: {
   onCloseRecord?: () => void;
 }) {
   const controller = useController();
+  const demo = useDemoMode();
   const state = useControllerState();
   const { tr, locale, dateLocale } = useI18n();
   const sep = locale === 'en' ? ', ' : '、';
@@ -101,9 +103,13 @@ export default function LibraryWorkspace(props: {
             {tr('正式库')}
           </h1>
           <p className="mt-1 text-sm text-yj-muted">
-            {tr('共 {{count}} 条已收录记录（Markdown 存储于你的私库）', {
-              count: state.feed.records.length,
-            })}
+            {demo.active
+              ? tr('{{count}} 条示例记录 · 退出后清除', {
+                  count: state.feed.records.length,
+                })
+              : tr('共 {{count}} 条已收录记录', {
+                  count: state.feed.records.length,
+                })}
           </p>
         </div>
         <Button variant="primary" onClick={openNew}>
@@ -158,43 +164,45 @@ export default function LibraryWorkspace(props: {
         </label>
       </div>
 
-      {state.credentialStatus.zotero && state.feed.records.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {summary && (
-            <span role="status" className="self-center text-sm">
-              {summary}
-            </span>
-          )}
-          {selected && (
+      {!demo.active &&
+        state.credentialStatus.zotero &&
+        state.feed.records.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {summary && (
+              <span role="status" className="self-center text-sm">
+                {summary}
+              </span>
+            )}
+            {selected && (
+              <Button
+                disabled={!selected.length || sending}
+                size="sm"
+                onClick={async () => {
+                  setSending(true);
+                  try {
+                    const result = await controller.pushZoteroBatch(selected);
+                    setSummary(tr('Zotero 已完成 {{sent}} / {{total}} 篇', result));
+                    setBatch(null);
+                  } finally {
+                    setSending(false);
+                  }
+                }}
+              >
+                {tr('推送所选 {{count}} 篇到 Zotero', { count: selected.length })}
+              </Button>
+            )}
             <Button
-              disabled={!selected.length || sending}
               size="sm"
-              onClick={async () => {
-                setSending(true);
-                try {
-                  const result = await controller.pushZoteroBatch(selected);
-                  setSummary(tr('Zotero 已完成 {{sent}} / {{total}} 篇', result));
-                  setBatch(null);
-                } finally {
-                  setSending(false);
-                }
-              }}
+              variant="secondary"
+              disabled={sending}
+              onClick={() =>
+                setBatch(selected ? null : { key: state.workspaceKey, ids: [] })
+              }
             >
-              {tr('推送所选 {{count}} 篇到 Zotero', { count: selected.length })}
+              {selected ? tr('取消选择') : tr('批量推送到 Zotero')}
             </Button>
-          )}
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={sending}
-            onClick={() =>
-              setBatch(selected ? null : { key: state.workspaceKey, ids: [] })
-            }
-          >
-            {selected ? tr('取消选择') : tr('批量推送到 Zotero')}
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
 
       {paged.shownCount === 0 ? (
         <div className="rounded-2xl border border-dashed border-yj-line px-4 py-12 text-center text-sm text-yj-muted">
@@ -260,7 +268,7 @@ export default function LibraryWorkspace(props: {
                       <span>
                         {new Date(r.updatedAt).toLocaleDateString(dateLocale)}
                       </span>
-                      {r.url && (
+                      {!demo.active && r.url && (
                         <a
                           href={r.url}
                           target="_blank"
@@ -302,48 +310,52 @@ export default function LibraryWorkspace(props: {
                   >
                     <Pencil className="h-3.5 w-3.5" /> {tr('编辑')}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={pendingZ}
-                    onClick={() => void controller.pushZotero(r)}
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />{' '}
-                    {pendingZ
-                      ? tr('推送中…')
-                      : zLinkKey
-                        ? tr('已关联 Zotero')
-                        : tr('推 Zotero')}
-                  </Button>
-                  {zLinkKey && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        controller.openExternalUrl(
-                          'zotero://select/library/items/' + zLinkKey,
-                        )
-                      }
-                    >
-                      {tr('在 Zotero 打开')}
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={pendingO}
-                    onClick={() => void controller.pushObsidian(r)}
-                  >
-                    {pendingO ? tr('写入中…') : tr('推 Obsidian')}
-                  </Button>
-                  {obLink && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => controller.openObsidianLink(r.id)}
-                    >
-                      {tr('在 Obsidian 打开')}
-                    </Button>
+                  {!demo.active && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={pendingZ}
+                        onClick={() => void controller.pushZotero(r)}
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />{' '}
+                        {pendingZ
+                          ? tr('推送中…')
+                          : zLinkKey
+                            ? tr('已关联 Zotero')
+                            : tr('推 Zotero')}
+                      </Button>
+                      {zLinkKey && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            controller.openExternalUrl(
+                              'zotero://select/library/items/' + zLinkKey,
+                            )
+                          }
+                        >
+                          {tr('在 Zotero 打开')}
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={pendingO}
+                        onClick={() => void controller.pushObsidian(r)}
+                      >
+                        {pendingO ? tr('写入中…') : tr('推 Obsidian')}
+                      </Button>
+                      {obLink && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => controller.openObsidianLink(r.id)}
+                        >
+                          {tr('在 Obsidian 打开')}
+                        </Button>
+                      )}
+                    </>
                   )}
                 </div>
               </li>

@@ -1,3 +1,4 @@
+import { useDemoMode } from './demo-context.tsx';
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useControllerState } from '@/hooks/controller-context.tsx';
@@ -23,13 +24,14 @@ function relations(feed: ProjectedFeed, id: string) {
 
 function Original({ item }: { item: { id: string; body: string; url: string } }) {
   const { tr } = useI18n();
+  const demo = useDemoMode();
   return (
     <div className="space-y-1 border-t border-yj-line pt-2">
       <div className="whitespace-pre-wrap text-sm leading-6 text-yj-body">
         {item.body}
       </div>
       <div className="text-xs text-yj-muted">{item.id}</div>
-      {item.url && (
+      {!demo.active && item.url && (
         <a
           className="inline-flex min-h-11 items-center text-sm text-yj-link underline"
           href={item.url}
