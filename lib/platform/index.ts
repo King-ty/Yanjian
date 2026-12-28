@@ -1,33 +1,22 @@
 import type { Platform } from './types.ts';
 import { createBrowserCredentialStore } from './browser-credentials.ts';
 export type { Platform } from './types.ts';
-import { createIndexedDbStore } from './web-store.ts';
-import { createWorkspaceEvents } from './events.ts';
-import { createLocalStorageJournal } from './unsynced-journal.ts';
+import { createDeviceWorkspace } from './device-workspace.ts';
 import { createNavigatorLock } from './locks.ts';
 
 let cachedPlatform: Platform | null = null;
 
 export function createWebPlatform(overrides: Partial<Platform> = {}): Platform {
-  const events = createWorkspaceEvents();
-  const journal =
-    typeof window !== 'undefined'
-      ? createLocalStorageJournal(window.localStorage)
-      : undefined;
-  const workspace =
-    overrides.workspace ||
-    createIndexedDbStore({
-      dbName: 'yanjian-local-v1',
-      ...(journal ? { journal } : {}),
-      events: {
-        announce: () => events.announce(),
-        subscribe: (fn) => events.subscribe(fn),
-      },
-    });
+  const storage = typeof window === 'undefined' ? undefined : window.localStorage;
+  const workspaceFor =
+    overrides.workspaceFor ||
+    ((key: string) => createDeviceWorkspace('yanjian-local-v1', storage, key));
+  const workspace = overrides.workspace || workspaceFor('');
   const credentials = overrides.credentials || createBrowserCredentialStore();
   return {
     kind: 'web',
     workspace,
+    workspaceFor,
     credentials,
     fetch: overrides.fetch || ((input, init) => fetch(input, init)),
     openExternal:

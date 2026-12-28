@@ -1,18 +1,19 @@
 import type { Platform } from '../platform/types.ts';
-import { fetchWithInit } from '../utils/http.ts';
+import { createPlatformActions } from './platform-actions.ts';
 import type { Conflict, IntegrationsData } from '../domain/types.ts';
 import type { SyncPhase } from '../sync/auto-sync.ts';
 import {
-  createGitHubTransport,
-  type GitHubTransport,
-} from '../sync/github-transport.ts';
-import { createActions } from '../usecases.ts';
+  createWorkspaceSession,
+  workspaceKey,
+  workspaceFactory,
+} from './workspace-session.ts';
+import { verifyRepository } from './repository-identity.ts';
+import type { LocalStore } from '../platform/types.ts';
+import type { Credential } from '../platform/credentials.ts';
 import { projectFeed, type ProjectedFeed } from '../domain/projection.ts';
 import { createConnectionConfigStore } from './connection-config.ts';
 import { startOAuthFlow, type OAuthExchangeResult } from './oauth-flow.ts';
 import { createGatewayAdminClient } from './gateway-admin-client.ts';
-import { createSyncCoordinator } from './sync-coordinator.ts';
-import { createExternalServices } from './external-services.ts';
 import type {
   AppConfigDefaults,
   ConnectionConfig,
@@ -25,6 +26,7 @@ import type {
 
 export interface ControllerState {
   ready: boolean;
+  workspaceKey: string;
   feed: ProjectedFeed;
   integrations: IntegrationsData;
   interests: string;
@@ -78,7 +80,7 @@ export function createAppFacade(deps: {
   consumeSharedRunner?: () => Promise<string[]>;
 }) {
   const { platform, storage } = deps;
-  const store = platform.workspace;
+  const selectStore = workspaceFactory(platform);
   const credentials = platform.credentials;
   const configStore = createConnectionConfigStore(storage, deps.configDefaults || {});
 
@@ -98,133 +100,116 @@ export function createAppFacade(deps: {
 
   const listeners = new Set<() => void>();
 
+  let intent = 0;
+  let started = false;
+  let identityError: string | null = null;
+  function current(c: ConnectionConfig) {
+    const saved = configStore.getConnection();
+    return (
+      c.ownerRepo === saved.ownerRepo &&
+      c.branch === saved.branch &&
+      c.expectedRepoId === saved.expectedRepoId
+    );
+  }
   function githubToken(): string {
-    return credentials.read('github').token;
+    return current(connection) ? credentials.read('github').token : '';
   }
-
-  let transport: GitHubTransport | null = null;
-  let transportKey = '';
-  function ensureTransport(): GitHubTransport | null {
-    const token = githubToken();
-    if (!token || !connection.ownerRepo) {
-      transport = null;
-      transportKey = '';
-      return null;
-    }
-    const key = token + '|' + connection.ownerRepo;
-    if (!transport || transportKey !== key) {
-      transport = createGitHubTransport({
-        ownerRepo: connection.ownerRepo,
-        token,
-        fetchImpl: (input, init) => platform.fetch(input, init),
-      });
-      transportKey = key;
-    }
-    return transport;
+  function canAutoSync() {
+    return autoSyncEnabled && !!session.key && !!githubToken();
   }
-
-  function canAutoSync(): boolean {
-    return autoSyncEnabled && !!githubToken() && !!connection.ownerRepo;
-  }
-
-  function rebuild(): void {
+  function rebuild() {
     uiState = buildUiState();
     for (const fn of listeners) fn();
   }
-
-  const syncCoord = createSyncCoordinator({
-    store,
-    getTransport: ensureTransport,
-    lock: platform.syncLock,
-    getBranch: () => connection.branch,
-    getExpectedRepoId: () => connection.expectedRepoId,
-    canAutoSync,
-    now: () => platform.now(),
-    ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
-    onChange: rebuild,
-  });
-
+  function createSession(c: ConnectionConfig, store: LocalStore) {
+    return createWorkspaceSession({
+      platform,
+      storage,
+      store,
+      connection: c,
+      current: () => current(c),
+      allowed: () => autoSyncEnabled,
+      ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
+      onChange: rebuild,
+      onData() {
+        rebuild();
+        void refreshFeed();
+      },
+      onNotice(n) {
+        externalNotice = n;
+        rebuild();
+      },
+    });
+  }
+  let session = createSession(connection, selectStore(workspaceKey(connection)));
   async function refreshFeed(): Promise<void> {
     const seq = ++feedSeq;
-    const feed = await projectFeed(store.getSnapshot().state);
+    const feed = await projectFeed(session.store.getSnapshot().state);
     if (seq !== feedSeq) return;
     cachedFeed = feed;
     rebuild();
   }
-
-  async function applyOAuthResult(result: OAuthExchangeResult): Promise<void> {
+  async function activate(
+    next: ConnectionConfig,
+    seq: number,
+    credential?: Omit<Credential, 'generation'>,
+    pat = false,
+  ) {
+    if (seq !== intent) return;
+    const key = workspaceKey(next);
+    const old = session;
+    const target = key === old.key ? old.store : selectStore(key);
+    try {
+      await target.open();
+      if (seq !== intent) return;
+      if (pat && (gatewayUrl || configStore.getGatewayUrl()))
+        gatewayUrl = configStore.setGatewayUrl('');
+      if (credential) credentials.save('github', credential);
+      connection = next;
+      configStore.setConnection(next);
+      old.stop();
+      session = createSession(next, target);
+      identityError = null;
+      externalNotice = null;
+      feedSeq++;
+      cachedFeed = {
+        items: [],
+        records: [],
+        counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 },
+      };
+      if (target !== old.store && old.store !== platform.workspace) old.store.close();
+      rebuild();
+    } finally {
+      if (target !== session.store && target !== platform.workspace) target.close();
+    }
+    const active = session;
+    await refreshFeed();
+    if (seq !== intent) return;
+    if (started) await active.syncCoord.start(false);
+    if (key) await active.syncCoord.syncNow();
+    if (session === active) await refreshFeed();
+  }
+  async function applyOAuthResult(result: OAuthExchangeResult, seq = ++intent) {
     const ownerRepo = result.ownerRepo || connection.ownerRepo;
     const branch = result.branch || connection.branch || 'main';
     const expectedRepoId =
-      result.expectedRepoId !== undefined
-        ? result.expectedRepoId
-        : result.ownerRepo && result.ownerRepo !== connection.ownerRepo
-          ? undefined
-          : connection.expectedRepoId;
-    connection = {
-      ownerRepo,
-      branch,
-      ...(expectedRepoId !== undefined ? { expectedRepoId } : {}),
-    };
-    configStore.setConnection(connection);
-    credentials.save('github', {
+      result.expectedRepoId ??
+      (ownerRepo === connection.ownerRepo ? connection.expectedRepoId : undefined);
+    const next = ownerRepo
+      ? await verifyRepository(platform.fetch, result.token, {
+          ownerRepo,
+          branch,
+          expectedRepoId,
+        })
+      : { ownerRepo, branch };
+    await activate(next, seq, {
       token: result.token,
       remembered: result.remembered,
       ...(result.expiresIn !== undefined
         ? { expiresAt: platform.now() + result.expiresIn * 1000 }
         : {}),
     });
-    transport = null;
-    transportKey = '';
-    syncCoord.resetConnectionState();
-    rebuild();
-    if (ownerRepo) {
-      await syncCoord.syncNow();
-      await refreshFeed();
-    }
   }
-
-  const baseActions = createActions({
-    store,
-    onLocalEdit: () => {
-      syncCoord.notifyLocalEdit();
-      void refreshFeed();
-    },
-    now: () => new Date(platform.now()),
-    deviceId: 'web-' + crypto.randomUUID().slice(0, 8),
-  });
-
-  // Single canonical actions object (accept wraps autoPush; never two divergent entries).
-  const actions = {
-    ...baseActions,
-    accept: async (...args: Parameters<typeof baseActions.accept>): Promise<string> => {
-      const id = await baseActions.accept(...args);
-      const rec = store.getSnapshot().state.records[id];
-      if (
-        id === args[0].id &&
-        rec &&
-        store.getSnapshot().state.integrations.zotero?.autoPush &&
-        credentials.read('zotero').token
-      ) {
-        void external.pushZotero(rec);
-      }
-      return id;
-    },
-  };
-
-  const external = createExternalServices({
-    store,
-    credentials,
-    fetchImpl: platform.fetch,
-    getGithubToken: githubToken,
-    getOwnerRepo: () => connection.ownerRepo,
-    actions: baseActions,
-    onChange: rebuild,
-    onNotice: (n) => {
-      externalNotice = n;
-      rebuild();
-    },
-  });
 
   // Consent can be revoked from a different tab. Never forward a replacement PAT.
   const approvedGateway = () =>
@@ -237,10 +222,12 @@ export function createAppFacade(deps: {
 
   function buildUiState(): ControllerState {
     const cred = credentials.read('github');
-    const stateSnap = store.getSnapshot();
-    const syncSnap = syncCoord.getSnapshot();
+    const stateSnap = session.store.getSnapshot();
+    const syncSnap = session.syncCoord.getSnapshot();
+    const connected = !!cred.token && current(connection);
     return {
       ready,
+      workspaceKey: session.key,
       feed: cachedFeed,
       integrations: stateSnap.state.integrations,
       interests: stateSnap.state.interests,
@@ -252,40 +239,50 @@ export function createAppFacade(deps: {
       syncProgress: syncSnap.progress,
       syncMessage: syncSnap.message,
       lastSyncedAt: syncSnap.lastSyncedAt,
-      lastError: syncSnap.lastError,
-      githubConnected: !!cred.token,
+      lastError: identityError || syncSnap.lastError,
+      githubConnected: connected,
       githubRemembered: cred.remembered,
       githubExpiresAt: cred.expiresAt ?? null,
       credentialStatus: {
-        github: !!cred.token,
-        zotero: !!credentials.read('zotero').token,
-        obsidianVault: !!credentials.read('obsidianVault').token,
+        github: connected,
+        zotero: !!session.credentials.read('zotero').token,
+        obsidianVault: !!session.credentials.read('obsidianVault').token,
       },
       connection: { ...connection },
       gatewayUrl,
       legacyGatewayUrl: configStore.getLegacyGatewayUrl(),
       autoSyncEnabled,
-      pendingExternal: external.getPendingSnapshot(),
+      pendingExternal: session.external.getPendingSnapshot(),
       externalNotice,
       updateAvailable,
     };
   }
 
+  async function verifyAndResume() {
+    const seq = ++intent;
+    try {
+      const next = await verifyRepository(platform.fetch, githubToken(), connection);
+      if (current(connection)) await activate(next, seq);
+    } catch (error) {
+      if (seq === intent) {
+        identityError = error instanceof Error ? error.message : String(error);
+        rebuild();
+      }
+    }
+  }
+
   let uiState: ControllerState = buildUiState();
 
-  const unsubStore = store.subscribe(() => {
-    rebuild();
-    void refreshFeed();
-  });
-
-  let stopLifecycle: (() => void) | null = null;
   let stopUpdates: (() => void) | null = null;
 
   const api = {
-    actions,
+    get actions() {
+      return session.actions;
+    },
 
     async start(): Promise<() => void> {
-      await store.open();
+      const initial = session;
+      await initial.store.open();
       ready = true;
       await refreshFeed();
       rebuild();
@@ -300,17 +297,30 @@ export function createAppFacade(deps: {
         });
       }
 
-      await syncCoord.start(!!githubToken() && !!connection.ownerRepo);
+      const unobserve = credentials.observe(() => rebuild());
+      started = true;
+      if (
+        initial === session &&
+        !session.key &&
+        connection.ownerRepo &&
+        githubToken()
+      ) {
+        await verifyAndResume();
+      } else if (initial === session) {
+        await initial.syncCoord.start(!!githubToken() && !!initial.key);
+      }
       rebuild();
       void refreshFeed();
-
-      stopLifecycle = () => syncCoord.stop();
       let stopped = false;
       return () => {
         if (stopped) return;
         stopped = true;
-        unsubStore();
-        stopLifecycle?.();
+        intent++;
+        started = false;
+        unobserve();
+        session.stop();
+        session.store.close();
+        if (session.store !== platform.workspace) platform.workspace.close();
         stopUpdates?.();
       };
     },
@@ -334,7 +344,7 @@ export function createAppFacade(deps: {
     setAutoSyncEnabled(enabled: boolean) {
       autoSyncEnabled = enabled;
       configStore.setAutoSyncEnabled(enabled);
-      syncCoord.setAutoSyncEnabled(enabled);
+      session.syncCoord.setAutoSyncEnabled(enabled);
       rebuild();
     },
 
@@ -350,45 +360,16 @@ export function createAppFacade(deps: {
         .replace(/^https:\/\/github\.com\//, '')
         .replace(/\/+$/, '')
         .replace(/\.git$/, '');
-      if (!/^[\w.-]+\/[\w.-]+$/.test(ownerRepo)) {
-        throw new Error('仓库格式应为 owner/repo（例如 your-name/research-desk）');
-      }
-      const branch = (opts.branch || 'main').trim();
+      const seq = ++intent;
+      const branch = opts.branch?.trim() || 'main';
       const token = opts.token.trim();
-      const testT = createGitHubTransport({
-        ownerRepo,
+      const next = await verifyRepository(
+        platform.fetch,
         token,
-        fetchImpl: (input, init) => platform.fetch(input, init),
-      });
-      const meta = await testT.getRepoMeta();
-      if (meta.private !== true)
-        throw new Error('为保护研究隐私，数据仓库必须是 Private 私有仓库');
-      if (opts.expectedRepoId && Number(meta.id) !== Number(opts.expectedRepoId)) {
-        throw new Error('仓库数字 ID 与预期不符');
-      }
-      await testT.getBranchHead(branch);
-      const perms = (meta as unknown as { permissions?: { push?: boolean } })
-        .permissions;
-      if (perms && perms.push === false) {
-        throw new Error(
-          '该 Token 对此仓库只有读取权限，请使用具备 Contents 读写权限的 Fine-grained Token',
-        );
-      }
-
-      if (gatewayUrl || configStore.getGatewayUrl())
-        gatewayUrl = configStore.setGatewayUrl('');
-      connection = {
-        ownerRepo,
-        branch,
-        expectedRepoId: Number(meta.id) || opts.expectedRepoId,
-      };
-      configStore.setConnection(connection);
-      credentials.save('github', { token, remembered: opts.remembered });
-      transport = null;
-      syncCoord.resetConnectionState();
-      rebuild();
-      await syncCoord.syncNow();
-      await refreshFeed();
+        { ownerRepo, branch, expectedRepoId: opts.expectedRepoId },
+        { verifyBranch: true, requirePush: true },
+      );
+      await activate(next, seq, { token, remembered: opts.remembered }, true);
     },
 
     async applyOAuthResult(result: OAuthExchangeResult) {
@@ -397,8 +378,10 @@ export function createAppFacade(deps: {
     supportsShareInbox: !!deps.shareSubmitRunner,
     async submitSharedUrl(url: string, note = '') {
       if (!deps.shareSubmitRunner) throw new Error('当前环境不支持链接投递');
+      const active = session;
       await deps.shareSubmitRunner(url, note);
-      await syncCoord.syncNow();
+      if (active !== session) return;
+      await active.syncCoord.syncNow();
       await refreshFeed();
     },
     async consumeSharedUrls(): Promise<string[]> {
@@ -406,28 +389,34 @@ export function createAppFacade(deps: {
     },
 
     disconnectGitHub() {
+      intent++;
       credentials.clear('github');
       if (gatewayUrl) gatewayUrl = configStore.setGatewayUrl('');
-      syncCoord.resetConnectionState();
-      transport = null;
+      session.stop();
+      session = createSession(connection, session.store);
+      if (started) void session.syncCoord.start(false);
       rebuild();
     },
 
     async syncNow() {
-      await syncCoord.syncNow();
-      await refreshFeed();
+      if (!session.key && githubToken() && connection.ownerRepo)
+        return verifyAndResume();
+      const active = session;
+      await active.syncCoord.syncNow();
+      if (session === active) await refreshFeed();
     },
 
     async startOAuth(remembered: boolean) {
       if (deps.oauthFlowRunner) {
         if (!approvedGateway()) throw new Error('请先填写兼容网关地址');
+        const seq = ++intent;
         await deps.oauthFlowRunner({
           gatewayUrl,
           remembered,
           returnHash: deps.returnHash ? deps.returnHash() : '#inbox',
           sessionStorage: deps.sessionStorage || storage,
           storage,
-          applyResult: applyOAuthResult,
+          applyResult: (result) => applyOAuthResult(result, seq),
         });
         return;
       }
@@ -451,74 +440,59 @@ export function createAppFacade(deps: {
     ...admin,
 
     listDeletedRecords() {
-      return baseActions.listDeletedRecords();
+      return session.actions.listDeletedRecords();
     },
 
     restoreDeletedRecord(id: string) {
-      return baseActions.restoreDeletedRecord(id);
+      return session.actions.restoreDeletedRecord(id);
     },
 
     hasSlotToken(slot: 'zotero' | 'obsidianVault') {
-      return external.hasSlotToken(slot);
+      return session.external.hasSlotToken(slot);
     },
 
-    saveZoteroCredentials: external.saveZoteroCredentials,
-    fetchZoteroCollectionsList: external.fetchZoteroCollectionsList,
-    setZoteroCollectionKey: external.setZoteroCollectionKey,
-    setZoteroAutoPush: external.setZoteroAutoPush,
-    clearZoteroKey: external.clearZoteroKey,
-    saveObsidianConfig: external.saveObsidianConfig,
-    findZoteroMatch: external.findZoteroMatch,
-    pushZotero: external.pushZotero,
-    pushObsidian: external.pushObsidian,
-
-    async fetchGitHubRepoMeta(
-      repo: string,
-      token?: string,
-    ): Promise<{ id?: number; private?: boolean }> {
-      if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('仓库格式应为 owner/repo');
-      const res = await fetchWithInit(
-        platform.fetch,
-        'https://api.github.com/repos/' + repo,
-        {
-          headers: {
-            Accept: 'application/vnd.github+json',
-            ...(token ? { Authorization: 'Bearer ' + token } : {}),
-          },
-          cache: 'no-store',
-        },
-      );
-      if (!res.ok) throw new Error('读取仓库信息失败 (HTTP ' + res.status + ')');
-      return (await res.json()) as { id?: number; private?: boolean };
+    get saveZoteroCredentials() {
+      return session.external.saveZoteroCredentials;
+    },
+    get fetchZoteroCollectionsList() {
+      return session.external.fetchZoteroCollectionsList;
+    },
+    get setZoteroCollectionKey() {
+      return session.external.setZoteroCollectionKey;
+    },
+    get setZoteroAutoPush() {
+      return session.external.setZoteroAutoPush;
+    },
+    get clearZoteroKey() {
+      return session.external.clearZoteroKey;
+    },
+    get saveObsidianConfig() {
+      return session.external.saveObsidianConfig;
+    },
+    get findZoteroMatch() {
+      return session.external.findZoteroMatch;
+    },
+    get pushZotero() {
+      return session.external.pushZotero;
+    },
+    get pushObsidian() {
+      return session.external.pushObsidian;
     },
 
-    openObsidianLink(recordId: string) {
-      const link = store.getSnapshot().state.integrations.links?.[recordId]?.obsidian;
-      if (link) {
-        platform.openExternal(
-          'obsidian://open?vault=' +
-            encodeURIComponent(link.vault) +
-            '&file=' +
-            encodeURIComponent(link.path.replace(/\.md$/, '')),
-        );
-      }
+    ...createPlatformActions(platform, () => session.store),
+    async openLocalWorkspace() {
+      const seq = ++intent;
+      await platform.workspace.open();
+      if (seq !== intent) return;
+      credentials.clear('github');
+      if (gatewayUrl) gatewayUrl = configStore.setGatewayUrl('');
+      await activate({ ownerRepo: '', branch: 'main' }, seq);
     },
-
-    openExternalUrl(url: string) {
-      if (
-        !url.startsWith('https://') &&
-        !url.startsWith('obsidian://') &&
-        !url.startsWith('zotero://')
-      )
-        return;
-      platform.openExternal(url);
-    },
-
     exportLocalBackup() {
       const data = {
         exportedAt: new Date(platform.now()).toISOString(),
-        state: store.getSnapshot().state,
-        conflicts: store.getSnapshot().conflicts,
+        state: session.store.getSnapshot().state,
+        conflicts: session.store.getSnapshot().conflicts,
         note: '本导出不含任何 GitHub/Zotero Token',
       };
       platform.downloadFile(

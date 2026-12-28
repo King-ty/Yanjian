@@ -77,6 +77,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
+| `workspace` | 两个模拟私库、双标签页、断开后 A → B → A、刷新及远端文件核对。配合 `node --test tests/unit/workspace-identity.test.mjs` 检查切分支、重命名、并发连接及旧缓存恢复 | Chromium |
 | `chromium` / `webkit` | 手机 390×844 收件箱筛选/忽略/撤销标签/收录/库内删除恢复/about 跳转/页面无溢出/CLI verify | Chromium / WebKit |
 | `oauth` | 静态回调页 → PKCE 换码 → 保存令牌与仓库 → 自动首次同步渲染候选（refresh_token 不外传） | Chromium |
 | `agent-token` | 网页自助签发口令 → 口令读白板并投递候选 → 网页吊销 → 再访问 401 | Chromium |

@@ -110,6 +110,7 @@ export interface NotificationPort {
 export interface Platform {
   kind: 'web' | 'node' | 'mobile';
   workspace: LocalStore;
+  workspaceFor?: (key: string) => LocalStore;
   credentials: CredentialPort;
   fetch: typeof fetch;
   openExternal(url: string): void;

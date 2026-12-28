@@ -79,7 +79,11 @@ export function createCredentialStore(deps: {
           const sess = deps.session.getItem(valueKey(slot));
           if (sess) {
             const st = JSON.parse(sess) as { token?: unknown; generation?: unknown };
-            if (typeof st.token === 'string' && st.token)
+            if (
+              st.generation === generation &&
+              typeof st.token === 'string' &&
+              st.token
+            )
               return {
                 token: st.token,
                 remembered: false,

@@ -81,6 +81,8 @@ node scripts/library.mjs verify "$YANJIAN_DIR"
 
 在「设置」填写私库、分支和仅授权该库的 GitHub 细粒度个人令牌，授予 Contents 读写权限即可直连。也可以先离线使用。更换个人令牌后需要重新确认网关地址。
 
+研笺按已核验的仓库数字 ID 和分支保存工作区。重新连接同一仓库和分支即可切回。旧版未绑定的资料留在本机，在「设置 → 同步与本地数据 → 断开 GitHub 并打开本机资料」中可查看和导出。外部服务凭据可能需要在目标工作区重新填写。
+
 ### 可选的自部署网关
 
 需要 OAuth 或 Agent HTTP 口令管理时再部署。完整手册与回滚步骤见 [`docs/architecture-v2.md`](docs/architecture-v2.md) §6。

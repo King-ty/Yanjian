@@ -39,6 +39,22 @@ export function SyncSection() {
         />
         {tr('启用自动同步（点击合并后后台自动推送，回到前台时自动拉取）')}
       </label>
+      {state.workspaceKey && (
+        <div className="space-y-2 text-xs text-yj-muted">
+          <p>
+            {tr(
+              '每个私库和分支独立保存。未关联的旧版缓存保留在本机，可切回查看和导出。',
+            )}
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void controller.openLocalWorkspace()}
+          >
+            {tr('断开 GitHub 并打开本机资料')}
+          </Button>
+        </div>
+      )}
       <Field label={tr('研究兴趣 interests.md（Agent 可参考）')}>
         <InterestsEditor key={state.interests} initial={state.interests} />
       </Field>

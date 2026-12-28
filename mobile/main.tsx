@@ -1,8 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../web/style.css';
-import { createIndexedDbStore } from '../lib/platform/web-store.ts';
-import { createWorkspaceEvents } from '../lib/platform/events.ts';
+import { createDeviceWorkspace } from '../lib/platform/device-workspace.ts';
 import {
   createBridgeClient,
   BRIDGE_PROXY_NAME,
@@ -74,14 +73,9 @@ async function main() {
     client.call(command, args, opts);
   await bridgeCall('appInfo');
 
-  const events = createWorkspaceEvents();
-  const workspace = createIndexedDbStore({
-    dbName: 'yanjian-mobile-local-v1',
-    events: {
-      announce: () => events.announce(),
-      subscribe: (fn) => events.subscribe(fn),
-    },
-  });
+  const workspaceFor = (key: string) =>
+    createDeviceWorkspace('yanjian-mobile-local-v1', window.localStorage, key);
+  const workspace = workspaceFor('');
 
   const qaRepo = (__YANJIAN_QA_REPO__ || '').trim();
   const qaRepoIdRaw = (__YANJIAN_QA_REPO_ID__ || '').trim();
@@ -113,6 +107,7 @@ async function main() {
     ...(qaRepo ? { qaAllowedRepo: qaRepo } : {}),
   });
 
+  platform.workspaceFor = workspaceFor;
   const baseOAuthRunner = createMobileOAuthRunner({
     bridgeCall,
     fetchImpl: platform.fetch,
