@@ -101,7 +101,7 @@ function Shell({
                 className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber"
                 title={tr('本机有尚未上传到 GitHub 的改动，点击立即同步')}
               >
-                {tr('待同步')}
+                {tr('待同步')} {state.pendingEdits}
               </button>
             )}
             <button

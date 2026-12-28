@@ -250,88 +250,105 @@ export function createIndexedDbStore(
     async transact(mutator, opts = {}) {
       const run = storeQueue.then(async () => {
         if (!opened) await api.open();
-        const prev = snapshot;
-        const session = createDraftSession(prev);
-        mutator(session.tx);
-        if (!session.hasAnyChange(opts.forceBackup)) return;
-
-        const nextSnapshot = session.finalize(prev, now());
+        // Serialize across tabs too. Check the revision under the write lock before
+        // invoking a mutator so a rebase never runs application side effects twice.
         const db = await database();
-        const idbTx = db.transaction(ALL_STORES, 'readwrite');
-        const done = txDone(idbTx);
-        void done.catch(() => {}); // never leave txDone unhandled if a sync put/putAll throws before await done
-        try {
-          for (const col of ENTITY_STORES) {
-            const store = idbTx.objectStore(col);
-            for (const [k, v] of session.dirty[col]) {
-              if (v === null) store.delete(k);
-              else store.put(v, k);
+        for (;;) {
+          const idbTx = db.transaction(ALL_STORES, 'readwrite');
+          const done = txDone(idbTx);
+          void done.catch(() => {});
+          const prev = snapshot;
+          const session = createDraftSession(prev);
+          let nextSnapshot: LocalSnapshot;
+          try {
+            const diskRevision =
+              (await requestToPromise(idbTx.objectStore('meta').get('revision'))) ?? 0;
+            if (diskRevision !== prev.revision) {
+              await done;
+              snapshot = await loadFromDb();
+              continue;
+            }
+            mutator(session.tx);
+            if (!session.hasAnyChange(opts.forceBackup)) {
+              await done;
+              return;
+            }
+            nextSnapshot = session.finalize(prev, now(), opts.remote);
+            for (const col of ENTITY_STORES) {
+              const store = idbTx.objectStore(col);
+              for (const [k, v] of session.dirty[col]) {
+                if (v === null) store.delete(k);
+                else store.put(v, k);
+              }
+            }
+            if (session.auxChanged) {
+              idbTx.objectStore('kv').put(
+                {
+                  aliases: session.state.aliases,
+                  integrations: session.state.integrations,
+                  interests: session.state.interests,
+                },
+                'aux',
+              );
+            }
+            if (session.baseChanged)
+              idbTx.objectStore('kv').put(nextSnapshot.base, 'base');
+            if (session.conflictsChanged)
+              idbTx.objectStore('meta').put(nextSnapshot.conflicts, 'conflicts');
+            if (session.metaChanged)
+              idbTx.objectStore('meta').put(nextSnapshot.meta, 'sync');
+            idbTx.objectStore('meta').put(nextSnapshot.revision, 'revision');
+
+            if (opts.forceBackup) {
+              const info: BackupInfo = {
+                id: now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+                at: now(),
+                reason: opts.reason || 'manual',
+              };
+              idbTx
+                .objectStore('backups')
+                .put({ info, state: cloneWorkspace(prev.state) }, info.id);
+            }
+            await done;
+          } catch (err) {
+            try {
+              idbTx.abort();
+            } catch {
+              // already completed/aborted
+            }
+            throw err;
+          }
+
+          snapshot = nextSnapshot;
+          emit();
+          deps.events?.announce();
+
+          if (deps.journal) {
+            if (nextSnapshot.meta.dirtySince === null) deps.journal.clear();
+            else if (session.baseChanged)
+              deps.journal.retainUnconfirmed?.(nextSnapshot.base.state);
+            else if (!opts.remote) {
+              const delta = session.journalDelta();
+              if (delta) deps.journal.recordDelta(delta);
             }
           }
-          if (session.auxChanged) {
-            idbTx.objectStore('kv').put(
-              {
-                aliases: session.state.aliases,
-                integrations: session.state.integrations,
-                interests: session.state.interests,
-              },
-              'aux',
-            );
-          }
-          if (session.baseChanged)
-            idbTx.objectStore('kv').put(nextSnapshot.base, 'base');
-          if (session.conflictsChanged)
-            idbTx.objectStore('meta').put(nextSnapshot.conflicts, 'conflicts');
-          if (session.metaChanged)
-            idbTx.objectStore('meta').put(nextSnapshot.meta, 'sync');
-          idbTx.objectStore('meta').put(nextSnapshot.revision, 'revision');
 
           if (opts.forceBackup) {
-            const info: BackupInfo = {
-              id: now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
-              at: now(),
-              reason: opts.reason || 'manual',
-            };
-            idbTx
-              .objectStore('backups')
-              .put({ info, state: cloneWorkspace(prev.state) }, info.id);
-          }
-          await done;
-        } catch (err) {
-          try {
-            idbTx.abort();
-          } catch {
-            // already completed/aborted
-          }
-          throw err;
-        }
-
-        snapshot = nextSnapshot;
-        emit();
-        deps.events?.announce();
-
-        if (deps.journal) {
-          if (nextSnapshot.meta.dirtySince === null) deps.journal.clear();
-          else {
-            const delta = session.journalDelta();
-            if (delta) deps.journal.recordDelta(delta);
-          }
-        }
-
-        if (opts.forceBackup) {
-          try {
-            const backups = await api.listBackups();
-            if (backups.length > 30) {
-              const bdb = await database();
-              const btx = bdb.transaction('backups', 'readwrite');
-              const bdone = txDone(btx);
-              for (const b of backups.slice(30))
-                btx.objectStore('backups').delete(b.id);
-              await bdone;
+            try {
+              const backups = await api.listBackups();
+              if (backups.length > 30) {
+                const bdb = await database();
+                const btx = bdb.transaction('backups', 'readwrite');
+                const bdone = txDone(btx);
+                for (const b of backups.slice(30))
+                  btx.objectStore('backups').delete(b.id);
+                await bdone;
+              }
+            } catch {
+              // Pruning failure is non-fatal.
             }
-          } catch {
-            // Pruning failure is non-fatal.
           }
+          break;
         }
       });
       storeQueue = run.catch(() => {});

@@ -10,6 +10,8 @@ import type {
 
 export interface SyncMeta {
   dirtySince: number | null;
+  editVersion?: number;
+  pendingEdits?: number;
   unverifiedOps: string[];
   notBefore: number;
   autoBlocked: string | null;
@@ -31,6 +33,7 @@ export interface BackupInfo {
 
 export interface WorkspaceTx {
   readonly state: WorkspaceState;
+  readonly original: LocalSnapshot;
   putRecord(r: RecordEntry): void;
   deleteRecord(id: string): void;
   putDecision(cid: string, d: Decision): void;
@@ -53,7 +56,7 @@ export interface LocalStore {
   subscribe(listener: (snapshot: LocalSnapshot) => void): () => void;
   transact(
     mutator: (tx: WorkspaceTx) => void,
-    opts?: { forceBackup?: boolean; reason?: string },
+    opts?: { forceBackup?: boolean; reason?: string; remote?: boolean },
   ): Promise<void>;
   reload(): Promise<void>;
   listBackups(): Promise<BackupInfo[]>;

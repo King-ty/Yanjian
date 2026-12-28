@@ -10,6 +10,7 @@ export function createMockController(initialState = {}, overrides = {}) {
     githubExpiresAt: null,
     syncing: false,
     dirty: false,
+    pendingEdits:0,
     lastSyncedAt: null,
     lastError: null,
     syncMessage: '',

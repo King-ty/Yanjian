@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Confirm only captured edits and batch later changes immediately. 只确认实际上传的编辑，保留后来修改的计数和恢复日志，自动同步开启时合批续传。
 - Isolate device storage, sync and external tasks by repository ID and branch. 按仓库数字 ID 和分支隔离本机数据、同步和外部任务，保留未绑定的旧资料。
 - Direct GitHub connections use a fine-grained personal token by default. OAuth and agent token administration require explicit gateway approval. 默认用个人令牌直连 GitHub，明确启用个人网关后才可使用 OAuth 和 Agent 口令管理。
 

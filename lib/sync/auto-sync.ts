@@ -50,7 +50,7 @@ export class AutoSyncQueue {
   private blocked = false;
   private disposed = false;
   private generation = 0;
-  private runningCount = 0; // non-disposed runs currently executing (any generation)
+  private runningGeneration: number | null = null;
   private tail: Promise<unknown> = Promise.resolve();
 
   private readonly debounceMs: number;
@@ -79,7 +79,7 @@ export class AutoSyncQueue {
     if (this.disposed) return;
     if (this.requested === this.completed) this.firstPending = this.clock.now();
     this.requested++;
-    this.schedule();
+    if (this.runningGeneration !== this.generation) this.schedule();
   }
 
   reset(): void {
@@ -207,13 +207,14 @@ export class AutoSyncQueue {
     const job = this.tail.then(async (): Promise<boolean> => {
       if (this.disposed || gen !== this.generation) return false;
       if (!bypassAllowed && (this.blocked || !this.allowed())) return false;
-      this.runningCount++;
+      this.runningGeneration = gen;
       this.emit({ phase: 'running' });
       hooks.onStart?.();
       try {
         const ok = await this.run(automatic);
         if (gen !== this.generation || this.disposed) return ok;
         if (ok) {
+          this.blocked = false;
           onSuccess();
           this.notBefore = 0;
         } else {
@@ -228,7 +229,7 @@ export class AutoSyncQueue {
         );
         return false;
       } finally {
-        this.runningCount = Math.max(0, this.runningCount - 1);
+        this.runningGeneration = null;
         hooks.onSettled?.();
       }
     });
@@ -241,9 +242,14 @@ export class AutoSyncQueue {
     return job.then((result) => {
       if (!this.disposed && gen === this.generation) {
         if (this.blocked) {
-          // stay in blocked state; nothing scheduled until reset()
-        } else if (this.requested > this.completed) {
-          this.schedule();
+          // A manual success or reset can unblock automatic work.
+        } else if (this.requested > this.completed && this.allowed()) {
+          // Edits arriving while a batch is uploading are already debounced by the
+          // transfer. Only the successful batch may trigger an immediate follow-up.
+          if (result) {
+            this.cancelTimer();
+            this.startScheduled();
+          } else this.schedule();
         } else {
           this.emit({ phase: 'idle' });
         }

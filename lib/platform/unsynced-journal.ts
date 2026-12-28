@@ -22,6 +22,7 @@ export interface JournalDelta {
 export interface UnsyncedJournal {
   read(): UnsyncedJournalData | null;
   recordDelta(delta: JournalDelta): void;
+  retainUnconfirmed?(state: Parameters<typeof journalDiffAgainstState>[1]): void;
   clear(): void;
 }
 
@@ -89,6 +90,14 @@ export function createLocalStorageJournal(
         // Best-effort redundancy only.
       }
     },
+    retainUnconfirmed(state) {
+      try {
+        const remaining = journalDiffAgainstState(read(), state);
+        write({ ...DEFAULT_DATA(), ...remaining });
+      } catch {
+        // The durable database remains authoritative.
+      }
+    },
     clear() {
       try {
         storage.removeItem(key);
@@ -120,7 +129,8 @@ export function journalDiffAgainstState(
     out: Record<string, T | null>,
   ) => {
     for (const [k, v] of Object.entries(src)) {
-      const same = canonical(v) === canonical(dst[k]);
+      const same =
+        v === null ? !Object.hasOwn(dst, k) : canonical(v) === canonical(dst[k]);
       if (!same) {
         out[k] = v;
         count++;
