@@ -209,7 +209,7 @@ test('pushRecordToZotero existingKey update, pre-check dedup, search failure and
   const upd = await pushRecordToZotero({
     fetchImpl: async (url, init) => {
       calls.push({ url, method: init.method, headers: init.headers, body: init.body });
-      if (init.method === 'GET') return json(200, { key: 'EXIST001', version: 7, data: { itemType: 'journalArticle', tags: ['keep'] } });
+      if (init.method === 'GET') return json(200, { key: 'EXIST001', version: 7, data: { itemType: 'journalArticle', tags: ['keep'], collections:['KEEP0001'], relations:{related:'preserved'} } });
       return new Response(null, { status: 204 });
     },
     userId: '123', apiKey: KEY, collectionKey: 'COLL0002', existingKey: 'EXIST001', record: rec(),
@@ -222,7 +222,8 @@ test('pushRecordToZotero existingKey update, pre-check dedup, search failure and
   assert.match(put.headers['Zotero-Write-Token'], /^[A-Za-z0-9]{32}$/);
   const merged = JSON.parse(put.body);
   assert.deepEqual(merged.tags, ['keep']);
-  assert.deepEqual(merged.collections, ['COLL0002']);
+  assert.deepEqual(merged.collections, ['KEEP0001','COLL0002']);
+  assert.deepEqual(merged.relations,{related:'preserved'});
 
   // 2) existingKey with version fallback to existingVersion and 0; missing item.key falls through.
   for (const [item, existingVersion, expectedVer] of [

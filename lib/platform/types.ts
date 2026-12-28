@@ -17,6 +17,8 @@ export interface ZoteroJob {
   mode: ZoteroMode;
   version: number;
   phase: 'waiting' | 'checking' | 'sending' | 'failed';
+  undone?: boolean;
+  attempted?: boolean;
   startedAt?: number;
 }
 export interface SyncMeta {

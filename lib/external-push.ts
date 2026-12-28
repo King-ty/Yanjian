@@ -124,12 +124,20 @@ function titleRecallQuery(title: string): string {
   return words.slice(0, 4).join(' ').slice(0, 60).trim();
 }
 
+function markerMatch(extra: unknown, id: string) {
+  return (
+    typeof extra === 'string' &&
+    extra.split(/\r?\n/).some((line) => line.trim() === 'Yanjian-ID: ' + id)
+  );
+}
+
 export async function findExistingZoteroItem(
   fetchImpl: typeof fetch,
   userId: string,
   apiKey: string,
   url: string,
   title = '',
+  exactRecordId?: string,
 ): Promise<{ key: string; title: string } | null> {
   if (!/^[1-9]\d*$/.test(userId) || !validZoteroApiKey(apiKey)) return null;
   const doi = extractDoi(url);
@@ -143,16 +151,17 @@ export async function findExistingZoteroItem(
     );
     const rows = (await res.json()) as Array<{
       key?: string;
-      data?: { title?: string; DOI?: string; url?: string };
+      data?: { title?: string; DOI?: string; url?: string; extra?: string };
     }>;
     if (!Array.isArray(rows)) return null;
     const targetUrl = url;
     const match = rows.find((r) => {
       if (!r.key) return false;
+      if (exactRecordId && markerMatch(r.data?.extra, exactRecordId)) return true;
       if (doi && typeof r.data?.DOI === 'string' && r.data.DOI.toLowerCase() === doi)
         return true;
       if (targetUrl && r.data?.url === targetUrl) return true;
-      if (title && r.data?.title === title) return true;
+      if (!exactRecordId && title && r.data?.title === title) return true;
       return false;
     });
     return match?.key
@@ -230,7 +239,18 @@ export async function pushRecordToZotero(opts: {
         title: payload.title,
         abstractNote: payload.abstractNote,
         url: payload.url,
-        ...(opts.collectionKey ? { collections: [opts.collectionKey] } : {}),
+        ...(opts.collectionKey
+          ? {
+              collections: [
+                ...new Set([
+                  ...(Array.isArray(item.data?.collections)
+                    ? item.data.collections
+                    : []),
+                  opts.collectionKey,
+                ]),
+              ],
+            }
+          : {}),
       };
       const ver =
         typeof item.version === 'number' ? item.version : opts.existingVersion || 0;
@@ -270,7 +290,7 @@ export async function pushRecordToZotero(opts: {
                 typeof r.data?.DOI === 'string' &&
                 r.data.DOI.toLowerCase() === doi) ||
               (typeof r.data?.extra === 'string' &&
-                r.data.extra.includes('Yanjian-ID: ' + record.id)) ||
+                markerMatch(r.data.extra, record.id)) ||
               (record.url &&
                 typeof r.data?.url === 'string' &&
                 r.data.url === record.url),

@@ -13,6 +13,7 @@ export async function runZoteroModes({ chromium, siteUrl, bridgeGitHub }) {
   const browser = await chromium.launch();
   const requests = [],
     posts = [];
+  let held, release;
   try {
     const page = await browser.newPage({
       locale: 'zh-CN',
@@ -32,7 +33,10 @@ export async function runZoteroModes({ chromium, siteUrl, bridgeGitHub }) {
           },
         });
       requests.push(req.method());
-      if (req.method() === 'POST') posts.push(req.postDataJSON()[0]);
+      if (req.method() === 'POST') {
+        posts.push(req.postDataJSON()[0]);
+        if (held) await held;
+      }
       const body =
         req.method() === 'POST'
           ? { successful: { 0: { key: 'ITEM000' + posts.length } } }
@@ -133,10 +137,47 @@ export async function runZoteroModes({ chromium, siteUrl, bridgeGitHub }) {
       'GET',
       'POST',
     ]);
+    const notice = page.getByTestId('external-notice');
+    const undo = () =>
+      page.getByTestId('review-undo').getByRole('button', { name: '撤销' }).click();
+    const fourth = page
+      .locator('[data-candidate-id]')
+      .filter({ hasText: 'Paper 4' })
+      .locator('[data-action=accept]');
+    await go('inbox');
+    await undo();
+    await notice.filter({ hasText: 'Zotero 条目已保留' }).waitFor({ timeout: 5000 });
+    assert.equal(requests.length, marker + 6);
+    await go('settings');
+    await modes.selectOption('after-sync');
+    await go('inbox');
+    await fourth.click();
+    await fourth.waitFor({ state: 'hidden' });
+    await undo();
+    await notice.filter({ hasText: '已取消尚未发送' }).waitFor({ timeout: 5000 });
+    await sync();
+    assert.equal(requests.length, marker + 6);
+    await go('settings');
+    await modes.selectOption('immediate');
+    await go('inbox');
+    held = new Promise((resolve) => {
+      release = resolve;
+    });
+    await fourth.click();
+    for (let i = 0; i < 200 && posts.length !== 5; i++)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(posts.length, 5);
+    await undo();
+    await notice.filter({ hasText: '正在核实' }).waitFor({ timeout: 5000 });
+    release();
+    await notice.filter({ hasText: 'Zotero 条目已保留' }).waitFor({ timeout: 5000 });
+    await fourth.waitFor();
+    assert.deepEqual(requests.slice(marker + 6), ['GET', 'POST']);
     console.log(
       'E2E Zotero modes PASSED (one confirmed, three manual, no automatic backfill)',
     );
   } finally {
+    release?.();
     await browser.close();
   }
 }

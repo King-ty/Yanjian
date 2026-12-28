@@ -1,3 +1,4 @@
+import { uncertain } from '../platform/zotero-jobs.ts';
 import { scheduleZotero } from './zotero-delivery.ts';
 import type { Platform, LocalStore } from '../platform/types.ts';
 import type { StorageLike, CredentialPort } from '../platform/credentials.ts';
@@ -107,6 +108,14 @@ export function createWorkspaceSession(deps: {
     onChange: notify,
   });
   const actions = createActions({
+    onUndoNotice(text) {
+      if (active)
+        deps.onNotice({
+          kind: text === uncertain ? 'err' : 'ok',
+          text,
+          id: Date.now(),
+        });
+    },
     prepareRecord(tx, record) {
       if (active && credentials.read('zotero').token) scheduleZotero(tx, record);
     },

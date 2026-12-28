@@ -197,4 +197,10 @@ export const zhSettings = {
   '批量推送到 Zotero': '批量推送到 Zotero',
   '选择 {{title}}': '选择 {{title}}',
   'Zotero 已完成 {{sent}} / {{total}} 篇': 'Zotero 已完成 {{sent}} / {{total}} 篇',
+  '已撤销研笺收录，Zotero 条目已保留': '已撤销研笺收录，Zotero 条目已保留',
+  '已撤销研笺收录，无法确认 Zotero 写入结果，请在 Zotero 核对':
+    '已撤销研笺收录，无法确认 Zotero 写入结果，请在 Zotero 核对',
+  '已取消尚未发送的 Zotero 推送': '已取消尚未发送的 Zotero 推送',
+  '已撤销研笺收录，正在核实 Zotero 写入结果':
+    '已撤销研笺收录，正在核实 Zotero 写入结果',
 } as const;
