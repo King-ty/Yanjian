@@ -20,6 +20,8 @@
 
 大批提交用 `node --test tests/unit/atomic-tree.test.mjs`。在 49、50、51、105 个文件及大字节样本上检查单次发布、内容删除、分批中断、并发补投和响应丢失。只使用模拟仓库。
 
+索引发布另跑 `node --test tests/unit/index-publication.test.mjs` 和 `node scripts/benchmark-library.mjs --publish`。对照完整内容、历史回读、分块复用、损坏修复、纯忽略读写量及应用与 CLI 归档往返。
+
 用 `node scripts/benchmark-library.mjs --clients` 在临时目录和模拟 GitHub 上运行同一批数据。可核对 CLI、MCP 和网关的按日收件箱、精确查重、关键词、结构化筛选、分页、正文与损坏修复。输出包含请求次数和字节数，禁止换用个人资料库。
 
 备份互通用 `node --test tests/unit/portable-backup.test.mjs tests/unit/backup-script.test.mjs`。用临时目录往返校验应用与命令行归档，核对长正文、关系、决定、星标、冲突和待同步数，并验证损坏、敏感字段、越界路径、符号链接和已有目录会被拒绝。

@@ -1,3 +1,4 @@
+import { expandIndexChanges } from './index-publication.ts';
 import { mergeRestored } from './restore-merge.ts';
 import { downloadChecked } from './downloads.ts';
 import {
@@ -343,6 +344,14 @@ export class SyncEngine {
 
       await this.checkRepoOnce(transport, repoCache);
 
+      await expandIndexChanges(
+        changes,
+        transport,
+        remoteHead,
+        directories,
+        remotePathShas.get('data/desk.json'),
+        remoteState,
+      );
       const opId = crypto.randomUUID();
       const headline = `yanjian: sync (${changes.length} files)`;
       this.onProgress?.({ phase: 'committing' });
@@ -363,6 +372,7 @@ export class SyncEngine {
         const nextShas: Record<string, string> = Object.fromEntries(remotePathShas);
         const nextTexts: Record<string, string> = Object.fromEntries(remoteTexts);
         for (const ch of changes) {
+          if (ch.path.startsWith('data/index/')) continue;
           if (ch.content === null) {
             delete nextShas[ch.path];
             delete nextTexts[ch.path];

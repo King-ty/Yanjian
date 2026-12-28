@@ -26,3 +26,13 @@ Rows on disk run in reverse public order. Adding a newest record appends to the 
 Single-unit terms and pure filters may visit all preview chunks. Popular keywords can also require the whole view. Missing or invalid parts needed for the request, invalid manifests and unsupported versions fail explicitly. Unrelated parts are checked during an offline full verification. Use `node scripts/benchmark-library.mjs` to measure the scope and cost with synthetic Chinese records at three sizes. It checks pages, source keys, Unicode queries and the unindexed tail against a linear scan. Reported part reads exclude the manifest and timings exclude network latency.
 
 The domain interface can be consumed by an agent that plans related queries. It has no network, language model, embedding or vector service dependency.
+
+## Publishing and repair
+
+Upgrade the readers before enabling writers. Older research clients that expect an entries array cannot search v2 manifests. Ordinary dismissal, unchanged sync and opening the app do not migrate a library. The next record change that rewrites the preview selects the format by byte size. App archives follow the same rule.
+
+For a large update the sync engine checks the existing part tree at the pinned revision and sends only missing or changed blobs. A single branch update includes the new header, its parts, state and records. Superseded paths are retired only when listed in the prior checked manifest. A damaged header disables cleanup. Shrinking below the threshold returns to v1. Unrelated files and historical commits stay intact.
+
+On a private working copy, run `node scripts/library.mjs verify <directory>`. If the derived index is damaged, preserve the original, verify the Markdown and state order, then use `node scripts/library.mjs rebuild <directory>` and verify again. This command only updates the checkout. It writes each new part before replacing the manifest and leaves unreferenced parts alone. Old nonempty embedded dismissals keep the legacy format until normalized. Review and commit the complete change together.
+
+Run `node scripts/benchmark-library.mjs --publish` for synthetic full writes, repeated sync and archive round trips against a simulated repository. Times include local Git object construction, with no network latency or remote rate limits.

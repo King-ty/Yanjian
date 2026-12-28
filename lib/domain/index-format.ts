@@ -108,6 +108,13 @@ export function needsParts(raw: string) {
   return raw.length > PART_BYTES || utf8.encode(raw).byteLength > PART_BYTES;
 }
 
+// The sync diff compares v1 preview text in memory; only publication and
+// archive creation need actual parts. Pure review edits never build postings.
+export async function materializeIndex(raw: string) {
+  if (!needsParts(raw)) return new Map([[INDEX_PATH, raw]]);
+  return buildLibraryIndex(readIndex(parseText(raw)), true);
+}
+
 export async function buildLibraryIndex(
   view: { data: DeskData; partial: string[] },
   forceParts = false,
