@@ -6,7 +6,8 @@ import { createMobileCredentialStore } from '../../lib/platform/mobile/credentia
 import { assertQaWriteAllowed, createQaGuardedFetch } from '../../lib/platform/mobile/qa-guard.ts';
 import { createNativeFetch } from '../../lib/platform/mobile/http.ts';
 import { createMobileOAuthRunner, expectedMobileCallbackUrl, MOBILE_CALLBACK_PREFIX } from '../../lib/platform/mobile/oauth.ts';
-import { createMobilePlatform, DEFAULT_GATEWAY_ORIGIN } from '../../lib/platform/mobile/platform.ts';
+import { createConnectionConfigStore } from '../../lib/app/connection-config.ts';
+import { createMobilePlatform } from '../../lib/platform/mobile/platform.ts';
 import { exchangeOAuthCode, OAUTH_FLOW_KEY, startOAuthFlow } from '../../lib/app/oauth-flow.ts';
 import { createMemoryLocalStore } from '../../lib/platform/memory-store.ts';
 
@@ -414,7 +415,6 @@ test('createMobilePlatform: kind mobile, syncLock serialization, openExternal sc
     workspace: createMemoryLocalStore(),
     bridgeCall,
     storage,
-    configDefaults: { gatewayUrl: DEFAULT_GATEWAY_ORIGIN },
     qaAllowedRepo: 'owner/qa-mobile',
   });
   assert.equal(platform.kind, 'mobile');
@@ -444,18 +444,20 @@ test('createMobilePlatform: kind mobile, syncLock serialization, openExternal sc
 
   // QA guard wired into platform.fetch (write to non-QA host blocked before bridge)
   await assert.rejects(platform.fetch('https://api.github.com/repos/other/repo/contents/x', { method: 'PUT' }), /QA 写保护/);
-  const gw = DEFAULT_GATEWAY_ORIGIN;
-  assert.equal(gw, 'https://research-desk.yanjian-lab.workers.dev');
+  const gw = 'https://gateway.example.com';
   await assert.rejects(platform.fetch(gw + '/api/agent/v1/submissions', { method: 'POST' }), /QA 写保护/);
-  // GET to gateway allowed through native fetch
+  await assert.rejects(platform.fetch(gwCustom() + '/auth/config'), /Host not allowed/);
+  createConnectionConfigStore(storage).setGatewayUrl(gwCustom());
   const res = await platform.fetch(gwCustom() + '/auth/config');
   assert.equal(res.status, 200);
   await flushCredentials();
 
   // Without qaAllowedRepo (normal production mobile platform)
   const prodP = await createMobilePlatform({ workspace: createMemoryLocalStore(), bridgeCall, storage: memStorage() });
-  await prodP.platform.fetch(gw + '/auth/config', { method: 'POST', body: '{}' });
-  assert.ok(calls.some((c) => c.cmd === 'http.request' && c.args.method === 'POST'));
+  await assert.rejects(prodP.platform.fetch(gw + '/auth/config', { method: 'POST', body: '{}' }), /Host not allowed/);
+  createConnectionConfigStore(storage).setGatewayUrl('');
+  await assert.rejects(platform.fetch(gwCustom() + '/auth/config'), /Host not allowed/);
+  assert.equal(calls.filter(c => c.cmd === 'http.request').length, 1);
 });
 
 function gwCustom() { return 'https://custom-gw.example.com'; }

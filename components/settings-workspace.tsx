@@ -1,4 +1,3 @@
-import AgentTokensPanel from './agent-tokens-panel.tsx';
 import { GitHubSection } from './settings/github-section.tsx';
 import { ZoteroSection } from './settings/zotero-section.tsx';
 import { ObsidianSection } from './settings/obsidian-section.tsx';
@@ -16,14 +15,11 @@ export default function SettingsWorkspace() {
           {tr('设置与连接')}
         </h1>
         <p className="mt-1 text-sm text-yj-muted">
-          {tr(
-            '两种登录方式任选：一键 GitHub 授权，或自行粘贴 Token。令牌只存在你的设备上。',
-          )}
+          {tr('用仅限所选私库的个人令牌直连 GitHub，或在本机离线使用。')}
         </p>
       </div>
       <AppearanceSection />
       <GitHubSection />
-      <AgentTokensPanel />
       <ZoteroSection />
       <ObsidianSection />
       <NotificationsSection />

@@ -1,7 +1,31 @@
 import type { AppConfigDefaults, ConnectionConfig, StorageLike } from './types.ts';
 
 const CONN_KEY = 'yanjian.connection.v1';
-const GW_KEY = 'yanjian.gateway.url.v1';
+// v1 was written even when the user only saved a PAT. Never infer consent from it.
+const GW_KEY = 'yanjian.gateway.approved.v2';
+const OLD_GW_KEY = 'yanjian.gateway.url.v1';
+
+export function normalizeGatewayUrl(input: string): string {
+  const raw = input.trim();
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('网关地址需为 https:// 开头');
+  }
+  const local =
+    url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname);
+  if (
+    (!local && url.protocol !== 'https:') ||
+    url.username ||
+    url.password ||
+    /[?#\\\s]/.test(raw)
+  ) {
+    throw new Error('网关地址需为 https:// 开头');
+  }
+  return url.href.replace(/\/+$/, '');
+}
+
 const AUTOSYNC_KEY = 'yanjian.autosync.enabled.v1';
 
 export function createConnectionConfigStore(
@@ -27,14 +51,13 @@ export function createConnectionConfigStore(
     return { ownerRepo: defaults.ownerRepo || '', branch: 'main' };
   }
 
-  function readGatewayUrl(): string {
+  function readGatewayUrl(key = GW_KEY): string {
     try {
-      const saved = storage.getItem(GW_KEY);
-      if (saved !== null) return saved;
+      const saved = storage.getItem(key);
+      return saved ? normalizeGatewayUrl(saved) : '';
     } catch {
-      // ignore storage failure
+      return '';
     }
-    return (defaults.gatewayUrl || '').trim();
   }
 
   function readAutoSyncEnabled(): boolean {
@@ -54,13 +77,14 @@ export function createConnectionConfigStore(
         // Keep in-memory config in caller even if persistence unavailable.
       }
     },
-    getGatewayUrl: readGatewayUrl,
+    getGatewayUrl: () => readGatewayUrl(),
+    getLegacyGatewayUrl: () => readGatewayUrl(OLD_GW_KEY),
     setGatewayUrl(url: string) {
-      try {
-        storage.setItem(GW_KEY, url);
-      } catch {
-        // ignore
-      }
+      const next = url.trim() ? normalizeGatewayUrl(url) : '';
+      if (next) storage.setItem(GW_KEY, next);
+      else storage.removeItem(GW_KEY);
+      storage.removeItem(OLD_GW_KEY);
+      return next;
     },
     getAutoSyncEnabled: readAutoSyncEnabled,
     setAutoSyncEnabled(enabled: boolean) {

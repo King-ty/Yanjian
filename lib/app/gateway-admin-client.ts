@@ -18,6 +18,7 @@ export function createGatewayAdminClient(deps: {
     try {
       res = await fetchWithInit(deps.fetchImpl, gw + path, {
         method,
+        redirect: 'error',
         headers: {
           Accept: 'application/json',
           Authorization: 'Bearer ' + ownerToken,

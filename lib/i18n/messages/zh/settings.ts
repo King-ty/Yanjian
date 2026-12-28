@@ -168,4 +168,13 @@ export const zhSettings = {
   '浏览器直接请求 api.zotero.org（CORS 已实测放行），Key 不经过服务器也不写入 Git。用户 ID 可在':
     '浏览器直接请求 api.zotero.org（CORS 已实测放行），Key 不经过服务器也不写入 Git。用户 ID 可在',
   '查看并创建 API Key。': '查看并创建 API Key。',
+  '用仅限所选私库的个人令牌直连 GitHub，或在本机离线使用。':
+    '用仅限所选私库的个人令牌直连 GitHub，或在本机离线使用。',
+  '个人访问令牌（Fine-grained Token）': '个人访问令牌（Fine-grained Token）',
+  '高级设置 · 个人网关、OAuth 与 Agent 口令':
+    '高级设置 · 个人网关、OAuth 与 Agent 口令',
+  '仅启用你自己部署的网关。管理 Agent 口令时会将当前 GitHub 令牌发送到该地址。停用不会吊销已签发的口令。':
+    '仅启用你自己部署的网关。管理 Agent 口令时会将当前 GitHub 令牌发送到该地址。停用不会吊销已签发的口令。',
+  停用网关: '停用网关',
+  确认地址并启用网关: '确认地址并启用网关',
 } as const;

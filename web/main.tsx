@@ -48,7 +48,6 @@ const facade = createAppFacade({
   sessionStorage: window.sessionStorage,
   configDefaults: {
     ownerRepo: import.meta.env.VITE_DEFAULT_REPO || '',
-    gatewayUrl: import.meta.env.VITE_GATEWAY_URL || '',
   },
   oauthBaseUrl: import.meta.env.BASE_URL,
   oauthOrigin: window.location.origin,

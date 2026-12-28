@@ -176,4 +176,13 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   '浏览器直接请求 api.zotero.org（CORS 已实测放行），Key 不经过服务器也不写入 Git。用户 ID 可在':
     'Browser requests api.zotero.org directly (CORS verified); keys never pass through a server or get written to Git. Find your user ID on the',
   '查看并创建 API Key。': 'to view and create an API key.',
+  '用仅限所选私库的个人令牌直连 GitHub，或在本机离线使用。':
+    'Connect directly to GitHub with a token limited to your private repository, or work offline.',
+  '个人访问令牌（Fine-grained Token）': 'Fine-grained personal access token',
+  '高级设置 · 个人网关、OAuth 与 Agent 口令':
+    'Advanced · Personal gateway, OAuth & agent tokens',
+  '仅启用你自己部署的网关。管理 Agent 口令时会将当前 GitHub 令牌发送到该地址。停用不会吊销已签发的口令。':
+    'Only enable your own gateway. Managing agent tokens sends your current GitHub token to this address. Disabling the gateway leaves issued tokens valid.',
+  停用网关: 'Disable gateway',
+  确认地址并启用网关: 'Confirm address and enable gateway',
 };

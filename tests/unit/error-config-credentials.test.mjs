@@ -73,7 +73,7 @@ test('connection-config store handles defaults, corruption and throwing storage'
   const s = memStorage();
   const cs = createConnectionConfigStore(s, { ownerRepo: 'o/r', gatewayUrl: ' https://gw.example ' });
   assert.deepEqual(cs.getConnection(), { ownerRepo: 'o/r', branch: 'main' });
-  assert.equal(cs.getGatewayUrl(), 'https://gw.example');
+  assert.equal(cs.getGatewayUrl(), '');
   assert.equal(cs.getAutoSyncEnabled(), true);
 
   cs.setConnection({ ownerRepo: 'u/data', branch: 'dev', expectedRepoId: 77 });
@@ -96,10 +96,10 @@ test('connection-config store handles defaults, corruption and throwing storage'
   };
   const cs2 = createConnectionConfigStore(throwing, { ownerRepo: 'd/r', gatewayUrl: 'g' });
   assert.deepEqual(cs2.getConnection(), { ownerRepo: 'd/r', branch: 'main' });
-  assert.equal(cs2.getGatewayUrl(), 'g');
+  assert.equal(cs2.getGatewayUrl(), '');
   assert.equal(cs2.getAutoSyncEnabled(), true);
   assert.doesNotThrow(() => cs2.setConnection({ ownerRepo: 'x/y', branch: 'main' }));
-  assert.doesNotThrow(() => cs2.setGatewayUrl('x'));
+  assert.throws(() => cs2.setGatewayUrl('https://example.com'), /quota/);
   assert.doesNotThrow(() => cs2.setAutoSyncEnabled(true));
 });
 
@@ -180,4 +180,20 @@ test('credentials store sessionOnly/memory fallback, corrupt storage, observe an
   // Force session broken too so memory clear is what guarantees empty token.
   creds.clear('github');
   assert.equal(creds.read('github').token, '');
+});
+
+test('legacy or build-time gateway address never constitutes owner consent', () => {
+  const s = memStorage({ 'yanjian.gateway.url.v1': 'https://legacy.example' });
+  const cfg = createConnectionConfigStore(s, { gatewayUrl: 'https://build.example' });
+  assert.equal(cfg.getGatewayUrl(), '');
+  assert.equal(cfg.getLegacyGatewayUrl(), 'https://legacy.example');
+  for (const bad of ['http://localhost.evil.example', 'https://a:b@example.com', 'https://example.com/?token=val', 'not-a-url']) {
+    assert.throws(() => cfg.setGatewayUrl(bad));
+    assert.equal(cfg.getGatewayUrl(), '');
+  }
+  cfg.setGatewayUrl('https://mine.example/');
+  assert.equal(cfg.getGatewayUrl(), 'https://mine.example');
+  cfg.setGatewayUrl('');
+  assert.equal(cfg.getGatewayUrl(), '');
+  assert.equal(s.getItem('yanjian.gateway.url.v1'), null);
 });

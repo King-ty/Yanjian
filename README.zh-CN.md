@@ -77,9 +77,13 @@ node scripts/library.mjs verify "$YANJIAN_DIR"
 
 打开 `../demo-desk/inbox/` 可看到生成的候选文件。重复原样投递返回 `unchanged`（幂等）。支持 MCP 的客户端可把 `node agents/mcp.mjs` 配进 `mcpServers`（环境变量设 `YANJIAN_DIR`，详见 [`agents/README.md`](agents/README.md)）。本地模式只写本地 `inbox/`，不会自动 `git commit` / `git push`。
 
-## 独立部署（GitHub Pages + 极简网关）
+## 连接自己的资料库
 
-推荐拓扑：**GitHub Pages 静态网页 + 极简 Cloudflare 网关 + 私有 GitHub 数据仓库**。完整手册与回滚步骤见 [`docs/architecture-v2.md`](docs/architecture-v2.md) §6。
+在「设置」填写私库、分支和仅授权该库的 GitHub 细粒度个人令牌，授予 Contents 读写权限即可直连。也可以先离线使用。更换个人令牌后需要重新确认网关地址。
+
+### 可选的自部署网关
+
+需要 OAuth 或 Agent HTTP 口令管理时再部署。完整手册与回滚步骤见 [`docs/architecture-v2.md`](docs/architecture-v2.md) §6。
 
 1. **建私有数据仓库**并推送 `main`：在新私有仓库内运行 `node scripts/library.mjs init ../my-research-data` 后初始化 git 并推送。记下你的 **GitHub 数字用户 ID**（`gh api user --jq .id`）和 `owner/repo`。
 2. **创建 Workers KV 命名空间**（`npx wrangler kv namespace create MY_AGT_KV`），执行 `cp wrangler.jsonc wrangler.gateway.local.jsonc`（已 gitignore）。填入 KV `id` 与 `vars`：`OWNER_ID`（数字用户 ID 字符串）、`DATA_REPO`（`owner/私有数据仓库名`）、`DATA_BRANCH`（`main`）、`ALLOWED_ORIGINS`（`https://<你的用户名>.github.io`）、`GITHUB_CLIENT_ID`（第 3 步获得）。保持 `main: "gateway/worker.ts"` 且不写 `durable_objects`/`migrations`，改用你自己的新 Worker 名（已挂旧 `DeskVault` DO 绑定的旧槽位才改用 `gateway/cutover-entry.ts`，见手册）。
@@ -90,7 +94,7 @@ node scripts/library.mjs verify "$YANJIAN_DIR"
    ```
    （`GITHUB_VAULT_TOKEN` 为仅授权该数据仓库 `Contents: Read and write` 的 fine-grained PAT。）
 4. **部署网关与 Pages**：先 `npx wrangler deploy --config wrangler.gateway.local.jsonc --dry-run` 再正式 deploy。代码仓库 **Settings → Pages → Source: GitHub Actions**，改 `.github/workflows/pages.yml` 里 `VITE_GATEWAY_URL`（可选 `VITE_DEFAULT_REPO`），手动运行 **Deploy static web app to GitHub Pages**。
-5. **连接使用**：打开 Pages → 底部「设置」→ 点「使用 GitHub 一键登录」（或粘贴 fine-grained PAT），登录后落在收件箱（`#inbox`）。可选任务卡片来自数据仓库 `config/tasks.json`。
+5. 在「设置 → 高级设置」核对你自己部署的网关地址并确认启用，随后可使用 GitHub 一键登录或管理 Agent 口令。管理请求会把 GitHub 令牌发到该网关。构建时的地址只用于浏览器连接白名单。升级后旧地址需要重新确认，已有登录和已签发口令保留。停用网关不会吊销口令。
 
 ## 数据格式与同步约定
 

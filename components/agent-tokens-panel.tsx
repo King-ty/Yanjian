@@ -69,7 +69,6 @@ export default function AgentTokensPanel() {
     setLoading(true);
     setError('');
     try {
-      controller.setGatewayUrl(state.gatewayUrl);
       const created = await controller.mintAgentToken(agent.trim(), days);
       setMinted(created);
       await load();
