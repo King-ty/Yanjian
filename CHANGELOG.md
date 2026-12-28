@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Show linked records, explicit review threads and dismissal reasons inside saved questions. 研究问题中可反查正式资料与多级回复，离线阅读正文并核对忽略原因。
 - Guide private repository setup, confirm empty defaults and retry first sync separately. 新增自建私库引导，空库需确认后才初始化，首次同步可独立重试。
 - Count each human review once and compare deliveries, distinct paper rates and daily or monthly trends by source. 个人审核去重，来源保留投递量，分开查看独家、重合、重复投递和按期收录率。
 - Group the inbox by local calendar days, filter by delivery range and page through periods independently. 收件箱按本地日期分组，可按推荐日期筛选和分组翻页，跨日同篇只显示一次。

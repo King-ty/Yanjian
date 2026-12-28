@@ -225,3 +225,34 @@ test('InboxDetailDialog non-paper defaults kind note, ignores unknown about, hid
   assert.ok(portalText().includes('Repo Tool'));
   void actFlush;
 });
+
+test('question relations page independently, keep unsaved edits, follow feed changes and label cycles',async t=>{
+ t.after(cleanupDom);
+ const records=[questionRec,...Array.from({length:11},(_,i)=>({...baseRec,id:'F'+i,links:['Q1']}))];
+ const reply=(id,about,status='pending')=>({id,about,status,source:'cedar',date:'2026-02-01',title:'Reply '+id,body:'Evidence '+id,url:'',reason:status==='dismissed'?'Too small':''});
+ const items=[reply('F1','F1','accepted'),reply('F2','LOST','accepted'),reply('A','Q1'),reply('B','A','dismissed')];
+ const {controller,setState}=createMockController({feed:{records,items,counts:{}}});
+ await renderInDom(React.createElement(ControllerContext.Provider,{value:controller},React.createElement(RecordEditorDialog,{initial:{record:questionRec,isNew:false},questions:[],onClose:()=>{}})));
+ const input=document.querySelector('textarea');
+ await typeInto(input,'Unsaved research note');
+ await clickEl(findPortalButton('关联资料 11'));
+ const panel=document.querySelector('[data-testid=question-relations]');
+ assert.equal(panel.querySelectorAll('li').length,10);
+ await clickEl(findPortalButton('加载更多'));
+ assert.equal(panel.querySelectorAll('li').length,11);
+ const open=panel.querySelector('[data-relation="F0"] button');
+ await clickEl(open);
+ assert.ok(panel.textContent.includes(baseRec.body));
+ assert.equal(panel.querySelector('a').href,baseRec.url);
+ await clickEl(open);
+ assert.ok(!panel.textContent.includes(baseRec.body));
+ await clickEl(findPortalButton('评议与回复'));
+ assert.equal(panel.querySelectorAll('li').length,4);
+ for(const s of ['待确认','已忽略','已收录','循环引用','引用不存在','Too small','cedar'])assert.ok(panel.textContent.includes(s),s);
+ await clickEl(panel.querySelector('[data-relation="B"] button'));
+ assert.ok(panel.textContent.includes('Evidence B'));
+ assert.equal(Boolean(panel.querySelector('a')),false);
+ await setState({feed:{records:[questionRec],items:[],counts:{}}});
+ assert.ok(panel.textContent.includes('此处还没有内容'));
+ assert.equal(input.value,'Unsaved research note');
+});

@@ -55,4 +55,15 @@ export const enLibrary: Record<keyof typeof zhLibrary, string> = {
   缺少记录基础字段: 'Missing base fields of the record',
   该类型冲突请使用上方选边按钮解决:
     'Use the choice buttons above to resolve this conflict type',
+  '关联资料 {{records}} · 讨论 {{comments}}':
+    'Linked {{records}} · Discussion {{comments}}',
+  正式关联: 'Linked records',
+  评议与回复: 'Discussion',
+  '只显示明确关联的记录和回复，不含关键词匹配。':
+    'Only explicit links and replies appear here. Keyword matches are excluded.',
+  此处还没有内容: 'Nothing here yet',
+  '回复 {{name}}': 'Replied to {{name}}',
+  引用不存在: 'Missing reference',
+  循环引用: 'Circular reference',
+  '忽略原因 · {{reason}}': 'Dismissed · {{reason}}',
 };

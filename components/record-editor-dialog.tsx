@@ -5,6 +5,7 @@ import type { RecordEntry, RecordKind } from '@/lib/domain/types.ts';
 import { useController } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { kindLabel } from '@/lib/i18n/labels.ts';
+import { QuestionRelations } from './question-relations.tsx';
 import { Button } from './ui/button.tsx';
 import { Input, Textarea, Field } from './ui/input.tsx';
 import { Select } from './ui/select.tsx';
@@ -77,6 +78,9 @@ function EditorBody({
       </DialogHeader>
 
       <div className="space-y-3">
+        {!initial.isNew && rec.kind === 'question' && (
+          <QuestionRelations id={rec.id} title={rec.title} />
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={tr('类型（创建后不可改）')}>
             <Select
