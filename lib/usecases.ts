@@ -1,3 +1,4 @@
+import { rememberReview, reviewUndoActions } from './undo-actions.ts';
 import { changeReviewGroup } from './review-actions.ts';
 import type { LocalStore } from './platform/types.ts';
 import { validRecord, idOK } from './domain/records.ts';
@@ -61,7 +62,8 @@ export function createActions(deps: ActionDeps) {
   }
 
   return {
-    async dismiss(cid: string, reason = '') {
+    ...reviewUndoActions(deps.store, nowIso, deviceId, notify),
+    async dismiss(cid: string, reason = '', label = '') {
       if (!idOK(cid)) throw new Error('Invalid candidate id');
       const cleanReason = reason.trim().slice(0, REASON_MAX_LEN);
       await changeReviewGroup(deps.store, cid, (tx, members) => {
@@ -73,6 +75,12 @@ export function createActions(deps: ActionDeps) {
             at,
             deviceId,
           });
+        rememberReview(
+          tx,
+          tx.original.state.decisions[cid] ? 'reason' : 'dismiss',
+          label || cid,
+          members,
+        );
       });
       notify();
     },
@@ -81,9 +89,10 @@ export function createActions(deps: ActionDeps) {
       await this.dismiss(cid, reason);
     },
 
-    async restore(cid: string) {
+    async restore(cid: string, label = '') {
       await changeReviewGroup(deps.store, cid, (tx, members) => {
         for (const id of members) tx.deleteDecision(id);
+        rememberReview(tx, 'restore', label || cid, members);
       });
       notify();
     },
@@ -150,6 +159,8 @@ export function createActions(deps: ActionDeps) {
             tx.deleteDecision(member);
             changed = true;
           }
+        if (changed)
+          rememberReview(tx, 'accept', created?.title ?? item.title, members, id);
       });
       if (changed) notify();
       if (created) deps.onCreated?.(created);
@@ -171,6 +182,7 @@ export function createActions(deps: ActionDeps) {
         const next = { ...current, body, updatedAt: nowIso() };
         if (!validRecord(next)) throw new Error('追加后正文长度超出上限');
         tx.putRecord(next);
+        rememberReview(tx, 'append', next.title, [], next.id);
         changed = true;
       });
       if (changed) notify();

@@ -64,4 +64,11 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   '收件箱刷新失败，请重试': 'Inbox refresh failed. Please try again.',
   观点来源: 'Perspective from',
   '收件箱已更新，请重试': 'The inbox changed. Please try again.',
+  '可撤销 {{count}} 步': '{{count}} left',
+  已追加观点: 'Perspective added',
+  已修改理由: 'Reason updated',
+  '撤销记录已更新，请重试': 'Undo history changed. Please try again.',
+  '内容或关联已有修改，已保留当前版本':
+    'The content or links have changed. Your current version is safe.',
+  跳过这一步: 'Skip this step',
 };

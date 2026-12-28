@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Undo the last ten inbox edits per workspace after reload. Preserve subsequent edits and restore whole review groups together. 每个工作区可在刷新后撤销最近十步审核，保护后续修改，同篇推荐一并恢复。
 - Review repeated recommendations as one paper across dates and Agents, keeping each perspective and separate replies. 同篇推荐跨日期和 Agent 统一审核，保留各自观点与独立评议。
 - Reuse stable recommendation IDs across local edits, refresh the inbox once per edit, and retain the last complete list on projection failure. 复用未变推荐的编号，单次审核只刷新一次列表，刷新失败时保留上次完整结果。
 - Add a reproducible benchmark comparison, fresh screenshot checks, browser caching and bounded install retries in CI. / 新增同样本性能对比、当次截图索引和快速回归，CI 缓存浏览器并限制安装重试次数。

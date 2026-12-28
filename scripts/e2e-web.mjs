@@ -17,6 +17,7 @@ import { runConcurrencyScaleE2E } from './e2e-concurrency-scale.mjs';
 import { runAppend } from './e2e-append.mjs';
 import { runRecovery } from './e2e-recovery.mjs';
 import { runPaperReview } from './e2e-papers.mjs';
+import { runReviewUndo } from './e2e-undo.mjs';
 import { runUploadBatches } from './e2e-upload-batches.mjs';
 import { runWorkspaceSwitch } from './e2e-workspace.mjs';
 import { runQualityE2E } from './e2e-quality.mjs';
@@ -571,6 +572,7 @@ const allSuites = [
   ['append', () => runAppend({ chromium, siteUrl, bridgeGitHub })],
   ['recovery', () => runRecovery({ chromium, siteUrl, bridgeGitHub })],
   ['papers', () => runPaperReview({ chromium, siteUrl, bridgeGitHub })],
+  ['undo', () => runReviewUndo({ chromium, siteUrl, bridgeGitHub })],
   ['batches', () => runUploadBatches({ chromium, siteUrl, bridgeGitHub })],
 ];
 try {

@@ -77,6 +77,8 @@ export interface DraftSession {
   dirty: DirtyMaps;
   auxChanged: boolean;
   metaChanged: boolean;
+  undo: NonNullable<LocalSnapshot['undo']>;
+  undoChanged: boolean;
   baseChanged: boolean;
   conflictsChanged: boolean;
   tx: WorkspaceTx;
@@ -116,6 +118,8 @@ export function createDraftSession(prev: LocalSnapshot): DraftSession {
     },
     auxChanged: false,
     metaChanged: false,
+    undo: prev.undo ?? [],
+    undoChanged: false,
     baseChanged: false,
     conflictsChanged: false,
     tx: undefined as unknown as WorkspaceTx,
@@ -133,6 +137,7 @@ export function createDraftSession(prev: LocalSnapshot): DraftSession {
         forceBackup ||
         s.hasEntityWrites() ||
         s.metaChanged ||
+        s.undoChanged ||
         s.baseChanged ||
         s.conflictsChanged
       );
@@ -155,6 +160,7 @@ export function createDraftSession(prev: LocalSnapshot): DraftSession {
         base: s.base,
         meta: s.meta,
         conflicts: s.conflicts,
+        undo: s.undo,
         revision: previous.revision + 1,
       };
     },
@@ -189,6 +195,10 @@ export function createDraftSession(prev: LocalSnapshot): DraftSession {
 
   s.tx = {
     original: prev,
+    setUndo(steps) {
+      s.undo = steps;
+      s.undoChanged = true;
+    },
     get state() {
       return s.state;
     },
