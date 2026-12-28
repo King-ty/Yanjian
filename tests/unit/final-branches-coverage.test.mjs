@@ -399,7 +399,7 @@ test('gateway agent-write non-409 SyncError rethrow (lines 50-51) and QueryError
   );
 });
 
-test('createAllInboxFeedLoader: corrupt desk.json fallback, broken report JSON skip, null text skip, invalid schema & ids skip, cache reuse', async () => {
+test('createAllInboxFeedLoader: reject corrupt desk.json, broken report JSON skip, null text skip, invalid schema & ids skip, cache reuse', async () => {
   const brokenReportPath = 'inbox/2026-12-24-daily.json';
   const validPath = 'inbox/2026-12-23-daily.json';
   const tracked = new Map([
@@ -423,7 +423,8 @@ test('createAllInboxFeedLoader: corrupt desk.json fallback, broken report JSON s
     return null;
   };
   const loader = createAllInboxFeedLoader(transport, 'main', readTextAt);
-  const feed = await loader();
+  await assert.rejects(loader(),/index/);
+  const feed = await createAllInboxFeedLoader(transport,'main',p=>p==='data/desk.json'?'{"version":1,"entries":[]}':readTextAt(p))();
   assert.deepEqual(feed.reportPaths.length, 3);
 
   const itemsBroken = await feed.loadItems({ path: brokenReportPath });

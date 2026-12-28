@@ -1,7 +1,7 @@
 import { canonical } from '../utils/canonical.ts';
 import { sha256Hex } from '../utils/encoding.ts';
 import { keys } from './reports.ts';
-import { readIndex, indexText, RECORD_META } from './records.ts';
+import { readIndex, indexText, RECORD_META, viewOf } from './records.ts';
 import { BUCKETS, ROWS, STRIPES, BUCKETS_PER_FILE, postings } from './postings.ts';
 import type { DeskData } from './types.ts';
 
@@ -173,4 +173,15 @@ export async function buildLibraryIndex(
   indexOk(utf8.encode(header).byteLength <= PART_BYTES);
   files.set(INDEX_PATH, header);
   return files;
+}
+
+/** Offline verification compares every active part (including unused postings)
+ * against a deterministic reconstruction from the complete Markdown records. */
+export async function verifyIndexParts(raw: string, desk: DeskData, read: PartReader) {
+  await parseManifest(raw);
+  const files = await buildLibraryIndex(viewOf(desk), true);
+  indexOk(canonical(parseText(raw)) === canonical(parseText(files.get(INDEX_PATH)!)));
+  for (const [path, text] of files) {
+    if (path !== INDEX_PATH) indexOk((await read(path, PART_BYTES)) === text);
+  }
 }

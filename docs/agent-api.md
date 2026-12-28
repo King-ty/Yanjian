@@ -60,9 +60,11 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 - `GET /api/agent/v1/records?q=<关键词>&offset=<0起>&limit=<1..50>` -> `{scope:'index', total, items, next, sha}`（搜索正式库索引摘要；长文 `partial:true` 时用下面详情接口取全文）
 - `GET /api/agent/v1/records/<id>` -> `{entry, sha}`（一条完整正式记录）
 
+列表和搜索可同时传入 `kind`、`topic`、`starred=true|false`、`link`、`from`、`to`。前四项精确匹配。起止日期包含边界，取记录更新时间中的日期部分。例如 `GET /api/agent/v1/records?kind=paper&link=Q1&from=2026-01-01`。索引版本不支持、缺少所需分块、摘要或长度错误时请求失败。全文读取根据精确编号在同一版本查找 Markdown，即使索引需要重建仍可取回原文。
+
 ### 读取收件箱白板（去重感知状态）
 
-收件箱和查重一次请求固定一个提交。正式记录、旧版状态、别名、反馈和报告所属月份的审核决定都来自这个提交。反馈摘要已截断时仍从当月决定读取忽略理由。跨天每页最多扫描 14 份报告，按需读取月份，同月仅读一次。即使一页没有匹配项，仍需按 `nextCursor` 继续翻页。
+收件箱和查重一次请求固定一个提交。正式记录、旧版状态、别名、反馈和报告所属月份的审核决定都来自这个提交。反馈摘要已截断时仍从当月决定读取忽略理由。单日每页最多扫描 30 份报告，跨天每页最多扫描 14 份报告，按需读取月份，同月仅读一次。即使一页没有匹配项，仍需按 `nextCursor` 继续翻页。
 
 `GET /api/agent/v1/inbox?date=YYYY-MM-DD&status=<all|pending|accepted|dismissed>&task=<task>&source=<slug>&q=<词>&limit=<1..50，默认 20>&cursor=<...>` -> `{sha, items, nextCursor, totalFiles, skipped, scanned, date}`（`totalFiles` 是该日期范围内匹配的报告文件数，不是条目数；条目分页请用 `nextCursor` 翻页到 `null`）
 

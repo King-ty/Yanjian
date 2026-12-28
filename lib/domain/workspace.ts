@@ -231,6 +231,9 @@ export function parseWorkspaceFromFiles(
         order?: unknown;
         version?: unknown;
       };
+      // A v2 manifest carries no legacy decision IDs. Dedicated readers
+      // verify its checksum and its referenced parts at the pinned revision.
+      if (legacyPath === 'data/desk.json' && obj?.version === 2) continue;
       if (
         !obj ||
         typeof obj !== 'object' ||

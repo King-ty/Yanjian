@@ -80,6 +80,12 @@ async function verified(archive) {
   catch { throw new Error('Invalid backup JSON.') }
   if(parsed && !Object.hasOwn(parsed,'format'))parsed=await workspaceArchive(oldLocalBackup(parsed))
   const contents=await verifyArchive(parsed)
+  // v1 archives may contain a raw historical checkout. A sharded archive
+  // also promises a complete manifest, verified against its original records.
+  let info
+  try { info = JSON.parse(contents.get('data/desk.json')) }
+  catch { throw new Error('Invalid library index JSON.') }
+  if(info?.version===2) await backupFromFiles(contents)
   return {...parsed,contents}
 }
 async function stage(destination, action) {
@@ -120,11 +126,11 @@ async function restore(archive, out) {
 
 async function preview(archive,dir){
   const bundle=await verified(archive)
-  const saved=backupFromFiles(bundle.contents)
+  const saved=await backupFromFiles(bundle.contents)
   const summary={records:Object.keys(saved.state.records).length,reports:Object.keys(saved.state.reports).length,conflicts:saved.conflicts.length,pending:saved.pending,partial:saved.partial}
   if(dir){
     const files=await verifyArchive(snapshot(dir,true))
-    const diff=diffBackup(backupFromFiles(files).state,saved.state)
+    const diff=diffBackup((await backupFromFiles(files)).state,saved.state)
     Object.assign(summary,diff.records,{diff})
   }
   return {...bundle,summary}
@@ -146,6 +152,6 @@ try {
     console.log(JSON.stringify({ operation: cmd, files: bundle.files.length, sha256: bundle.sha256,...bundle.summary }))
   }
 } catch (e) {
-  console.error('Backup operation failed:', e.code || e.message)
+  console.error('Backup operation failed:', e instanceof SyntaxError ? 'Invalid JSON in workspace.' : e.code || e.message)
   process.exitCode = 1
 }

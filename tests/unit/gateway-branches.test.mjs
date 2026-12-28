@@ -139,12 +139,12 @@ test('worker.ts routing, CORS allowlist, preflight, misconfiguration and error m
   const rGh403R = await handleGateway(new Request('https://gw.example/api/agent/v1/records', agentH), baseEnvObj, fetchGh403Retry);
   assert.equal(rGh403R.status, 403);
   assert.match((await rGh403R.json()).error, /GitHub busy/);
-  // 5) Non-Error / unexpected error -> 502 generic 'Gateway request failed' (corrupt desk.json JSON.parse SyntaxError).
+  // 5) Invalid indexes are actionable errors and never an empty result.
   const fakeBadJson = createFakeGitHub({ ownerRepo: 'owner/research-desk', initialFiles: { 'data/desk.json': '{{not json' } });
   const fetchBadJson = async (url, init) => fakeBadJson.fetch(url, init);
   const rSyntax = await handleGateway(new Request('https://gw.example/api/agent/v1/records', agentH), baseEnvObj, fetchBadJson);
   assert.equal(rSyntax.status, 502);
-  assert.deepEqual(await rSyntax.json(), { error: 'Gateway request failed' });
+  assert.match((await rSyntax.json()).error,/Rebuild the index/);
 
   // Long SyncError message (>120 chars, status 409) sliced to 120 — via submission conflict with long? Use direct SyncError unit check via custom load path:
   const longMsg = 'M'.repeat(200);
@@ -432,7 +432,7 @@ test('repo-io readTextAt and createDayFeedLoader fallbacks (bad desk JSON, state
   await assert.rejects(reader('err.md', 'abc'), (e) => e instanceof HttpFail && e.status === 502);
 
   const sha40 = 'a'.repeat(40);
-  // Case A: deskText invalid JSON -> falls back to state.order (filters non-string IDs); report paths limited to 30; text null skip, invalid JSON skip, invalid schema skip.
+  // Case A: reject broken metadata. State-only legacy repositories still work.
   const tracked = new Map();
   for (let i = 0; i < 35; i++) tracked.set(`inbox/2026-12-25-agent-a${i}.json`, 'sha-' + i);
   const baseReadText = {
@@ -444,25 +444,21 @@ test('repo-io readTextAt and createDayFeedLoader fallbacks (bad desk JSON, state
   const transportA = {
     getBranchHead: async () => sha40,
     listTrackedPaths: async (head) => { assert.equal(head, sha40); return tracked; },
-    readFilesAt: async (head, paths) => {
-      assert.equal(paths.length, 30, 'reportPaths capped at 30');
-      // Only return text for first 3: 1st invalid JSON, 2nd invalid report schema, 3rd valid; others omitted (null) -> skip.
-      return new Map([
-        [paths[0], '{not json'],
-        [paths[1], '{"foo":"bar"}'],
-        [paths[2], JSON.stringify({ date: '2026-12-25', task: paths[2].slice('inbox/2026-12-25-'.length, -5), items: [{ title: 'Valid', category: '论文', url: 'https://example.com/valid-a2', topic: 'AI', body: 'body' }] })],
-      ]);
-    },
+    readFilesAt: async () => assert.fail('day queries must not prefetch entire days'),
   };
   const loaderA = createDayFeedLoader(transportA, 'main', async (p) => baseReadText[p] ?? null);
+  await assert.rejects(loaderA('2026-12-25',sha40),/index/);
+  delete baseReadText['data/desk.json'];
   const feedA = await loaderA('2026-12-25', sha40);
-  assert.equal(feedA.reportPaths.length, 30);
-  const items0 = await feedA.loadItems({ path: feedA.reportPaths[0] });
-  assert.deepEqual(items0.items, [], 'missing file text -> empty');
-  const items2 = await feedA.loadItems({ path: feedA.reportPaths[2] });
-  assert.equal(items2.items.length, 1);
-  const unknownPath = await feedA.loadItems({ path: 'inbox/unknown.json' });
-  assert.deepEqual(unknownPath.items, [], 'unknown path -> empty');
+  assert.equal(feedA.reportPaths.length, 35, 'day cursor spans all files');
+  const paths=feedA.reportPaths;
+  baseReadText[paths[0]]='{not json';
+  baseReadText[paths[1]]='{"foo":"bar"}';
+  baseReadText[paths[2]]=JSON.stringify({date:'2026-12-25',task:paths[2].slice('inbox/2026-12-25-'.length,-5),items:[{title:'Valid',category:'论文',url:'https://example.com/valid-a2',topic:'AI',body:'body'}]});
+  for (const path of [paths[0],paths[1],paths[3],'inbox/unknown.json'])assert.equal((await feedA.loadItems({path})).skip,true);
+  const items2=await feedA.loadItems({path:paths[2]});
+  assert.equal(items2.items.length,1);
+  assert.equal(items2,await feedA.loadItems({path:paths[2]}),'cache page reads at one revision');
 
   // Invalid date throws HttpFail 400 even with explicit sha.
   await assert.rejects(loaderA('2026-02-30', sha40), (e) => e.status === 400);
@@ -517,7 +513,7 @@ test('repo-io readTextAt and createDayFeedLoader fallbacks (bad desk JSON, state
     assert.equal((await handleGateway(new Request('https://gw.example/api/agent/v1/feedback?limit=' + lim, { headers: authH }), e2, fakeFb.fetch)).status, 400);
   }
 
-  // records pagination validation, missing desk 404, empty entries fallback, record by ID branches.
+  // records pagination validation, missing desk 404, corrupt index 502, record by ID branches.
   assert.equal((await handleGateway(new Request('https://gw.example/api/agent/v1/records?limit=51', { headers: authH }), e2, fakeFb.fetch)).status, 400);
   assert.equal((await handleGateway(new Request('https://gw.example/api/agent/v1/records?offset=-1', { headers: authH }), e2, fakeFb.fetch)).status, 400);
   const rMissingDesk = await handleGateway(new Request('https://gw.example/api/agent/v1/records', { headers: authH }), e2, fakeFb.fetch);
@@ -529,7 +525,8 @@ test('repo-io readTextAt and createDayFeedLoader fallbacks (bad desk JSON, state
     initialFiles: { 'data/desk.json': '{}', 'records/question/Q_REC1.md': q1md },
   });
   const rEmptyIdx = await handleGateway(new Request('https://gw.example/api/agent/v1/records', { headers: authH }), e2, fakeRec.fetch);
-  assert.equal(rEmptyIdx.status, 200);
+  assert.equal(rEmptyIdx.status, 502);
+  assert.match((await rEmptyIdx.json()).error,/Rebuild the index/);
   assert.equal((await handleGateway(new Request('https://gw.example/api/agent/v1/records/bad%20id', { headers: authH }), e2, fakeRec.fetch)).status, 400);
   assert.equal((await handleGateway(new Request('https://gw.example/api/agent/v1/records/NOTFOUND', { headers: authH }), e2, fakeRec.fetch)).status, 404);
   const rById = await handleGateway(new Request('https://gw.example/api/agent/v1/records/Q_REC1', { headers: authH }), e2, fakeRec.fetch);
@@ -543,6 +540,8 @@ test('repo-io readTextAt and createDayFeedLoader fallbacks (bad desk JSON, state
   assert.equal((await postW('/api/agent/v1/check', { items: [null] })).status, 400);
   assert.equal((await postW('/api/agent/v1/check', { urls: ['not-a-valid-url'] })).status, 400);
   assert.equal((await postW('/api/agent/v1/check', { urls: [] })).status, 400);
+  assert.equal((await postW('/api/agent/v1/check', { urls: ['https://example.com/ok'] })).status, 502);
+  await fakeRec.externalCommit({'data/desk.json':'{"version":1,"entries":[]}'});
   assert.equal((await postW('/api/agent/v1/check', { urls: ['https://example.com/ok'] })).status, 200);
   // Invalid submission -> SubmitError mapped by worker.ts to 400.
   assert.equal((await postW('/api/agent/v1/submissions', { items: [] })).status, 400);

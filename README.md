@@ -87,6 +87,8 @@ The verified GitHub repository ID and branch select a local workspace. Switch ba
 
 The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload.
 
+Agents can filter by kind, linked question, topic, star and date. [Search](docs/library-index.md) supports both single-file and sharded indexes. Fetch the full record before citing a preview.
+
 Android and HarmonyOS reminders follow changed repository directories and count all new items across days. Path moves do not trigger duplicate alerts. Incomplete checks retain the last successful checkpoint. Full developer tests require JDK 17 or newer.
 
 The inbox reads both flat files and `inbox/YYYY/MM/DD/<task-with-batch>.json`. Identical copies count once, differing copies stop with a conflict. Updating the app does not move historical files.

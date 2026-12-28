@@ -46,11 +46,11 @@ const { invoke } = await import(codeDir + '/agents/service.mjs');
 const question = await invoke('get', { id: qid }, env);
 if (question.kind !== 'question') throw new Error(`Record ${qid} is ${question.kind}, expected question.`);
 
-// 1) 正式库中 links 含本问题 ID 的已收录记录（search 会命中 links，再用 get 读完整记录过滤）
+// 1) 用精确的 link 筛选正式关联，再用 get 核实完整记录。
 const linkedRecords = [];
 let offset = 0;
 for (let page = 0; page < 200; page++) {
-  const res = await invoke('search', { query: qid, offset, limit: 50 }, env);
+  const res = await invoke('list', { link: qid, offset, limit: 50 }, env);
   for (const row of res.items || []) {
     const full = await invoke('get', { id: row.id }, env);
     if ((full.links || []).includes(qid)) linkedRecords.push(full);

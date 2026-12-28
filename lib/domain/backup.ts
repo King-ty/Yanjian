@@ -1,3 +1,4 @@
+import { verifyIndexParts } from './index-format.ts';
 import { workspaceReportPaths } from './report-files.ts';
 import {
   canonical,
@@ -167,22 +168,40 @@ export function oldLocalBackup(raw: unknown) {
     partial: true,
   });
 }
-export function backupFromFiles(files: Map<string, string>) {
+export async function backupFromFiles(files: Map<string, string>) {
   const { state, warnings } = parseWorkspaceFromFiles(files);
   requireOk(!warnings.length, problem);
   const desk = JSON.parse(files.get('data/desk.json')!);
-  requireOk(desk?.version === 1 && Array.isArray(desk.entries), problem);
-  const partials = desk.partial ?? [];
-  requireOk(Array.isArray(partials), problem);
-  for (const row of desk.entries) {
-    requireOk(validRecord(row) && safeId(row.id), problem);
-    // A legacy embedded full record can fill a gap. A preview cannot.
-    if (!Object.hasOwn(state.records, row.id)) {
-      requireOk(
-        !partials.includes(row.id) && !state.tombstones[row.id],
-        'Missing full record.',
-      );
-      state.records[row.id] = row;
+  if (desk?.version === 2) {
+    const info = JSON.parse(files.get('data/state.json') ?? '{}');
+    const order = info.order;
+    requireOk(
+      info.version === 1 &&
+        Array.isArray(order) &&
+        order.length === Object.keys(state.records).length &&
+        order.every((id) => idOK(id) && Object.hasOwn(state.records, id)),
+      problem,
+    );
+    const entries = order.map((id: string) => state.records[id]);
+    await verifyIndexParts(
+      files.get('data/desk.json')!,
+      { version: 1, entries },
+      async (path) => files.get(path) ?? null,
+    );
+  } else {
+    requireOk(desk?.version === 1 && Array.isArray(desk.entries), problem);
+    const partials = desk.partial ?? [];
+    requireOk(Array.isArray(partials), problem);
+    for (const row of desk.entries) {
+      requireOk(validRecord(row) && safeId(row.id), problem);
+      // A legacy embedded full record can fill a gap. A preview cannot.
+      if (!Object.hasOwn(state.records, row.id)) {
+        requireOk(
+          !partials.includes(row.id) && !state.tombstones[row.id],
+          'Missing full record.',
+        );
+        state.records[row.id] = row;
+      }
     }
   }
   const settings = files.get('data/integrations.json');

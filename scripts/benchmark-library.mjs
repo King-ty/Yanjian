@@ -80,8 +80,14 @@ for (const count of [1500, 3000, 10000]) {
     if (!query) assert.ok(reads <= 2);
     metrics.push({ query, ms, reads, bytes, hits: actual.total });
   }
+  const clients = process.argv.includes('--clients')
+    ? await (
+        await import('./benchmark-library-clients.mjs')
+      ).checkClients(entries, files)
+    : undefined;
   console.log(
     JSON.stringify({
+      clients,
       count,
       buildMs,
       legacyBytes: Buffer.byteLength(legacy),

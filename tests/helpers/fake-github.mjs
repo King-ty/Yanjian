@@ -385,6 +385,13 @@ export function createFakeGitHub({
       return jsonRes(201, { sha, tree: { sha: body.tree }, message: body.message || '', parents: parents.map((p) => ({ sha: p })) });
     }
 
+    const blobMatch = /^\/git\/blobs\/([0-9a-f]{40})$/.exec(rest);
+    if (blobMatch && method === 'GET') {
+      const sha = blobMatch[1];
+      const blob = blobs.get(sha);
+      if (!blob) return jsonRes(404, {message: 'Blob not found'});
+      return jsonRes(200, {sha, size:blob.length, encoding:'base64', content:blob.toString('base64')});
+    }
     if (rest === '/git/blobs' && method === 'POST') {
       const body = JSON.parse(String(init.body || '{}'));
       const text = body.encoding === 'base64'

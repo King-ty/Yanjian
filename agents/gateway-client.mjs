@@ -1,5 +1,6 @@
 // CLI / MCP client for the slim Yanjian HTTP gateway using a scoped Agent token.
 // Configured via YANJIAN_GATEWAY_URL and YANJIAN_AGENT_TOKEN. Never prints token on errors.
+import { parseRecordFilters } from '../lib/domain/record-query.ts';
 import { check } from './store.mjs';
 
 export function gatewayConfigFromEnv(env) {
@@ -42,13 +43,16 @@ async function gwRequest(cfg, path, method, body, fetcher) {
 
 export async function invokeGateway(command, input, cfg, fetcher = fetch) {
   if (command === 'interests') return gwRequest(cfg, '/interests', 'GET', undefined, fetcher);
-  if (command === 'list') {
-    const { offset = 0, limit = 10 } = input;
-    return gwRequest(cfg, `/records?offset=${offset}&limit=${limit}`, 'GET', undefined, fetcher);
-  }
-  if (command === 'search') {
-    const { query, offset = 0, limit = 10 } = input;
-    return gwRequest(cfg, `/records?q=${encodeURIComponent(query)}&offset=${offset}&limit=${limit}`, 'GET', undefined, fetcher);
+  if (command === 'list'||command === 'search') {
+    const { query, offset = 0, limit = 10, ...rest } = input;
+    const params=new URLSearchParams();
+    if(command==='search'){
+      check(typeof query==='string'&&query.trim()&&query.length<=256,'Invalid search query.');
+      params.set('q',query);
+    }
+    params.set('offset',String(offset));params.set('limit',String(limit));
+    for(const [key,value] of Object.entries(parseRecordFilters(Object.entries(rest))))params.set(key,String(value));
+    return gwRequest(cfg, '/records?'+params.toString(), 'GET', undefined, fetcher);
   }
   if (command === 'get') {
     const data = await gwRequest(cfg, `/records/${encodeURIComponent(input.id)}`, 'GET', undefined, fetcher);
