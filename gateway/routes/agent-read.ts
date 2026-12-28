@@ -1,9 +1,9 @@
 import { paginateCandidates, QueryError } from '../../lib/domain/candidates.ts';
 import { parseFeedback, FEEDBACK_PATH } from '../../lib/domain/feedback.ts';
-import { idOK, parseRecord, searchIndexEntries } from '../../lib/domain/records.ts';
-import { recordFileRe } from '../../lib/domain/workspace.ts';
+import { idOK, parseRecord, recordPath } from '../../lib/domain/records.ts';
+import { parseRecordFilters } from '../../lib/domain/record-query.ts';
+import { openLibraryIndex, LEGACY_BYTES } from '../../lib/domain/library-index.ts';
 import { validIsoDate } from '../../lib/domain/reports.ts';
-import type { RecordEntry } from '../../lib/domain/types.ts';
 import type { GitHubTransport } from '../../lib/sync/github-transport.ts';
 import type { RouteContext } from '../types.ts';
 import type { DayFeed } from '../repo-io.ts';
@@ -114,20 +114,18 @@ export async function handleAgentReadRoutes(
     ) {
       return ctx.fail(400, 'Invalid pagination or query');
     }
-    const sha = await transport.getBranchHead(branch);
-    const deskRaw = await readTextAt('data/desk.json', sha, 4 * 1024 * 1024);
-    if (!deskRaw) return ctx.fail(404, 'Missing index');
-    const parsed = JSON.parse(deskRaw) as {
-      entries?: RecordEntry[];
-      partial?: string[];
-    };
-    return ctx.send(200, {
-      ...searchIndexEntries(
-        { entries: parsed.entries || [], partial: parsed.partial },
-        q,
-        offset,
-        limit,
+    const filters = parseRecordFilters(
+      [...ctx.url.searchParams.entries()].filter(
+        ([k]) => !['q', 'offset', 'limit'].includes(k),
       ),
+      true,
+    );
+    const sha = await transport.getBranchHead(branch);
+    const deskRaw = await readTextAt('data/desk.json', sha, LEGACY_BYTES);
+    if (deskRaw === null) return ctx.fail(404, 'Missing index');
+    const index = await openLibraryIndex(deskRaw, (p, max) => readTextAt(p, sha, max));
+    return ctx.send(200, {
+      ...(await index.search({ query: q, offset, limit, filters })),
       sha,
     });
   }
@@ -136,14 +134,24 @@ export async function handleAgentReadRoutes(
     const id = decodeURIComponent(path.slice('/api/agent/v1/records/'.length));
     if (!idOK(id)) return ctx.fail(400, 'Invalid record ID');
     const sha = await transport.getBranchHead(branch);
-    const tracked = await transport.listTrackedPaths(sha);
-    const target = [...tracked.keys()].find(
-      (p) => recordFileRe.test(p) && p.endsWith('/' + id + '.md'),
-    );
-    if (!target) return ctx.fail(404, 'Record not found');
-    const text = await readTextAt(target, sha, 512 * 1024);
-    if (text === null) return ctx.fail(404, 'Record not found');
-    return ctx.send(200, { entry: parseRecord(text), sha });
+    // Markdown remains recoverable even while an owner repairs a damaged index.
+    // Only the four permitted paths are probed at this revision.
+    const matches = (
+      await Promise.all(
+        ['paper', 'question', 'idea', 'note'].map(async (kind) => {
+          const path = 'records/' + kind + '/' + id + '.md';
+          const text = await readTextAt(path, sha, 512 * 1024);
+          if (text === null) return null;
+          const entry = parseRecord(text);
+          if (recordPath(entry) !== path)
+            throw new Error('Inconsistent record identity');
+          return entry;
+        }),
+      )
+    ).filter((e) => e !== null);
+    if (!matches.length) return ctx.fail(404, 'Record not found');
+    if (matches.length > 1) return ctx.fail(409, 'Duplicate record ID');
+    return ctx.send(200, { entry: matches[0], sha });
   }
 
   return null;

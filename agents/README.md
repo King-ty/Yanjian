@@ -57,10 +57,14 @@ export YANJIAN_DIR=/absolute/path/to/data-checkout
 node agents/cli.mjs interests
 node agents/cli.mjs list 0 10
 node agents/cli.mjs search "阅读" 0 5
+node agents/cli.mjs search "阅读" 0 10 --kind=paper --link=Q1 --starred=true
+node agents/cli.mjs list 0 10 --topic=方法 --from=2026-12-01 --to=2026-12-31
 node agents/cli.mjs get NOTE-example
 node agents/cli.mjs inbox --date=2026-01-05 --status=pending --limit=20
 YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
 ```
+
+列表与关键词搜索共用筛选条件。CLI 使用上面的参数，MCP 在参数对象中平铺写入同名字段。`kind`、`link`、`topic` 和 `starred` 为精确匹配，星标用布尔值。`from` 和 `to` 按记录的更新日期筛选，含两端。所有条件同时满足才会命中。全文请按编号调用 `get`。缺少分块或校验失败时请在本地副本上核对原始 Markdown，再使用 `node scripts/library.mjs rebuild DATA_DIRECTORY` 修复。[索引格式与限制](../docs/library-index.md)
 
 命令成功时输出一行 JSON。失败时退出码为 1，错误 JSON 写入标准错误。搜索按大小写不敏感的子串匹配。正式库列表分页从 0 开始，默认每页 10 条，最多 50 条，返回的 `next` 为下一页偏移量或 `null`。收件箱白板命令 `inbox` 接受 `--date=`、`--status=`（`pending`/`accepted`/`dismissed`/`all`）、`--task=`、`--query=`、`--limit=`（1–50，默认 20）、`--cursor=`，按报告文件名倒序展开为条目并跨文件分页，返回的 `nextCursor` 非空时把它原样传给下一次 `--cursor=` 继续翻页。本地/直连模式的审核状态读取与网关一致：合并 `data/decisions/YYYY-MM.json` 分片与旧版 `data/state.json` / `data/desk.json` 的 `dismissed` 及 `data/feedback.json` 桥接，因此被忽略的 `about` 交叉评议同样返回 `dismissed` 及其 `reason`。适配器拒绝异常路径、符号链接及过大输入。使用可信的本地工作副本，避免运行期间由其他程序替换目录。创建文件要求文件系统支持硬链接。
 

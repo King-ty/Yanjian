@@ -83,3 +83,20 @@ export function recordQuery({
   }
   return { needle, offset, limit, all, matches };
 }
+
+export function parseRecordFilters(
+  pairs: Iterable<readonly [string, unknown]>,
+  fromText = false,
+) {
+  const filters: Record<string, unknown> = {};
+  for (const [key, value] of pairs) {
+    if (!filterKeys.some((k) => k === key) || Object.hasOwn(filters, key))
+      throw new FilterError('Invalid or duplicate record filter');
+    filters[key] =
+      fromText && key === 'starred' && (value === 'true' || value === 'false')
+        ? value === 'true'
+        : value;
+  }
+  validateFilters(filters);
+  return filters;
+}

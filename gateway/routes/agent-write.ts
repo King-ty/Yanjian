@@ -100,6 +100,8 @@ export async function handleAgentWriteRoutes(
 
     const sha = await transport.getBranchHead(branch);
     const tracked = await transport.listTrackedPaths(sha, { reviewOnly: true });
+    if (!tracked.has('data/desk.json'))
+      throw new HttpFail(502, 'Missing library index');
     const recentPaths = (
       await uniqueReportPaths(tracked.keys(), (p) => readTextAt(p, sha, reportLimit))
     )

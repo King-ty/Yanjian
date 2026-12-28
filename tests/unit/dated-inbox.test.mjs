@@ -227,17 +227,7 @@ test('GitHub Agent reader pins the root, follows the selected day and compares b
     YANJIAN_REPO_ID: '123456',
     YANJIAN_GITHUB_TOKEN: 'synthetic',
   };
-  const fetch = async (url, init) => {
-    if (!url.includes('/git/blobs/')) return fake.fetch(url, init);
-    const sha = url.split('/').at(-1);
-    const blob = fake.blobs.get(sha);
-    return Response.json({
-      sha,
-      encoding: 'base64',
-      content: blob.toString('base64'),
-      size: blob.length,
-    });
-  };
+  const fetch = fake.fetch;
   const result = await invoke('inbox', { date: day }, env, fetch);
   assert.equal(result.totalFiles, 1);
   assert.equal(result.items[0].date, day);

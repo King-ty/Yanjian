@@ -1,3 +1,4 @@
+import { openLibraryIndex, LEGACY_BYTES } from '../lib/domain/library-index.ts';
 import { uniqueReportPaths } from '../lib/domain/report-files.ts';
 import { reportLimit, validateReport, validIsoDate } from '../lib/domain/reports.ts';
 import { FEEDBACK_PATH } from '../lib/domain/feedback.ts';
@@ -47,19 +48,30 @@ export async function gatewayReview(
         const text = await readTextAt(
           path,
           head,
-          path === 'data/desk.json' ? 16 * 1024 * 1024 : 1024 * 1024,
+          path === 'data/desk.json' ? LEGACY_BYTES : 1024 * 1024,
         );
         if (text !== null) files.set(path, text);
         else if (tracked.has(path)) throw new HttpFail(502, 'Missing review metadata');
       },
     ),
   );
-  return createReviewContext(files, async (path) => {
-    if (!tracked.has(path)) return null;
-    const text = await readTextAt(path, head, 1024 * 1024);
-    if (text === null) throw new HttpFail(502, 'Missing review decisions');
-    return text;
-  });
+  const raw = files.get('data/desk.json');
+  const entries =
+    raw === undefined
+      ? undefined
+      : await (
+          await openLibraryIndex(raw, (p, limit) => readTextAt(p, head, limit))
+        ).sources();
+  return createReviewContext(
+    files,
+    async (path) => {
+      if (!tracked.has(path)) return null;
+      const text = await readTextAt(path, head, 1024 * 1024);
+      if (text === null) throw new HttpFail(502, 'Missing review decisions');
+      return text;
+    },
+    entries,
+  );
 }
 
 export interface DayFeed {
@@ -70,52 +82,16 @@ export interface DayFeed {
   }>;
 }
 
-// Bounded day inbox loader: non-recursive tracked listing, fetches ONLY reports
-// whose logical date matches `date` (max 30/day). Never scans historical dates.
-// Small status files parsed via shared parseWorkspaceFromFiles (single bridge rules).
+// Keep the full list of names for the cursor but read only a page of reports.
 export function createDayFeedLoader(
   transport: GitHubTransport,
   branch: string,
   readTextAt: (p: string, ref: string, maxBytes?: number) => Promise<string | null>,
 ) {
+  const load = createAllInboxFeedLoader(transport, branch, readTextAt);
   return async function loadDayItems(date: string, sha = ''): Promise<DayFeed> {
     if (!validIsoDate(date)) throw new HttpFail(400, 'Invalid date');
-    const head = sha || (await transport.getBranchHead(branch));
-    const tracked = await transport.listTrackedPaths(head, { reviewOnly: true, date });
-    const reportPaths = (
-      await uniqueReportPaths(
-        tracked.keys(),
-        (p) => readTextAt(p, head, reportLimit),
-        date,
-      )
-    ).slice(0, 30);
-
-    const [texts, review] = await Promise.all([
-      transport.readFilesAt(head, reportPaths),
-      gatewayReview(head, tracked, readTextAt),
-    ]);
-
-    const itemsByPath = new Map<string, CandidateItem[]>();
-    for (const p of reportPaths) {
-      const text = texts.get(p);
-      if (text == null) continue;
-      let report: unknown;
-      try {
-        report = JSON.parse(text);
-      } catch {
-        continue;
-      }
-      if (!validateReport(report, p)) continue;
-      const items = await review.candidates(p, report);
-      if (items) itemsByPath.set(p, items);
-    }
-
-    return {
-      reportPaths,
-      loadItems: async (f: { path: string }) => ({
-        items: itemsByPath.get(f.path) || [],
-      }),
-    };
+    return load(sha, date);
   };
 }
 
@@ -128,12 +104,18 @@ export function createAllInboxFeedLoader(
   branch: string,
   readTextAt: (p: string, ref: string, maxBytes?: number) => Promise<string | null>,
 ) {
-  return async function loadAllInboxItems(sha = ''): Promise<DayFeed> {
+  return async function loadAllInboxItems(sha = '', date = ''): Promise<DayFeed> {
     const head = sha || (await transport.getBranchHead(branch));
-    const tracked = await transport.listTrackedPaths(head, { reviewOnly: true });
-    const reportPaths = await uniqueReportPaths(tracked.keys(), (p) =>
-      readTextAt(p, head, reportLimit),
+    const tracked = await transport.listTrackedPaths(head, {
+      reviewOnly: true,
+      ...(date ? { date } : {}),
+    });
+    const reportPaths = await uniqueReportPaths(
+      tracked.keys(),
+      (p) => readTextAt(p, head, reportLimit),
+      date,
     );
+    const eligible = new Set(reportPaths);
 
     const review = await gatewayReview(head, tracked, readTextAt);
     const cache = new Map<
@@ -141,6 +123,7 @@ export function createAllInboxFeedLoader(
       Promise<{ items?: CandidateItem[]; skip?: boolean }>
     >();
     const loadOne = (path: string) => {
+      if (!eligible.has(path)) return Promise.resolve({ skip: true });
       let pending = cache.get(path);
       if (!pending) {
         pending = (async () => {

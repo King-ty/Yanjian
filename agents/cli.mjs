@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { parseRecordFilters } from '../lib/domain/record-query.ts';
 import { invoke } from './service.mjs';
 import { check, safeError } from './store.mjs';
 
@@ -42,9 +43,16 @@ async function parse(){
   }
   if(cmd==='search'||cmd==='list'){
     const input=cmd==='search'?{query:args.shift()}:{};
-    check(args.length<=2 && args.every(a=>/^\d+$/.test(a)),'Expected offset and limit.');
-    if(args.length)input.offset=Number(args[0]);
-    if(args.length>1)input.limit=Number(args[1]);
+    const pairs=[], positions=[];
+    for(const arg of args){
+      const m=/^--([a-z]+)=(.*)$/s.exec(arg);
+      if(m)pairs.push([m[1],m[2]]);
+      else positions.push(arg);
+    }
+    Object.assign(input,parseRecordFilters(pairs,true));
+    check(positions.length<=2 && positions.every(a=>/^\d+$/.test(a)),'Expected offset and limit.');
+    if(positions.length)input.offset=Number(positions[0]);
+    if(positions.length>1)input.limit=Number(positions[1]);
     return input;
   }
   check(false,'Invalid arguments. Use help for usage.');
@@ -53,6 +61,7 @@ if (['-h','--help','help'].includes(cmd)) {
   console.log([
     'node agents/cli.mjs <command>   (Node ^22.22.2 / ^24.15.0)',
     '  list [offset] [limit] | search "words" [offset] [limit]',
+    '  list/search filters: --kind=paper|note|idea|question --topic=exact --link=Q1 --starred=true|false --from=YYYY-MM-DD --to=YYYY-MM-DD',
     '  inbox [--date=YYYY-MM-DD] [--status=pending|accepted|dismissed|all] [--task=daily] [--source=slug] [--query=words] [--limit=20] [--cursor=...]',
     '  feedback [--limit=30] [--query=words] | check < items.json (or {urls:[...]})',
     '  get <record-id> | interests',

@@ -5,6 +5,7 @@ import {resolve,join,dirname} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual as equal} from 'node:util'
 import {formatRecord,parseRecord,recordPath,indexText,stateText,viewOf,readIndex,validDesk} from '../lib/domain/records.ts'
+import {verifyIndexParts,buildLibraryIndex} from '../lib/domain/index-format.ts'
 import {workspaceReportPaths} from '../lib/domain/report-files.ts'
 import {validateReport,candidateId,reportPath,marker,inboxDirectory} from '../lib/domain/reports.ts'
 
@@ -95,11 +96,25 @@ const order=[...s.order,...[...entries.keys()].filter(k=>!known.has(k)).sort()]
 const full={version:1,entries:order.map(id=>entries.get(id))}
 if(s.dismissed!==undefined)full.dismissed=s.dismissed
 if(!validDesk(full))throw Error('Missing, invalid or dangling records')
-const built=indexText(viewOf(full))
+const view=viewOf(full)
+const current=existsSync(file(idx))?read(idx):null
+let sharded=false
+try{sharded=JSON.parse(current)?.version===2}catch{if(cmd!=='rebuild')throw Error('Invalid index')}
 if(cmd==='rebuild'){
+ // In the reader rollout a v1 checkout keeps its format. A v2 repair
+ // writes all derived content before switching the active manifest.
+ const outputs=sharded?await buildLibraryIndex(view,true):new Map([[idx,indexText(view)]])
+ for(const [p,text] of outputs)if(p!==idx&&(!existsSync(file(p))||read(p)!==text))save(p,text,true)
  save(state,stateText(full),true)
- save(idx,built,true)
+ save(idx,outputs.get(idx),true)
 }
-if(!equal(json(idx),JSON.parse(built))||!equal(s.order,order)&&cmd!=='rebuild')throw Error('Index drift: rebuild after checking Markdown changes')
-readIndex(json(idx))
+if(!equal(s.order,order)&&cmd!=='rebuild')throw Error('Index drift: rebuild after checking Markdown changes')
+if(json(idx).version===2)await verifyIndexParts(read(idx),full,async(p,limit)=>{
+ if(!existsSync(file(p))||lstatSync(file(p)).size>limit)return null
+ return read(p)
+})
+else{
+ if(!equal(json(idx),JSON.parse(indexText(view))))throw Error('Index drift: rebuild after checking Markdown changes')
+ readIndex(json(idx))
+}
 console.log(JSON.stringify({operation:cmd,records:order.length,reports:reports.length,aliases:Object.keys(map).length,verified:true}))

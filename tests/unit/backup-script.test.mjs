@@ -127,3 +127,11 @@ test('suspicious credential in otherwise valid data cannot be copied or logged',
   assert.ok(!message.includes(value))
   assert.equal(fs.existsSync(f.loc('copy.json')),false)
 })
+
+test('a damaged index fails before a backup is published and no parser excerpt is printed',t=>{
+  const f=fixture(t)
+  f.write('source/data/desk.json','{synthetic-note-fragment')
+  const message=f.fail('create','source','broken.json')
+  assert.ok(!message.includes('synthetic-note'))
+  assert.ok(!fs.existsSync(f.loc('broken.json')))
+})

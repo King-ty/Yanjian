@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- CLI, MCP and the gateway read checked index parts and combine exact filters. Daily inbox cursors now span every report. CLI、MCP 和网关支持分块读取与组合筛选，同一天超过 30 份的报告可以继续翻页。
 - Pin Obsidian sessions to the verified repository ID and branch, clear stale cards on changes and protect unsynced edits. 插件切换连接立即清除旧侧栏，按已核验的仓库 ID 和分支隔离会话内的缓存与待同步操作。
 - Publish new submissions into day folders across Agent tools, Gateway, mobile sharing and Obsidian. Recognize legacy retries without copying or overwriting them. 各端新投递按日期分目录，重试识别原件，历史文件保持原位。
 - Check all new reports across both layouts on Android and HarmonyOS. Keep the previous checkpoint on an incomplete read. 安卓与鸿蒙提醒识别新旧目录和跨日补投，中断时保留进度并标明已确认的下限。
