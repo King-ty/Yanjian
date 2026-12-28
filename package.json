@@ -37,6 +37,7 @@
     "test:coverage": "node --disable-warning=ExperimentalWarning scripts/coverage-gate.mjs --lines=99.5 --functions=96",
     "test:quick": "node --import ./tests/helpers/register-tsx.mjs --test tests/unit/repeat-accept.test.mjs tests/unit/review-convergence.test.mjs tests/unit/pending-edits.test.mjs tests/unit/quality-evidence.test.mjs tests/component/workspaces.test.mjs",
     "bench": "node --expose-gc scripts/benchmark.mjs",
+    "bench:triage": "node scripts/benchmark-triage-runner.mjs",
     "bench:quick": "node --expose-gc scripts/benchmark.mjs --quick",
     "bench:compare": "node scripts/benchmark-compare.mjs",
     "mobile:web:build": "vite build --config vite.mobile.config.ts",

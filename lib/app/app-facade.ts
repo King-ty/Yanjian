@@ -11,7 +11,8 @@ import {
 import { verifyRepository } from './repository-identity.ts';
 import type { LocalStore } from '../platform/types.ts';
 import type { Credential } from '../platform/credentials.ts';
-import { projectFeed, type ProjectedFeed } from '../domain/projection.ts';
+import type { ProjectedFeed } from '../domain/projection.ts';
+import { createFeedRefresh } from './feed-refresh.ts';
 import { createConnectionConfigStore } from './connection-config.ts';
 import { startOAuthFlow, type OAuthExchangeResult } from './oauth-flow.ts';
 import { createGatewayAdminClient } from './gateway-admin-client.ts';
@@ -98,7 +99,18 @@ export function createAppFacade(deps: {
     records: [],
     counts: { pending: 0, accepted: 0, dismissed: 0, total: 0 },
   };
-  let feedSeq = 0;
+  let feedError: string | null = null;
+  const projection = createFeedRefresh(
+    (feed) => {
+      feedError = null;
+      cachedFeed = feed;
+      rebuild();
+    },
+    () => {
+      feedError = '收件箱刷新失败，请重试';
+      rebuild();
+    },
+  );
 
   const listeners = new Set<() => void>();
 
@@ -134,8 +146,8 @@ export function createAppFacade(deps: {
       ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
       onChange: rebuild,
       onData() {
-        rebuild();
-        void refreshFeed();
+        uiState = buildUiState();
+        void refreshFeed(rebuild).catch(() => {});
       },
       onNotice(n) {
         externalNotice = n;
@@ -144,12 +156,8 @@ export function createAppFacade(deps: {
     });
   }
   let session = createSession(connection, selectStore(workspaceKey(connection)));
-  async function refreshFeed(): Promise<void> {
-    const seq = ++feedSeq;
-    const feed = await projectFeed(session.store.getSnapshot().state);
-    if (seq !== feedSeq) return;
-    cachedFeed = feed;
-    rebuild();
+  function refreshFeed(unchanged?: () => void): Promise<void> {
+    return projection.refresh(session.store.getSnapshot().state, unchanged);
   }
   async function activate(
     next: ConnectionConfig,
@@ -173,7 +181,8 @@ export function createAppFacade(deps: {
       session = createSession(next, target);
       identityError = null;
       externalNotice = null;
-      feedSeq++;
+      feedError = null;
+      projection.reset();
       cachedFeed = {
         items: [],
         records: [],
@@ -242,7 +251,7 @@ export function createAppFacade(deps: {
       syncProgress: syncSnap.progress,
       syncMessage: syncSnap.message,
       lastSyncedAt: syncSnap.lastSyncedAt,
-      lastError: identityError || syncSnap.lastError,
+      lastError: identityError || feedError || syncSnap.lastError,
       githubConnected: connected,
       githubRemembered: cred.remembered,
       githubExpiresAt: cred.expiresAt ?? null,
@@ -313,13 +322,14 @@ export function createAppFacade(deps: {
         await initial.syncCoord.start(canAutoSync());
       }
       rebuild();
-      void refreshFeed();
+      void refreshFeed().catch(() => {});
       let stopped = false;
       return () => {
         if (stopped) return;
         stopped = true;
         intent++;
         started = false;
+        projection.reset();
         unobserve();
         session.stop();
         session.store.close();

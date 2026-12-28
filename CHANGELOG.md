@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Reuse stable recommendation IDs across local edits, refresh the inbox once per edit, and retain the last complete list on projection failure. 复用未变推荐的编号，单次审核只刷新一次列表，刷新失败时保留上次完整结果。
 - Add a reproducible benchmark comparison, fresh screenshot checks, browser caching and bounded install retries in CI. / 新增同样本性能对比、当次截图索引和快速回归，CI 缓存浏览器并限制安装重试次数。
 - Use revision-pinned review decisions in day and cross-day queries and dedup checks. Write empty months when restoring the last item. / 各端按同一版本读取审核决定，修复当月最后一条恢复后在新设备上仍被忽略的问题。
 - Protect existing annotations, stars and links when accepting a candidate again. Add an explicit, attributed append action. / 重复收录保留笔记、星标和关联，支持手动追加带来源和日期的观点。

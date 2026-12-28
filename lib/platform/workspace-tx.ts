@@ -102,15 +102,9 @@ export function acknowledgeEdits(meta: SyncMeta, captured: number): Partial<Sync
 
 export function createDraftSession(prev: LocalSnapshot): DraftSession {
   const s: DraftSession = {
-    state: {
-      records: { ...prev.state.records },
-      decisions: { ...prev.state.decisions },
-      tombstones: { ...prev.state.tombstones },
-      reports: { ...prev.state.reports },
-      aliases: prev.state.aliases,
-      integrations: prev.state.integrations,
-      interests: prev.state.interests,
-    },
+    // putInto/removeFrom replace touched maps. Retain the rest to identify
+    // metadata-only transactions without walking all candidates.
+    state: { ...prev.state },
     base: prev.base,
     meta: { ...prev.meta },
     conflicts: prev.conflicts,

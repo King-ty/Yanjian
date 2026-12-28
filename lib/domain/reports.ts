@@ -95,7 +95,9 @@ export function validateReport(r: unknown, path: unknown): r is Report {
   return new TextEncoder().encode(JSON.stringify(r)).length <= reportLimit;
 }
 
-export async function candidateId(
+const idCache = new WeakMap<object, { fields: string[]; result: Promise<string> }>();
+
+export function candidateId(
   r: { date: string; task: string },
   x: {
     category: string;
@@ -111,15 +113,31 @@ export async function candidateId(
     x.about !== undefined
       ? [r.date, r.task, x.category, x.url, x.title, x.topic, x.body, x.about]
       : [r.date, r.task, x.category, x.url, x.title, x.topic, x.body];
+  const hit = idCache.get(x);
+  if (
+    hit &&
+    hit.fields.length === tuple.length &&
+    tuple.every((v, i) => v === hit.fields[i])
+  )
+    return hit.result;
+  const result = hashCandidate(tuple);
+  idCache.set(x, { fields: tuple, result });
+  void result.catch(() => {
+    if (idCache.get(x)?.result === result) idCache.delete(x);
+  });
+  return result;
+}
+
+async function hashCandidate(tuple: string[]): Promise<string> {
   const raw = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(JSON.stringify(tuple)),
   );
   return (
     'AUTO-' +
-    r.date +
+    tuple[0] +
     '-' +
-    r.task +
+    tuple[1] +
     '-' +
     Array.from(new Uint8Array(raw, 0, 8), (v) => v.toString(16).padStart(2, '0')).join(
       '',

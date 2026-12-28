@@ -61,4 +61,5 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   已追加到正式记录: 'Added to the library record',
   这段观点已在笔记中: 'This perspective is already in the note',
   查看记录或追加观点: 'View record or append a perspective',
+  '收件箱刷新失败，请重试': 'Inbox refresh failed. Please try again.',
 };
