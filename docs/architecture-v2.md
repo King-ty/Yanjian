@@ -99,6 +99,7 @@ Compatibility bridges:
 ## 3. Sync, conflict and token safety invariants
 
 - Local click writes to IndexedDB in a single `readwrite` transaction updating only dirty keys + `meta` + revision. UI updates immediately with **zero network calls**.
+- Transactions copy a touched entity map on its first write and reuse that private map. Each changed key produces one final value or deletion in storage and the recovery journal. Web startup reads only a key and a head hint for the sync base. A deferred base has `loaded === false`, even for a legacy row with no hint. Call `store.ensureBase?.()` before reading its content. The store checks the local revision in the same read transaction and reloads the pair if another tab has advanced it.
 - `AutoSyncQueue` is only `request()`ed by explicit user edits or foreground/online events — never by sync's own store writes.
 - Pull compares non-recursive tree blob SHAs (`listTrackedPaths`, **never `recursive=1`**) with `base.fileShas` and downloads only changed files. If remote HEAD equals `base.headOid`, pull costs just 1 branch-ref GET.
 - Push computes minimal semantic diff (JSON compared with sorted-key canonical equality, arrays deterministically ordered). Only `records/<kind>/<id>.md` files with an explicit tombstone are ever deleted, and only if present on remote (satisfying GraphQL `FileChanges.deletions` rule).

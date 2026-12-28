@@ -141,6 +141,7 @@ npm run check:worker  # wrangler deploy --dry-run against safe preview config in
 npm run test:e2e      # full Playwright run with a fresh screenshot index
 npm run bench:quick   # small, deterministic workload
 npm run bench:triage  # Measure local review in Node, Chromium and WebKit
+npm run bench:transactions  # Count map copies, baseline reads and IndexedDB writes
 npm run bench:compare -- --base HEAD^ --web  # clean HEAD, 3 trials for each version
 ```
 

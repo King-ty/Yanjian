@@ -156,6 +156,7 @@ export class SyncEngine {
       if (attempt === 0) await this.verifyUnverifiedOps(transport);
 
       this.onProgress?.({ phase: 'listing' });
+      await this.store.ensureBase?.();
       const snap = this.store.getSnapshot();
       const branchName = this.branchName();
       const remoteHead = await transport.getBranchHead(branchName);
@@ -214,7 +215,10 @@ export class SyncEngine {
 
       // Read local snapshot AFTER network awaits: concurrent local edits saved during pull
       // must be merged, never overwritten by a pre-download snapshot via applyWorkspace diff.
+      if (this.store.getSnapshot().base.loaded === false)
+        await this.store.ensureBase?.();
       const localSnap = this.store.getSnapshot();
+      if (localSnap.base.headOid !== snap.base.headOid) continue;
       const effectiveBaseState = localSnap.base.headOid
         ? localSnap.base.state
         : emptyLikeBase();

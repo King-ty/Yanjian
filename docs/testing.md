@@ -6,6 +6,8 @@
 
 审核性能使用 `npm run bench:triage`，快速核对可加 `-- --quick`。在 Node 内存、Chromium 和 WebKit 临时 IndexedDB 中分别投递 41、800、1,600、8,000 条虚构推荐，每档三次冷启动、每次连续忽略三条。要求冷启动每条只计算一次编号，热操作不重复计算且每次只发布一份新列表。测量从应用动作调用到订阅者看到新状态，未计布局和绘制。原始结果保存于 `test-results/triage/<提交号>.json`。如需与旧代码比较，可将两个 benchmark-triage 脚本复制到可信的旧版本，在相同依赖和硬件上使用 `node scripts/benchmark-triage-runner.mjs --baseline` 记录旧数据。该选项只供采集基线。
 
+事务性能使用 `npm run bench:transactions`。Node 内存、Chromium 和 WebKit 每轮新增 5,000 条，冷启动后在同一事务修改 100 条、删除 100 条。两批各只复制记录集合一次。浏览器应只改 200 个记录键，未动的集合无写入，首次需要同步基线前读取 0 次，需要后共读取 1 次。原始三轮数据写入 `test-results/triage/<SHA>-transactions.json`。同一测量脚本在旧版加 `-- --baseline` 时仍核对结果和快照，允许记录优化前的复制和读取次数。
+
 日常先跑 `npm run test:quick`、`npm run bench:quick` 和改动涉及的专项用例。提交前执行 `npm run verify` 和清除 `E2E_ONLY` 后的 `npm run test:e2e`。完整浏览器流程要求本轮生成 8 张截图，包括手机 Chromium 与 WebKit、320 / 390 / 1280 宽度、长弹窗、键盘测试和英文暗色。筛选运行标记为 partial。
 
 在干净的候选提交执行全量浏览器测试，然后执行 `npm run bench:compare -- --base HEAD^ --web`。也可用 `--base <SHA>`、`--candidate <SHA>`、`--samples 3` 指定本地可信提交和重复次数。脚本在临时目录分别运行两个版本的代码，交替先后顺序，使用同一套测量脚本。仅比较可信源码。完整样本为 1,000 和 5,000 条正式记录，分别配 1,600 和 8,000 条候选。`--quick` 缩小到 80 条记录和 48 条候选。样本包含经断言验证的跨月、重复来源、中文长文、正式问题关联和两层评议。
