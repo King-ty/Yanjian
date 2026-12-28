@@ -73,7 +73,8 @@ function diffMap<T>(
   onDelete: (key: string) => void,
 ): void {
   for (const k of new Set([...Object.keys(prevMap), ...Object.keys(nextMap)])) {
-    if (canonical(prevMap[k]) === canonical(nextMap[k])) continue;
+    if (prevMap[k] === nextMap[k] || canonical(prevMap[k]) === canonical(nextMap[k]))
+      continue;
     const value = nextMap[k];
     if (value !== undefined) onPut(k, value);
     else onDelete(k);

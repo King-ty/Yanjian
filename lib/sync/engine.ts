@@ -1,5 +1,6 @@
 import { DISCUSSIONS_PATH, isDiscussionPath } from '../domain/reports.ts';
 import { expandIndexChanges } from './index-publication.ts';
+import { planReportRefresh } from './report-cache.ts';
 import { mergeRestored } from './restore-merge.ts';
 import { downloadChecked } from './downloads.ts';
 import {
@@ -9,7 +10,7 @@ import {
   sealBase,
 } from './base-cache.ts';
 import { acknowledgeEdits, editVersion } from '../platform/workspace-tx.ts';
-import type { LocalStore } from '../platform/types.ts';
+import type { LocalSnapshot, LocalStore } from '../platform/types.ts';
 import type { SyncLock } from '../platform/locks.ts';
 import { LockBusyError, createNavigatorLock } from '../platform/locks.ts';
 import type { GitHubTransport } from './github-transport.ts';
@@ -279,11 +280,20 @@ export class SyncEngine {
           remotePathShas.size === 0 ||
           (remotePathShas.size === 1 && remotePathShas.has('data/aliases.json')),
       });
-      const reconcile = (state: WorkspaceState) =>
-        localSnap.meta.restored
-          ? mergeRestored(state, remoteState)
-          : mergeWorkspaces(effectiveBaseState, state, remoteState);
-      const merged = reconcile(localSnap.state);
+      const refresh = same
+        ? undefined
+        : planReportRefresh(input, remoteState.reports, remotePathShas);
+      const reconcile = (snapshot: LocalSnapshot) => {
+        const { state } = snapshot;
+        if (snapshot.meta.restored)
+          return { ...mergeRestored(state, remoteState), refresh: undefined };
+        const working = refresh?.(state) ?? state;
+        return {
+          ...mergeWorkspaces(effectiveBaseState, working, remoteState),
+          refresh: working === state ? undefined : working.reports,
+        };
+      };
+      const merged = reconcile(localSnap);
 
       // Sticky unresolved conflicts: carry forward prior unresolved conflicts not yet resolved by user.
       const conflictMap = new Map<string, Conflict>();
@@ -300,19 +310,25 @@ export class SyncEngine {
         (tx) => {
           // Another tab may have committed to IndexedDB between the pull and this write.
           if (tx.original.meta.restored === 'offline') offline();
-          if (tx.original.revision !== localSnap.revision) {
-            const latest = reconcile(tx.original.state);
+          const latest =
+            tx.original.revision === localSnap.revision
+              ? merged
+              : reconcile(tx.original);
+          if (latest !== merged) {
             const all = new Map(tx.original.conflicts.map((c) => [c.id, c]));
             for (const conflict of latest.conflicts) all.set(conflict.id, conflict);
             conflicts = [...all.values()];
-            tx.applyWorkspace(latest.state);
-          } else tx.applyWorkspace(merged.state);
+          }
+          if (latest.refresh) tx.restoreReports(latest.refresh);
+          tx.applyWorkspace(latest.state);
           tx.setConflicts(conflicts);
         },
         {
           forceBackup:
             remoteChanged &&
-            (localHadEdits || Object.keys(remoteState.records).length > 0),
+            (!!merged.refresh ||
+              localHadEdits ||
+              Object.keys(remoteState.records).length > 0),
           reason: 'pre-merge-sync',
           remote: true,
         },
