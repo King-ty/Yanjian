@@ -12,6 +12,8 @@
 
 断点续传用 `npm run bench:resume`。临时 Chromium 资料夹、真实 IndexedDB、模拟仓库和浏览器进程重开，分别在下载 5,000 条记录和 1,000 份投递的 80% 时模拟断网、HTTP 429 和退出进程。恢复前改一条、删一条、另加一条。每轮应复用 4,798 个文件，只拉取 1,202 个文件。核对草稿、实际记录、投递数量和清理后的暂存行。`tests/unit/resume-downloads.test.mjs` 补测串库、已损坏的本机内容、返回缺文件与数据库配额异常。
 
+报告兼容读取用 `node --test tests/unit/dated-inbox.test.mjs tests/unit/gateway-inbox-parity.test.mjs`。比较平铺与按日路径、跨月补投、重复及冲突、目录剪枝、跨格式游标、统计和备份。GitHub 与本机使用同一批虚构报告。
+
 备份互通用 `node --test tests/unit/portable-backup.test.mjs tests/unit/backup-script.test.mjs`。用临时目录往返校验应用与命令行归档，核对长正文、关系、决定、星标、冲突和待同步数，并验证损坏、敏感字段、越界路径、符号链接和已有目录会被拒绝。
 
 日常先跑 `npm run test:quick`、`npm run bench:quick` 和改动涉及的专项用例。提交前执行 `npm run verify` 和清除 `E2E_ONLY` 后的 `npm run test:e2e`。完整浏览器流程要求本轮生成 8 张截图，包括手机 Chromium 与 WebKit、320 / 390 / 1280 宽度、长弹窗、键盘测试和英文暗色。筛选运行标记为 partial。

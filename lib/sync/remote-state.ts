@@ -1,3 +1,4 @@
+import { assertReportTwins } from '../domain/report-files.ts';
 import {
   parseWorkspaceFromFiles,
   decisionsPathRe,
@@ -102,6 +103,7 @@ export async function assembleRemoteState(
     }
   }
 
+  assertReportTwins(reports, remotePathShas);
   const state: WorkspaceState = {
     ...parsedSmall,
     records,

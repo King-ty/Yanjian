@@ -9,7 +9,7 @@ import { isSmallCachedPath } from './remote-state.ts';
 // Bump the format when the set of tracked paths or interpretation changes.
 // Old clients still read state and fileShas from their original keys.
 export function cacheScope(ownerRepo: string, branch: string, id?: number) {
-  return JSON.stringify([1, ownerRepo.toLowerCase(), branch, id]);
+  return JSON.stringify([2, ownerRepo.toLowerCase(), branch, id]);
 }
 
 function digest(base: StoredBase, scope: string, dirs: Record<string, string>) {

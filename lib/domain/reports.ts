@@ -1,8 +1,36 @@
 import type { Report } from './types.ts';
 
-const base =
-  '([0-9]{4}-[0-9]{2}-[0-9]{2})-(daily|weekly|start|agent-[a-z0-9][a-z0-9-]{0,23})';
-export const reportPath = new RegExp('^inbox/' + base + '[.]json$');
+const tasks = '(daily|weekly|start|agent-[a-z0-9][a-z0-9-]{0,23})';
+const base = '([0-9]{4}-[0-9]{2}-[0-9]{2})-' + tasks;
+export const reportPath = new RegExp(
+  '^inbox/(?:' + base + '|([0-9]{4}/[0-9]{2}/[0-9]{2})/' + tasks + ')[.]json$',
+);
+export function reportLocation(path: string) {
+  const m = reportPath.exec(path);
+  if (!m) return null;
+  const date = m[1] ?? m[3].replaceAll('/', '-'),
+    task = m[2] ?? m[4];
+  if (!validIsoDate(date)) return null;
+  const dir = 'inbox/' + date.replaceAll('-', '/');
+  return {
+    date,
+    task,
+    legacy: 'inbox/' + date + '-' + task + '.json',
+    dated: dir + '/' + task + '.json',
+  };
+}
+export function inboxDirectory(dir: string, date = '') {
+  if (dir === 'inbox') return true;
+  if (
+    !/^inbox\/[0-9]{4}(?:\/(?:0[1-9]|1[0-2])(?:\/(?:0[1-9]|[12][0-9]|3[01]))?)?$/.test(
+      dir,
+    )
+  )
+    return false;
+  return date
+    ? ('inbox/' + date.replaceAll('-', '/')).startsWith(dir)
+    : dir.length !== 16 || validIsoDate(dir.slice(6).replaceAll('/', '-'));
+}
 export const marker = new RegExp('^AUTO-' + base + '-(?:[1-9][0-9]?|[a-f0-9]{16})$');
 export const reportLimit = 24576;
 export const categories = ['论文', '开源', '研究', '新闻', '兴趣', '博客'] as const;
@@ -54,10 +82,10 @@ export function validIsoDate(s: unknown): s is string {
 }
 
 export function validateReport(r: unknown, path: unknown): r is Report {
-  const m = typeof path === 'string' && reportPath.exec(path);
+  const m = typeof path === 'string' && reportLocation(path);
   if (!m || !r || typeof r !== 'object' || Array.isArray(r)) return false;
   const obj = r as Record<string, unknown>;
-  if (obj.date !== m[1] || obj.task !== m[2]) return false;
+  if (obj.date !== m.date || obj.task !== m.task) return false;
   const topKeys = ['task', 'date', 'items'];
   if (typeof obj.task === 'string' && obj.task.startsWith('agent-')) {
     if (!subset(obj, [...topKeys, 'source'], topKeys)) return false;
@@ -67,7 +95,6 @@ export function validateReport(r: unknown, path: unknown): r is Report {
     )
       return false;
   } else if (!keys(obj, topKeys)) return false;
-  if (!validIsoDate(obj.date)) return false;
   if (!Array.isArray(obj.items) || obj.items.length > 8) return false;
   for (const x of obj.items) {
     if (

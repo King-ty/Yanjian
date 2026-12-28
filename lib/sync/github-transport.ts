@@ -1,5 +1,10 @@
 import { listTreeDir, treeShaOK, TreeReadError } from '../domain/git-trees.ts';
-import { reportPath } from '../domain/reports.ts';
+import {
+  reportPath,
+  inboxDirectory,
+  reportLocation,
+  validIsoDate,
+} from '../domain/reports.ts';
 import {
   recordFileRe,
   decisionsPathRe,
@@ -25,6 +30,7 @@ export interface RepoMeta {
 
 export type TreeOptions = {
   reviewOnly?: boolean;
+  date?: string;
   directories?: Record<string, string>;
   previous?: { directories: Record<string, string>; files: Record<string, string> };
 };
@@ -141,9 +147,10 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
 
       const out = new Map<string, string>();
       const dirs = opts.directories ?? {};
-      const previous = opts.reviewOnly ? undefined : opts.previous;
+      if (opts.date && !validIsoDate(opts.date)) throw new Error('Invalid inbox date');
+      const previous = opts.reviewOnly || opts.date ? undefined : opts.previous;
       const isTrackedDir = (dir: string) =>
-        dir === 'inbox' ||
+        inboxDirectory(dir, opts.date) ||
         dir === 'data' ||
         dir === 'data/decisions' ||
         (!opts.reviewOnly &&
@@ -169,6 +176,12 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
           if (row.type === 'tree' && row.mode === '040000' && isTrackedDir(p)) {
             await visit(row.sha, p);
           } else if (row.type === 'blob' && isTrackedSyncPath(p)) {
+            if (
+              opts.date &&
+              p.startsWith('inbox/') &&
+              reportLocation(p)?.date !== opts.date
+            )
+              continue;
             if (!treeShaOK(row.sha)) throw new TreeReadError();
             out.set(p, row.sha);
           }

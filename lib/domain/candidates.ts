@@ -1,6 +1,8 @@
+import { reportKey } from './report-files.ts';
 import {
   candidateId,
   reportPath,
+  reportLocation,
   reportLimit,
   marker,
   validateReport,
@@ -279,15 +281,20 @@ export async function paginateCandidates(
   const pos = decodeCursor(options.cursor ?? '');
   if (!pos) throw new QueryError('Invalid cursor');
 
+  const names = new Map<string, string>();
+  const key = (p: string) => names.get(p) ?? reportKey(p);
   const sorted = files
     .filter((f) => {
       if (!f || typeof f.path !== 'string') return false;
-      const m = reportPath.exec(f.path);
+      const m = reportLocation(f.path);
       if (!m) return false;
-      return (!date || m[1] === date) && (!task || m[2] === task);
+      names.set(f.path, m.legacy);
+      return (!date || m.date === date) && (!task || m.task === task);
     })
     .slice()
-    .sort((a, b) => (a.path > b.path ? -1 : a.path < b.path ? 1 : 0));
+    .sort((a, b) =>
+      key(a.path) > key(b.path) ? -1 : key(a.path) < key(b.path) ? 1 : 0,
+    );
 
   const totalFiles = sorted.length;
   const needle = q.trim().toLowerCase();
@@ -297,13 +304,14 @@ export async function paginateCandidates(
   let startIdx = 0;
   let skipMatches = 0;
 
+  const cursorKey = key(pos.p);
   if (pos.p) {
-    const exact = sorted.findIndex((f) => f.path === pos.p);
+    const exact = sorted.findIndex((f) => key(f.path) === cursorKey);
     if (exact !== -1) {
       startIdx = exact;
       skipMatches = pos.o;
     } else {
-      startIdx = sorted.findIndex((f) => f.path < pos.p);
+      startIdx = sorted.findIndex((f) => key(f.path) < cursorKey);
       if (startIdx === -1)
         return { items: [], nextCursor: null, totalFiles, skipped: 0, scanned: 0 };
       skipMatches = 0;
@@ -340,7 +348,7 @@ export async function paginateCandidates(
           matchesQuery(it, needle),
       );
       const startO =
-        fileIdx === startIdx && pos.p === batchFiles[b].path
+        fileIdx === startIdx && cursorKey === key(batchFiles[b].path)
           ? Math.min(skipMatches, matches.length)
           : 0;
       const remaining = matches.slice(startO);

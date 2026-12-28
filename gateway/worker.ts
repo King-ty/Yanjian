@@ -1,3 +1,4 @@
+import { ReportConflict } from '../lib/domain/report-files.ts';
 // Slim Yanjian compatibility Worker entrypoint.
 // Owns ONLY routing, CORS policy and error mapping; route logic lives in ./routes/*.
 // Never binds Durable Objects or static assets; Web sync never calls this Worker.
@@ -62,6 +63,7 @@ export async function handleGateway(
 
     return fail(404, 'Not found');
   } catch (e) {
+    if (e instanceof ReportConflict) return fail(409, e.message);
     if (e instanceof HttpFail) return fail(e.status, e.message);
     if (e instanceof SubmitError || e instanceof QueryError) {
       return fail(400, e.message);

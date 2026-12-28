@@ -3,7 +3,7 @@ import { constants } from 'node:fs';
 import { link, lstat, mkdir, open, readdir, realpath, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { reportPath } from '../lib/domain/reports.ts';
+import {reportPath,inboxDirectory,reportLocation,validIsoDate} from '../lib/domain/reports.ts';
 import { decisionsPathRe } from '../lib/domain/workspace.ts';
 
 class UserError extends Error {}
@@ -52,6 +52,7 @@ async function localStore(dir) {
         const out = [];
         for (const name of names.sort()) {
           const st = await lstat(join(p, name));
+          if (st.isDirectory() && inboxDirectory(relDir+'/'+name)) out.push({path:relDir+'/'+name,directory:true});
           if (st.isFile() && !st.isSymbolicLink()) out.push({ path: relDir + '/' + name, size: st.size });
         }
         return out;
@@ -139,9 +140,11 @@ async function githubStore(env, fetcher) {
     async list(relDir) {
       const entries = await walkDir(relDir);
       if (!entries) return [];
-      return entries
-        .filter(v => v.type === 'blob' && v.mode === '100644' && Number.isSafeInteger(v.size))
-        .map(v => ({ path: relDir + '/' + v.path, size: v.size }));
+      return entries.flatMap(v=>{
+        const path=relDir+'/'+v.path;
+        if(v.type==='tree'&&v.mode==='040000'&&inboxDirectory(path))return [{path,directory:true}];
+        return v.type==='blob'&&v.mode==='100644'&&Number.isSafeInteger(v.size)?[{path,size:v.size}]:[];
+      });
     },
     async create(path, bytes) {
       const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
@@ -168,9 +171,20 @@ export async function openStore(env, fetcher) {
         /^records\/(paper|question|note|idea)\/[\w-]{1,64}\.md$/.test(path), 'Unexpected read path.');
       return store.read(path, max);
     },
-    list(dir) {
+    async list(dir,date='') {
       check(dir === 'inbox' || dir === 'data/decisions', 'Unexpected list path.');
-      return store.list(dir);
+      if(dir!=='inbox')return store.list(dir);
+      check(date===''||validIsoDate(date),'Invalid date. Use a real YYYY-MM-DD calendar date.');
+      const files=[];
+      async function visit(folder){
+        for(const row of await store.list(folder)){
+          if(row.directory){
+            if(inboxDirectory(row.path,date))await visit(row.path);
+          }else if(!date||reportLocation(row.path)?.date===date)files.push(row);
+        }
+      }
+      await visit(dir);
+      return files;
     },
     create(path, bytes) {
       check(env.YANJIAN_ALLOW_SUBMIT === '1' && target.test(path), 'Submissions are disabled or invalid.');

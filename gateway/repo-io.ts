@@ -1,9 +1,5 @@
-import {
-  reportPath,
-  reportLimit,
-  validateReport,
-  validIsoDate,
-} from '../lib/domain/reports.ts';
+import { uniqueReportPaths } from '../lib/domain/report-files.ts';
+import { reportLimit, validateReport, validIsoDate } from '../lib/domain/reports.ts';
 import { FEEDBACK_PATH } from '../lib/domain/feedback.ts';
 import { createReviewContext } from '../lib/domain/review.ts';
 import type { GitHubTransport } from '../lib/sync/github-transport.ts';
@@ -75,7 +71,7 @@ export interface DayFeed {
 }
 
 // Bounded day inbox loader: non-recursive tracked listing, fetches ONLY reports
-// whose filename starts with `date` (max 30/day). Never scans historical dates.
+// whose logical date matches `date` (max 30/day). Never scans historical dates.
 // Small status files parsed via shared parseWorkspaceFromFiles (single bridge rules).
 export function createDayFeedLoader(
   transport: GitHubTransport,
@@ -85,11 +81,14 @@ export function createDayFeedLoader(
   return async function loadDayItems(date: string, sha = ''): Promise<DayFeed> {
     if (!validIsoDate(date)) throw new HttpFail(400, 'Invalid date');
     const head = sha || (await transport.getBranchHead(branch));
-    const tracked = await transport.listTrackedPaths(head, { reviewOnly: true });
-    const reportPaths = [...tracked.keys()]
-      .filter((p) => reportPath.test(p) && p.startsWith('inbox/' + date + '-'))
-      .sort()
-      .slice(0, 30);
+    const tracked = await transport.listTrackedPaths(head, { reviewOnly: true, date });
+    const reportPaths = (
+      await uniqueReportPaths(
+        tracked.keys(),
+        (p) => readTextAt(p, head, reportLimit),
+        date,
+      )
+    ).slice(0, 30);
 
     const [texts, review] = await Promise.all([
       transport.readFilesAt(head, reportPaths),
@@ -132,9 +131,9 @@ export function createAllInboxFeedLoader(
   return async function loadAllInboxItems(sha = ''): Promise<DayFeed> {
     const head = sha || (await transport.getBranchHead(branch));
     const tracked = await transport.listTrackedPaths(head, { reviewOnly: true });
-    const reportPaths = [...tracked.keys()]
-      .filter((p) => reportPath.test(p) && p.startsWith('inbox/'))
-      .sort();
+    const reportPaths = await uniqueReportPaths(tracked.keys(), (p) =>
+      readTextAt(p, head, reportLimit),
+    );
 
     const review = await gatewayReview(head, tracked, readTextAt);
     const cache = new Map<
