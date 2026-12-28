@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Write and repair byte-bounded indexes on record changes and in portable backups. 大库保存和备份按字节分块，复用未变化的分块，支持离线校验与重建。
 - Stage large updates through Git trees and publish one branch update, preserving the old snapshot until every batch is ready. 大批同步完成全部准备后才一次更新分支，避免中断时暴露部分文件。
 - CLI, MCP and the gateway read checked index parts and combine exact filters. Daily inbox cursors now span every report. CLI、MCP 和网关支持分块读取与组合筛选，同一天超过 30 份的报告可以继续翻页。
 - Pin Obsidian sessions to the verified repository ID and branch, clear stale cards on changes and protect unsynced edits. 插件切换连接立即清除旧侧栏，按已核验的仓库 ID 和分支隔离会话内的缓存与待同步操作。

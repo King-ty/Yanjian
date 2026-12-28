@@ -101,9 +101,9 @@ const current=existsSync(file(idx))?read(idx):null
 let sharded=false
 try{sharded=JSON.parse(current)?.version===2}catch{if(cmd!=='rebuild')throw Error('Invalid index')}
 if(cmd==='rebuild'){
- // In the reader rollout a v1 checkout keeps its format. A v2 repair
- // writes all derived content before switching the active manifest.
- const outputs=sharded?await buildLibraryIndex(view,true):new Map([[idx,indexText(view)]])
+ // Publish the header last. Preserve any legacy embedded dismissals until
+ // the owner has moved them to the monthly decisions format.
+ const outputs=full.dismissed?.length?new Map([[idx,indexText(view)]]):await buildLibraryIndex(view,sharded)
  for(const [p,text] of outputs)if(p!==idx&&(!existsSync(file(p))||read(p)!==text))save(p,text,true)
  save(state,stateText(full),true)
  save(idx,outputs.get(idx),true)

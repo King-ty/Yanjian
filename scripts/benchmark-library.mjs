@@ -85,8 +85,12 @@ for (const count of [1500, 3000, 10000]) {
         await import('./benchmark-library-clients.mjs')
       ).checkClients(entries, files)
     : undefined;
+  const publication = process.argv.includes('--publish')
+    ? await (await import('./benchmark-index-publication.mjs')).publishSample(entries)
+    : undefined;
   console.log(
     JSON.stringify({
+      publication,
       clients,
       count,
       buildMs,

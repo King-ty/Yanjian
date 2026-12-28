@@ -1,4 +1,4 @@
-import { verifyIndexParts } from './index-format.ts';
+import { INDEX_PATH, materializeIndex, verifyIndexParts } from './index-format.ts';
 import { workspaceReportPaths } from './report-files.ts';
 import {
   canonical,
@@ -145,6 +145,8 @@ function checked(input: BackupContents) {
 export async function workspaceArchive(input: BackupContents) {
   const { state, ...metadata } = checked(input);
   const files = await serializeWorkspaceFiles(state);
+  for (const [path, raw] of await materializeIndex(files.get(INDEX_PATH)!))
+    files.set(path, raw);
   for (const [path, report] of Object.entries(state.reports))
     files.set(path, JSON.stringify(report) + '\n');
   files.set(BACKUP_META, JSON.stringify({ version: 1, ...metadata }) + '\n');

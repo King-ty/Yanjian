@@ -67,6 +67,10 @@ export interface GitHubTransport {
   getRepoMeta(): Promise<RepoMeta>;
   getBranchHead(branch: string): Promise<string>;
   listTrackedPaths(ref: string, opts?: TreeOptions): Promise<Map<string, string>>;
+  listIndexParts(
+    ref: string,
+    dataTree?: string,
+  ): Promise<{ parts: Map<string, string>; headerBytes?: number }>;
   readFilesAt(ref: string, paths: string[]): Promise<Map<string, string | null>>;
   commitFiles(opts: {
     branch: string;
@@ -201,7 +205,15 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
           if (!row.path || row.path.includes('/') || row.path.includes('\\'))
             throw new TreeReadError();
           const p = prefix + row.path;
-          if (row.type === 'tree' && row.mode === '040000' && isTrackedDir(p)) {
+          if (
+            p === 'data/index' &&
+            row.type === 'tree' &&
+            row.mode === '040000' &&
+            treeShaOK(row.sha)
+          ) {
+            // Cache its ID without traversing derived data during pull.
+            dirs[p] = row.sha;
+          } else if (row.type === 'tree' && row.mode === '040000' && isTrackedDir(p)) {
             await visit(row.sha, p);
           } else if (row.type === 'blob' && isTrackedSyncPath(p)) {
             if (
@@ -217,6 +229,26 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
       }
       await visit(rootSha, '');
       return out;
+    },
+
+    async listIndexParts(ref, dataTree) {
+      if (!SHA40.test(ref) || (dataTree !== undefined && !SHA40.test(dataTree)))
+        throw new TreeReadError();
+      const data = await listTreeDir(getTree, dataTree ?? ref, dataTree ? '' : 'data');
+      const dir = data.find((row) => row.path === 'index');
+      const headerBytes = data.find((row) => row.path === 'desk.json')?.size;
+      const parts = new Map<string, string>();
+      if (dir) {
+        if (dir.type !== 'tree' || dir.mode !== '040000' || !treeShaOK(dir.sha))
+          throw new TreeReadError();
+        for (const row of await listTreeDir(getTree, dir.sha)) {
+          if (!/^[a-f0-9]{64}\.json$/.test(row.path)) continue;
+          if (row.type !== 'blob' || row.mode !== '100644' || !treeShaOK(row.sha))
+            throw new TreeReadError();
+          parts.set('data/index/' + row.path, row.sha);
+        }
+      }
+      return { parts, headerBytes };
     },
 
     async readFilesAt(ref: string, paths: string[]) {
