@@ -17,7 +17,7 @@
 ## 为什么做研笺
 
 - **收件箱优先，人掌握最终入库权**：Agent 只能提案，人决定收、忽略还是恢复。Agent 永远不能直写正式库（`records/`），外部网页里的提示词注入最多污染一条候选，进不了正式库。
-- **本机优先，Git 做事实源**：IndexedDB 点击瞬间生效、离线可用；后台三方合并并批量合成 GraphQL 非强推 CAS 提交（`expectedHeadOid`）。外部 Agent 并发投递不会被覆盖，真冲突进入持久冲突列表由人裁决。
+- **本机优先**。编辑立即存入 IndexedDB，支持离线使用。后台通过三方合并同步到 GitHub，保留并发投递，冲突由用户处理。
 - **零模型成本、零重型运维**：研笺**不调用 LLM、不抓论文网页、不跑找资料调度器**，不需要数据库服务器或向量库。静态托管在 **GitHub Pages** 即可，另可选一个极简 Cloudflare Worker + KV 提供 OAuth 换码与受限 Agent 接口。
 - **为 Agent 接入而设计**：零依赖 CLI 与 MCP stdio，支持本地副本与直连 GitHub 模式，以及受限 `agt:` HTTP 口令（只能写候选收件箱，永远不能写正式库）。
 
@@ -136,7 +136,7 @@ Android 和鸿蒙提醒逐层读取私库目录。跨日补投按报告计数，
 | `data/decisions/`、`data/feedback.json`、`data/tombstones.json` | 分片审核决定、负反馈账本与删除墓碑。 |
 | `data/integrations.json`、`interests.md`、`config/tasks.json` | 非密集成配置、Agent 可读兴趣画像（按不可信 Markdown 处理）、任务卡片快照。 |
 
-网页写入基于读取时的 commit SHA，用 GraphQL `createCommitOnBranch` `expectedHeadOid` 原子 CAS 非强推提交（**绝不 `--force`**）。迁移、重建与校验前先用 `scripts/backup.mjs` 备份（见[备份与恢复](docs/backup.md)）：
+小批写入通过 GraphQL `createCommitOnBranch` 校验 `expectedHeadOid`。大批写入先准备 Git 树，再以 `force: false` 一次更新分支。迁移或重建前请使用 [`scripts/backup.mjs`](docs/backup.md) 备份。
 
 ```sh
 node scripts/library.mjs migrate <data-dir>

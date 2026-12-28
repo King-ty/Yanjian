@@ -148,7 +148,7 @@ test('commitFiles validation, >50 chunking, GraphQL error variants and Ambiguous
   await assert.rejects(tVal.commitFiles({ branch: 'main', expectedHeadOid: baseFake.head(), headline: 'h', opId: 'o', changes: [] }), /Refusing empty commit/);
   await assert.rejects(tVal.commitFiles({ branch: 'main', expectedHeadOid: baseFake.head(), headline: 'h', opId: 'o', changes: [{ path: 'a.md', content: '1' }, { path: 'a.md', content: '2' }] }), (e) => e instanceof SyncError && /Duplicate path/.test(e.message));
 
-  // 105 file changes -> 3 GraphQL chunks (50, 50, 5) with sequential expectedHeadOid chaining
+  // Stage 105 files using 3 Git trees and publish exactly one branch change.
   const gqlInputs = [];
   const chunkFetch = async (url, init = {}) => {
     if (String(url).includes('/graphql')) {
@@ -162,16 +162,12 @@ test('commitFiles validation, >50 chunking, GraphQL error variants and Ambiguous
   const tChunk = createGitHubTransport({ ownerRepo: 'owner/research-desk', token: 'tok', fetchImpl: chunkFetch });
   const changes = Array.from({ length: 105 }, (_, i) => ({ path: `records/note/c${i}.md`, content: 'body ' + i }));
   const outChunk = await tChunk.commitFiles({ branch: 'main', expectedHeadOid: headOid, headline: 'bulk commit', opId: 'bulk-op', changes });
-  assert.equal(gqlInputs.length, 3);
-  assert.deepEqual(gqlInputs.map((g) => g.fileChanges.additions.length), [50, 50, 5]);
-  assert.deepEqual(gqlInputs.map((g) => g.clientMutationId), ['bulk-op-1', 'bulk-op-2', 'bulk-op-3']);
-  assert.equal(gqlInputs[0].expectedHeadOid, headOid);
-  assert.notEqual(gqlInputs[1].expectedHeadOid, headOid, 'chunk 2 expectedHeadOid advances to chunk 1 commit');
-  assert.notEqual(gqlInputs[2].expectedHeadOid, gqlInputs[1].expectedHeadOid, 'chunk 3 expectedHeadOid advances to chunk 2 commit');
-  // Sequential chaining check: each subsequent expectedHeadOid matches previous commit oid from fake response not directly available -> verify branch head advanced 3 times and final sha matches last commit
+  assert.equal(gqlInputs.length,0);
+  assert.equal(baseFake.requestLog.filter(r=>r.url.endsWith('/git/trees')&&r.method==='POST').length,3);
+  assert.deepEqual(baseFake.commits.get(outChunk.commitSha).parents,[headOid]);
   assert.equal(outChunk.commitSha, baseFake.head());
   for (let i = 0; i < 105; i++) assert.ok(baseFake.readFileAtHead(`records/note/c${i}.md`) !== null);
-  assert.ok(gqlInputs[0].clientMutationId.endsWith('-1'));
+  assert.equal(await tChunk.findCommitByOpId('main','bulk-op'),outChunk.commitSha);
 
   // Single chunk clientMutationId has NO suffix
   gqlInputs.length = 0;

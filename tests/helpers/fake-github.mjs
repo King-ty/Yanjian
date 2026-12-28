@@ -360,7 +360,7 @@ export function createFakeGitHub({
       }
       for (const item of body.tree || []) {
         if (!item || typeof item.path !== 'string') return jsonRes(422, { message: 'Invalid tree item' });
-        if (item.content === null) { files.delete(item.path); continue; }
+        if (item.content === null || item.sha === null) { files.delete(item.path); continue; }
         if (item.type === 'tree') continue;
         let text;
         if (typeof item.content === 'string') {

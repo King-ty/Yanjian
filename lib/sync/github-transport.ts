@@ -12,6 +12,7 @@ import {
   type FileChange,
 } from '../domain/workspace.ts';
 import { SyncError, HeadMovedError, AmbiguousCommitError } from './errors.ts';
+import { needsTree, publishTree } from './atomic-tree.ts';
 import { textToBase64 } from '../utils/encoding.ts';
 import {
   createHttpClient,
@@ -257,97 +258,94 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
         seen.add(c.path);
       }
 
-      // Never silently issue >100 fileChanges in one mutation; chunk by 50 sequentially.
-      const CHUNK = 50;
-      let cursorHead = expectedHeadOid;
-      let lastCommitSha = '';
-      for (let offset = 0; offset < changes.length; offset += CHUNK) {
-        const slice = changes.slice(offset, offset + CHUNK);
-        const additions = slice
-          .filter((c) => c.content !== null)
-          .map((c) => ({ path: c.path, contents: textToBase64(c.content as string) }));
-        const deletions = slice
-          .filter((c) => c.content === null)
-          .map((c) => ({ path: c.path }));
-        const partSuffix = changes.length > CHUNK ? '-' + (offset / CHUNK + 1) : '';
-        const chunkOpId = opId + partSuffix;
-        const input = {
-          branch: { repositoryNameWithOwner: ownerRepo, branchName: branch },
-          expectedHeadOid: cursorHead,
-          message: {
-            headline: headline.slice(0, 200),
-            body: 'Yanjian-Op-ID: ' + chunkOpId,
-          },
-          fileChanges: { additions, deletions },
-          clientMutationId: chunkOpId,
-        };
-
-        let res: Response;
-        try {
-          res = await request(graphqlUrl, {
-            method: 'POST',
-            body: JSON.stringify({
-              operationName: 'CreateCommitOnBranch',
-              query: CREATE_COMMIT_MUTATION,
-              variables: { input },
-            }),
-          });
-        } catch (err) {
-          if (err instanceof SyncError && err.kind !== 'retry') throw err;
-          // Network failure or 5xx during write: result is uncertain; verify before retrying.
-          throw new AmbiguousCommitError(
-            chunkOpId,
-            cursorHead,
-            (err as Error)?.message,
-          );
-        }
-
-        let payload: {
-          data?: { createCommitOnBranch?: { commit?: { oid?: string } | null } | null };
-          errors?: Array<{
-            message?: string;
-            type?: string;
-            extensions?: { type?: string; code?: string };
-          }>;
-        };
-        try {
-          payload = (await res.json()) as typeof payload;
-        } catch {
-          throw new AmbiguousCommitError(
-            chunkOpId,
-            cursorHead,
-            'Unreadable GraphQL response',
-          );
-        }
-
-        if (payload.errors && payload.errors.length) {
-          const first = payload.errors[0];
-          const msg = String(first.message || '').slice(0, 240);
-          const type =
-            first.type || first.extensions?.type || first.extensions?.code || '';
-          if (
-            type === 'STALE_OBJECT' ||
-            /expected branch to point|expectedHeadOid|expected.*oid.*mismatch|does not match the expected/i.test(
-              msg,
-            )
-          ) {
-            throw new HeadMovedError('分支在提交期间被更新（CAS 冲突），将合并后重试');
-          }
-          throw new SyncError('blocked', 'GitHub 拒绝了提交：' + msg, { status: 422 });
-        }
-
-        const oid = payload.data?.createCommitOnBranch?.commit?.oid || '';
-        if (!SHA40.test(oid)) {
-          throw new AmbiguousCommitError(
-            chunkOpId,
-            cursorHead,
-            'Missing commit oid in response',
-          );
-        }
-        cursorHead = oid;
-        lastCommitSha = oid;
+      if (needsTree(changes)) {
+        return publishTree({
+          branch,
+          expectedHeadOid,
+          headline,
+          opId,
+          changes,
+          request,
+          apiBase,
+          head: () => this.getBranchHead(branch),
+        });
       }
-      return { commitSha: lastCommitSha };
+      const additions = changes
+        .filter((c) => c.content !== null)
+        .map((c) => ({ path: c.path, contents: textToBase64(c.content as string) }));
+      const deletions = changes
+        .filter((c) => c.content === null)
+        .map((c) => ({ path: c.path }));
+      const input = {
+        branch: { repositoryNameWithOwner: ownerRepo, branchName: branch },
+        expectedHeadOid,
+        message: {
+          headline: headline.slice(0, 200),
+          body: 'Yanjian-Op-ID: ' + opId,
+        },
+        fileChanges: { additions, deletions },
+        clientMutationId: opId,
+      };
+
+      let res: Response;
+      try {
+        res = await request(graphqlUrl, {
+          method: 'POST',
+          body: JSON.stringify({
+            operationName: 'CreateCommitOnBranch',
+            query: CREATE_COMMIT_MUTATION,
+            variables: { input },
+          }),
+        });
+      } catch (err) {
+        if (err instanceof SyncError && err.kind !== 'retry') throw err;
+        // Network failure or 5xx during write: result is uncertain; verify before retrying.
+        throw new AmbiguousCommitError(opId, expectedHeadOid, (err as Error)?.message);
+      }
+
+      let payload: {
+        data?: { createCommitOnBranch?: { commit?: { oid?: string } | null } | null };
+        errors?: Array<{
+          message?: string;
+          type?: string;
+          extensions?: { type?: string; code?: string };
+        }>;
+      };
+      try {
+        payload = (await res.json()) as typeof payload;
+      } catch {
+        throw new AmbiguousCommitError(
+          opId,
+          expectedHeadOid,
+          'Unreadable GraphQL response',
+        );
+      }
+
+      if (payload.errors && payload.errors.length) {
+        const first = payload.errors[0];
+        const msg = String(first.message || '').slice(0, 240);
+        const type =
+          first.type || first.extensions?.type || first.extensions?.code || '';
+        if (
+          type === 'STALE_OBJECT' ||
+          /expected branch to point|expectedHeadOid|expected.*oid.*mismatch|does not match the expected/i.test(
+            msg,
+          )
+        ) {
+          throw new HeadMovedError('分支在提交期间被更新（CAS 冲突），将合并后重试');
+        }
+        throw new SyncError('blocked', 'GitHub 拒绝了提交：' + msg, { status: 422 });
+      }
+
+      const oid = payload.data?.createCommitOnBranch?.commit?.oid || '';
+      if (!SHA40.test(oid)) {
+        throw new AmbiguousCommitError(
+          opId,
+          expectedHeadOid,
+          'Missing commit oid in response',
+        );
+      }
+      return { commitSha: oid };
     },
 
     async findCommitByOpId(branch: string, opId: string, limit = 30) {

@@ -1,3 +1,5 @@
+import { LEGACY_BYTES, needsParts } from '../domain/index-format.ts';
+import { gitBlobSha } from './git-sha.ts';
 import { assertReportTwins } from '../domain/report-files.ts';
 import {
   parseWorkspaceFromFiles,
@@ -17,7 +19,7 @@ import type { Report } from '../domain/types.ts';
 // and data/desk.json is never fetched on pull).
 export function isSmallCachedPath(p: string): boolean {
   if (p === 'interests.md') return true;
-  if (p === 'data/desk.json') return false;
+  if (p === 'data/desk.json' || p.startsWith('data/index/')) return false;
   return p.startsWith('data/') && p.endsWith('.json');
 }
 
@@ -118,6 +120,41 @@ export async function assembleRemoteState(
   };
 }
 
+// Existing large v1 checkouts may use a different order or an empty
+// dismissed array. Keep a byte-verified view intact during metadata-only
+// normalization. Actual legacy decisions must still move to monthly files.
+async function intactLegacyView(
+  files: Map<string, string>,
+  oldSha: string,
+  records: WorkspaceState['records'],
+) {
+  const state = JSON.parse(files.get('data/state.json') ?? '{}');
+  if (
+    state?.version !== 1 ||
+    !Array.isArray(state.order) ||
+    state.order.length !== Object.keys(records).length ||
+    new Set(state.order).size !== state.order.length ||
+    !state.order.every(
+      (id: unknown) => typeof id === 'string' && Object.hasOwn(records, id),
+    ) ||
+    (state.dismissed !== undefined &&
+      (!Array.isArray(state.dismissed) || state.dismissed.length))
+  )
+    return false;
+  const entries = state.order.map((id: string) => records[id]);
+  const prior = indexText(
+    viewOf({
+      version: 1,
+      entries,
+      ...(state.dismissed !== undefined ? { dismissed: [] } : {}),
+    }),
+  );
+  return (
+    new TextEncoder().encode(prior).length <= LEGACY_BYTES &&
+    (await gitBlobSha(prior)) === oldSha
+  );
+}
+
 export async function computeOutgoingChanges(
   desiredState: WorkspaceState,
   remoteState: WorkspaceState,
@@ -184,7 +221,20 @@ export async function computeOutgoingChanges(
     const recordsChanged =
       Object.keys(desiredState.records).length !== remoteRecordByPath.size ||
       changes.some((c) => recordFileRe.test(c.path));
+    const oldSha = remotePathShas.get('data/desk.json');
     if (
+      !forceDeskWrite &&
+      !recordsChanged &&
+      stateJsonChanged &&
+      oldSha &&
+      needsParts(deskText) &&
+      (await intactLegacyView(remoteTexts, oldSha, remoteState.records))
+    ) {
+      changes.splice(
+        changes.findIndex((c) => c.path === 'data/state.json'),
+        1,
+      );
+    } else if (
       forceDeskWrite ||
       recordsChanged ||
       stateJsonChanged ||

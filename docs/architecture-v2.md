@@ -35,7 +35,8 @@ lib/
     index.ts         createWebPlatform() composition + Platform re-export
   sync/
     http-client.ts     AsyncLimiter, timeout, rate-limit/5xx error mapping, safe path helpers
-    github-transport.ts  GitHubTransport interface + REST non-recursive reads + GraphQL createCommitOnBranch writes
+    github-transport.ts  GitHubTransport interface + REST non-recursive reads + GraphQL small commits
+    atomic-tree.ts       Git object staging for larger commits, one non-forced reference update
                          (expectedHeadOid CAS, Op-ID in commit body, create-only inbox writes)
     remote-state.ts      Incremental remote state assembly by git blob SHA + minimal outgoing change computation
     merge.ts             Three-way merge (base/local/remote), tombstones, pinConflictsForPush masking
@@ -94,6 +95,7 @@ Compatibility bridges:
 - Review queries use the same revision for aliases, library metadata, feedback and each report's month. The in-memory decision map remains available offline. Restoring the last dismissal in a shard writes an empty `items` object alongside feedback. A missing tracked metadata file or invalid review payload aborts the sync before merge. Keep the local edits and repair the bad file before retrying.
 - Legacy `data/state.json.dismissed`, `data/desk.json.dismissed`, and `data/feedback.json` entries are imported into `decisions` when read, so dismissals performed by the old v0.4.0 Worker during parallel run appear in V2 automatically.
 - V2 derives `data/feedback.json` from `decisions` and writes `data/state.json` (`{version:1, order}`) and `data/desk.json` (`{version:1, entries, partial?}`) **without** `dismissed`, keeping `state.order === desk.entries.map(e => e.id)` and both `dismissed === undefined` (consistent v1 index invariants) and passing untouched `scripts/library.mjs verify` (verified in tests via real subprocess).
+- For a healthy oversized v1 view with an older record order or an empty dismissal list, sync retains both files on metadata-only edits. It checks the existing order and the Git blob SHA against the exact derived bytes. Changed records, missing views, or actual embedded decisions still require publication.
 - `desk.json` is **never downloaded** during pull (`listTrackedPaths` tracks its blob SHA only) and is **only rewritten when formal `records` change** (or missing on remote). Dismissing candidates only updates small decision/feedback/state files in **one commit**.
 
 ## 3. Sync, conflict and token safety invariants
@@ -105,7 +107,8 @@ Compatibility bridges:
 - For a changed HEAD, list immediate children with `listTreeDir`. Reuse only subtrees whose SHA still matches the new parent and download changed bodies at the pinned commit. Missing paths are absent from the resulting manifest. A push invalidates just the ancestor tree IDs of written paths. Existing tombstone and immutable inbox rules continue to control deletion.
 - On first sync, the web store saves verified text and blob IDs in a separate local key range. These rows stay out of the visible workspace, backups, revisions and recovery journal. A restart obtains a fresh pinned manifest, verifies scope, path, SHA and stored bytes, then requests only missing or changed files. The store clears checkpoints after committing the new baseline. A failed download leaves the previous workspace intact.
 - Push computes minimal semantic diff (JSON compared with sorted-key canonical equality, arrays deterministically ordered). Only `records/<kind>/<id>.md` files with an explicit tombstone are ever deleted, and only if present on remote (satisfying GraphQL `FileChanges.deletions` rule).
-- Commits use GraphQL `createCommitOnBranch` with `expectedHeadOid` atomic CAS (plus Verified GitHub signature). On CAS conflict (`HeadMovedError`), engine re-pulls and re-merges up to 4 times.
+- Small commits use GraphQL `createCommitOnBranch` with `expectedHeadOid`. Larger changes (over 50 paths or a 2 MiB content and path budget) stage [Git trees](https://docs.github.com/en/rest/git/trees) in batches of at most 50 entries and 3 MiB against the previous tree, write [one commit](https://docs.github.com/en/rest/git/commits) with the original head as sole parent, recheck the head and request one [non-forced reference update](https://docs.github.com/en/rest/git/refs). Unpublished objects are not read through the branch. Interrupted staging leaves the prior branch intact. Branch protections still apply, including any signature requirements. The client never bypasses them.
+- On a concurrent head advance the engine rereads and merges, up to four attempts. If the final response is lost, the next sync checks the operation ID and the committed files. A denied update with the original head unchanged remains a visible error.
 - On network timeout / 5xx during write (`AmbiguousCommitError`), Op-ID is recorded in `meta.unverifiedOps`; next sync verifies via commit history and content diff so **re-applied changes produce an empty diff (no duplicate commit)**.
 - Unresolved conflicts are sticky in IndexedDB and masked from push (`pinConflictsForPush`): non-conflicted edits sync normally; conflicted fields stay at remote values on GitHub until the user explicitly resolves them in「冲突」. Merges or large pulls create local rolling backups (`backups` store, capped at 30) and users can export a token-free JSON backup from Settings.
 - Data repo writes verify `meta.private === true` (refuse public repos), expected `full_name` and `expectedRepoId` (saved from verified repo metadata at PAT connect time).

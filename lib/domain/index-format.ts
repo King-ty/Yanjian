@@ -104,18 +104,17 @@ export async function parseManifest(raw: string): Promise<Manifest> {
   return m;
 }
 
+export function needsParts(raw: string) {
+  return raw.length > PART_BYTES || utf8.encode(raw).byteLength > PART_BYTES;
+}
+
 export async function buildLibraryIndex(
   view: { data: DeskData; partial: string[] },
   forceParts = false,
 ) {
   const files = new Map<string, string>();
   const text = indexText(view);
-  if (
-    !view.data.entries.length ||
-    (!forceParts &&
-      text.length <= PART_BYTES &&
-      utf8.encode(text).byteLength <= PART_BYTES)
-  ) {
+  if (!view.data.entries.length || (!forceParts && !needsParts(text))) {
     files.set(INDEX_PATH, text);
     return files;
   }
