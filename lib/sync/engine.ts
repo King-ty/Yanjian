@@ -21,7 +21,6 @@ import {
   serializeWorkspaceFiles,
   cloneWorkspace,
   emptyWorkspace,
-  canonical,
   type StoredBase,
   type WorkspaceState,
 } from '../domain/workspace.ts';
@@ -301,20 +300,12 @@ export class SyncEngine {
       const included = editVersion(captured.meta);
       const maskedState = pinConflictsForPush(captured.state, remoteState, conflicts);
       const desiredFiles = await serializeWorkspaceFiles(maskedState);
-      const recordsChangedNow =
-        canonical(
-          Object.values(maskedState.records).sort((a, b) => (a.id < b.id ? -1 : 1)),
-        ) !==
-        canonical(
-          Object.values(remoteState.records).sort((a, b) => (a.id < b.id ? -1 : 1)),
-        );
       const changes = await computeOutgoingChanges(
         maskedState,
         remoteState,
         remotePathShas,
         remoteTexts,
         desiredFiles,
-        recordsChangedNow,
       );
 
       if (!changes.length) {

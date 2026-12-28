@@ -282,3 +282,19 @@ test('a remote tombstone and a new path converge to the same snapshot as a new d
   assert.equal(fake.readFileAtHead('records/note/R2.md'), null);
   assert.deepEqual(store.getSnapshot().state, fresh.store.getSnapshot().state);
 });
+
+test('a changed record body still refreshes the desk even if the preview is identical', async (t) => {
+  const { engine, store, fake } = await setup(t);
+  await engine.sync();
+  const original = store.getSnapshot().state.records.R1;
+  await store.transact((tx) =>
+    tx.putRecord({ ...original, body: original.body + ' additional text' }),
+  );
+  const result = await engine.sync();
+  assert.ok(result.pushedFiles >= 2);
+  assert.match(fake.readFileAtHead('records/paper/R1.md'), /additional text/);
+  assert.equal(
+    store.getSnapshot().base.state.records.R1.body,
+    original.body + ' additional text',
+  );
+});
