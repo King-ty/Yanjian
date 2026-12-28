@@ -22,6 +22,7 @@ export interface ZoteroJob {
   startedAt?: number;
 }
 export interface SyncMeta {
+  restored?: 'offline' | 'reconnecting' | false;
   zoteroMode?: ZoteroMode;
   zoteroJobs?: Record<string, ZoteroJob>;
   dirtySince: number | null;
@@ -75,6 +76,8 @@ export interface WorkspaceTx {
   setConflicts(conflicts: Conflict[]): void;
   updateMeta(patch: Partial<SyncMeta>): void;
   applyWorkspace(next: WorkspaceState): void;
+  /** Replace the local report cache only during an explicit, protected restore. */
+  restoreReports(reports: WorkspaceState['reports']): void;
 }
 
 export type DownloadRow = { scope: string; sha: string; text: string };

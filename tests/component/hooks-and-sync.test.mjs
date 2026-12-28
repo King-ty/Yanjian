@@ -162,3 +162,54 @@ test('snapshot history creates, lists, exports from the selected row and reports
  await click('创建本机快照');
  assert.match(textOf(container),/无法处理快照/);
 });
+
+test('restore preview switches input and mode, refreshes stale results and sanitizes errors',async t=>{
+ t.after(cleanupDom);
+ const {controller}=makeSyncController();
+ const log=[];
+ const flags={error:'',fail:''};
+ controller.listLocalSnapshots=async()=>[{at:1000,id:'POINT',reason:'manual'}];
+ controller.cancelRestore=()=>log.push('cancel');
+ controller.previewRestore=async(input,mode)=>{
+   if(flags.error)throw Error(flags.error);
+   log.push({input,mode});
+   const stat={added:2,changed:0,onlyHere:1};
+   return {id:'PREVIEW',partial:mode==='merge',pending:null,source:mode==='merge'?null:{ownerRepo:'owner/name',branch:'main',expectedRepoId:23},exportedAt:'2026-01-01T00:00:00Z',conflicts:1,diff:{records:stat,reports:stat,aliases:stat,decisions:stat,tombstones:stat,settingsChanged:true}};
+ };
+ controller.confirmRestore=async id=>{log.push(id);if(flags.fail)throw Error(flags.fail);};
+ const {container}=await renderInDom(React.createElement(ControllerContext.Provider,{value:controller},React.createElement(SyncSection)));
+ const click=label=>clickEl(findButton(label,container));
+ const upload=async file=>{
+   const el=container.querySelector('input[type=file]');
+   Object.defineProperty(el,'files',{value:[file],configurable:true});
+   await actFlush(()=>el.dispatchEvent(new window.Event('change',{bubbles:true})));
+ };
+ await upload({size:129*1024*1024});
+ await click('预览恢复差异');
+ assert.match(textOf(container),/无法预览/);
+ await upload({size:90,text:async()=>'data'});
+ for(const msg of ['备份归属不符','只支持合并','同名报告']){
+  flags.error=msg;await click('预览恢复差异');assert.match(textOf(container),new RegExp(msg.slice(0,4)));
+ }
+ flags.error='';
+ await click('预览恢复差异');
+ assert.deepEqual(log.at(-1),{input:{file:'data'},mode:'merge'});
+ assert.match(textOf(container),/新增 2/);
+ await clickEl(container.querySelectorAll('input[type=radio]')[1]);
+ await click('预览恢复差异');
+ assert.match(textOf(container),/owner\/name/);
+ flags.fail='资料已变化';await click('确认恢复到本机');
+ assert.match(textOf(container),/已重新计算/);
+ flags.error='SECRET';await click('确认恢复到本机');
+ assert.doesNotMatch(textOf(container),/SECRET/);
+ assert.match(textOf(container),/恢复未完成/);
+ await click('取消');
+ flags.error=flags.fail='';
+ await click('查看历史快照');await click('恢复此快照');
+ await click('预览恢复差异');
+ assert.deepEqual(log.at(-1),{input:{snapshot:'POINT'},mode:'merge'});
+ await click('确认恢复到本机');
+ assert.match(textOf(container),/尚未上传/);
+ await click('完成核对');
+ assert.ok(container.querySelector('input[type=file]'));
+});

@@ -259,6 +259,18 @@ export function createDraftSession(prev: LocalSnapshot): DraftSession {
       s.conflictsChanged = true;
     },
     updateMeta,
+    restoreReports(reports) {
+      diffMap(
+        s.state.reports,
+        reports,
+        (path, report) => {
+          s.state.reports = putInto(s.state.reports, path, report, s.dirty.reports);
+        },
+        (path) => {
+          s.state.reports = removeFrom(s.state.reports, path, s.dirty.reports)!;
+        },
+      );
+    },
     applyWorkspace: (next) => {
       diffMap(
         s.state.records,

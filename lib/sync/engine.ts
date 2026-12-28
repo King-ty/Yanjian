@@ -1,3 +1,4 @@
+import { mergeRestored } from './restore-merge.ts';
 import { downloadChecked } from './downloads.ts';
 import {
   isVerifiedBase,
@@ -163,7 +164,11 @@ export class SyncEngine {
 
       this.onProgress?.({ phase: 'listing' });
       await this.store.ensureBase?.();
+      const offline = () => {
+        throw new SyncError('unauthorized', '恢复后请重新连接 GitHub', { status: 401 });
+      };
       const snap = this.store.getSnapshot();
+      if (snap.meta.restored === 'offline') offline();
       const branchName = this.branchName();
       const remoteHead = await transport.getBranchHead(branchName);
       const expected =
@@ -256,7 +261,11 @@ export class SyncEngine {
         : emptyLikeBase();
 
       this.onProgress?.({ phase: 'merging' });
-      const merged = mergeWorkspaces(effectiveBaseState, localSnap.state, remoteState);
+      const reconcile = (state: WorkspaceState) =>
+        localSnap.meta.restored
+          ? mergeRestored(state, remoteState)
+          : mergeWorkspaces(effectiveBaseState, state, remoteState);
+      const merged = reconcile(localSnap.state);
 
       // Sticky unresolved conflicts: carry forward prior unresolved conflicts not yet resolved by user.
       const conflictMap = new Map<string, Conflict>();
@@ -272,12 +281,9 @@ export class SyncEngine {
       await this.store.transact(
         (tx) => {
           // Another tab may have committed to IndexedDB between the pull and this write.
+          if (tx.original.meta.restored === 'offline') offline();
           if (tx.original.revision !== localSnap.revision) {
-            const latest = mergeWorkspaces(
-              effectiveBaseState,
-              tx.original.state,
-              remoteState,
-            );
+            const latest = reconcile(tx.original.state);
             const all = new Map(tx.original.conflicts.map((c) => [c.id, c]));
             for (const conflict of latest.conflicts) all.set(conflict.id, conflict);
             conflicts = [...all.values()];
@@ -321,6 +327,7 @@ export class SyncEngine {
           tx.setBase(cleanBase);
           tx.updateMeta({
             ...acknowledgeEdits(tx.original.meta, included),
+            restored: false,
             unverifiedOps: [],
           });
         });
@@ -383,6 +390,7 @@ export class SyncEngine {
           tx.setBase(committedBase);
           tx.updateMeta({
             ...acknowledgeEdits(tx.original.meta, included),
+            restored: false,
             unverifiedOps: tx.original.meta.unverifiedOps.filter((o) => o !== opId),
           });
         });

@@ -228,4 +228,42 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   '{{count}} 条记录 · {{size}} KB': '{{count}} records · {{size}} KB',
   导出此快照: 'Export snapshot',
   本机快照已不存在: 'The local snapshot is no longer available.',
+  恢复此快照: 'Restore snapshot',
+  旧版或不完整备份只支持合并: 'Older or partial backups can only be merged.',
+  备份归属与当前工作区不符: 'This backup belongs to a different repository or branch.',
+  '同名报告内容不同，请先核对原文件':
+    'Two reports share a path but have different content. Check the source files first.',
+  '资料有变化，已重新计算差异，请再次核对。':
+    'Your data changed. Review the updated preview before confirming again.',
+  '恢复未完成，请核对同步状态和本机空间后重新预览。':
+    'Restore could not finish. Check sync status and available space before previewing again.',
+  '无法预览，请检查备份格式、校验值和大小。':
+    'Cannot preview this backup. Check its format, checksum and size.',
+  从备份恢复: 'Restore a backup',
+  本机快照: 'Local snapshot',
+  选择备份文件: 'Select a backup file',
+  合并到本机: 'Merge locally',
+  替换本机资料: 'Replace local data',
+  '未记录来源仓库，请核对当前工作区。':
+    'Source repository unknown. Check the current workspace.',
+  正式资料: 'Library records',
+  投递报告: 'Reports',
+  审核记录: 'Decisions',
+  别名映射: 'Aliases',
+  删除标记: 'Deletion markers',
+  '新增 {{added}} · 不同 {{changed}} · 仅本机 {{onlyHere}}':
+    'New {{added}} · Different {{changed}} · Local only {{onlyHere}}',
+  '研究兴趣或外部库设置有变化。': 'Interests or integration settings differ.',
+  '备份待同步 {{pending}} · 恢复后冲突 {{count}}':
+    'Pending in backup {{pending}} · Conflicts after restore {{count}}',
+  '仅本机的内容将从当前工作区移除。':
+    'Items found only on this device will be removed from the current workspace.',
+  '保留仅本机的内容，有冲突时请手动选择。':
+    'Local-only items are kept. Review conflicts manually.',
+  '先保存操作前快照。恢复会断开连接、关闭自动同步并清空外部推送队列和撤销历史。请在本机核对后再重新连接。':
+    'First a safety snapshot is saved. Restore disconnects services, turns off auto sync and clears delivery queues and undo history. Check the local result before reconnecting.',
+  确认恢复到本机: 'Confirm local restore',
+  预览恢复差异: 'Preview changes',
+  '已恢复到本机，尚未上传。': 'Restored locally. Nothing uploaded.',
+  完成核对: 'Finish review',
 };

@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Preview and restore backups locally, preserve a safety copy, and reconcile remote changes after explicit reconnection. 备份导入先预览并保留操作前副本，在本机核对后再主动重连合并。
 - Add local history with manual and periodic snapshots, sizes and selective export. 增加手动和定期快照，显示历史副本大小并支持单份导出。
 - Use one checksummed archive for app and CLI backups, including a read-only preview and legacy snapshot conversion. 应用与命令行共用可校验的归档，支持只读差异预览和旧版快照转换。
 - Resume interrupted first sync from verified files after reconnecting or reopening the browser. 首次同步中断后可复用已校验的本机文件，补齐缺少和变化的文件。
