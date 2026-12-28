@@ -35,7 +35,9 @@ export function assertRepositoryIdentity(
   expectedRepoId?: number,
   requirePush = false,
 ) {
-  if (meta.private !== true || meta.archived)
+  if (meta.archived)
+    throw new SyncError('blocked', '数据仓库必须是 Private 私有且未归档的仓库');
+  if (meta.private !== true)
     throw new SyncError('blocked', '为保护研究隐私，数据仓库必须是 Private 私有仓库');
   if (
     !Number.isSafeInteger(meta.id) ||

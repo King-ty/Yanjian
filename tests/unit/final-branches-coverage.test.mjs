@@ -394,7 +394,7 @@ test('gateway agent-write non-409 SyncError rethrow (lines 50-51) and QueryError
   };
   const boom = new SyncError('retry', 'upstream unavailable', { status: 503 });
   await assert.rejects(
-    handleAgentWriteRoutes(ctx, { branch: 'main', transport: { createImmutableInboxFile: async () => { throw boom; } }, readTextAt: async () => null, loadDayItems: async () => ({ reportPaths: [], loadItems: async () => ({ items: [] }) }) }, 'kimi'),
+    handleAgentWriteRoutes(ctx, { branch: 'main', transport: { ownerRepo: 'o/data', getRepoMeta: async () => ({ full_name:'o/data', private:true, id:1 }), createImmutableInboxFile: async () => { throw boom; } }, readTextAt: async () => null, loadDayItems: async () => ({ reportPaths: [], loadItems: async () => ({ items: [] }) }) }, 'kimi'),
     (e) => e === boom,
   );
 });
