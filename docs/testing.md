@@ -22,6 +22,8 @@
 
 索引发布另跑 `node --test tests/unit/index-publication.test.mjs` 和 `node scripts/benchmark-library.mjs --publish`。对照完整内容、历史回读、分块复用、损坏修复、纯忽略读写量及应用与 CLI 归档往返。
 
+历史报告整理用 `node --test tests/unit/{inbox-migration,inbox-tree-mobile}.test.mjs`。以临时目录做 49、50、51 份文件断点和并发测试，对照备份、恢复、内容及统计。Android 与鸿蒙的提醒逻辑分别覆盖 999、1,000 和 1,001 份历史报告整批搬动及回退。
+
 用 `node scripts/benchmark-library.mjs --clients` 在临时目录和模拟 GitHub 上运行同一批数据。可核对 CLI、MCP 和网关的按日收件箱、精确查重、关键词、结构化筛选、分页、正文与损坏修复。输出包含请求次数和字节数，禁止换用个人资料库。
 
 备份互通用 `node --test tests/unit/portable-backup.test.mjs tests/unit/backup-script.test.mjs`。用临时目录往返校验应用与命令行归档，核对长正文、关系、决定、星标、冲突和待同步数，并验证损坏、敏感字段、越界路径、符号链接和已有目录会被拒绝。
