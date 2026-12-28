@@ -15,14 +15,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const base =
-      'inline-flex items-center justify-center gap-1.5 rounded-[10px] border font-medium transition-colors focus-visible:outline-3 focus-visible:outline-[#b2ceff] focus-visible:outline-offset-2 min-w-0 select-none';
+      'inline-flex items-center justify-center gap-1.5 rounded-[10px] border font-medium transition-colors focus-visible:outline-3 focus-visible:outline-yj-focus focus-visible:outline-offset-2 min-w-0 select-none';
     const variants: Record<Variant, string> = {
       primary: 'bg-yj-blue text-white border-yj-blue hover:bg-yj-blue-hover',
       secondary:
-        'bg-white text-[#344463] border-[#d8e0eb] hover:text-yj-blue hover:bg-yj-pale',
+        'bg-yj-surface text-yj-body border-yj-input hover:text-yj-link hover:bg-yj-pale',
       ghost:
-        'bg-transparent text-yj-muted border-transparent hover:text-yj-blue hover:bg-yj-pale',
-      danger: 'bg-white text-yj-warn border-[#f3d2c9] hover:bg-yj-warn-bg',
+        'bg-transparent text-yj-muted border-transparent hover:text-yj-link hover:bg-yj-pale',
+      danger: 'bg-yj-surface text-yj-warn border-yj-warn-line hover:bg-yj-warn-bg',
     };
     const sizes: Record<Size, string> = {
       sm: 'min-h-11 px-3 text-sm sm:min-h-9 sm:px-2.5',

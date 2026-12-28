@@ -3,6 +3,8 @@ import { Trash2 } from 'lucide-react';
 import type { RecordEntry, RecordKind } from '@/lib/domain/types.ts';
 import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController } from '@/hooks/controller-context.tsx';
+import { useI18n } from '@/hooks/use-i18n.ts';
+import { kindLabel } from '@/lib/i18n/labels.ts';
 import { Button } from './ui/button.tsx';
 import { Input, Textarea, Field } from './ui/input.tsx';
 import { Select } from './ui/select.tsx';
@@ -49,6 +51,7 @@ function EditorBody({
   onClose: () => void;
 }) {
   const controller = useController();
+  const { tr } = useI18n();
   const [rec, setRec] = useState<RecordEntry>(initial.record);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -65,29 +68,32 @@ function EditorBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{initial.isNew ? '新建正式库记录' : '编辑正式库记录'}</DialogTitle>
+        <DialogTitle>
+          {initial.isNew ? tr('新建正式库记录') : tr('编辑正式库记录')}
+        </DialogTitle>
         <DialogDescription>
-          保存后立即写入本机 IndexedDB，并在后台同步到私有 Git 仓库。
+          {tr('保存后立即写入本机 IndexedDB，并在后台同步到私有 Git 仓库。')}
         </DialogDescription>
       </DialogHeader>
 
       <div className="space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label="类型（创建后不可改）">
+          <Field label={tr('类型（创建后不可改）')}>
             <Select
               value={rec.kind}
               disabled={!initial.isNew}
               onChange={(e) => setRec({ ...rec, kind: e.target.value as RecordKind })}
-              className="disabled:bg-gray-100"
+              className="disabled:bg-yj-soft"
             >
-              <option value="question">问题</option>
-              <option value="paper">论文</option>
-              <option value="note">笔记</option>
-              <option value="idea">想法</option>
+              {(['question', 'paper', 'note', 'idea'] as const).map((k) => (
+                <option key={k} value={k}>
+                  {kindLabel(k, tr)}
+                </option>
+              ))}
             </Select>
           </Field>
           <div className="sm:col-span-2">
-            <Field label="主题">
+            <Field label={tr('主题')}>
               <Input
                 value={rec.topic}
                 onChange={(e) => setRec({ ...rec, topic: e.target.value })}
@@ -96,21 +102,21 @@ function EditorBody({
             </Field>
           </div>
         </div>
-        <Field label="标题">
+        <Field label={tr('标题')}>
           <Input
             value={rec.title}
             onChange={(e) => setRec({ ...rec, title: e.target.value })}
             maxLength={240}
           />
         </Field>
-        <Field label="URL（留空或 https://）">
+        <Field label={tr('URL（留空或 https://）')}>
           <Input
             value={rec.url}
             onChange={(e) => setRec({ ...rec, url: e.target.value })}
             placeholder="https://"
           />
         </Field>
-        <Field label="正文 / 笔记">
+        <Field label={tr('正文 / 笔记')}>
           <Textarea
             rows={6}
             value={rec.body}
@@ -119,10 +125,13 @@ function EditorBody({
           />
         </Field>
         {questions.length > 0 && (
-          <Field label="关联研究问题">
+          <Field label={tr('关联研究问题')}>
             <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-yj-line p-2">
               {questions.map((qu) => (
-                <label key={qu.id} className="flex min-h-9 items-center gap-2 text-sm">
+                <label
+                  key={qu.id}
+                  className="flex min-h-9 items-center gap-2 text-sm text-yj-ink"
+                >
                   <input
                     type="checkbox"
                     checked={rec.links.includes(qu.id)}
@@ -141,13 +150,13 @@ function EditorBody({
             </div>
           </Field>
         )}
-        <label className="flex min-h-11 items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm text-yj-ink">
           <input
             type="checkbox"
             checked={rec.starred}
             onChange={(e) => setRec({ ...rec, starred: e.target.checked })}
           />
-          星标收藏
+          {tr('星标收藏')}
         </label>
         {error && (
           <p className="rounded-lg bg-yj-warn-bg p-2 text-sm text-yj-warn">{error}</p>
@@ -161,7 +170,7 @@ function EditorBody({
             className="mr-auto"
             onClick={() => setConfirmDelete(true)}
           >
-            <Trash2 className="h-4 w-4" /> 删除
+            <Trash2 className="h-4 w-4" /> {tr('删除')}
           </Button>
         )}
         {confirmDelete && (
@@ -173,14 +182,14 @@ function EditorBody({
               onClose();
             }}
           >
-            确认删除（可同步墓碑）
+            {tr('确认删除（可同步墓碑）')}
           </Button>
         )}
         <Button variant="secondary" onClick={onClose}>
-          取消
+          {tr('取消')}
         </Button>
         <Button variant="primary" onClick={save}>
-          保存
+          {tr('保存')}
         </Button>
       </DialogFooter>
     </>

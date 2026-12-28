@@ -1,3 +1,5 @@
+import { createAppearanceCoordinator } from '../../lib/app/appearance-coordinator.ts';
+
 // Lightweight reactive AppFacade test double for jsdom component tests.
 // Snapshot identity changes on setState() so useSyncExternalStore re-renders cleanly.
 export function createMockController(initialState = {}, overrides = {}) {
@@ -59,7 +61,18 @@ export function createMockController(initialState = {}, overrides = {}) {
     baseActions[k] = record('actions.' + k, k === 'accept' ? 'NEW_ID' : k === 'reviewStats' ? (days = 14) => emptyStats(days) : undefined);
   }
 
+  const memoryStore = new Map();
+  const appearanceApi = createAppearanceCoordinator({
+    storage: {
+      getItem: (k) => memoryStore.get(k) ?? null,
+      setItem: (k, v) => { memoryStore.set(k, String(v)); },
+    },
+    getSystemLanguages: () => ['zh-CN'],
+    isSystemDark: () => false,
+  }).api;
+
   const controller = {
+    ...appearanceApi,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     getState: () => state,
     get calls() { return calls; },

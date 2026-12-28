@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { KeyRound, RefreshCw, LogOut } from 'lucide-react';
 import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
+import { useI18n } from '@/hooks/use-i18n.ts';
+import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import { Button } from '../ui/button.tsx';
 import { Input, Field } from '../ui/input.tsx';
 import { SectionCard } from '../ui/section-card.tsx';
@@ -35,6 +37,7 @@ function GitHubForm({
 }) {
   const controller = useController();
   const state = useControllerState();
+  const { tr, dateLocale } = useI18n();
   const [ownerRepo, setOwnerRepo] = useState(state.connection.ownerRepo);
   const [branch, setBranch] = useState(state.connection.branch || 'main');
   const [gatewayUrl, setGatewayUrl] = useState(state.gatewayUrl);
@@ -54,7 +57,7 @@ function GitHubForm({
         remembered: rememberPat,
       });
       setPat('');
-      setMsg({ ok: true, text: '已验证仓库权限并连接成功！' });
+      setMsg({ ok: true, text: tr('已验证仓库权限并连接成功！') });
     } catch (e) {
       setMsg({ ok: false, text: toErrorMessage(e) });
     } finally {
@@ -64,23 +67,23 @@ function GitHubForm({
 
   return (
     <SectionCard
-      title="GitHub 数据仓库连接"
+      title={tr('GitHub 数据仓库连接')}
       badge={
         <span
           className={
             'rounded-full px-2.5 py-1 text-xs font-medium ' +
             (state.githubConnected
-              ? 'bg-[#e4f6f1] text-[#197260]'
-              : 'bg-[#f3f5f8] text-yj-muted')
+              ? 'bg-yj-success-bg text-yj-success'
+              : 'bg-yj-soft text-yj-muted')
           }
         >
-          {state.githubConnected ? '已配置 Token' : '未连接（当前为本机模式）'}
+          {state.githubConnected ? tr('已配置 Token') : tr('未连接（当前为本机模式）')}
         </span>
       }
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         <div className="sm:col-span-3">
-          <Field label="私有数据仓库（owner/repo）">
+          <Field label={tr('私有数据仓库（owner/repo）')}>
             <Input
               value={ownerRepo}
               onChange={(e) => setOwnerRepo(e.target.value)}
@@ -90,7 +93,7 @@ function GitHubForm({
             />
           </Field>
         </div>
-        <Field label="分支">
+        <Field label={tr('分支')}>
           <Input
             value={branch}
             onChange={(e) => setBranch(e.target.value)}
@@ -101,21 +104,24 @@ function GitHubForm({
 
       <div className="rounded-xl border border-yj-line p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold">方式一：GitHub 一键授权登录</div>
+          <div className="text-sm font-semibold text-yj-ink">
+            {tr('方式一：GitHub 一键授权登录')}
+          </div>
           <label className="flex items-center gap-1.5 text-xs text-yj-muted">
             <input
               type="checkbox"
               checked={rememberOAuth}
               onChange={(e) => setRememberOAuth(e.target.checked)}
             />
-            在此浏览器记住令牌
+            {tr('在此浏览器记住令牌')}
           </label>
         </div>
         <p className="mt-1 text-xs leading-5 text-yj-muted">
-          通过研笺的极小兼容层完成 OAuth 换码（兼容层不保存你的
-          token）。需要填写兼容网关地址。
+          {tr(
+            '通过研笺的极小兼容层完成 OAuth 换码（兼容层不保存你的 token）。需要填写兼容网关地址。',
+          )}
         </p>
-        <Field label="兼容网关地址（OAuth 换码与 Agent 投递口）">
+        <Field label={tr('兼容网关地址（OAuth 换码与 Agent 投递口）')}>
           <Input
             value={gatewayUrl}
             onChange={(e) => {
@@ -140,24 +146,26 @@ function GitHubForm({
             }
           }}
         >
-          使用 GitHub 一键登录
+          {tr('使用 GitHub 一键登录')}
         </Button>
       </div>
 
       <div className="space-y-3 rounded-xl border border-yj-line p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold">方式二：粘贴 Fine-grained Token</div>
+          <div className="text-sm font-semibold text-yj-ink">
+            {tr('方式二：粘贴 Fine-grained Token')}
+          </div>
           <label className="flex items-center gap-1.5 text-xs text-yj-muted">
             <input
               type="checkbox"
               checked={rememberPat}
               onChange={(e) => setRememberPat(e.target.checked)}
             />
-            记住令牌（不勾则仅本次标签页会话保留）
+            {tr('记住令牌（不勾则仅本次标签页会话保留）')}
           </label>
         </div>
         <GitHubSetupGuide />
-        <Field label="访问令牌">
+        <Field label={tr('访问令牌')}>
           <Input
             type="password"
             value={pat}
@@ -167,7 +175,7 @@ function GitHubForm({
           />
         </Field>
         <Button variant="secondary" disabled={busy || !pat.trim()} onClick={savePat}>
-          <KeyRound className="h-4 w-4" /> {busy ? '验证中…' : '验证并保存连接'}
+          <KeyRound className="h-4 w-4" /> {busy ? tr('验证中…') : tr('验证并保存连接')}
         </Button>
       </div>
 
@@ -175,19 +183,19 @@ function GitHubForm({
         <p
           className={
             'rounded-lg p-2.5 text-sm ' +
-            (msg.ok ? 'bg-[#e4f6f1] text-[#197260]' : 'bg-yj-warn-bg text-yj-warn')
+            (msg.ok ? 'bg-yj-success-bg text-yj-success' : 'bg-yj-warn-bg text-yj-warn')
           }
         >
-          {msg.text}
+          {localizeSystemMessage(msg.text, tr)}
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-yj-line pt-3">
         <div className="text-xs text-yj-muted">
           {state.lastSyncedAt
-            ? '最近同步：' + new Date(state.lastSyncedAt).toLocaleString()
-            : '尚未同步'}
-          {state.syncMessage && ` · ${state.syncMessage}`}
+            ? tr('最近同步：') + new Date(state.lastSyncedAt).toLocaleString(dateLocale)
+            : tr('尚未同步')}
+          {state.syncMessage && ` · ${localizeSystemMessage(state.syncMessage, tr)}`}
         </div>
         <div className="flex flex-wrap gap-2">
           {state.githubConnected && (
@@ -200,14 +208,14 @@ function GitHubForm({
                 <RefreshCw
                   className={'h-4 w-4 ' + (state.syncing ? 'animate-spin' : '')}
                 />{' '}
-                立即同步
+                {tr('立即同步')}
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => controller.disconnectGitHub()}
               >
-                <LogOut className="h-4 w-4" /> 断开并清除本机 Token
+                <LogOut className="h-4 w-4" /> {tr('断开并清除本机 Token')}
               </Button>
             </>
           )}
@@ -215,7 +223,7 @@ function GitHubForm({
       </div>
       {state.lastError && (
         <p className="rounded-lg bg-yj-warn-bg p-2.5 text-sm text-yj-warn">
-          {state.lastError}
+          {localizeSystemMessage(state.lastError, tr)}
         </p>
       )}
     </SectionCard>

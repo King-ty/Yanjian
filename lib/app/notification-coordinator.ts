@@ -1,4 +1,6 @@
 import type { AppFacade } from './app-facade.ts';
+import type { AppearanceApi } from './appearance-coordinator.ts';
+import type { InboxWatchLabels } from '../platform/types.ts';
 import type {
   InboxWatchRepoConfig,
   NotificationPort,
@@ -51,7 +53,7 @@ export interface NotificationApi {
   flushNotifications(): Promise<void>;
 }
 
-export type Controller = AppFacade & NotificationApi;
+export type Controller = AppFacade & NotificationApi & AppearanceApi;
 
 type StorageLike = {
   getItem(key: string): string | null;
@@ -89,6 +91,7 @@ export function createNotificationCoordinator(deps: {
   port: NotificationPort;
   storage: StorageLike;
   getRepoConfig: () => InboxWatchRepoConfig;
+  getLabels?: () => InboxWatchLabels;
   now?: () => number;
 }) {
   let settings: NotificationSettings = cloneDefaultSettings();
@@ -183,6 +186,7 @@ export function createNotificationCoordinator(deps: {
       includeTitles: settings.includeTitles,
       ...(runNow ? { runNow: true } : {}),
       repo: deps.getRepoConfig(),
+      ...(deps.getLabels ? { labels: deps.getLabels() } : {}),
     });
 
   const api: NotificationApi = {
@@ -325,7 +329,9 @@ export function createNotificationCoordinator(deps: {
   };
 }
 
-export function withNoopNotificationApi(facade: AppFacade): Controller {
+export function withNoopNotificationApi(
+  facade: AppFacade,
+): AppFacade & NotificationApi {
   const state: NotificationViewState = {
     settings: {
       watchEnabled: false,

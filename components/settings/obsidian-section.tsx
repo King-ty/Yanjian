@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ObsidianConfig } from '@/lib/domain/types.ts';
 import { toErrorMessage } from '@/lib/utils/error.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
+import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from '../ui/button.tsx';
 import { Input, Field } from '../ui/input.tsx';
 import { SectionCard } from '../ui/section-card.tsx';
@@ -22,6 +23,7 @@ function ObsidianForm({
 }) {
   const controller = useController();
   const state = useControllerState();
+  const { tr } = useI18n();
   const [ob, setOb] = useState<ObsidianConfig>(
     () =>
       state.integrations.obsidian || {
@@ -46,7 +48,8 @@ function ObsidianForm({
           ob.repo,
           obToken.trim() || undefined,
         );
-        if (meta.private !== true) throw new Error('Obsidian vault 仓库必须是私有仓库');
+        if (meta.private !== true)
+          throw new Error(tr('Obsidian vault 仓库必须是私有仓库'));
         repoId = String(meta.id || '');
       }
       await controller.saveObsidianConfig(
@@ -55,7 +58,7 @@ function ObsidianForm({
         obRemember,
       );
       setObToken('');
-      setObMsg({ ok: true, text: 'Obsidian 配置已保存。' });
+      setObMsg({ ok: true, text: tr('Obsidian 配置已保存。') });
     } catch (e) {
       setObMsg({ ok: false, text: toErrorMessage(e) });
     } finally {
@@ -64,34 +67,34 @@ function ObsidianForm({
   };
 
   return (
-    <SectionCard title="Obsidian 仓库同步">
+    <SectionCard title={tr('Obsidian 仓库同步')}>
       <p className="text-xs leading-5 text-yj-muted">
-        推送目标为 Obsidian vault 对应的 GitHub 私有仓库，只会写入/覆盖带匹配{' '}
-        <code>yanjian_id</code> 的 Markdown 文件。
+        {tr('推送目标为 Obsidian vault 对应的 GitHub 私有仓库，只会写入/覆盖带匹配')}{' '}
+        <code>yanjian_id</code> {tr('的 Markdown 文件。')}
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Vault 仓库（owner/repo）">
+        <Field label={tr('Vault 仓库（owner/repo）')}>
           <Input
             value={ob.repo}
             onChange={(e) => setOb({ ...ob, repo: e.target.value })}
             placeholder="your-name/obsidian-vault"
           />
         </Field>
-        <Field label="分支">
+        <Field label={tr('分支')}>
           <Input
             value={ob.branch}
             onChange={(e) => setOb({ ...ob, branch: e.target.value })}
             placeholder="main"
           />
         </Field>
-        <Field label="仓库内目录">
+        <Field label={tr('仓库内目录')}>
           <Input
             value={ob.dir}
             onChange={(e) => setOb({ ...ob, dir: e.target.value })}
             placeholder="Research"
           />
         </Field>
-        <Field label="Obsidian Vault 名称（用于 obsidian:// 拉起）">
+        <Field label={tr('Obsidian Vault 名称（用于 obsidian:// 拉起）')}>
           <Input
             value={ob.vault}
             onChange={(e) => setOb({ ...ob, vault: e.target.value })}
@@ -99,13 +102,19 @@ function ObsidianForm({
           />
         </Field>
       </div>
-      <Field label="Vault 专用 Fine-grained Token（仅授权 vault 仓库；与数据仓库同库可留空复用）">
+      <Field
+        label={tr(
+          'Vault 专用 Fine-grained Token（仅授权 vault 仓库；与数据仓库同库可留空复用）',
+        )}
+      >
         <Input
           type="password"
           value={obToken}
           onChange={(e) => setObToken(e.target.value)}
           placeholder={
-            state.credentialStatus.obsidianVault ? '已保存（输入可替换）' : '可选'
+            state.credentialStatus.obsidianVault
+              ? tr('已保存（输入可替换）')
+              : tr('可选')
           }
           autoComplete="off"
         />
@@ -117,7 +126,7 @@ function ObsidianForm({
             checked={obRemember}
             onChange={(e) => setObRemember(e.target.checked)}
           />{' '}
-          记住 Token
+          {tr('记住 Token')}
         </label>
         <Button
           size="sm"
@@ -125,11 +134,11 @@ function ObsidianForm({
           disabled={obBusy || !ob.repo || !ob.vault || !ob.dir}
           onClick={save}
         >
-          {obBusy ? '保存中…' : '保存 Obsidian 配置'}
+          {obBusy ? tr('保存中…') : tr('保存 Obsidian 配置')}
         </Button>
       </div>
       {obMsg && (
-        <p className={'text-sm ' + (obMsg.ok ? 'text-[#197260]' : 'text-yj-warn')}>
+        <p className={'text-sm ' + (obMsg.ok ? 'text-yj-success' : 'text-yj-warn')}>
           {obMsg.text}
         </p>
       )}

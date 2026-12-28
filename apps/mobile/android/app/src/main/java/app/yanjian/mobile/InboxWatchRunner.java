@@ -18,6 +18,22 @@ public final class InboxWatchRunner {
     private static final String PREF_KNOWN_NAMES = "knownInboxNames";
     private static final int MAX_DETAIL_FETCH = 12;
 
+    static String formatWatchBody(String bodyCountTpl, String bodyTitlesTpl, int totalNewItems, List<String> titles, boolean includeTitles) {
+        String n = String.valueOf(totalNewItems);
+        String body;
+        if (includeTitles && !titles.isEmpty()) {
+            StringBuilder sb = new StringBuilder(bodyTitlesTpl.replace("{n}", n));
+            for (int i = 0; i < titles.size(); i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(titles.get(i));
+            }
+            body = sb.toString();
+        } else {
+            body = bodyCountTpl.replace("{n}", n);
+        }
+        return body.length() > 200 ? body.substring(0, 200) : body;
+    }
+
     private InboxWatchRunner() {}
 
     private static void putStatus(SharedPreferences p, long checkAt, String summary, int found, String detail) {
@@ -178,18 +194,15 @@ public final class InboxWatchRunner {
             return NotificationBridge.status(app);
         }
 
-        String body;
-        if (includeTitles && !titles.isEmpty()) {
-            StringBuilder sb = new StringBuilder("新增 ").append(totalNewItems).append(" 条：");
-            for (int i = 0; i < titles.size(); i++) {
-                if (i > 0) sb.append("；");
-                sb.append(titles.get(i));
-            }
-            body = sb.length() > 200 ? sb.substring(0, 200) : sb.toString();
-        } else {
-            body = "新增 " + totalNewItems + " 条候选，点开同步查看";
-        }
-        boolean posted = NotificationBridge.postBasic(app, "inbox-watch", "研笺收件箱有新候选", body, "#inbox");
+        String labelTitle = p.getString("labelTitle", "研笺收件箱有新候选");
+        String body = formatWatchBody(
+            p.getString("labelBodyCount", "新增 {n} 条候选，点开同步查看"),
+            p.getString("labelBodyTitles", "新增 {n} 条："),
+            totalNewItems,
+            titles,
+            includeTitles
+        );
+        boolean posted = NotificationBridge.postBasic(app, "inbox-watch", labelTitle, body, "#inbox");
         if (posted) {
             saveKnown(p, currentNames);
             p.edit().putLong("lastNotifyAt", now).commit();

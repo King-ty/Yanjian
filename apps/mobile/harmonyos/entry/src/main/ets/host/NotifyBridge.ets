@@ -5,7 +5,16 @@ import { preferences } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { runInboxWatchOnce, readWatchState, updateWatchConfigState, updateWatchForegroundState } from './InboxWatchRunner';
+import type { InboxWatchLabelSet } from './InboxWatchRunner';
 import type { BridgeArgs } from './MobileHost';
+
+function validLabelStr(s: string): boolean {
+  return s.trim().length > 0 && s.length <= 120 && s.indexOf('\n') < 0 && s.indexOf('\r') < 0;
+}
+
+function validLabelTplStr(s: string): boolean {
+  return validLabelStr(s) && s.indexOf('{n}') >= 0;
+}
 
 export interface NotifyStatusResult {
   permissionEnabled: boolean;
@@ -251,6 +260,17 @@ export class NotifyBridge {
     }
 
     const enabled = args.enabled === true;
+    let labels: InboxWatchLabelSet | undefined = undefined;
+    if (args.labels !== undefined) {
+      const lt = args.labels.title;
+      const lbc = args.labels.bodyCount;
+      const lbt = args.labels.bodyTitles;
+      if (typeof lt !== 'string' || typeof lbc !== 'string' || typeof lbt !== 'string' ||
+        !validLabelStr(lt) || !validLabelTplStr(lbc) || !validLabelTplStr(lbt)) {
+        throw new Error('invalid_args');
+      }
+      labels = { title: lt, bodyCount: lbc, bodyTitles: lbt };
+    }
     const p = prefsOf(context);
     p.putSync('watchEnabled', enabled);
     p.putSync('watchTimes', JSON.stringify(unique));
@@ -259,7 +279,7 @@ export class NotifyBridge {
     p.putSync('repoBranch', branch);
     p.putSync('repoExpectedId', expectedId);
     p.flush();
-    updateWatchConfigState(context, enabled, args.includeTitles === true, ownerRepo, branch);
+    updateWatchConfigState(context, enabled, args.includeTitles === true, ownerRepo, branch, labels);
 
     scheduleNextTimeTimer(context);
     let scheduleError = '';

@@ -16,6 +16,8 @@ import { createGitHubTransport } from '../lib/sync/github-transport.ts';
 import { buildShareCandidate, extractSharedUrls } from '../lib/app/share-submit.ts';
 import { createConnectionConfigStore } from '../lib/app/connection-config.ts';
 import { createNotificationCoordinator } from '../lib/app/notification-coordinator.ts';
+import { createBrowserAppearance } from '../lib/platform/browser-appearance.ts';
+import { inboxWatchLabels } from '../lib/i18n/native.ts';
 import type { LifecyclePort } from '../lib/app/types.ts';
 import YanjianApp from '../components/yj-app.tsx';
 
@@ -43,6 +45,17 @@ const appLifecycle: LifecyclePort = {
 };
 
 async function main() {
+  const appearance = createBrowserAppearance({
+    storage: window.localStorage,
+    win: {
+      languages: navigator.languages || [navigator.language],
+      matchMedia: (q) => window.matchMedia(q),
+      addEventListener: (t, fn) => window.addEventListener(t, fn),
+      removeEventListener: (t, fn) => window.removeEventListener(t, fn),
+    },
+    doc: document,
+  });
+
   const nativeObj = (
     window as unknown as { YanjianNative?: { postMessage?: (s: string) => void } }
   ).YanjianNative;
@@ -219,9 +232,18 @@ async function main() {
         ...(c.expectedRepoId !== undefined ? { expectedRepoId: c.expectedRepoId } : {}),
       };
     },
+    getLabels: () => inboxWatchLabels(appearance.api.getAppearanceState().tr),
   });
   notifyCoord.start();
-  const controller = Object.assign(facade, notifyCoord.api);
+  let lastLabelLocale = appearance.api.getAppearanceState().locale;
+  appearance.api.observeAppearance(() => {
+    const cur = appearance.api.getAppearanceState().locale;
+    if (cur !== lastLabelLocale) {
+      lastLabelLocale = cur;
+      void notifyCoord.start();
+    }
+  });
+  const controller = Object.assign(facade, notifyCoord.api, appearance.api);
 
   createRoot(rootEl).render(
     <React.StrictMode>
@@ -237,9 +259,12 @@ void main().catch((err) => {
   const box = document.createElement('div');
   box.setAttribute('role', 'alert');
   box.className =
-    'm-4 rounded-xl border border-yj-line bg-white p-4 text-sm text-yj-ink';
+    'm-4 rounded-xl border border-yj-line bg-yj-surface p-4 text-sm text-yj-ink';
+  const isEn = document.documentElement.lang === 'en';
   box.textContent =
-    '手机接口尚未就绪，未改动任何本地数据：' +
+    (isEn
+      ? 'Mobile bridge not ready; no local data was changed: '
+      : '手机接口尚未就绪，未改动任何本地数据：') +
     (err instanceof Error ? err.message : String(err));
   rootEl.appendChild(box);
 });

@@ -10,11 +10,20 @@ interface DirEntry { name?: string; type?: string; }
 interface InboxItem { title?: string; }
 interface InboxFile { items?: InboxItem[]; }
 
+export interface InboxWatchLabelSet {
+  title: string;
+  bodyCount: string;
+  bodyTitles: string;
+}
+
 export interface WatchSharedState {
   watchEnabled: boolean;
   includeTitles: boolean;
   repoOwner: string;
   repoBranch: string;
+  labelTitle: string;
+  labelBodyCount: string;
+  labelBodyTitles: string;
   appForeground: boolean;
   appForegroundAt: number;
   baselineDone: boolean;
@@ -40,6 +49,9 @@ function defaultState(): WatchSharedState {
     includeTitles: false,
     repoOwner: '',
     repoBranch: 'main',
+    labelTitle: '研笺收件箱有新候选',
+    labelBodyCount: '新增 {n} 条候选，点开同步查看',
+    labelBodyTitles: '新增 {n} 条：',
     appForeground: false,
     appForegroundAt: 0,
     baselineDone: false,
@@ -78,6 +90,9 @@ export function readWatchState(context: common.Context): WatchSharedState {
       includeTitles: typeof o.includeTitles === 'boolean' ? o.includeTitles : d.includeTitles,
       repoOwner: typeof o.repoOwner === 'string' ? o.repoOwner : d.repoOwner,
       repoBranch: typeof o.repoBranch === 'string' && o.repoBranch ? o.repoBranch : d.repoBranch,
+      labelTitle: typeof o.labelTitle === 'string' && o.labelTitle ? o.labelTitle : d.labelTitle,
+      labelBodyCount: typeof o.labelBodyCount === 'string' && o.labelBodyCount.indexOf('{n}') >= 0 ? o.labelBodyCount : d.labelBodyCount,
+      labelBodyTitles: typeof o.labelBodyTitles === 'string' && o.labelBodyTitles.indexOf('{n}') >= 0 ? o.labelBodyTitles : d.labelBodyTitles,
       appForeground: typeof o.appForeground === 'boolean' ? o.appForeground : d.appForeground,
       appForegroundAt: typeof o.appForegroundAt === 'number' ? o.appForegroundAt : 0,
       baselineDone: o.baselineDone === true,
@@ -110,13 +125,28 @@ export function writeWatchState(context: common.Context, st: WatchSharedState): 
   }
 }
 
-export function updateWatchConfigState(context: common.Context, enabled: boolean, includeTitles: boolean, ownerRepo: string, branch: string): void {
+export function updateWatchConfigState(context: common.Context, enabled: boolean, includeTitles: boolean, ownerRepo: string, branch: string, labels?: InboxWatchLabelSet): void {
   const st = readWatchState(context);
   st.watchEnabled = enabled;
   st.includeTitles = includeTitles;
   st.repoOwner = ownerRepo;
   st.repoBranch = branch;
+  if (labels) {
+    st.labelTitle = labels.title;
+    st.labelBodyCount = labels.bodyCount;
+    st.labelBodyTitles = labels.bodyTitles;
+  }
   writeWatchState(context, st);
+}
+
+export function buildWatchBody(bodyCountTpl: string, bodyTitlesTpl: string, totalNewItems: number, titles: string[], includeTitles: boolean): string {
+  const n = String(totalNewItems);
+  let body = bodyCountTpl.split('{n}').join(n);
+  if (includeTitles && titles.length > 0) {
+    const prefix = bodyTitlesTpl.split('{n}').join(n);
+    body = prefix + titles.slice(0, 2).join(', ');
+  }
+  return body.length > 200 ? body.slice(0, 200) : body;
 }
 
 export function updateWatchForegroundState(context: common.Context, value: boolean): void {
@@ -157,7 +187,7 @@ async function httpsGetText(url: string, token: string, accept: string): Promise
   }
 }
 
-async function publishWatchNotify(context: common.Context, body: string): Promise<boolean> {
+async function publishWatchNotify(context: common.Context, title: string, body: string): Promise<boolean> {
   const enabled = await notificationManager.isNotificationEnabled();
   if (!enabled) return false;
   try {
@@ -172,7 +202,7 @@ async function publishWatchNotify(context: common.Context, body: string): Promis
       notificationSlotType: notificationManager.SlotType.SERVICE_INFORMATION,
       content: {
         notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
-        normal: { title: '研笺收件箱有新候选', text: body }
+        normal: { title: title, text: body }
       },
       wantAgent: agent
     });
@@ -325,11 +355,8 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
     return;
   }
 
-  let body = '新增 ' + String(totalNewItems) + ' 条候选，点开同步查看';
-  if (includeTitles && titles.length > 0) {
-    body = ('新增 ' + String(totalNewItems) + ' 条：' + titles.join('；')).slice(0, 200);
-  }
-  const posted = await publishWatchNotify(context, body);
+  const body = buildWatchBody(st2.labelBodyCount, st2.labelBodyTitles, totalNewItems, titles, includeTitles);
+  const posted = await publishWatchNotify(context, st2.labelTitle, body);
   if (posted) {
     const after = readWatchState(context);
     after.knownInboxNames = mergeUnique(after.knownInboxNames, currentNames);

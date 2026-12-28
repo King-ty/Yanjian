@@ -1,0 +1,56 @@
+import type { zhInbox } from '../zh/inbox.ts';
+
+export const enInbox: Record<keyof typeof zhInbox, string> = {
+  '待确认 {{pending}} · 已收录 {{accepted}} · 已忽略 {{dismissed}}':
+    'Pending {{pending}} · Accepted {{accepted}} · Dismissed {{dismissed}}',
+  '待确认 ({{n}})': 'Pending ({{n}})',
+  '已忽略 ({{n}})': 'Dismissed ({{n}})',
+  '全部 ({{n}})': 'All ({{n}})',
+  收件箱筛选: 'Inbox filters',
+  '搜索标题、摘要、主题…': 'Search title, summary, topic…',
+  搜索候选: 'Search candidates',
+  全部来源: 'All sources',
+  按来源筛选: 'Filter by source',
+  '连接 GitHub 同步': 'Connect GitHub to sync',
+  '已收录：': 'Accepted: ',
+  这里暂时没有候选: 'No candidates here right now',
+  '正在加载本机数据…': 'Loading local data…',
+  'Agent 投递新报告后，点击右上角同步即可拉取。':
+    'After agents submit new reports, tap sync in the top right to pull them.',
+  '可先去「设置」连接私有 GitHub 数据仓库，或稍后配置。':
+    'Go to Settings to connect a private GitHub data repo, or configure it later.',
+  '加载更多（已显示 {{shown}} / {{total}} 条）':
+    'Load more (showing {{shown}} / {{total}})',
+  自定义忽略理由: 'Custom dismiss reason',
+  '自定义理由(选填)': 'Custom reason (optional)',
+  自定义忽略: 'Dismiss with reason',
+  自定义补充理由: 'Custom note',
+  保存自定义: 'Save custom',
+  恢复候选: 'Restore candidate',
+  修改忽略理由: 'Edit dismiss reason',
+  '理由（点选/再点取消）：': 'Reason (click to toggle): ',
+  打开原文链接: 'Open original link',
+  '同源合并 {{count}} 条': 'Merged from {{count}} sources',
+  '关联：{{id}}（点击查看）': 'About: {{id}} (tap to view)',
+  '已把 {{count}} 条系统分享链接投入收件箱': 'Shared links sent to inbox: {{count}}',
+  '已投入收件箱，来源 share': 'Sent to inbox (source: share)',
+  '投递失败，请检查链接': 'Submit failed. Please check the link.',
+  链接快速投递: 'Quick link submit',
+  链接快速投递到收件箱: 'Quick link submit to inbox',
+  '粘贴 https:// 链接…': 'Paste an https:// link…',
+  '待投递链接 URL': 'Link URL to submit',
+  '投递中…': 'Submitting…',
+  投递: 'Submit',
+  '已在你的 Zotero 文库中（推送时会优先关联已有条目，不重复创建）':
+    'Already in your Zotero library (push links to the existing item instead of duplicating)',
+  '在 Zotero 中打开': 'Open in Zotero',
+  '同源合并共 {{count}} 条（收录或忽略将一并结算这组普通候选；交叉评议不受影响）':
+    '{{count}} merged items (accept or dismiss settles all normal candidates in this group; cross-reviews unaffected)',
+  '收录到正式库（可调整字段）': 'Accept into library (editable fields)',
+  记录类型: 'Record type',
+  主题: 'Topic',
+  标题: 'Title',
+  '关联研究问题（可多选）': 'Linked research questions (multi-select)',
+  忽略此候选: 'Dismiss candidate',
+  确认收录: 'Confirm accept',
+};

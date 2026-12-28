@@ -83,6 +83,8 @@ test('usePagedList pages items and resets window when filterKey changes', async 
   assert.equal(out(), '3/7:true:item-0,item-1,item-2');
 });
 
+import { createAppearanceCoordinator } from '../../lib/app/appearance-coordinator.ts';
+
 function makeSyncController(overrides = {}) {
   const calls = { autoSync: [], interests: [], export: 0 };
   const state = {
@@ -91,6 +93,11 @@ function makeSyncController(overrides = {}) {
     ...overrides,
   };
   const controller = {
+    ...createAppearanceCoordinator({
+      storage: { getItem: () => null, setItem: () => {} },
+      getSystemLanguages: () => ['zh-CN'],
+      isSystemDark: () => false,
+    }).api,
     subscribe: () => () => {},
     getState: () => state,
     setAutoSyncEnabled: (v) => calls.autoSync.push(v),

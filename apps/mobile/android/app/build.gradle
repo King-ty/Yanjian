@@ -16,8 +16,8 @@ android {
         applicationId 'app.yanjian.mobile'
         minSdk 26
         targetSdk 36
-        versionCode 705
-        versionName '0.7.5'
+        versionCode 800
+        versionName '0.8.0'
     }
 
     signingConfigs {

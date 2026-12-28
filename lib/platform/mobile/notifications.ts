@@ -85,6 +85,20 @@ function statusFromRaw(raw: unknown): NotificationStatusData {
   };
 }
 
+export function validNotificationLabels(labels: unknown): boolean {
+  if (labels === undefined) return true;
+  if (!plainObj(labels)) return false;
+  const t = labels.title;
+  const bc = labels.bodyCount;
+  const bt = labels.bodyTitles;
+  const okStr = (v: unknown): v is string =>
+    typeof v === 'string' &&
+    v.trim().length > 0 &&
+    v.length <= 120 &&
+    !/[\r\n]/.test(v);
+  return okStr(t) && okStr(bc) && okStr(bt) && bc.includes('{n}') && bt.includes('{n}');
+}
+
 export function createMobileNotificationPort(
   bridgeCall: BridgeCallFn,
 ): NotificationPort {
@@ -143,7 +157,8 @@ export function createMobileNotificationPort(
         typeof opts.enabled !== 'boolean' ||
         !validTimePoints(opts.times) ||
         typeof opts.includeTitles !== 'boolean' ||
-        !validInboxWatchRepo(opts.repo)
+        !validInboxWatchRepo(opts.repo) ||
+        !validNotificationLabels(opts.labels)
       ) {
         throw new MobileBridgeError(
           'invalid_args',
@@ -165,6 +180,7 @@ export function createMobileNotificationPort(
           includeTitles: opts.includeTitles,
           runNow,
           repo,
+          ...(opts.labels ? { labels: opts.labels } : {}),
         },
         { timeoutMs: runNow ? 35_000 : 15_000 },
       );

@@ -279,7 +279,7 @@ test('AgentTokensPanel auto-load, mint, clipboard success/failure and revoke flo
   assert.ok(textOf(v3.container).includes('网关口令列表拉取失败'), 'list load error displayed');
 });
 
-test('SettingsWorkspace renders all five sub-sections together with controller provider', async (t) => {
+test('SettingsWorkspace renders sub-sections together with controller provider', async (t) => {
   t.after(cleanupDom);
   const { controller } = createMockController({ githubConnected: true, gatewayUrl: 'https://gw.example' });
   await renderInDom(wrap(controller, React.createElement(SettingsWorkspace)));
@@ -289,4 +289,109 @@ test('SettingsWorkspace renders all five sub-sections together with controller p
   await waitFor(() => txt().includes('Zotero 直连推送'), 2500, 'text present');
   await waitFor(() => txt().includes('Obsidian 仓库同步'), 2500, 'text present');
   await waitFor(() => txt().includes('同步与本地数据'), 2500, 'text present');
+});
+
+
+import { AppearanceSection } from '../../components/settings/appearance-section.tsx';
+import { createAppearanceCoordinator } from '../../lib/app/appearance-coordinator.ts';
+
+test('AppearanceSection switches theme and language, shows storage error and translates inbox while keeping Chinese stored reason tag', async (t) => {
+  t.after(cleanupDom);
+  let failWrites = false;
+  const backing = new Map();
+  const coord = createAppearanceCoordinator({
+    storage: {
+      getItem: (k) => backing.get(k) ?? null,
+      setItem: (k, v) => {
+        if (failWrites) throw new Error('quota blocked');
+        backing.set(k, v);
+      },
+    },
+    getSystemLanguages: () => ['zh-CN'],
+    isSystemDark: () => false,
+  });
+  const sampleItem = {
+    id: 'C-i18n',
+    category: '论文',
+    title: 'Sample Paper',
+    topic: 'Agents',
+    url: 'https://example.com/p1',
+    body: 'Summary body',
+    date: '2026-12-28',
+    source: 'agent-a',
+    task: 'agent-a',
+    status: 'pending',
+    reason: '',
+  };
+  const mock = createMockController({
+    feed: { items: [sampleItem], records: [], counts: { pending: 1, accepted: 0, dismissed: 0, total: 1 } },
+  });
+  Object.assign(mock.controller, coord.api);
+
+  const InboxMod = await import('../../components/inbox-workspace.tsx');
+  const InboxWorkspace = InboxMod.default;
+  await renderInDom(
+    wrap(
+      mock.controller,
+      React.createElement(
+        'div',
+        null,
+        React.createElement(AppearanceSection),
+        React.createElement(InboxWorkspace, { goSettings: () => {} }),
+      ),
+    ),
+  );
+
+  const cardEl = () => document.querySelector('[data-testid="appearance-section"]');
+  assert.ok(textOf(cardEl()).includes('外观与语言'));
+  assert.ok(findButton('不感兴趣'));
+
+  const selects = () => cardEl().querySelectorAll('select');
+  await changeSelect(selects()[0], 'dark');
+  await actFlush();
+  assert.equal(coord.api.getAppearanceState().theme, 'dark');
+
+  await changeSelect(selects()[1], 'en');
+  await waitFor(() => textOf(cardEl()).includes('Appearance & language'), 2500, 'card switched to English');
+  assert.ok(textOf(cardEl()).includes('Follow system'));
+  assert.ok(document.documentElement.lang !== undefined);
+  await waitFor(() => Boolean(findButton('Not interested')), 2500, 'tag button now displayed in English');
+  assert.ok(findButton('Accept'));
+  assert.ok(!findButton('收录'));
+
+  await clickEl(findButton('Not interested'));
+  assert.ok(
+    mock.calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C-i18n' && c.args[1] === '不感兴趣'),
+    'dismiss action still passes Chinese stored REASON_TAGS value while UI is English',
+  );
+
+  failWrites = true;
+  await changeSelect(selects()[0], 'light');
+  await waitFor(() => {
+    const st = cardEl().querySelector('[role="status"]');
+    return st && st.textContent.includes('could not be saved');
+  }, 2500, 'storage error warning shown in current language');
+});
+
+test('AppearanceSection resolves system dark theme and system English language via refreshAppearance', async (t) => {
+  t.after(cleanupDom);
+  let dark = true;
+  let langs = ['en-US'];
+  const coord = createAppearanceCoordinator({
+    storage: { getItem: () => null, setItem: () => {} },
+    getSystemLanguages: () => langs,
+    isSystemDark: () => dark,
+  });
+  const mock = createMockController();
+  Object.assign(mock.controller, coord.api);
+  await renderInDom(wrap(mock.controller, React.createElement(AppearanceSection)));
+  assert.ok(textOf(document.body).includes('Appearance & language'));
+  assert.equal(coord.api.getAppearanceState().resolvedTheme, 'dark');
+  assert.equal(coord.api.getAppearanceState().locale, 'en');
+
+  dark = false;
+  langs = ['zh-CN'];
+  await actFlush(() => coord.api.refreshAppearance());
+  await waitFor(() => textOf(document.body).includes('外观与语言'), 2500, 'auto language refreshed back to Chinese');
+  assert.equal(coord.api.getAppearanceState().resolvedTheme, 'light');
 });

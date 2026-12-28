@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { KeyRound, Copy, Check, Trash2, RefreshCw } from 'lucide-react';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { buildAgentSetupPrompt } from '@/lib/agent-prompt.ts';
+import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from './ui/button.tsx';
 import { Input, Field } from './ui/input.tsx';
 
@@ -27,6 +28,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
 export default function AgentTokensPanel() {
   const controller = useController();
   const state = useControllerState();
+  const { tr, dateLocale } = useI18n();
   const [agent, setAgent] = useState('chatgpt');
   const [days, setDays] = useState(30);
   const [rows, setRows] = useState<TokenRow[]>([]);
@@ -60,7 +62,6 @@ export default function AgentTokensPanel() {
       }, 0);
       return () => clearTimeout(timer);
     }
-    // Only auto-load on mount; manual refresh button refreshes afterwards.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -86,11 +87,13 @@ export default function AgentTokensPanel() {
 
   return (
     <section
-      className="space-y-3 rounded-2xl border border-yj-line bg-white p-4 sm:p-5"
+      className="space-y-3 rounded-2xl border border-yj-line bg-yj-surface p-4 sm:p-5"
       data-testid="agent-tokens-panel"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">Agent 接入与口令管理</h2>
+        <h2 className="text-base font-semibold text-yj-ink">
+          {tr('Agent 接入与口令管理')}
+        </h2>
         <Button
           size="sm"
           variant="ghost"
@@ -98,16 +101,20 @@ export default function AgentTokensPanel() {
           onClick={() => void load()}
         >
           <RefreshCw className={'h-4 w-4 ' + (loading ? 'animate-spin' : '')} />{' '}
-          刷新列表
+          {tr('刷新列表')}
         </Button>
       </div>
       <p className="text-xs leading-5 text-yj-muted">
-        外部 Agent（ChatGPT、Kimi、Claude
-        等）拿这个口令通过极小兼容网关读今天的推荐白板、查重并投递候选。口令只能写候选收件箱，永远不能写你的正式库。生成后请立即复制保存，之后只显示元数据不再显示原文。
+        {tr(
+          '外部 Agent（ChatGPT、Kimi、Claude 等）拿这个口令通过极小兼容网关读今天的推荐白板、查重并投递候选。口令只能写候选收件箱，永远不能写你的正式库。生成后请立即复制保存，之后只显示元数据不再显示原文。',
+        )}
       </p>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Field label="绑定 Agent 标识（slug）" hint="1–24 位小写字母、数字或短横线">
+        <Field
+          label={tr('绑定 Agent 标识（slug）')}
+          hint={tr('1–24 位小写字母、数字或短横线')}
+        >
           <Input
             value={agent}
             onChange={(e) => setAgent(e.target.value.toLowerCase())}
@@ -116,16 +123,16 @@ export default function AgentTokensPanel() {
             autoCorrect="off"
           />
         </Field>
-        <Field label="有效期">
+        <Field label={tr('有效期')}>
           <select
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="min-h-11 w-full rounded-[10px] border border-[#d8e0eb] bg-white px-2"
+            className="min-h-11 w-full rounded-[10px] border border-yj-input bg-yj-surface px-2 text-yj-ink"
           >
-            <option value={7}>7 天</option>
-            <option value={30}>30 天</option>
-            <option value={90}>90 天</option>
-            <option value={180}>180 天</option>
+            <option value={7}>{tr('{{days}} 天', { days: 7 })}</option>
+            <option value={30}>{tr('{{days}} 天', { days: 30 })}</option>
+            <option value={90}>{tr('{{days}} 天', { days: 90 })}</option>
+            <option value={180}>{tr('{{days}} 天', { days: 180 })}</option>
           </select>
         </Field>
         <div className="flex items-end">
@@ -140,26 +147,29 @@ export default function AgentTokensPanel() {
             }
             onClick={() => void doMint()}
           >
-            <KeyRound className="h-4 w-4" /> 生成新口令
+            <KeyRound className="h-4 w-4" /> {tr('生成新口令')}
           </Button>
         </div>
       </div>
 
       {(!state.githubConnected || !state.gatewayUrl.trim()) && (
         <p className="rounded-lg bg-yj-pale px-3 py-2 text-xs text-yj-muted">
-          先在上方「GitHub 数据仓库连接」里填好网关地址并登录/保存 GitHub
-          Token，即可在这里直接签发口令。
+          {tr(
+            '先在上方「GitHub 数据仓库连接」里填好网关地址并登录/保存 GitHub Token，即可在这里直接签发口令。',
+          )}
         </p>
       )}
 
       {minted && (
         <div
-          className="space-y-2 rounded-xl border border-[#bfe8d8] bg-[#f0fbf7] p-3.5"
+          className="space-y-2 rounded-xl border border-yj-success-line bg-yj-success-bg p-3.5"
           data-testid="minted-token-box"
         >
-          <div className="text-sm font-semibold text-[#197260]">
-            口令已生成（绑定 {minted.agent}，
-            {new Date(minted.expiresAt).toLocaleDateString()} 到期）——请立即保存：
+          <div className="text-sm font-semibold text-yj-success">
+            {tr('口令已生成（绑定 {{agent}}，{{date}} 到期）——请立即保存：', {
+              agent: minted.agent,
+              date: new Date(minted.expiresAt).toLocaleDateString(dateLocale),
+            })}
           </div>
           <Input
             readOnly
@@ -180,7 +190,7 @@ export default function AgentTokensPanel() {
               ) : (
                 <Copy className="h-4 w-4" />
               )}
-              {copied === 'token' ? '已复制口令' : '复制口令'}
+              {copied === 'token' ? tr('已复制口令') : tr('复制口令')}
             </Button>
             <Button
               size="sm"
@@ -200,19 +210,21 @@ export default function AgentTokensPanel() {
               ) : (
                 <Copy className="h-4 w-4" />
               )}
-              {copied === 'prompt' ? '已复制接入说明' : '复制完整接入说明发给 AI'}
+              {copied === 'prompt'
+                ? tr('已复制接入说明')
+                : tr('复制完整接入说明发给 AI')}
             </Button>
           </div>
           {copied === 'prompt-failed' && (
             <p className="text-xs text-yj-warn">
-              浏览器限制了自动复制，请手动选中口令复制，或查看下方手动接入说明。
+              {tr('浏览器限制了自动复制，请手动选中口令复制，或查看下方手动接入说明。')}
             </p>
           )}
           <details className="mt-1 text-xs text-yj-muted">
             <summary className="cursor-pointer py-1 font-medium">
-              手动查看接入说明文本
+              {tr('手动查看接入说明文本')}
             </summary>
-            <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-white p-2 whitespace-pre-wrap">
+            <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-yj-soft p-2 whitespace-pre-wrap">
               {buildAgentSetupPrompt({
                 gatewayUrl: state.gatewayUrl,
                 token: minted.token,
@@ -234,12 +246,14 @@ export default function AgentTokensPanel() {
               key={r.id}
               className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
             >
-              <div>
+              <div className="text-yj-ink">
                 <span className="font-medium text-yj-ink">Agent · {r.agent}</span>
                 <span className="ml-2 text-xs text-yj-muted">
                   {r.expiresAt
-                    ? new Date(r.expiresAt).toLocaleDateString() + ' 到期'
-                    : '长期有效'}{' '}
+                    ? tr('{{date}} 到期', {
+                        date: new Date(r.expiresAt).toLocaleDateString(dateLocale),
+                      })
+                    : tr('长期有效')}{' '}
                   · <code>{r.id.slice(0, 8)}…</code>
                 </span>
               </div>
@@ -261,7 +275,7 @@ export default function AgentTokensPanel() {
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" />{' '}
-                {busyRow === r.id ? '处理中' : '吊销'}
+                {busyRow === r.id ? tr('处理中') : tr('吊销')}
               </Button>
             </li>
           ))}

@@ -4,13 +4,13 @@
 
 ## 1. 测试分层与职责
 
-全部 Node 测试基于 `node:test`，**不引入 Vitest / Jest / Testing Library / axe-core**，零新增运行时或测试依赖（使用已有的 `esbuild`、`jsdom`、React 19 自带 `act`、`fake-indexeddb` 和 Node 原生 `stripTypeScriptTypes`）。
+全部 Node 测试基于 `node:test`，**不引入 Vitest / Jest / Testing Library / axe-core**，测试层不新增依赖（使用已有的 `esbuild`、`jsdom`、React 19 自带 `act`、`fake-indexeddb` 和 Node 原生 `stripTypeScriptTypes`）。运行时自 `v0.8.0` 起新增 **`i18next` 核心包**用于中/英词表插值（不加 `react-i18next`，React 侧为自研薄 hook 绑定）。
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`） | 45 个文件，208 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） | 9 个文件，38 个用例（合计 Node 测试 **246** 个用例） |
-| 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量 | 12 套流程（全量合跑含构建约 62 秒） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`）、中/英词表一致性与占位符校验、字面量 `tr('...')` 全仓扫描、`locale`/`theme`/外观协调器、DOM 主题与浏览器外观初始化适配、原生通知 labels 校验与透传/格式化、Obsidian 翻译与原生标签契约（`i18n-appearance.test.mjs`） | 46 个文件，221 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） 含外观与语言设置卡及英文界面下分拣仍写中文存储标签值（`settings-sections.test.mjs`） | 9 个文件，40 个用例（合计 Node 测试 **261** 个用例） |
+| 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs` + `e2e-i18n-dark.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量、暗色模式与中/英切换（系统跟随与持久化、英文下忽略仍写中文 `REASON_TAGS` 值、暗色英文全页 WCAG 审计、320px 英文零横向溢出） | 13 套流程（全量合跑含构建实测约 81 秒） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
 ### 分工原则
@@ -31,12 +31,12 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 246 个用例全部通过）
+# 全量 Node 测试（unit + component，共 261 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 208 个用例（纯 Node，禁止引入 jsdom）
-npm run test:component   # 38 个用例（自动带 register-tsx）
+npm run test:unit        # 221 个用例（纯 Node，禁止引入 jsdom）
+npm run test:component   # 40 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
 node --test tests/unit/merge.test.mjs
@@ -64,7 +64,7 @@ npm run mobile:android:build # Gradle assembleDebug 打 APK
 npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（非 QA，无 QA eval 端点）
 # 仅供自动化 QA 驱动：node scripts/build-ios-sim.mjs --qa（编出 YANJIAN_QA_DRIVER 宏）
 
-# 全部 12 套 Playwright E2E（自动先以 YANJIAN_WEB_BASE=/Yanjian/ 重新构建）
+# 全部 13 套 Playwright E2E（自动先以 YANJIAN_WEB_BASE=/Yanjian/ 重新构建）
 npm run test:e2e
 
 # 只跑指定 E2E（支持逗号分隔多个 key）
@@ -73,7 +73,7 @@ E2E_ONLY=chromium,webkit,two-tabs npm run test:e2e
 E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 ```
 
-### `E2E_ONLY` 可用的 key（共 12 套 + 组合别名 `journeys`）
+### `E2E_ONLY` 可用的 key（共 13 套 + 组合别名 `journeys`）
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
@@ -88,9 +88,10 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 | `large-repo` | 2,000 条真实同步大库：初始同步约 2s、DOM 只渲染首屏 50 行、加载更多到 100 行、切到新筛选条件回到 50 行窗口（切回旧 key 恢复该 key 记忆的窗口）、搜索过滤毫秒级响应 | Chromium |
 | `a11y-keyboard` | 零依赖运行时 DOM 无障碍审计（canvas 解析 oklab/color-mix 颜色后的 WCAG 文本对比度 ≥4.5 / 大字 ≥3、按钮与链接可访问名、表单 label、无重复 ID、dialog 可访问名、tablist/aria-selected 关系）+ 纯键盘流（弹窗初始焦点进入、25 次 Tab 不逃逸焦点陷阱、Escape 关闭、Space 忽略 + Enter 撤销、复选框 Space 切换、#stats 统计页 DOM 审计与键盘 Enter 切换时间窗口） | Chromium |
 | `visual-layout` | 320 / 390 / 1280 三档宽度 × 五页签（含 `#stats`）：WCAG 24px 触控目标、无遮挡按钮两两不重叠（仅比较 5 点 `elementFromPoint` 均命中自身的完全可见按钮，避免把吸顶 header 下的正常滚动遮挡误判为重叠）、吸顶/吸底几何、长内容弹窗关闭按钮在视口内。截图存入 gitignored 的 `test-results/screenshots/` 供人工抽检 | Chromium |
+| `i18n-dark`（`scripts/e2e-i18n-dark.mjs`） | 外观与语言真实下拉切换、localStorage 跨刷新持久化、`html.lang`/`title` 同步、`auto` 切回系统语言/外观、`en-US` + OS dark 默认解析与 `emulateMedia` 实时切深浅色；英文下 3 个标签与自定义文案渲染、点英文「Not interested」远端落盘仍是中文 `不感兴趣`（且不写 `desk.json`）；收件箱/弹窗/图书馆/统计/设置/已忽略页在暗色英文下跑完整 `runA11yDomAudit`（WCAG 对比度、命名、label、ARIA）；320px 英文四页零横向溢出；页面零未捕获异常 | Chromium |
 
 补充说明：
-- 组合别名 `E2E_ONLY=journeys` 一次跑 `edit-conflict,external-push,deeplink,offline` 四套；不写 `E2E_ONLY` 时按顺序全跑 12 套。
+- 组合别名 `E2E_ONLY=journeys` 一次跑 `edit-conflict,external-push,deeplink,offline` 四套；不写 `E2E_ONLY` 时按顺序全跑 13 套。中文断言的老套件在 `browser.newContext` 上显式传 `locale: 'zh-CN'`（因为「语言跟随系统」在无头浏览器默认 `en-US` 下会正确解析成英文）。
 - 新增单套 E2E 时：在 `e2e-journeys.mjs`、`e2e-concurrency-scale.mjs` 或 `e2e-quality.mjs` 中写独立导出函数并在对应 `run*` 入口用 `want('<key>')` 注册，再在 `e2e-web.mjs` 第 534 行的组合触发条件中按需登记（非 `journeys` 子集的新组默认总会调用入口函数，由入口内部 `want` 自行过滤）。
 
 ## 3. 覆盖率门禁与统计口径
@@ -100,12 +101,12 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
 - **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前本地实测（Node 24，CI 在 Node 22 与 Node 24 下运行同一覆盖率门禁与阈值）：
-  - **行覆盖率 99.92%（11824 / 11834）**
-  - **函数覆盖率 97.15%（1159 / 1193）**
+  - **行覆盖率 99.93%（13446 / 13456）**
+  - **函数覆盖率 97.31%（1228 / 1262）**
 - **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
 - **纳入分母的代码**：
   - `lib/**/*.ts`、`gateway/**/*.ts`
-  - `components/**/*.ts(x)`、`hooks/**/*.ts(x)`（当前组件层 **100% 行 / 100% 函数**）
+  - `components/**/*.ts(x)`、`hooks/**/*.ts(x)`（当前组件层 **99.97% 行 / 100% 函数**）
   - `obsidian-plugin/src/github-store.ts`（插件纯数据层，当前行 99.47%、函数 100%）
 - **不纳入分母的代码**：
   - `tests/`、`scripts/`（测试与工具脚本本身）、`web/main.tsx`（构建期 `import.meta.env` 组合根，由 E2E 与真环境构建间接执行）
@@ -178,7 +179,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（macOS **246/246**：unit 208 + component 38；Linux CI 跳过 1 个 swiftc 测试为 245 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.92% 行：11824/11834，97.15% 函数：1159/1193**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（12 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（macOS **261/261**：unit 221 + component 40；Linux CI 跳过 1 个 swiftc 测试为 260 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.93% 行：13446/13456，97.31% 函数：1228/1262**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（13 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
 
@@ -201,7 +202,7 @@ test('example', async (t) => {
 
 - **`web/main.tsx`（浏览器组合根）**：
   - 顶层读编译期 `import.meta.env`（`VITE_DEFAULT_REPO`、`VITE_GATEWAY_URL`、`BASE_URL`），因此不纳入 Node `test:coverage` 分母。
-  - 默认空 env 的启动路径已被全部 12 套 E2E 在真实打包产物（`YANJIAN_WEB_BASE=/Yanjian/`）中执行；**非空 `VITE_GATEWAY_URL` 与非空 `VITE_DEFAULT_REPO` 构建产物**已在 preview OAuth 实测中实际构建并运行验证（预览构建同时传了非空 `VITE_GATEWAY_URL` 与 `VITE_DEFAULT_REPO` 临时私库），线上 Pages bundle 也已核验含非空 `gatewayUrl` 并在真登录后落 `#inbox`。
+  - 默认空 env 的启动路径已被全部 13 套 E2E 在真实打包产物（`YANJIAN_WEB_BASE=/Yanjian/`）中执行；**非空 `VITE_GATEWAY_URL` 与非空 `VITE_DEFAULT_REPO` 构建产物**已在 preview OAuth 实测中实际构建并运行验证（预览构建同时传了非空 `VITE_GATEWAY_URL` 与 `VITE_DEFAULT_REPO` 临时私库），线上 Pages bundle 也已核验含非空 `gatewayUrl` 并在真登录后落 `#inbox`。
 
 ### 5.3 已完成的真实环境 / 真宿主验证（非 mock，已跑通）
 
@@ -1364,3 +1365,52 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 
 - **已安装的原生手机 App（`v0.7.5` 及更早安装包）**：其内嵌 JS 早于本次修复，`SyncEngine` 仍是旧逻辑——只在「全新安装 App 后首次连接私库」时可能再产生一笔同样的无差异 `desk.json` 提交（不产生数据变化，仅多一条提交历史）；包含本修复的手机安装包需等下次发版打包后自然生效。本次未改 `package.json` 版本号、未发 `v0.7.6`、未重打手机安装包。
 - `v0.7.5` tag 及其 Release 附件、GitHub Pages 历史部署不受影响（Pages 已指向最新 `main` 修复版）。
+
+---
+
+## 19. 暗色模式与中/英 i18n（v0.8.0）实现、测试与原生模拟器实测（2026-12-28）
+
+> 版本 `0.8.0` / `800`。本轮实现暗色主题与中/英双语界面（含 Obsidian 插件文案与 Android/鸿蒙后台通知文案），并修复发版前预检发现的 ArkTS 严格模式编译问题。
+
+### 19.1 架构与硬约束落位
+
+- **i18n 核心（LifeLog 同构：`i18next` 核心 + 自写薄封装，不加 `react-i18next`）**：`package.json` 唯一新增运行时依赖为 `i18next`（与 LifeLog 同版本 `^26.4.2`）。`lib/i18n/index.ts` `createI18n(locale).tr` 每次调用独立 `createInstance()`，`initAsync: false` 同步初始化、`keySeparator: false`、`nsSeparator: false`、`escapeValue: false`、静态内置 `zh`/`en` 词表（不做异步懒加载，避免离线 chunk 与 loading/failed 分支状态）。中文字面量作 `MessageKey`，词表按功能命名空间拆为 `lib/i18n/messages/{zh,en}/{common,inbox,library,stats,settings,plugin}.ts`（每文件远低于 550 行门禁），每个英文文件以 `Record<keyof typeof zhNs, string>` 在编译期强约束 key 完全一致，`enMessages` 汇总再满足 `Record<MessageKey, string>`。
+- **显示翻译与数据协议分离**：`lib/i18n/labels.ts` 的 `categoryLabel` / `kindLabel` / `reasonTagLabel` / `displayReason` 只翻译显示标签；落库 `reason` 仍写 `REASON_TAGS` 中文规范标签（`不感兴趣`/`无新意`/`已看过`），`category === '论文'` 等业务判断保持中文协议值不动，用户自定义手写理由原样保留不翻译。`localizeSystemMessage` 只翻译精确命中词表 key 或明确系统状态正则模板的文本，未知文本原样透传。单测全仓扫描所有字面量 `tr('...')` 调用强制在词表内（漏词表直接挂测试）。
+- **偏好只存本机、架构分层过门禁**：`lib/app/appearance-coordinator.ts` 注入 `StorageLike`（键 `yanjian.appearance.v1`），语言偏好 `auto`（默认跟随系统）/`zh-CN`/`en` 与主题偏好 `auto`（默认跟随系统）/`light`/`dark`，返回按 `useSyncExternalStore` 要求记忆化且仅在真实变化时替换的快照对象，并按语言缓存 `tr` 引用；`storageError` 在写入失败时如实提示。`lib/platform/theme-dom.ts` 与 `browser-appearance.ts` 承担 DOM 操作（`html.dark`/`html.light` 类、`colorScheme`、`meta[name="theme-color"]`、`html.lang`、`document.title`、系统 `prefers-color-scheme` 与 `languagechange` 订阅），由 `web/main.tsx` 和 `mobile/main.tsx` 组合根在 `createRoot` 前创建并同步执行首屏主题/语言应用；`components`/`hooks`/`lib/app` 未引入任何 `window`/`document`/`localStorage` 全局（`arch:check` 113 模块全过）。`web/style.css` 采用 Tailwind v4 `@custom-variant dark (&:where(.dark, .dark *))` 与 `@theme inline` 语义色板（`yj-surface`/`yj-soft`/`yj-ink`/`yj-body`/`yj-muted`/`yj-link`/`yj-success*`/`yj-amber*` 等），组件中硬编码浅色背景/边框/文字 hex 已全部清零（扫描确认 0 残留）。
+- **原生后台通知文案（桥命令总数保持 14 不变）**：`configureWatch` 增加可选 `labels`（`InboxWatchLabels` `{title, bodyCount, bodyTitles}`，后两者含 `{n}` 占位而非 `{{n}}`，避免被 `i18next` 插值吞掉），经 `lib/platform/mobile/notifications.ts` `validNotificationLabels` 校验（非空、≤120 字、无换行、含 `{n}`）透传给原生，`notification-coordinator` 新增可选 `getLabels` 依赖，`mobile/main.tsx` 语言变化时调 `notifyCoord.start()` 静默重推配置（不改 `lastNotice`）。Android `NotificationBridge.configureWatch` 校验后存 `SharedPreferences`（`labelTitle`/`labelBodyCount`/`labelBodyTitles`），`InboxWatchRunner.formatWatchBody` 后台直接格式化；鸿蒙 `NotifyBridge` 校验 `InboxWatchLabelSet` 后通过 `updateWatchConfigState` 写入跨进程共享状态 JSON（`labelTitle`/`labelBodyCount`/`labelBodyTitles`），独立 `:workScheduler` 进程直读磁盘状态格式化，主/扩展进程不混写 preferences；两端缺省回退中文默认模板。iOS 忽略多余 `labels` 字段仍返回 `unsupported-background-check`。网页端用 `withNoopNotificationApi` 与真实 `appearance.api` 组合（网页语言/暗色同样完整可用）。
+- **Obsidian 插件共享词表**：`obsidian-plugin/src/main.ts` 直接复用 `lib/i18n` `createI18n`（缓存当前 locale 实例避免每行渲染重复建实例）与 `labels.ts` 显示映射；插件设置 `language` 存于插件自己的 `data.json`（Obsidian `saveData`），设置页可选「跟随系统（读 Obsidian `moment.locale()`）/ 中文 / English」，切换后即时重绘设置页与已打开侧边栏视图；忽略理由下拉 `value` 保持中文 `r`（源码 `value: r`），仅 `text` 显示翻译；命令面板与丝带提示名称在插件重载后更新（设置描述中已如实说明）。`obsidian-plugin/main.js` 未修改、未提交，`build:obsidian` 仅输出 gitignored `dist-obsidian/`。
+
+### 19.2 本地门禁与全量 E2E 实测（macOS Node 24）
+
+- **测试规模变化**：新增 `tests/unit/i18n-appearance.test.mjs`（unit 文件 **45 → 46**，unit 用例 **208 → 221**）；在 `tests/component/settings-sections.test.mjs` 内新增 2 个外观/英文切换测试（组件文件仍 **9** 个，用例 **38 → 40**）。合计 **55 个测试文件、261 个用例**（macOS `npm test` **261/261 全过**；Linux CI 跳过 1 个 `swiftc` 用例为 **260 pass + 1 skipped，0 fail**）。新词表各 `.ts`、coordinator、`theme-dom`/`browser-appearance`、native labels、`labels.ts` 与外观卡均达 **100% 行/函数覆盖**（组件层整体 99.97% 行来自历史 `notifications-section.tsx:24` 旧未覆盖行）。
+- **覆盖率门禁**：`npm run test:coverage` 通过，格式化后实测 **行 99.93%（13446/13456）、函数 97.31%（1228/1262）**（阈值 ≥99.5% / ≥96%）；`AGENTS.md` 与本文当前统计行已同步该值。
+- **`npm run verify`（0.8.0 / 800）13 步全部通过**：隐私扫描 **340 文件**通过（维护者私库坐标与路径门禁规则全部生效）、`arch:check` **113 个 TS/TSX 模块 ≤550 行**通过、oxlint 0 警告 0 错误、`oxfmt` 格式检查通过、5 个隔离 `tsc` 目标通过、覆盖率门禁通过、Web 与移动 Web 构建冒烟通过（主 bundle gzip **128.9 KB** ≤160KB 预算）、`mobile:project:check` 通过（三端 **14 桥命令**对齐、最小权限与签名隐私检查通过）、Obsidian 插件构建通过（`dist-obsidian`）、Worker `--dry-run` 通过。
+- **`npm run test:e2e`：13 套 Playwright E2E 全部 PASS**（实测全量合跑含构建约 81 秒）：原 12 套全部保留通过（其中 `e2e-web.mjs` 两处此前未设 `locale` 的 context 补齐 `locale: 'zh-CN'` 后语言跟随系统稳定解析中文），新增第 13 套 `i18n-dark`（`scripts/e2e-i18n-dark.mjs`）实测通过：浅色中文默认 → 下拉切深色/英文 → 跨刷新持久化 → 英文标签按钮渲染（中文标签按钮计数 0）→ 收件箱、详情弹窗、图书馆、统计、设置、已忽略页在**暗色英文下逐一跑通完整 `runA11yDomAudit`（WCAG 对比度 ≥4.5/3.0、可访问名、label、无重复 ID、dialog 名、tab ARIA）** → 点击英文「Not interested」产生真实远端提交且**落盘 `data/decisions`/`data/feedback.json` 含中文 `不感兴趣`、不含 `Not interested`、`data/desk.json` 不变** → 320px 宽度下英文暗色 `#inbox`/`#library`/`#stats`/`#settings` 四页 `scrollWidth <= innerWidth` 零横向溢出 → 切回 `auto` 恢复中文/浅色 → 全新 `en-US` + OS dark context 默认英文暗色，且 `emulateMedia` 实时切浅/深色无需刷新即跟随。全程零未捕获 `pageerror`；人工 `ReadMediaFile` 查看 390px 暗色英文截图确认视觉正常。
+
+### 19.3 原生三端包预编译与产物深度核验（发版前在最终源码树完成）
+
+- **原生编译踩坑（推 tag 前本地预编译拦截）**：鸿蒙 `BridgeArgs` 初次写作内联对象字面量类型 `labels?: { ... }`，被 ArkTS 严格编译器以 `arkts-no-obj-literals-as-types` 拒绝（尚未 commit/push/tag）。改为命名接口 `WatchLabelsArgs` 后 `mobile:harmony:build`（hvigor ArkTS 编译器）一次编译通过（仅常规 `No signingConfig found` 与系统 API throw 提示 WARN，无 error）；Android `NotificationBridge.java` / `InboxWatchRunner.java` 经 Gradle `assembleRelease` `javac` 编译并 `apksigner verify` 通过。
+- **三包本地预检**（构建自 0.8.0 / 800 非 QA 源码树，暂存 `/tmp/yanjian-release-0.8.0/`，`SHA256SUMS.txt` `shasum -a 256 -c` 全 OK；下面哈希在写文档前再次对磁盘上的暂存包重算并与先前记录逐字断言一致）：
+  - `yanjian-android-0.8.0-release.apk`（236,777 字节）：SHA-256 `3ccef9898ef1ce6a1c4abb479f6baf5ae825a732bc8f0cda62e35f8c313b51b5`；`versionCode='800' versionName='0.8.0'`；证书 SHA-256 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与历史版本同 keystore 可覆盖升级）；权限精确为 4 项（`INTERNET`、`ACCESS_NETWORK_STATE`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`）。
+  - `yanjian-harmonyos-0.8.0-unsigned.hap`（801,432 字节）：SHA-256 `4dfdd93af136c8b3be5264f6087c8c5da916468eff74e750524a95af8e752bd3`；未签名（零签名块/证书/profile 文件），`versionName=0.8.0` / `versionCode=800`，`requestPermissions` 仅 `['ohos.permission.INTERNET']`。
+  - `yanjian-ios-0.8.0-unsigned.ipa`（400,896 字节）：SHA-256 `3a46127166a2aab9154f3176bbaafac647131c771fba089eec553a284e7f0a5a`；主 App 与 `PlugIns/YanjianShare.appex` 均 `arm64`、`platform IOS`（非模拟器）、未签名（零 `_CodeSignature`/`embedded.mobileprovision`）、plist 版本均 `0.8.0`/`800`，二进制零 `/Users/`、`/home/`、`Objects-normal/`（由 `build-ios-device-ipa.mjs` 内置 `strip -S` 与硬断言保证）。
+  - 三包**解压后逐文件扫描** `/Users/`、`Objects-normal/`、私库坐标、QA 私库完整名/数字 `repoId`、`PUBLISH_AGENT_REMINDER` **全为 0 命中**；三包均确认包含英文词表串（`Appearance & language`、`Not interested`）与暗色底色值 `#0f1522`（证明暗色与英文确实已打进原生安装包）。
+
+### 19.4 真 Android 无头模拟器冒烟实测（0.8.0 非 QA debug 包，零 Mac 鼠标键盘、零 GitHub 登录）
+
+- **隔离与清理纪律**：测试前 `adb devices` 为空（无物理手机连接，adb daemon 原本未运行）；临时新建 AVD（`system-images;android-36;default;arm64-v8a`、`pixel_6`），最终全绿轮序列 `emulator-5582`（端口 `5582`），全程仅 `adb` + WebView CDP 驱动，**未发送任何 Mac `CGEvent`/System Events 鼠标键盘事件、未登录 GitHub、App 处于未配置仓库的本机模式（对任何 GitHub 私库零写入）**；用户原有 `LifeLog_PublicRelease_API36` AVD 全程未碰。测试结束后 qemu 进程全退（`pgrep qemu-system` 空）、临时 AVD 删除（`avdLeftover=false`）、端口转发清除、`adb kill-server` 恢复 daemon 停止状态；用户原 AVD `.ini` 复核仍在。
+- **实测通过项（全部真实运行结果）**：
+  - 系统默认 `navigator.language='en-US'` 且语言为 `auto` → 首屏 `document.documentElement.lang === 'en'`、浅色默认（`dark: false`）。
+  - 设置页下拉切主题 `dark` → WebView `html.dark` 与 `colorScheme === 'dark'` 生效；切语言 `English` → `html.lang === 'en'`，设置卡显示英文 `Appearance & language`。
+  - **原生 `SharedPreferences`（`run-as` 直读 `shared_prefs/yanjian_notify_prefs.xml`）**：语言切英文后 `labelTitle` 变为 `New Yanjian inbox candidates`，切回中文后变为 `研笺收件箱有新候选`——证明 TS `labels` → 桥 `configureWatch` → Java 校验 → 原生持久化与语言变化重推在真 Android 运行链路成立。
+  - 原生桥直接收发验证：缺少 `{n}` 占位的非法 labels 被原生拒绝返回 `{"ok":false,"code":"invalid_args"}`；合法自定义英文模板被接受（`ok: true`）并写入 `SharedPreferences`。
+  - WebView 未捕获异常数组为空（0）；截图 `test-results/screenshots/android-0.8.0-dark-en.png`（gitignored）已人工查看，暗色、英文、原生状态栏、控件与底部导航布局正常无溢出。
+- **测试脚本踩坑记录（已当场清理干净）**：第一轮测试最后一步手搓裸桥 JSON 时 `id` 写成了非 UUID 字符串，被 Android 原生 `postMessage` 信封正则 `^[0-9a-f-]{36}$` 按设计静默忽略（未进入业务执行），断言因未收到响应超时而红；第二轮重试时 Node 因 `Runtime.evaluate` 会话悬挂未决顶层 await 以 exit 13 直接退出跳过异步 `finally`，残留了一个临时 qemu/AVD。发现后立即按精确进程命令行核对杀掉了该临时 qemu、删除临时 AVD 并停掉 adb server；最终轮改用合法 `crypto.randomUUID()`、给每次 CDP 调用加超时重连，并加同步 `process.on('exit')` 兜底清理（`spawnSync`），一次全绿且清理零残留。**教训：测原生桥必须发 36 位 UUID `id`，且设备测试脚本必须有同步 exit 兜底清理，不能只依赖异步 `finally`。**
+
+### 19.5 诚实未测边界（本轮未闭合，供后续跟进）
+
+- **物理手机全程未触碰**：Android / 华为鸿蒙 / iPhone 真机上的深色 WebView 显示、后台定时拉取通知文案语言与通知权限弹窗均未实测（按项目既定策略交由用户实测提 issue 跟进）。
+- **鸿蒙模拟器后台通知未复跑**：本轮未在鸿蒙模拟器上重装/运行验证 `InboxWatchRunner` 的 `labels` 读取与 `buildWatchBody` 格式化（此前模拟器已被删；鸿蒙侧已通过 hvigor ArkTS 真编译、`mobile:project:check`、共享状态 JSON 字段默认值/回退逻辑审阅及与已实测 TS/Android 同构模板一致的单测/静态契约核验）。`:workScheduler` 扩展进程读取 labels 与实发通知文案仍属模拟器/真机待实测边界。
+- **Obsidian 宿主内新语言下拉未实开**：本轮未启动真实 Obsidian 桌面宿主手动切换插件语言下拉查看界面重绘（`npm run build:obsidian` 真 esbuild 打包通过；插件 `github-store` 数据层既有单测全过；共享 `createI18n` 英文词表、`reasonTagLabel` 映射及源码中 `value` 保持中文 `r` 的契约均有单测断言；插件语言值归一化 `languagePreference` 有单测覆盖）。界面即时重绘在宿主内表现属待实测边界。
+- **iOS**：后台定时拉取仍不支持（`unsupported-background-check`）；未签名 IPA 仍未在物理 iPhone 通过 SideStore/AltStore 实测；语言切换在 WKWebView 内复用共享 `mobile/` bundle（Web E2E 已覆盖同一 React 与偏好代码）。
+- 语言/外观偏好仅本机保存（不进 `data/` 同步、不产生 Git 提交）；跨设备语言/外观不跟随同步属刻意设计，非缺陷。

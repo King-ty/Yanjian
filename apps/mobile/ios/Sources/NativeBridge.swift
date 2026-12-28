@@ -88,7 +88,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
     private func execute(command: String, args: [String: Any]) async throws -> Any {
         switch command {
         case "appInfo":
-            return ["platform": "ios", "version": "0.7.5", "protocolVersion": 1]
+            return ["platform": "ios", "version": "0.8.0", "protocolVersion": 1]
         case "credentials.readAll":
             return try KeychainStore.readAll()
         case "credentials.write":

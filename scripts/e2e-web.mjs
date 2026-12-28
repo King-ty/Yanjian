@@ -265,6 +265,7 @@ async function runOAuthCallbackFlow(browserType) {
       viewport: { width: 390, height: 844 },
       isMobile: true,
       hasTouch: true,
+      locale: 'zh-CN',
       serviceWorkers: 'block',
     });
     const page = await context.newPage();
@@ -413,6 +414,7 @@ async function runAgentTokenWebFlow(browserType) {
       viewport: { width: 390, height: 844 },
       isMobile: true,
       hasTouch: true,
+      locale: 'zh-CN',
       serviceWorkers: 'block',
     });
     const page = await context.newPage();
@@ -546,6 +548,12 @@ try {
     only: only.length ? only : [],
   });
   await runQualityE2E({
+    chromium,
+    siteUrl,
+    only: only.length ? only : [],
+  });
+  const { runI18nDarkE2E } = await import('./e2e-i18n-dark.mjs');
+  await runI18nDarkE2E({
     chromium,
     siteUrl,
     only: only.length ? only : [],

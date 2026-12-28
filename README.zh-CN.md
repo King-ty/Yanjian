@@ -49,6 +49,7 @@
   - **Zotero**：数字 User ID + API Key 存浏览器 `CredentialPort`（不勾记住绝不写 `localStorage`）；收藏夹下拉**自动翻页拉全**；收录后自动推送（`autoPush`）真正生效；推送前标题短语召回 + 客户端精确 DOI / `Yanjian-ID` / URL 查重防重复；带 `Zotero-Write-Token` 幂等与 `If-Unmodified-Since-Version` 版本冲突保护（真 412 映射为版本冲突提示）；`zotero://` 跳转链接。
   - **Obsidian Git 私库直写**：单独的 vault 专用 fine-grained PAT 存 `CredentialPort`；写入前强制核实仓库 `private`、未归档、`full_name` 与数字 `repoId` 匹配；输出标准 YAML frontmatter + `[[研究问题]]` 双链，用 `createCommitOnBranch` 非强推 CAS 提交；**只覆盖带相同 `yanjian_id` 的研笺笔记**，撞你手写同名笔记自动换带后缀文件名；提供 `obsidian://` 跳转链接。外部推送失败绝不回滚已保存的研笺记录。
 - **轻量内置正式库、冲突裁决与删除恢复**：四类记录、星标、主题、关联与反链、跨类搜索；冲突支持「采用本机/远端」与「手动编辑合并」；删除走墓碑（`data/tombstones.json`）防旧缓存复活，删除前自动建本地备份快照，「最近删除（可恢复）」面板可找回。
+- **暗色模式与中/英双语界面（偏好仅本机保存，不进 Git 同步）**：设置页「外观与语言」提供「外观：跟随系统 / 浅色 / 深色」与「语言：跟随系统 / 中文 / English」，首屏渲染前即应用避免闪白；手机原生后台收件箱通知的标题与正文模板也随所选语言下发（原生桥命令仍为 14 个）。偏好只保存在本机浏览器/本机存储，绝不写入 Git 私有数据仓库。内置 Obsidian 插件也支持独立的插件语言选择（默认跟随 Obsidian 界面语言，命令面板名称在插件重载后更新）。为兼容现有数据契约与历史账本，落库的 `REASON_TAGS` 忽略理由标签和候选 `category` 字段仍保存中文规范值，仅界面显示文字翻译。
 - **内置 Obsidian 侧边栏轻量插件**：`obsidian-plugin/`（桌面与手机版 Obsidian，`npm run build:obsidian` 生成可直接手动安装的 `dist-obsidian/main.js` 和 `manifest.json`），在侧边栏刷收件箱、收录/忽略/恢复、打开本地笔记、把当前笔记投回研笺。见 [`obsidian-plugin/README.md`](obsidian-plugin/README.md)。
 - **持久化与离线外壳**：未同步改动额外镜像到 `localStorage` 日志（即使浏览器清掉 IndexedDB 也能找回）+ 申请 `storage.persist()` 持久化 + Service Worker 离线应用壳（不拦截任何跨域 API，只有用户点「更新」且同步保护通过才刷新）。
 
@@ -120,11 +121,11 @@ npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（内嵌 Yanjia
 有两条零成本在 iPhone 上使用研笺的路径（作者不需要交 $99 苹果开发者年费，也不需要自己有 iPhone）：
 
 1. **网页版「添加到主屏幕」（推荐给所有 iPhone 用户，最省事）** — 用 Safari 打开 `https://king-ty.github.io/Yanjian/` → 点「分享」→ **「添加到主屏幕」**。`index.html` 与 `auth/callback/index.html` 均已加入 `apple-touch-icon`（180×180 新品牌图标，打入哈希 `assets/`）和 `apple-mobile-web-app-capable` / `mobile-web-app-capable` / `apple-mobile-web-app-status-bar-style`（`default`）/ `apple-mobile-web-app-title` 配置，从主屏幕点开即全屏 App 体验。收件箱筛选与 GitHub 同步等核心功能与桌面一致；「别的 App 分享面板里直接出现研笺」与原生本地通知需原生壳。
-2. **未签名真机 IPA（`yanjian-ios-0.7.5-unsigned.ipa`）供 SideStore / AltStore 免费自签** — GitHub Release 额外提供**真机专用 `arm64`（Mach-O `platform IOS`，非模拟器）且完全未签名**的 `.ipa`（含 `Payload/YanjianMobile.app` 与内嵌 `PlugIns/YanjianShare.appex`、`CFBundleSupportedPlatforms=[iPhoneOS]`、新品牌图标资产，无 `_CodeSignature`、无 `embedded.mobileprovision`、无 QA 测试仓锁）。由 `npm run mobile:ios:ipa`（`scripts/build-ios-device-ipa.mjs`）构建。
-   - **用户用自己的免费 Apple ID 安装步骤**：（1）按 SideStore（或 AltStore）官方指引在 iPhone 上装好侧载工具（首次配置需电脑一次，之后 SideStore 用手机本地回环 VPN 自动续签）。（2）在 iPhone 上下载 `yanjian-ios-0.7.5-unsigned.ipa`，用 SideStore 导入打开。（3）在 SideStore 中登录**用户自己的免费 Apple ID** 进行签名——SideStore 会替用户向苹果申请绑定**该台手机 UDID** 的描述文件，因此官方发布的 IPA 本身不含任何人的 Team ID 或描述文件。（4）按提示保持 SideStore 续签 VPN 工作：免费签名有效期 7 天，由 SideStore 自动刷新。（5）在研笺内先登录 GitHub 并配置数据私库，再使用分享/粘贴投递。
+2. **未签名真机 IPA（`yanjian-ios-0.8.0-unsigned.ipa`）供 SideStore / AltStore 免费自签** — GitHub Release 额外提供**真机专用 `arm64`（Mach-O `platform IOS`，非模拟器）且完全未签名**的 `.ipa`（含 `Payload/YanjianMobile.app` 与内嵌 `PlugIns/YanjianShare.appex`、`CFBundleSupportedPlatforms=[iPhoneOS]`、新品牌图标资产，无 `_CodeSignature`、无 `embedded.mobileprovision`、无 QA 测试仓锁）。由 `npm run mobile:ios:ipa`（`scripts/build-ios-device-ipa.mjs`）构建。
+   - **用户用自己的免费 Apple ID 安装步骤**：（1）按 SideStore（或 AltStore）官方指引在 iPhone 上装好侧载工具（首次配置需电脑一次，之后 SideStore 用手机本地回环 VPN 自动续签）。（2）在 iPhone 上下载 `yanjian-ios-0.8.0-unsigned.ipa`，用 SideStore 导入打开。（3）在 SideStore 中登录**用户自己的免费 Apple ID** 进行签名——SideStore 会替用户向苹果申请绑定**该台手机 UDID** 的描述文件，因此官方发布的 IPA 本身不含任何人的 Team ID 或描述文件。（4）按提示保持 SideStore 续签 VPN 工作：免费签名有效期 7 天，由 SideStore 自动刷新。（5）在研笺内先登录 GitHub 并配置数据私库，再使用分享/粘贴投递。
    - **免费账号限制与代码兜底**：免费 Apple ID **不支持 App Groups 能力**（苹果官方限制）。SideStore/AltStore 重签剥掉 App Group 权限后，`FileManager.containerURL(forSecurityApplicationGroupIdentifier:)` 返回 `nil`，`ShareQueueStore.isAvailable` 为 `false`，此时 `YanjianShare` 自动切换为**「复制链接」兜底界面**（不再写不存在的共享队列，也不再 1.8 秒自动关闭），用户点「复制链接」后链接写入 `UIPasteboard`、按钮变为「已复制」并给出操作指引；随后打开研笺在收件箱「链接快速投递」框粘贴并点「投递」。有 App Group 容器时（模拟器或付费签名）保持原有行为（写入 flock 锁保护的共享队列、1.8 秒自动关闭）。免费账号同时最多侧载 3 个 App（苹果上限），主 App 本地通知不需要付费能力、可正常使用。
    - **投递前提边界（重要）**：研笺移动端的链接投递（`submitSharedUrlImpl`）是向**远端 GitHub 数据私库 `inbox/` 写入不可变 `agent-share` 文件**，所以必须先登录 GitHub 并配置数据仓库。未登录时主 App 会从原生分享队列弹出链接后逐条投递失败并跳过（既有行为），导致这几条队列链接丢失——请务必先登录再使用分享入口。
-   - **测试证据与诚实边界**：单测覆盖了 IPA 校验/清理逻辑，并用 `swiftc` 真编译执行 `ShareQueueStore.swift` 验证有容器与 `nil` 容器两种情况。在 iOS 模拟器（`YanjianMobileQA-iPhone`）上用临时宿主编译了**仓库原样 `ShareQueueStore.swift` 和 `ShareViewController.swift`**，带断言和截图实测两条路径均通过（正常路径入队 1 条且隐藏复制按钮；无容器兜底界面按钮无重叠，点击后精确写入 `UIPasteboard`），并验证非 QA `0.7.2` 主 App 把 App Group 队列文件消费清空为 `[]`。**但是，`yanjian-ios-0.7.5-unsigned.ipa` 未在物理 iPhone 上通过 SideStore/AltStore 真实侧载安装测试**（无物理设备）。如遇问题欢迎提 GitHub issue。
+   - **测试证据与诚实边界**：单测覆盖了 IPA 校验/清理逻辑，并用 `swiftc` 真编译执行 `ShareQueueStore.swift` 验证有容器与 `nil` 容器两种情况。在 iOS 模拟器（`YanjianMobileQA-iPhone`）上用临时宿主编译了**仓库原样 `ShareQueueStore.swift` 和 `ShareViewController.swift`**，带断言和截图实测两条路径均通过（正常路径入队 1 条且隐藏复制按钮；无容器兜底界面按钮无重叠，点击后精确写入 `UIPasteboard`），并验证非 QA `0.7.2` 主 App 把 App Group 队列文件消费清空为 `[]`。**但是，`yanjian-ios-0.8.0-unsigned.ipa` 未在物理 iPhone 上通过 SideStore/AltStore 真实侧载安装测试**（无物理设备）。如遇问题欢迎提 GitHub issue。
 
 `scripts/prepare-mobile.mjs` 只把构建好的 `dist-mobile` 拷进已 gitignore 的原生资源目录，并在原生编译前断言严格 CSP。修改 iOS 原生工程结构时需同步手工维护 `apps/mobile/ios/project.yml` 与已提交的 `YanjianMobile.xcodeproj/project.pbxproj`（**不要直接运行 `xcodegen` 覆盖 `project.pbxproj`**——实测会丢失扩展嵌入阶段的 `CodeSignOnCopy`、重命名 `Embed App Extensions` 并重新生成 ID；仓库已提交 `.pbxproj`，直接用 `xcodebuild` 构建不需要装 `xcodegen`）。
 
@@ -148,7 +149,7 @@ npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（内嵌 Yanjia
 
 | 位置 | 责任 |
 | --- | --- |
-| `lib/` | 单一事实源：`domain/` 纯领域规则、`app/` 无界面应用门面、`platform/` 端口与适配器、`sync/` 拉取/三方合并/非强推 CAS 同步、`usecases.ts` 与 `external-push.ts`（Zotero/Obsidian 直连） |
+| `lib/` | 单一事实源：`domain/` 纯领域规则、`app/` 无界面应用门面（含本机外观/语言偏好协调器）、`i18n/` 中英词表与显示映射、`platform/` 端口与适配器（含主题 DOM 适配）、`sync/` 拉取/三方合并/非强推 CAS 同步、`usecases.ts` 与 `external-push.ts`（Zotero/Obsidian 直连） |
 | `web/`、`components/`、`hooks/` | 手机优先 React 19 + Vite 静态前端（hash 路由、严格 meta CSP、离线 SW 外壳）。`web/main.tsx` 是网页唯一组合根，OAuth 登录成功固定回 `#inbox`；`mobile/main.tsx` 是原生包内组合根 |
 | `lib/platform/mobile/` 与 `apps/mobile/` | 纯 TS 原生桥客户端/平台适配（`lib/platform/mobile/`，含可选 QA 非测试仓写拦截护栏）与三端只做手机版的原生薄壳（`apps/mobile/{harmonyos,android,ios}/`）。`lib/app/share-submit.ts` 构造 `agent-share` 候选，`components/mobile-link-dock.tsx` 提供原生链接投递区（网页端自动隐藏） |
 | `gateway/` | 极简 Cloudflare Worker（`worker.ts` 纯路由、`routes/`、KV 哈希口令、OAuth 换码与自助口令管理；`cutover-entry.ts` 用于仍挂有旧 DO 绑定的槽位安全切槽） |
@@ -234,11 +235,11 @@ node scripts/library.mjs verify ../my-data
 
 ```sh
 npm ci
-npm test              # 246 个 node:test + jsdom 测试（无 Vitest）
+npm test              # 261 个 node:test + jsdom 测试（无 Vitest）
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）
-npm run test:e2e      # 12 套 Playwright E2E（支持 E2E_ONLY=... 过滤）
+npm run test:e2e      # 13 套 Playwright E2E（支持 E2E_ONLY=... 过滤）
 ```
 
 贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)、[AGENTS.md](AGENTS.md)、[测试指南](docs/testing.md)（分层与当前未测边界）和 [SECURITY.md](SECURITY.md)（漏洞私下报告方式）。

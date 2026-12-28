@@ -5,6 +5,7 @@ import { createWebPlatform } from '../lib/platform/index.ts';
 import { createAppFacade } from '../lib/app/app-facade.ts';
 import type { LifecyclePort } from '../lib/app/types.ts';
 import { watchWebAppUpdates } from '../lib/platform/web-updates.ts';
+import { createBrowserAppearance } from '../lib/platform/browser-appearance.ts';
 import YanjianApp from '../components/yj-app.tsx';
 
 const browserLifecycle: LifecyclePort = {
@@ -30,7 +31,17 @@ const browserLifecycle: LifecyclePort = {
   },
 };
 
-// Composition root: the ONLY place wiring import.meta.env and browser globals into core.
+const appearance = createBrowserAppearance({
+  storage: window.localStorage,
+  win: {
+    languages: navigator.languages || [navigator.language],
+    matchMedia: (q) => window.matchMedia(q),
+    addEventListener: (t, fn) => window.addEventListener(t, fn),
+    removeEventListener: (t, fn) => window.removeEventListener(t, fn),
+  },
+  doc: document,
+});
+
 const facade = createAppFacade({
   platform: createWebPlatform(),
   storage: window.localStorage,
@@ -56,8 +67,10 @@ void facade.start();
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('Missing #root');
 
+const controller = Object.assign(withNoopNotificationApi(facade), appearance.api);
+
 createRoot(rootEl).render(
   <React.StrictMode>
-    <YanjianApp controller={withNoopNotificationApi(facade)} />
+    <YanjianApp controller={controller} />
   </React.StrictMode>,
 );

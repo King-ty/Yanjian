@@ -8,6 +8,12 @@ import type { RepoConfigArgs } from './NotifyBridge';
 import { systemShare } from '@kit.ShareKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 
+export interface WatchLabelsArgs {
+  title?: string;
+  bodyCount?: string;
+  bodyTitles?: string;
+}
+
 export interface BridgeArgs {
   slot?: string;
   notifId?: string;
@@ -16,6 +22,7 @@ export interface BridgeArgs {
   enabled?: boolean;
   times?: string[];
   includeTitles?: boolean;
+  labels?: WatchLabelsArgs;
   runNow?: boolean;
   repo?: RepoConfigArgs;
   value?: StoredCred;
@@ -126,7 +133,7 @@ export class MobileHost {
   private async execute(command: string, args: BridgeArgs): Promise<Object | null> {
     switch (command) {
       case 'appInfo':
-        return { platform: 'harmonyos', version: '0.7.5', protocolVersion: 1 } as AppInfoData;
+        return { platform: 'harmonyos', version: '0.8.0', protocolVersion: 1 } as AppInfoData;
       case 'credentials.readAll': {
         const slots = readAllCreds();
         return { slots } as SlotsData;

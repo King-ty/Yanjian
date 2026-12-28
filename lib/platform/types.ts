@@ -70,6 +70,12 @@ export interface InboxWatchRepoConfig {
   expectedRepoId?: number;
 }
 
+export interface InboxWatchLabels {
+  title: string;
+  bodyCount: string;
+  bodyTitles: string;
+}
+
 export interface NotificationStatusData {
   permissionEnabled: boolean;
   watchScheduled: boolean;
@@ -97,6 +103,7 @@ export interface NotificationPort {
     includeTitles: boolean;
     runNow?: boolean;
     repo: InboxWatchRepoConfig;
+    labels?: InboxWatchLabels;
   }): Promise<NotificationStatusData>;
 }
 

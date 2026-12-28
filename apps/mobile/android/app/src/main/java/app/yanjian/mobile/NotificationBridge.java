@@ -222,19 +222,46 @@ public final class NotificationBridge {
             expectedRepoId = (long) d;
         }
         boolean enabled = args.getBoolean("enabled");
-        prefs(ctx).edit()
+        String labelTitle = null;
+        String labelBodyCount = null;
+        String labelBodyTitles = null;
+        if (args.has("labels") && !args.isNull("labels")) {
+            Object rawLabels = args.opt("labels");
+            if (!(rawLabels instanceof JSONObject)) throw new Exception("invalid_args");
+            JSONObject labels = (JSONObject) rawLabels;
+            labelTitle = labels.optString("title", "");
+            labelBodyCount = labels.optString("bodyCount", "");
+            labelBodyTitles = labels.optString("bodyTitles", "");
+            if (!validLabelText(labelTitle) || !validLabelTpl(labelBodyCount) || !validLabelTpl(labelBodyTitles)) {
+                throw new Exception("invalid_args");
+            }
+        }
+        android.content.SharedPreferences.Editor editor = prefs(ctx).edit()
             .putBoolean("watchEnabled", enabled)
             .putString("watchTimes", times.toString())
             .putBoolean("includeTitles", args.getBoolean("includeTitles"))
             .putString("repoOwner", ownerRepo)
             .putString("repoBranch", branch)
-            .putLong("repoExpectedId", expectedRepoId)
-            .commit();
+            .putLong("repoExpectedId", expectedRepoId);
+        if (labelTitle != null) {
+            editor.putString("labelTitle", labelTitle)
+                .putString("labelBodyCount", labelBodyCount)
+                .putString("labelBodyTitles", labelBodyTitles);
+        }
+        editor.commit();
         scheduleTimesFromPrefs(ctx);
         if (args.optBoolean("runNow", false)) {
             return InboxWatchRunner.runOnce(ctx, true);
         }
         return status(ctx);
+    }
+
+    private static boolean validLabelText(String s) {
+        return s != null && !s.trim().isEmpty() && s.length() <= 120 && !s.contains("\n") && !s.contains("\r");
+    }
+
+    private static boolean validLabelTpl(String s) {
+        return validLabelText(s) && s.contains("{n}");
     }
 
     private static JSONObject permJson(boolean ok) {

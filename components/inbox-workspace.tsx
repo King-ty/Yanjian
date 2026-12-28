@@ -3,6 +3,7 @@ import { Search, Undo2 } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { usePagedList } from '@/hooks/use-paged-list.ts';
+import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from './ui/button.tsx';
 import { Select } from './ui/select.tsx';
 import { REASON_MAX_LEN, reasonParts } from '@/lib/domain/feedback.ts';
@@ -49,6 +50,7 @@ export default function InboxWorkspace(props: {
 }) {
   const controller = useController();
   const state = useControllerState();
+  const { tr } = useI18n();
   const [tab, setTab] = useState<Tab>('pending');
   const [q, setQ] = useState('');
   const [source, setSource] = useState('');
@@ -89,7 +91,7 @@ export default function InboxWorkspace(props: {
 
   const quickAccept = (item: CandidateItem) => {
     void controller.actions.accept(item);
-    showUndo(item.id, '已收录：' + item.title);
+    showUndo(item.id, tr('已收录：') + item.title);
   };
 
   const openDetail = (item: CandidateItem) => {
@@ -123,28 +125,37 @@ export default function InboxWorkspace(props: {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-serif text-2xl font-bold tracking-wide">收件箱</h1>
+          <h1 className="font-serif text-2xl font-bold tracking-wide text-yj-ink">
+            {tr('收件箱')}
+          </h1>
           <p className="mt-1 text-sm text-yj-muted" data-testid="inbox-stats">
-            待确认 {state.feed.counts.pending} · 已收录 {state.feed.counts.accepted} ·
-            已忽略 {state.feed.counts.dismissed}
+            {tr('待确认 {{pending}} · 已收录 {{accepted}} · 已忽略 {{dismissed}}', {
+              pending: state.feed.counts.pending,
+              accepted: state.feed.counts.accepted,
+              dismissed: state.feed.counts.dismissed,
+            })}
           </p>
         </div>
         {!state.githubConnected && (
           <Button variant="secondary" size="sm" onClick={props.goSettings}>
-            连接 GitHub 同步
+            {tr('连接 GitHub 同步')}
           </Button>
         )}
       </div>
 
       <MobileLinkDock />
 
-      <div className="space-y-2.5 rounded-xl border border-yj-line bg-[#fafcff] p-3">
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="收件箱筛选">
+      <div className="space-y-2.5 rounded-xl border border-yj-line bg-yj-soft p-3">
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="tablist"
+          aria-label={tr('收件箱筛选')}
+        >
           {(
             [
-              ['pending', `待确认 (${state.feed.counts.pending})`],
-              ['dismissed', `已忽略 (${state.feed.counts.dismissed})`],
-              ['all', `全部 (${state.feed.counts.total})`],
+              ['pending', tr('待确认 ({{n}})', { n: state.feed.counts.pending })],
+              ['dismissed', tr('已忽略 ({{n}})', { n: state.feed.counts.dismissed })],
+              ['all', tr('全部 ({{n}})', { n: state.feed.counts.total })],
             ] as Array<[Tab, string]>
           ).map(([key, label]) => (
             <button
@@ -156,7 +167,7 @@ export default function InboxWorkspace(props: {
                 'min-h-11 rounded-lg px-3.5 text-sm font-medium transition-colors ' +
                 (tab === key
                   ? 'bg-yj-blue text-white'
-                  : 'text-yj-muted hover:bg-yj-pale hover:text-yj-blue')
+                  : 'text-yj-muted hover:bg-yj-pale hover:text-yj-link')
               }
             >
               {label}
@@ -164,23 +175,23 @@ export default function InboxWorkspace(props: {
           ))}
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-[10px] border border-[#d8e0eb] bg-white px-3 text-yj-muted">
+          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-[10px] border border-yj-input bg-yj-surface px-3 text-yj-muted">
             <Search className="h-4 w-4 shrink-0" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="搜索标题、摘要、主题…"
-              aria-label="搜索候选"
-              className="h-11 w-full bg-transparent text-yj-ink outline-none"
+              placeholder={tr('搜索标题、摘要、主题…')}
+              aria-label={tr('搜索候选')}
+              className="h-11 w-full bg-transparent text-yj-ink outline-none placeholder:text-yj-placeholder"
             />
           </label>
           <Select
             value={source}
             onChange={(e) => setSource(e.target.value)}
-            aria-label="按来源筛选"
+            aria-label={tr('按来源筛选')}
             className="sm:w-auto"
           >
-            <option value="">全部来源</option>
+            <option value="">{tr('全部来源')}</option>
             {sources.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -191,7 +202,7 @@ export default function InboxWorkspace(props: {
       </div>
 
       {undo && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#c9dcff] bg-yj-pale px-3.5 py-2 text-sm">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-yj-info-line bg-yj-pale px-3.5 py-2 text-sm">
           <span className="truncate">{undo.text}</span>
           <Button
             size="sm"
@@ -201,7 +212,7 @@ export default function InboxWorkspace(props: {
               setUndo(null);
             }}
           >
-            <Undo2 className="h-4 w-4" /> 撤销
+            <Undo2 className="h-4 w-4" /> {tr('撤销')}
           </Button>
         </div>
       )}
@@ -209,12 +220,12 @@ export default function InboxWorkspace(props: {
       {paged.shownCount === 0 ? (
         <div className="rounded-2xl border border-dashed border-yj-line px-4 py-12 text-center text-yj-muted">
           <p className="text-base font-medium">
-            {state.ready ? '这里暂时没有候选' : '正在加载本机数据…'}
+            {state.ready ? tr('这里暂时没有候选') : tr('正在加载本机数据…')}
           </p>
           <p className="mt-2 text-sm">
             {state.githubConnected
-              ? 'Agent 投递新报告后，点击右上角同步即可拉取。'
-              : '可先去「设置」连接私有 GitHub 数据仓库，或稍后配置。'}
+              ? tr('Agent 投递新报告后，点击右上角同步即可拉取。')
+              : tr('可先去「设置」连接私有 GitHub 数据仓库，或稍后配置。')}
           </p>
         </div>
       ) : (
@@ -250,7 +261,10 @@ export default function InboxWorkspace(props: {
       {paged.hasMore && (
         <div className="mt-3 flex justify-center">
           <Button variant="secondary" data-action="load-more" onClick={paged.loadMore}>
-            加载更多（已显示 {paged.shownCount} / {paged.total} 条）
+            {tr('加载更多（已显示 {{shown}} / {{total}} 条）', {
+              shown: paged.shownCount,
+              total: paged.total,
+            })}
           </Button>
         </div>
       )}
@@ -265,7 +279,7 @@ export default function InboxWorkspace(props: {
           setDetail(null);
         }}
         onAccepted={(title) => {
-          showUndo(detail?.id || '', '已收录：' + title);
+          showUndo(detail?.id || '', tr('已收录：') + title);
           setDetail(null);
         }}
       />

@@ -62,7 +62,7 @@ async function bridge(route, fake) {
 }
 
 // Zero-dependency DOM accessibility audit executed inside real browser (computed styles + contrast).
-async function runA11yDomAudit(page, label) {
+export async function runA11yDomAudit(page, label) {
   const violations = await page.evaluate(() => {
     const out = [];
     const isVisible = (el) => {
