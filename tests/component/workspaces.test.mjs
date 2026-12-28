@@ -603,3 +603,25 @@ test('workspace shows a blocked undo without overwriting the edit and can skip o
   await clickEl(findButton('跳过这一步'));
   assert.ok(calls.some(c=>c.method==='actions.skipUndo'&&c.args[0]==='current'));
 });
+
+test('Zotero batch confirms only checked records, allows cancel and reports partial delivery', async (t) => {
+  t.after(cleanupDom);
+  const sent = [];
+  const {controller} = createMockController({
+    feed: { items: [], records: [rec('B1','paper'),rec('B2','paper'),rec('B3','paper')], counts: {pending:0,accepted:0,dismissed:0,total:0} },
+    credentialStatus: { zotero:true },
+  }, { pushZoteroBatch:async(ids)=>{sent.push([...ids]);return {sent:1,total:ids.length};} });
+  await renderInDom(wrap(controller, React.createElement(LibraryWorkspace, {})));
+  const choices=()=>[...document.querySelectorAll('[data-testid="library-list"] input[type="checkbox"]')];
+  await clickEl(findButton('批量推送到 Zotero'));
+  await clickEl(choices()[0]);
+  await clickEl(findButton('取消选择'));
+  assert.equal(choices().length,0);
+  await clickEl(findButton('批量推送到 Zotero'));
+  for(const i of [1,0,1,2]) await clickEl(choices()[i]);
+  assert.deepEqual(sent,[]);
+  await clickEl(findButton('推送所选 2 篇到 Zotero'));
+  assert.deepEqual(sent,[['B1','B3']]);
+  assert.match(document.body.textContent,/Zotero 已完成 1 \/ 2 篇/);
+  assert.equal(choices().length,0);
+});

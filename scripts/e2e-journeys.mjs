@@ -289,7 +289,7 @@ async function runExternalIntegrationsFlow({ chromium, siteUrl, verifyRemoteWith
     // Select collection in dropdown and enable autoPush.
     const colSelect = page.locator('select').filter({ has: page.locator('option[value="COLL0001"]') });
     await colSelect.selectOption('COLL0001');
-    await page.getByLabel(/收录候选后自动推送到 Zotero/).click();
+    await page.getByLabel('Zotero 推送方式').selectOption('immediate');
 
     // Configure Obsidian private vault (repoId auto-fetched from vaultFake) + dedicated vault token.
     await page.getByPlaceholder('your-name/obsidian-vault').fill('owner/vault');

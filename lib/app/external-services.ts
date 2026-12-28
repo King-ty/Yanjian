@@ -1,8 +1,8 @@
+import { createZoteroDelivery, zoteroMode } from './zotero-delivery.ts';
 import type { LocalStore } from '../platform/types.ts';
 import type { CredentialPort } from '../platform/credentials.ts';
 import type { IntegrationsData, ObsidianConfig, RecordEntry } from '../domain/types.ts';
 import {
-  pushRecordToZotero,
   pushRecordToObsidian,
   listZoteroCollections,
   findExistingZoteroItem,
@@ -20,6 +20,8 @@ export function createExternalServices(deps: {
   getGithubToken: () => string;
   getOwnerRepo: () => string;
   actions: Actions;
+  onEdit?: () => void;
+  active?: () => boolean;
   onChange: () => void;
   onNotice: (n: ExternalNotice) => void;
 }) {
@@ -30,7 +32,9 @@ export function createExternalServices(deps: {
     deps.onChange();
   }
 
+  const delivery = createZoteroDelivery({ ...deps, pending: setPending });
   return {
+    ...delivery,
     getPendingSnapshot(): Record<string, boolean> {
       return { ...pendingExternal };
     },
@@ -55,12 +59,16 @@ export function createExternalServices(deps: {
         token: opts.apiKey.trim(),
         remembered: opts.remembered,
       });
+      const previous = deps.store.getSnapshot().state.integrations.zotero;
+      const legacy =
+        opts.autoPush ??
+        (previous?.userId === opts.userId.trim() ? previous.autoPush : undefined);
       const next: IntegrationsData = {
         ...deps.store.getSnapshot().state.integrations,
         zotero: {
           userId: opts.userId.trim(),
           collectionKey: (opts.collectionKey || '').trim(),
-          ...(opts.autoPush !== undefined ? { autoPush: opts.autoPush } : {}),
+          ...(legacy !== undefined ? { autoPush: legacy } : {}),
         },
       };
       await deps.actions.saveIntegrations(next);
@@ -121,7 +129,13 @@ export function createExternalServices(deps: {
     async findZoteroMatch(item: { url: string; title: string }) {
       const zCfg = deps.store.getSnapshot().state.integrations.zotero;
       const key = deps.credentials.read('zotero').token;
-      if (!zCfg?.userId || !key || !item.url) return null;
+      if (
+        !zCfg?.userId ||
+        !key ||
+        !item.url ||
+        zoteroMode(deps.store.getSnapshot()) === 'manual'
+      )
+        return null;
       return findExistingZoteroItem(
         deps.fetchImpl,
         zCfg.userId,
@@ -129,52 +143,6 @@ export function createExternalServices(deps: {
         item.url,
         item.title,
       );
-    },
-
-    async pushZotero(record: RecordEntry): Promise<void> {
-      const pushKey = 'zotero:' + record.id;
-      if (pendingExternal[pushKey]) return;
-      setPending(pushKey, true);
-      try {
-        const zCfg = deps.store.getSnapshot().state.integrations.zotero;
-        const apiKey = deps.credentials.read('zotero').token;
-        if (!zCfg?.userId || !apiKey)
-          throw new Error('请先在「设置」中配置 Zotero 用户 ID 与 API Key');
-        const links = deps.store.getSnapshot().state.integrations.links || {};
-        const res = await pushRecordToZotero({
-          fetchImpl: deps.fetchImpl,
-          userId: zCfg.userId,
-          apiKey,
-          collectionKey: zCfg.collectionKey,
-          existingKey: links[record.id]?.zotero?.key,
-          record,
-          writeToken: crypto.randomUUID(),
-        });
-        const next: IntegrationsData = {
-          ...deps.store.getSnapshot().state.integrations,
-          links: {
-            ...deps.store.getSnapshot().state.integrations.links,
-            [record.id]: {
-              ...links[record.id],
-              zotero: { key: res.key },
-            },
-          },
-        };
-        await deps.actions.saveIntegrations(next);
-        deps.onNotice({
-          kind: 'ok',
-          text: `已${res.status === 'linked' ? '关联' : res.status === 'updated' ? '更新' : '推送到'} Zotero：${record.title}`,
-          id: Date.now(),
-        });
-      } catch (e) {
-        deps.onNotice({
-          kind: 'err',
-          text: 'Zotero：' + toErrorMessage(e),
-          id: Date.now(),
-        });
-      } finally {
-        setPending(pushKey, false);
-      }
     },
 
     async pushObsidian(record: RecordEntry): Promise<void> {

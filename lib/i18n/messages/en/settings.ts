@@ -192,4 +192,17 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   '登录或粘贴令牌前，请阅读隐私政策：令牌只保存在你的设备本地，除你主动发起的同步与外部集成请求外不会发送给开发者。':
     'Before signing in or pasting a token, please review our Privacy Policy: tokens stay on your device and are only sent to GitHub or integrations you explicitly configure.',
   隐私政策: 'Privacy Policy',
+  'Zotero 推送方式': 'Zotero delivery',
+  '仅应用于本机当前工作区的新收录。切换方式会取消尚未发送的自动任务，失败后可手动重试。':
+    'Applies to new accepts in this workspace on this device. Changing modes cancels unsent automatic pushes. Retry failures manually.',
+  '对应版本同步到 GitHub 后推送': 'After this version syncs to GitHub',
+  收录后立即推送: 'Immediately after acceptance',
+  '完全手动，单篇或批量': 'Manual only, single or batch',
+  无效的推送模式: 'Invalid delivery mode',
+  推送已取消: 'Push canceled',
+  '推送所选 {{count}} 篇到 Zotero': 'Send {{count}} selected to Zotero',
+  取消选择: 'Cancel selection',
+  '批量推送到 Zotero': 'Send a batch to Zotero',
+  '选择 {{title}}': 'Select {{title}}',
+  'Zotero 已完成 {{sent}} / {{total}} 篇': 'Zotero processed {{sent}} of {{total}}',
 };

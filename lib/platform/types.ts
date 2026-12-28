@@ -9,7 +9,19 @@ import type {
   Report,
 } from '../domain/types.ts';
 
+export type ZoteroMode = 'after-sync' | 'immediate' | 'manual';
+export interface ZoteroJob {
+  id: string;
+  userId: string;
+  token: string;
+  mode: ZoteroMode;
+  version: number;
+  phase: 'waiting' | 'checking' | 'sending' | 'failed';
+  startedAt?: number;
+}
 export interface SyncMeta {
+  zoteroMode?: ZoteroMode;
+  zoteroJobs?: Record<string, ZoteroJob>;
   dirtySince: number | null;
   editVersion?: number;
   pendingEdits?: number;

@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Choose immediate, GitHub-confirmed (default), or fully manual Zotero delivery. Retry explicitly and send selected records in a batch. Zotero 支持收录后立即推送、对应版本同步到 GitHub 后推送（默认）与完全手动单篇或批量推送。
 - Undo the last ten inbox edits per workspace after reload. Preserve subsequent edits and restore whole review groups together. 每个工作区可在刷新后撤销最近十步审核，保护后续修改，同篇推荐一并恢复。
 - Review repeated recommendations as one paper across dates and Agents, keeping each perspective and separate replies. 同篇推荐跨日期和 Agent 统一审核，保留各自观点与独立评议。
 - Reuse stable recommendation IDs across local edits, refresh the inbox once per edit, and retain the last complete list on projection failure. 复用未变推荐的编号，单次审核只刷新一次列表，刷新失败时保留上次完整结果。

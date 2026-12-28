@@ -1,3 +1,4 @@
+import { zoteroMode } from './zotero-delivery.ts';
 import { describeUndo } from '../domain/review-undo.ts';
 import type { Platform } from '../platform/types.ts';
 import { pendingEdits } from '../platform/workspace-tx.ts';
@@ -56,6 +57,7 @@ export interface ControllerState {
   gatewayUrl: string;
   legacyGatewayUrl: string;
   autoSyncEnabled: boolean;
+  zoteroMode: ReturnType<typeof zoteroMode>;
   pendingExternal: Record<string, boolean>;
   externalNotice: ExternalNotice | null;
   updateAvailable: boolean;
@@ -242,6 +244,7 @@ export function createAppFacade(deps: {
       ready,
       workspaceKey: session.key,
       feed: cachedFeed,
+      zoteroMode: zoteroMode(stateSnap),
       undo: describeUndo(stateSnap.undo),
       integrations: stateSnap.state.integrations,
       interests: stateSnap.state.interests,
@@ -299,6 +302,7 @@ export function createAppFacade(deps: {
       const initial = session;
       await initial.store.open();
       ready = true;
+      initial.external.resumeZotero();
       await refreshFeed();
       rebuild();
 
@@ -475,6 +479,12 @@ export function createAppFacade(deps: {
     },
     get setZoteroCollectionKey() {
       return session.external.setZoteroCollectionKey;
+    },
+    get setZoteroMode() {
+      return session.external.setZoteroMode;
+    },
+    get pushZoteroBatch() {
+      return session.external.pushZoteroBatch;
     },
     get setZoteroAutoPush() {
       return session.external.setZoteroAutoPush;

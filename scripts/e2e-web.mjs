@@ -18,6 +18,7 @@ import { runAppend } from './e2e-append.mjs';
 import { runRecovery } from './e2e-recovery.mjs';
 import { runPaperReview } from './e2e-papers.mjs';
 import { runReviewUndo } from './e2e-undo.mjs';
+import { runZoteroModes } from './e2e-zotero-modes.mjs';
 import { runUploadBatches } from './e2e-upload-batches.mjs';
 import { runWorkspaceSwitch } from './e2e-workspace.mjs';
 import { runQualityE2E } from './e2e-quality.mjs';
@@ -573,6 +574,7 @@ const allSuites = [
   ['recovery', () => runRecovery({ chromium, siteUrl, bridgeGitHub })],
   ['papers', () => runPaperReview({ chromium, siteUrl, bridgeGitHub })],
   ['undo', () => runReviewUndo({ chromium, siteUrl, bridgeGitHub })],
+  ['zotero-modes', () => runZoteroModes({ chromium, siteUrl, bridgeGitHub })],
   ['batches', () => runUploadBatches({ chromium, siteUrl, bridgeGitHub })],
 ];
 try {

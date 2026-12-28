@@ -38,7 +38,7 @@
 - **多 Agent 共享白板**：后来的 Agent 可读今天或跨天（`scope=all`）所有候选与实时审核状态；不可变 `inbox/*.json` 支持 `batch` 一天多次投递；`about` 可挂交叉评议、补充证据或冲突提醒。
 - **本地统计页（`#stats`）**：各来源已审收录率、忽略理由分布、忽略间隔、`about` 评议结果与星标/研究问题正向信号池，支持 7 天 / 14 天 / 全部切换——全部本机计算，不联网、不打分。
 - **三类 Agent 接入 + 研究接力**：本地 CLI（`agents/cli.mjs`）与 MCP stdio（`agents/mcp.mjs`）、受限 HTTP `/api/agent/v1`（设置页生成 `agt:` 口令，KV 只存 SHA-256 哈希），以及跨会话研究接力 [`yanjian-research` skill](skills/yanjian-research/SKILL.md)。
-- **浏览器直连 Zotero 与 Obsidian 推送**：Zotero 收藏夹、推送前查重、自动推送、幂等写令牌与 `zotero://` 跳转；Obsidian vault 写入标准 YAML + 双链、非强推 CAS 提交、只覆盖带相同 `yanjian_id` 的笔记。详见 [`docs/integrations.md`](docs/integrations.md)。
+- **直连 Zotero 与 Obsidian。** 新配置默认在对应版本同步到 GitHub 后推送到 Zotero，也可选收录后立即推送或完全手动单篇、批量推送。模式按本机工作区保存，与 GitHub 自动同步开关独立。Obsidian 使用非强推提交，仅覆盖 `yanjian_id` 相同的笔记。详见[外部库集成](docs/integrations.md)。
 - **轻量正式库、冲突裁决与删除恢复**：四类记录、星标、主题、反链与搜索；冲突支持手动编辑合并；删除走墓碑（`data/tombstones.json`）并保留删前快照与恢复面板。
 - **本机演示模式（免账号、免网络）**：设置页或收件箱空态可一键载入 12 条多来源虚构候选到**独立内存工作区**（隔离存储、无 Token、平台网络请求直接拒绝），用真实收件箱/正式库/统计界面体验筛选、忽略理由、收录和统计，绝不改动原工作区 IndexedDB 或向 Git 上传；退出演示即恢复原会话。
 - **隐私政策提示与桥错误本地化**：原生桥错误及 `network_failed` / `user_denied` / 超时错误码按当前语言显示友好提示，不再直接出现 `Native operation failed`。鸿蒙首启提供原生隐私政策同意页（同意前不挂载 WebView、不初始化桥；同意后持久化版本号，不同意退出）；登录与设置页显著展示[隐私政策](https://king-ty.github.io/Yanjian/privacy.html)链接。

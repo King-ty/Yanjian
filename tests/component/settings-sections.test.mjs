@@ -134,9 +134,10 @@ test('ZoteroSection manual collection uppercase, save dropdown, select key succe
   await waitFor(() => txt().includes('用户 ID 应为数字'), 2500, 'text present');
 
   await typeInto(userInput, '12345');
-  const autoBox = [...getZCard().querySelectorAll('input[type="checkbox"]')].find((c) => c.closest('label')?.textContent?.includes('自动推送'));
-  await clickEl(autoBox);
-  assert.ok(controller.calls.some((c) => c.method === 'setZoteroAutoPush' && c.args[0] === true));
+  const modes=getZCard().querySelector('select[aria-label="Zotero 推送方式"]');
+  assert.equal(modes.value,'after-sync');
+  await changeSelect(modes,'manual');
+  assert.ok(controller.calls.some(c=>c.method==='setZoteroMode'&&c.args[0]==='manual'));
 
   await clickEl(buttonsInZ()[0]);
   await waitFor(() => txt().includes('Zotero 连接成功（读取到 2 个收藏夹'), 2500, 'success message present after state update');
