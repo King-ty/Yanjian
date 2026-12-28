@@ -298,3 +298,158 @@ test('a changed record body still refreshes the desk even if the preview is iden
     original.body + ' additional text',
   );
 });
+
+test('remote-only report deletion, directory move and validated replacement converge on warm, cold and fresh clients', async (t) => {
+  const [path, report] = Object.entries(makeReports(2))[0];
+  const other = 'inbox/2026/12/25/agent-source0.json';
+  const initial = JSON.stringify(report);
+  const fake = createFakeGitHub({ initialFiles: { [path]: initial } });
+  const { engine, store, factory } = await setup(t, fake);
+  await engine.sync();
+  const replacement = structuredClone(report);
+  replacement.items[0].title = 'Corrected title';
+  const changed = JSON.stringify(replacement);
+  const run = async (device, patch, expected) => {
+    await fake.externalCommit(patch);
+    clear(fake);
+    await device.engine.sync();
+    assert.deepEqual(device.store.getSnapshot().state.reports, expected);
+    const clean = await setup(t, fake);
+    await clean.engine.sync();
+    assert.deepEqual(clean.store.getSnapshot().state.reports, expected);
+    const fresh = await setup(t, fake, factory);
+    await fresh.engine.sync();
+    assert.deepEqual(fresh.store.getSnapshot().state.reports, expected);
+    const inbox = Object.fromEntries(
+      Object.entries(fake.filesAtHead()).filter(([name]) => name.startsWith('inbox/')),
+    );
+    assert.deepEqual(
+      inbox,
+      Object.fromEntries(
+        Object.entries(expected).map(([name, r]) => [name, JSON.stringify(r)]),
+      ),
+    );
+    clear(fake);
+    const rev = fresh.store.getSnapshot().revision;
+    assert.equal((await fresh.engine.sync()).status, 'noop');
+    assert.equal(fresh.store.getSnapshot().revision, rev);
+    assert.equal(fake.requestLog.length, 1);
+    return fresh;
+  };
+  const moved = await run(
+    { engine, store },
+    { [path]: null, [other]: initial },
+    { [other]: report },
+  );
+  const history = await store.listBackups();
+  assert.ok(history.length > 0, 'protect an inbox-only workspace before removal');
+  assert.deepEqual((await store.readBackup(history[0].id)).reports, { [path]: report });
+  const newer = await run(moved, { [other]: changed }, { [other]: replacement });
+  await run(newer, { [other]: null }, {});
+  assert.equal(fake.readFileAtHead(other), null);
+});
+
+test('preserve independent local reports, edits, decisions and undo data across remote removal', async (t) => {
+  const { store, engine, fake } = await setup(t);
+  await engine.sync();
+  const [[path, r]] = Object.entries(store.getSnapshot().state.reports);
+  const extra = { ...r, task: 'agent-extra' };
+  const other = 'inbox/2026-12-25-agent-extra.json';
+  const note = rec('USER', 'note');
+  const id = 'AUTO-2026-12-25-agent-source0-1';
+  const decision = {
+    status: 'dismissed',
+    reason: 'Local review',
+    deviceId: 'device',
+    at: '2026-12-25T05:30:00Z',
+  };
+  await store.transact((tx) => {
+    tx.putRecord(note);
+    tx.putDecision(id, decision);
+    tx.addReport(other, extra);
+    tx.setUndo([
+      {
+        key: 'local',
+        kind: 'dismiss',
+        label: 'Paper',
+        decisions: [{ id, after: decision }],
+      },
+    ]);
+  });
+  await fake.externalCommit({ [path]: null });
+  await engine.sync();
+  const after = store.getSnapshot();
+  assert.deepEqual(after.state.reports, { [other]: extra });
+  assert.deepEqual(after.state.records.USER, note);
+  assert.deepEqual(after.state.decisions[id], decision);
+  assert.equal(after.undo[0].key, 'local');
+  assert.equal(fake.readFileAtHead(other), null);
+  assert.equal(fake.readFileAtHead(path), null);
+});
+
+test('malformed replacements cannot wipe a cached report or become the new trusted base', async (t) => {
+  const { store, engine, fake } = await setup(t);
+  await engine.sync();
+  const [[path, report]] = Object.entries(store.getSnapshot().state.reports);
+  const before = store.getSnapshot().base.headOid;
+  await fake.externalCommit({ [path]: 'not-json' });
+  const commits = fake.commitCount();
+  await assert.rejects(engine.sync(), /同名报告/);
+  assert.equal(fake.commitCount(), commits);
+  assert.equal(store.getSnapshot().base.headOid, before);
+  assert.deepEqual(store.getSnapshot().state.reports[path], report);
+  await fake.externalCommit({ [path]: null });
+  await engine.sync();
+  assert.equal(store.getSnapshot().state.reports[path], undefined);
+});
+
+test('a local divergence is protected even if a remote file was removed or replaced', async (t) => {
+  const { store, engine, fake } = await setup(t);
+  await engine.sync();
+  const [[path, report]] = Object.entries(store.getSnapshot().state.reports);
+  const local = { ...report, items: report.items.slice(0, 1) };
+  await store.transact((tx) => tx.restoreReports({ [path]: local }));
+  await fake.externalCommit({
+    [path]: JSON.stringify({ ...report, items: report.items.slice(0, 2) }),
+  });
+  await assert.rejects(engine.sync(), /同名报告/);
+  assert.deepEqual(store.getSnapshot().state.reports[path], local);
+  await fake.externalCommit({ [path]: null });
+  await engine.sync();
+  assert.deepEqual(store.getSnapshot().state.reports[path], local);
+  assert.equal(fake.readFileAtHead(path), null);
+});
+
+test('the merge transaction rechecks protected report content after an edit from a second tab', async (t) => {
+  const { store, engine, fake } = await setup(t);
+  await engine.sync();
+  const [[path, report]] = Object.entries(store.getSnapshot().state.reports);
+  await fake.externalCommit({ [path]: null });
+  const own = { ...report, items: report.items.slice(0, 1) };
+  const write = store.transact.bind(store);
+  let entered = false;
+  store.transact = async (mutator, opts) => {
+    if (!entered && opts?.reason === 'pre-merge-sync') {
+      entered = true;
+      await write((tx) => tx.restoreReports({ [path]: own }));
+    }
+    return write(mutator, opts);
+  };
+  await engine.sync();
+  assert.ok(entered);
+  assert.deepEqual(store.getSnapshot().state.reports[path], own);
+  assert.equal(fake.readFileAtHead(path), null);
+});
+
+test('a brand new remote file conflicting with an untracked local report must stop before replacing either copy', async (t) => {
+  const { store, engine, fake } = await setup(t);
+  await engine.sync();
+  const path = 'inbox/2026-12-25-agent-new.json';
+  const local = { ...Object.values(makeReports(1))[0], task: 'agent-new' };
+  await store.transact((tx) => tx.addReport(path, local));
+  const remote = JSON.stringify({ ...local, items: [] });
+  await fake.externalCommit({ [path]: remote });
+  await assert.rejects(engine.sync(), /同名报告/);
+  assert.deepEqual(store.getSnapshot().state.reports[path], local);
+  assert.equal(fake.readFileAtHead(path), remote);
+});
