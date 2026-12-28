@@ -22,6 +22,8 @@
 
 索引发布另跑 `node --test tests/unit/index-publication.test.mjs` 和 `node scripts/benchmark-library.mjs --publish`。对照完整内容、历史回读、分块复用、损坏修复、纯忽略读写量及应用与 CLI 归档往返。
 
+讨论索引用 `node --test tests/unit/discussion-index.test.mjs` 检查 9,500 份报告的分块、校验、别名及审核状态独立、双设备、旧基线升级、补投、删除与未知文件保护。
+
 历史报告整理用 `node --test tests/unit/{inbox-migration,inbox-tree-mobile}.test.mjs`。以临时目录做 49、50、51 份文件断点和并发测试，对照备份、恢复、内容及统计。Android 与鸿蒙的提醒逻辑分别覆盖 999、1,000 和 1,001 份历史报告整批搬动及回退。
 
 首次连接用 `node --test tests/unit/repository-setup.test.mjs` 和 `E2E_ONLY=setup npm run test:e2e`。只用模拟 GitHub，检查确认前无写入、换库或分支变化中止、权限不足、空私库首文件创建回执、已有分支、首次同步失败与重试。OAuth 保留原有授权流程，空仓首文件创建仅在个人令牌直连下提供。

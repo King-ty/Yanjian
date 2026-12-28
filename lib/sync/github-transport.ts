@@ -1,6 +1,7 @@
 import { listTreeDir, treeShaOK, TreeReadError } from '../domain/git-trees.ts';
 import {
   reportPath,
+  isDiscussionPath,
   inboxDirectory,
   reportLocation,
   validIsoDate,
@@ -103,7 +104,7 @@ export const TRACKED_DATA_FILES = new Set([
 ]);
 
 export function isTrackedSyncPath(p: string): boolean {
-  if (p === 'data/desk.json') return true; // tracked by sha so we know when to emit, never fetched for parse
+  if (p === 'data/desk.json' || isDiscussionPath(p)) return true; // tracked by sha so we know when to emit, never fetched for parse
   if (TRACKED_DATA_FILES.has(p)) return true;
   if (decisionsPathRe.test(p)) return true;
   if (recordFileRe.test(p)) return true;
@@ -185,6 +186,7 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
         inboxDirectory(dir, opts.date) ||
         dir === 'data' ||
         dir === 'data/decisions' ||
+        (!opts.reviewOnly && dir === 'data/discussions') ||
         (!opts.reviewOnly &&
           /^(?:records|records\/(?:paper|note|idea|question))$/.test(dir));
       // Follow the child's tree SHA directly. Reusing a directory also

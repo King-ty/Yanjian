@@ -11,7 +11,7 @@ import {
 } from '../domain/workspace.ts';
 import { parseRecord, recordPath, indexText, viewOf } from '../domain/records.ts';
 import { canonicalJsonEqual, prettyCanonicalJson } from '../utils/canonical.ts';
-import { reportPath, validateReport } from '../domain/reports.ts';
+import { reportPath, validateReport, isDiscussionPath } from '../domain/reports.ts';
 import type { Report } from '../domain/types.ts';
 
 // Files whose raw text we cache in base.fileTexts (small managed files only;
@@ -19,7 +19,8 @@ import type { Report } from '../domain/types.ts';
 // and data/desk.json is never fetched on pull).
 export function isSmallCachedPath(p: string): boolean {
   if (p === 'interests.md') return true;
-  if (p === 'data/desk.json' || p.startsWith('data/index/')) return false;
+  if (p === 'data/desk.json' || isDiscussionPath(p) || p.startsWith('data/index/'))
+    return false;
   return p.startsWith('data/') && p.endsWith('.json');
 }
 

@@ -138,6 +138,7 @@ Android 和鸿蒙提醒逐层读取私库目录。跨日补投按报告计数，
 | `records/<kind>/<id>.md` | 正文 + 固定 8 键 JSON 头部（`id`、`kind`、`title`、`topic`、`url`、`starred`、`updatedAt`、`links`）；`links` 仅指向 `question`（最多 32 个），`id` 与 `kind` 创建后不变。 |
 | `inbox/YYYY/MM/DD/<task>.json`（兼容旧平铺路径） | 不可变候选报告（≤24 KiB、每份 ≤8 条；类别限 `论文`/`开源`/`研究`/`新闻`/`兴趣`/`博客`）。Agent `submit` 要求 1–8 条；0 条安静日报告仅允许定时任务落盘存储。 |
 | `data/desk.json`、`data/state.json`、`data/aliases.json` | 预览索引、状态与候选 ID 别名。索引超过 768 KiB 后在 `data/index/` 分块校验，日常忽略无需改写索引。 |
+| `data/discussions.json`、`data/discussions/` | 从不可变报告重建的讨论关联。首次同步有报告的资料库时生成，报告变化后更新。 |
 | `data/decisions/`、`data/feedback.json`、`data/tombstones.json` | 分片审核决定、负反馈账本与删除墓碑。 |
 | `data/integrations.json`、`interests.md`、`config/tasks.json` | 非密集成配置、Agent 可读兴趣画像（按不可信 Markdown 处理）、任务卡片快照。 |
 
