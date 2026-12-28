@@ -1,3 +1,4 @@
+import { downloadChecked } from './downloads.ts';
 import {
   isVerifiedBase,
   noPendingChanges,
@@ -201,6 +202,7 @@ export class SyncEngine {
         ? snap.base
         : { headOid: '', state: emptyWorkspace(), fileShas: {}, fileTexts: {} };
 
+      const staging = !valid ? this.store.downloads : undefined;
       let remoteState: WorkspaceState;
       let remoteTexts = new Map<string, string>();
       const baseFileShas = input.fileShas || {};
@@ -228,20 +230,16 @@ export class SyncEngine {
             missingCachedSmall.push(p);
         }
         const fetchList = [...new Set([...toFetch, ...missingCachedSmall])];
-        const changedTexts = new Map<string, string | null>();
-        this.onProgress?.({ phase: 'downloading', done: 0, total: fetchList.length });
-        for (let i = 0; i < fetchList.length; i += 20) {
-          const batch = await transport.readFilesAt(
-            remoteHead,
-            fetchList.slice(i, i + 20),
-          );
-          for (const [k, v] of batch) changedTexts.set(k, v);
-          this.onProgress?.({
-            phase: 'downloading',
-            done: Math.min(fetchList.length, i + 20),
-            total: fetchList.length,
-          });
-        }
+        const changedTexts = await downloadChecked({
+          cache: staging,
+          scope,
+          transport,
+          head: remoteHead,
+          paths: fetchList,
+          shas: remotePathShas,
+          progress: (done) =>
+            this.onProgress?.({ phase: 'downloading', done, total: fetchList.length }),
+        });
         const asm = await assembleRemoteState(input, remotePathShas, changedTexts);
         remoteState = asm.state;
         remoteTexts = asm.remoteTexts;
@@ -326,6 +324,7 @@ export class SyncEngine {
             unverifiedOps: [],
           });
         });
+        await staging?.clear().catch(() => {});
         this.onProgress?.({ phase: 'done' });
         return {
           status: remoteChanged || localHadEdits ? 'synced' : 'noop',
@@ -388,6 +387,7 @@ export class SyncEngine {
           });
         });
 
+        await staging?.clear().catch(() => {});
         if (this.onAfterCommit) {
           try {
             await this.onAfterCommit({ commitSha, recordsChanged });

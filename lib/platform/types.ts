@@ -67,7 +67,15 @@ export interface WorkspaceTx {
   applyWorkspace(next: WorkspaceState): void;
 }
 
+export type DownloadRow = { scope: string; sha: string; text: string };
+export interface DownloadStore {
+  read(paths: readonly string[]): Promise<Map<string, DownloadRow>>;
+  save(entries: ReadonlyMap<string, DownloadRow>): Promise<void>;
+  clear(): Promise<void>;
+}
 export interface LocalStore {
+  /** Incomplete remote files, deliberately outside the current workspace. */
+  downloads?: DownloadStore;
   /** Call before inspecting the base contents. Memory stores keep them resident. */
   ensureBase?(checkRevision?: boolean): Promise<void>;
   open(): Promise<void>;

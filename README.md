@@ -87,6 +87,8 @@ The verified GitHub repository ID and branch select a local workspace. Switch ba
 
 The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload.
 
+If the initial sync stops, retry to check the current remote versions and reuse verified local downloads. The previous library stays available until the download completes. Clearing site data removes progress.
+
 When a verified workspace is clean, sync checks the branch once and stops if the head is unchanged. Changed heads reuse matching subtrees. Older or damaged caches trigger a full check.
 
 Undoing an acceptance cancels an unsent Zotero push and keeps items already in Zotero. If the result is uncertain, check the item in Zotero.
@@ -144,6 +146,7 @@ npm run test:e2e      # full Playwright run with a fresh screenshot index
 npm run bench:quick   # small, deterministic workload
 npm run bench:triage  # Measure local review in Node, Chromium and WebKit
 npm run bench:transactions  # Count map copies, baseline reads and IndexedDB writes
+npm run bench:resume  # Interrupt a 6,000-file download at 80% and reopen the browser
 npm run bench:compare -- --base HEAD^ --web  # clean HEAD, 3 trials for each version
 ```
 

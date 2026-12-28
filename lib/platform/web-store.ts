@@ -1,4 +1,10 @@
-import type { BackupInfo, LocalSnapshot, LocalStore, SyncMeta } from './types.ts';
+import type {
+  DownloadRow,
+  BackupInfo,
+  LocalSnapshot,
+  LocalStore,
+  SyncMeta,
+} from './types.ts';
 import type { StoredBase, WorkspaceState } from '../domain/workspace.ts';
 import { emptyWorkspace, cloneWorkspace } from '../domain/workspace.ts';
 import { createDraftSession, cloneStoredBase } from './workspace-tx.ts';
@@ -208,7 +214,44 @@ export function createIndexedDbStore(
     for (const fn of listeners) fn(snapshot);
   }
 
+  // A disjoint prefix in kv keeps checkpoints out of normal opens, journal,
+  // snapshots, workspace revisions, notifications and exports.
+  const prefix = 'download:';
   const api: LocalStore = {
+    downloads: {
+      async read(paths) {
+        const db = await database();
+        const tx = db.transaction('kv', 'readonly');
+        const kv = tx.objectStore('kv');
+        const rows = new Map<string, DownloadRow>();
+        await Promise.all([
+          txDone(tx),
+          ...paths.map(async (p) => {
+            const row = await requestToPromise(kv.get(prefix + p));
+            if (row) rows.set(p, row);
+          }),
+        ]);
+        return rows;
+      },
+      async save(entries) {
+        const db = await database();
+        const tx = db.transaction('kv', 'readwrite');
+        const kv = tx.objectStore('kv');
+        for (const [p, row] of entries) kv.put(row, prefix + p);
+        await txDone(tx);
+      },
+      async clear() {
+        const db = await database();
+        const tx = db.transaction('kv', 'readwrite');
+        const kv = tx.objectStore('kv');
+        const keys = kv.getAllKeys();
+        keys.onsuccess = () => {
+          for (const k of keys.result)
+            if (typeof k === 'string' && k.startsWith(prefix)) kv.delete(k);
+        };
+        await txDone(tx);
+      },
+    },
     async open() {
       if (opened) return;
       snapshot = await loadFromDb();

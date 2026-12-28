@@ -39,6 +39,7 @@
     "bench": "node --expose-gc scripts/benchmark.mjs",
     "bench:triage": "node scripts/benchmark-triage-runner.mjs",
     "bench:transactions": "node scripts/benchmark-triage-runner.mjs --transactions",
+    "bench:resume": "node scripts/benchmark-resume.mjs",
     "bench:quick": "node --expose-gc scripts/benchmark.mjs --quick",
     "bench:compare": "node scripts/benchmark-compare.mjs",
     "mobile:web:build": "vite build --config vite.mobile.config.ts",

@@ -65,6 +65,9 @@ function prepare(sha, which) {
     'package.json',
   );
   execFileSync('tar', ['-x', '-C', cwd], { input: tar });
+  // Use the same simulated server on both revisions, including its memory costs.
+  const fake = 'tests/helpers/fake-github.mjs';
+  copyFileSync(fake, join(cwd, fake));
   for (const script of ['benchmark.mjs', 'benchmark-data.mjs'])
     copyFileSync(join('scripts', script), join(cwd, 'scripts', script));
   return cwd;
