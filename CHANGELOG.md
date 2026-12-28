@@ -1,0 +1,89 @@
+# Changelog / 变更记录
+
+本文件按发布时间倒序记录公开发布版本。技术实现细节原文按当时发布说明保留；当前产品总览与安装说明请以 [README.md](README.md) / [README.zh-CN.md](README.zh-CN.md) 为准。
+
+Releases are listed newest first. Technical notes from release time are preserved verbatim (English + Chinese) for reference; for current product overview and installation steps see the READMEs.
+
+## [v0.8.0](https://github.com/King-ty/Yanjian/releases/tag/v0.8.0) — 2026-12-28
+
+`v0.8.0` adds dark mode and a Chinese/English UI, an Obsidian plugin language setting, and localized native notification `labels` templates on the same data contracts (see the feature list above), and fixes a first-connect sync edge case where an empty local base cache could trigger an unnecessary derived `desk.json` commit.
+
+`v0.8.0` 在同一数据契约上新增暗色模式与中/英双语界面、Obsidian 插件语言选择与原生通知 `labels` 模板（详见上方功能列表），并修复首次连接新私库时本地空基线缓存触发派生 `desk.json` 空提交的同步边界问题。
+
+## [v0.7.5](https://github.com/King-ty/Yanjian/releases/tag/v0.7.5) — 2026-12-28
+
+Dismiss reasons simplified to 3 tags (`不感兴趣` / `无新意` / `已看过`) plus a custom input; unsigned iOS IPA strips debug symbol paths via `strip -S` (removes `/Users/` build paths); added `skills/yanjian-research` handoff skill; QA repo coordinates externalized to env/local private config and enforced by `privacy:check`.
+
+忽略理由精简为 3 个标签（`不感兴趣`、`无新意`、`已看过`）加自定义输入；iOS 未签名 IPA 增加 `strip -S` 剥离调试符号路径（去除 `/Users/` 等本机构建路径）；新增长期研究接力说明 `skills/yanjian-research`；QA 测试仓坐标从源码外移到环境变量/本地私有配置并纳入 `privacy:check` 门禁。
+
+**Combined note preserved verbatim / 合并段落原文（含 `0.7.4`）**：
+
+`v0.7.4`–`v0.7.5` tightened HarmonyOS permissions and triage ergonomics: HarmonyOS `module.json5` keeps only `ohos.permission.INTERNET` (dropping unused `PUBLISH_AGENT_REMINDER`), a public privacy policy page was added, dismiss reasons were simplified to 3 tags plus custom input, iOS IPA builds strip debug symbol paths, the `skills/yanjian-research` handoff skill was added, and QA repository coordinates were externalized under the privacy gate.
+
+`v0.7.4`–`v0.7.5` 收紧鸿蒙权限与分拣体验：鸿蒙 `module.json5` 仅保留 `ohos.permission.INTERNET`（移除未使用的 `PUBLISH_AGENT_REMINDER`），新增公开隐私政策页；忽略理由精简为 3 个标签加自定义输入，iOS IPA 构建剥离调试符号路径，新增 `skills/yanjian-research` 研究接力说明，QA 测试仓坐标外移并纳入隐私门禁。
+
+## [v0.7.4](https://github.com/King-ty/Yanjian/releases/tag/v0.7.4) — 2026-12-27
+
+HarmonyOS `module.json5` removed unused `PUBLISH_AGENT_REMINDER`, keeping only `ohos.permission.INTERNET`; added public privacy policy page `web/public/privacy.html`; submitted `0.7.4 (704)` to Huawei AppGallery formal release and public testing review.
+
+鸿蒙 `module.json5` 移除未使用的 `PUBLISH_AGENT_REMINDER`，仅保留 `ohos.permission.INTERNET`（消除真机调试 Profile 未含受限 ACL 时的安装拦截风险）；新增公开隐私政策页 `web/public/privacy.html`；提交华为 AppGallery `0.7.4 (704)` 正式上架与公开测试审核。
+
+## [v0.7.3](https://github.com/King-ty/Yanjian/releases/tag/v0.7.3) — 2026-12-27
+
+Notifications reworked into user-chosen daily time points with notify-only-on-new (1–5 `HH:MM` slots, cross-process baseline dedup) instead of foreground-sync banners and blind daily alarms. Full mechanism below and in [`docs/mobile-guide.md`](docs/mobile-guide.md).
+
+通知从「打开/前台同步弹新候选横幅 + 每日盲闹钟」改为「用户自选每日时间点拉取 + 有新候选且 App 不在前台才弹本地通知」（1–5 个 `HH:MM` 时间点，跨进程基线去重）。完整通知机制见下方 `0.7.0`–`v0.7.3` 详细段落与 [`docs/mobile-guide.md`](docs/mobile-guide.md)。
+
+**Notification deep-dive verbatim / 通知机制完整段落原文**：
+
+`0.7.0` first introduced local phone notifications; **`v0.7.3` reworks them into user-chosen daily time points with notify-only-on-new** (replacing foreground-sync banners, blind daily alarms, and periodic polling): the bridge still has **14 commands** with `notifications.configureWatch` handling `{enabled, times, includeTitles, runNow?, repo, labels?}` (`labels` added in `v0.8.0` passes localized notification title and body templates; when omitted, native falls back to the current language's default template). Settings shows a **「通知与定时拉取」** card: a daily pull toggle (default on), editable daily time points (default `09:00` and `20:00`, **1–5** `HH:MM` points, add/remove/dedup/sort), an opt-in title switch (off by default so lock screen shows count-only), and a **立即拉取一次 (pull once now)** button. The native runner fetches only the private repo `inbox/` file listing over HTTPS (read-only GET, `User-Agent` set, no redirects), builds a baseline silently on first run, computes new items from immutable filename set differences (counting `items.length`, up to 12 files fetched in detail), and notifies **only when new candidates exist and the app is not in the foreground**; notification body defaults to count-only (`新增 N 条候选…`) with up to 2 titles if `includeTitles` is opted in; baseline advances **only after successful notification post** (or on `no-new` / `foreground-no-notify` where nothing needs reminding — never silently losing reminders when permission is off). Schedulers per platform: **Android** uses one system `AlarmManager.setAndAllowWhileIdle` alarm per time point (each firing reschedules **only its own slot** to tomorrow via `scheduleSingleTimeFromPrefs`, then triggers a one-shot `JobScheduler` background pull; `BOOT_COMPLETED` restores all alarms; `scheduledCount` is read back via `PendingIntent.FLAG_NO_CREATE`; normal permission `ACCESS_NETWORK_STATE` is required by `JobScheduler` network constraints; because `setAndAllowWhileIdle` is **inexact**: Android assigns a batching delivery window (measured via `dumpsys alarm`: `window≈96s` for an alarm ~3 min ahead and `window≈276s` for one ~7 min ahead; emulator pulls ran at `+96.6s` and at the window end `+276.6s`) and delivers within that window — minute-scale jitter of tens of seconds to several minutes, which is fine for twice-a-day digests but not a second-precise alarm); **HarmonyOS** combines an in-process timer to the next time point with catch-up on cold start / return-to-foreground (`rearmTimepointsIfNeeded` catches up any missed `nextTriggerAt` and realigns the timer) plus a system `WorkScheduler` fallback window (`InboxWatchWork` `WorkSchedulerExtensionAbility`, official minimum cycle **2 hours**, running in a separate `:workScheduler` process — does not depend on agent-reminder quota); on the emulator the timer fired on time while backgrounded (measured start at `T1 + 28ms`), though deep OS suspension/process kill can defer main-process JS timers until thaw or the next `WorkScheduler` window. Cross-process baseline (`knownInboxNames`), foreground heartbeat and last-check status live in an atomic shared JSON state file in `filesDir` (with a pre-notification re-read dedup pass) so the main and `:workScheduler` processes never double-notify due to stale `preferences` caches. **iOS** cannot run timed client-side pulls in background and reports `unsupported-background-check` (UI disables the schedule controls honestly and schedules no fake alarms; opening or returning to the app still auto-syncs without extra banners). Tapping a notification deep-links to `#inbox`. Web (`supportsNotifications: false`) never renders the notification card and has zero behavior change. **Server-side remote push (APNs / FCM / Push Kit) is still not implemented.** Also included since `0.7.0`: native **iOS Share Extension** (`YanjianShare`) and cross-app system share sheets on all three platforms.
+
+`0.7.0` 首次引入手机本地通知；**`v0.7.3` 起改为「用户自选每日时间点拉取 + 有新才通知」**（替代「前台同步后弹新候选横幅」「到点不问数据有没有的空闹钟」和 15 分钟周期轮询）：桥命令仍为 **14 个**，`notifications.configureWatch` 接收 `{enabled, times, includeTitles, runNow?, repo, labels?}`（`v0.8.0` 起可选 `labels` 传入本地化通知标题与正文模板，未传时回退当前语言默认模板；中文默认标题为「研笺收件箱有新候选」）。设置页为「通知与定时拉取」卡：每日拉取开关（默认开启）、每天拉取时间点（默认 `09:00`、`20:00` 两个，可添加/删除 **1–5 个** `HH:MM` 时间点，自动去重排序）、默认关闭的「通知正文显示候选标题」开关，以及「立即拉取一次」按钮。原生检查器直接读系统安全存储里的 Token，用 HTTPS（禁重定向、带 `User-Agent`）只读拉取私库 `inbox/` 文件名列表（只 GET 不写库），按不可变文件名集合差集计算新增（最多详拉 12 个文件、按 `items` 精确计条数）：首次只建基线不弹；有新文件且 **App 不在前台** 才弹「研笺收件箱有新候选」（正文默认只显示数量，`includeTitles` 开启时最多附前 2 个真实标题）；**通知发布成功后才推进基线**，权限未开或拉取失败不推进基线、下次重试不静默丢提醒；无新增记 `no-new` 不弹。各端调度：**Android** 每个时间点一个系统闹钟（`AlarmManager.setAndAllowWhileIdle`），到点只重排**自己那一个槽位**到明天（`scheduleSingleTimeFromPrefs`，不会把后面相邻时间点挤到明天），再触发一次性 `JobScheduler`（`RUN_NOW_JOB_ID=6203`）后台拉取；重启后 `BOOT_COMPLETED` 恢复所有闹钟，`scheduledCount` 用 `PendingIntent.FLAG_NO_CREATE` 回读真实闹钟数；普通权限 `ACCESS_NETWORK_STATE` 供 `JobScheduler` 网络约束使用（安装即授予不弹窗）。注意 `setAndAllowWhileIdle` **非精确闹钟**：Android 会分配非精确交付窗口并在窗口内合批唤醒（`dumpsys alarm` 实测距触发约 3 分钟的闹钟 `window≈96s`、距约 7 分钟的 `window≈276s`；模拟器实测 T1 在 `+96.6s` 触发、T2 在窗口末端 `+276.6s` 触发，偏差为数十秒到数分钟），对「一天早晚两次看新候选」足够，但不是秒级精确闹钟。**鸿蒙** 用「主进程最近时间点定时器 + 冷启动/回前台补漏重排（`rearmTimepointsIfNeeded`）+ 系统 `WorkScheduler` 兜底窗口（`InboxWatchWork` 扩展，**官方最小周期 2 小时**，独立 `:workScheduler` 进程执行，不依赖代理提醒配额）」：模拟器实测后台未深度冻结时定时器可精确到点触发；若被系统深度冻结或回收，会在回前台或下一个 `WorkScheduler` 窗口补拉（回前台时已在前台则不弹横幅、只推进基线）。跨进程共享的已知文件基线、前台心跳与最近检查结果统一写入 `filesDir` 下的共享状态 JSON（原子替换、发通知前二次读盘去重），避免主进程与 `:workScheduler` 扩展进程因 preferences 缓存不一致而重复提醒。**iOS** 系统不允许普通 App 后台定时联网拉数据，如实返回 `unsupported-background-check`（禁用时间点相关控件、不排假闹钟；打开或回到 App 仍自动同步，三端也都不再在前台同步后弹多余横幅）。点击通知深链跳收件箱 `#inbox`。网页端 `supportsNotifications: false` 完全不显示通知卡、零行为变化。**未做服务端远程推送（APNs / FCM / Push Kit）**。自 `0.7.0` 起同时包含 **iOS 原生 Share Extension（`YanjianShare`）**、三端系统分享面板跨 App 实测闭环与后台拉起立即消费。
+
+## [v0.7.2](https://github.com/King-ty/Yanjian/releases/tag/v0.7.2) — 2026-12-27
+
+Added unsigned `iphoneos` `arm64` device IPA (`npm run mobile:ios:ipa`) for SideStore/AltStore re-signing with a user free Apple ID; Share Extension falls back to a Copy link screen when App Group container is unavailable. Not tested on physical iPhone.
+
+新增未签名 `iphoneos` `arm64` 真机 IPA（`npm run mobile:ios:ipa`），供 SideStore/AltStore 用用户自己的免费 Apple ID 自签；无 App Group 容器时 Share Extension 回退为「复制链接」界面；未签名 IPA 未在物理 iPhone 上实测。
+
+## [v0.7.1](https://github.com/King-ty/Yanjian/releases/tag/v0.7.1) — 2026-12-26
+
+Unified new brand icon across iOS app, Share Extension, Android adaptive launcher icon and HarmonyOS app icon; web favicon and `apple-touch-icon` followed on Pages.
+
+新品牌图标（品牌蓝底、白色信封与墨蓝抽屉面板）统一应用到 iOS 主 App 与 Share Extension、Android 自适应图标与鸿蒙应用图标；随后网页标签页 favicon 与主屏幕 `apple-touch-icon` 也切换为同一品牌图标并部署 Pages。
+
+## [v0.7.0](https://github.com/King-ty/Yanjian/releases/tag/v0.7.0) — 2026-12-26
+
+First introduced phone local notifications and initial daily reminders; added native iOS Share Extension (`YanjianShare`) with App Group queue, simulator-verified cross-app share intake into `agent-share` candidates and immediate warm-share consumption. Note: `0.7.0`'s initial `notifications.setDailyReminder` was superseded by `v0.7.3`'s `notifications.configureWatch` (bridge count grew from 10 to 14 in `0.7.0` and remains 14).
+
+首次引入手机本地通知与第一阶段定时提醒；新增 iOS 原生 Share Extension（`YanjianShare`）与 App Group 共享队列，三端系统分享面板跨 App 点选落库（`agent-share` 候选）与后台拉起立即消费在模拟器实测闭环。注意：`0.7.0` 初版的 `notifications.setDailyReminder` 后续已被 `v0.7.3` 的 `notifications.configureWatch` 取代（桥命令总数从 10 增至 14 后保持 14 个不变）。
+
+## [v0.6.0](https://github.com/King-ty/Yanjian/releases/tag/v0.6.0) — 2026-12-26
+
+`0.6.0` adds phone-only native shells for HarmonyOS NEXT, Android, and iOS on the same data contracts: packaged offline Vite bundle + 10-command native bridge, native secure credential storage (Asset Store / Keystore / iOS Keychain, tokens never in WebView `localStorage`), native modal OAuth with shared `exchangeOAuthCode` and zero gateway changes, local-first IndexedDB sync, and manual link + system share intake into `agent-share` inbox candidates. Verified on three simulators (real OAuth login, triage commits, link shares, persistence, and real offline cold start on HarmonyOS/Android); physical devices are intentionally untested (real-device issues are handled via user issue reports). Web behavior and Worker are unchanged.
+
+`0.6.0` 在同一数据契约上新增鸿蒙 NEXT、Android、iOS 三端只做手机版的原生薄壳：离线内置 Vite 包 + 10 命令原生桥、原生安全存储凭证（Asset Store / Keystore / iOS Keychain，Token 不落 WebView `localStorage`）、原生模态 OAuth 与共享 `exchangeOAuthCode`（网关零改动）、本机优先 IndexedDB 同步，以及手动贴链接 + 系统分享投递 `agent-share` 候选进收件箱。已在三台模拟器实测通过（真实 OAuth 登录、分拣提交、链接分享、持久化及鸿蒙/Android 真断网离线冷启动）；物理真机刻意不测（真机问题后续按用户反馈 issue 跟进）。网页行为与 Worker 无变化。
+
+## [v0.5.2](https://github.com/King-ty/Yanjian/releases/tag/v0.5.2) — 2026-12-25
+
+`0.5.2` adds triage ergonomics on the same data contracts: pending non-`about` candidates for the same canonical source fold into one card in the web/plugin inbox (per-source rationales preserved and settled together on accept/dismiss), a local-only **Statistics** page (`#stats`, fifth bottom-nav tab) computing per-source decided accept rates, dismissal reason distributions, dismissal latency and positive signals without network or LLM, plus aligned MCP/CLI `feedback`/`check` tool descriptions matching `key: ""` and `about` semantics.
+
+`0.5.2` 在同一数据契约上增加分拣体验改进：网页/插件收件箱里同源未审普通候选（无 `about`）折叠为一张主卡（保留各家推荐理由、收录/忽略一并结算），新增纯本地计算的**「统计」页**（`#stats`、底部第 5 个 tab：各来源已审收录率、理由分布、忽略间隔与正向信号池，不联网不打分），并修正本地 MCP/CLI 的 `feedback`/`check` 工具描述以对齐 `key: ""` 与 `about` 语义。
+
+## [v0.5.1](https://github.com/King-ty/Yanjian/releases/tag/v0.5.1) — 2026-12-25
+
+`0.5.1` is a dedup/triage hardening patch on the same data contracts: arXiv `/html/` canonicalization with legacy feedback-key bridging, `about` cross-review items kept visible in triage without polluting URL-level feedback, strong-key reuse on `accept` to avoid duplicate formal records, and bounded cross-day `/check` inbox scanning.
+
+`0.5.1` 是同一数据契约上的去重/分拣加固补丁：arXiv `/html/` 链接归一与历史反馈 key 兼容、带 `about` 的交叉评议保留在待审且不污染 URL 负反馈、`accept` 按强键复用已有正式记录防重复、`/check` 跨天有界扫描收件箱。
+
+## [v0.5.0](https://github.com/King-ty/Yanjian/releases/tag/v0.5.0) — 2026-12-25
+
+`0.5.0` established the baseline topology still in use (a pre-1.0 release): the **local-first web app on GitHub Pages + slim compatibility gateway** is live and verified in production, and legacy monolithic Worker code has been retired from the repo (v1 data format stays compatible). Data contracts (`records/*.md` 8-key format, immutable `inbox/*.json`, `library.mjs verify`) are kept stable; final 1.0 stable-API commitment is reserved for after real-world usage of this topology.
+
+`0.5.0` 确立了沿用至今的拓扑基线（1.0 前的 minor 版本）：GitHub Pages local-first 网页 + 极简兼容网关拓扑已正式上线并通过真环境验证，旧单体 Worker 代码已从仓库退役（v1 数据格式保持兼容）。数据契约（`records/*.md` 8 键格式、不可变 `inbox/*.json`、`library.mjs verify`）保持稳定；正式 1.0 的稳定接口承诺留在这套拓扑经过一段真实使用之后再做。
+
+## Early tags v0.1.0 – v0.4.0 — 2026-12-25
+
+Early public release series (`v0.1.0`–`v0.4.0`, all tagged 2026-12-25): GitHub Pages static frontend, local-first IndexedDB sync and private Git data format. See per-tag commit history for file-level changes.
+
+首个公开早期版本序列（`v0.1.0`–`v0.4.0` 均发布于 2026-12-25）：包含 Pages 静态前端、本机优先 IndexedDB 同步与私有 Git 数据仓格式。更细粒度提交记录见对应 tag 的 Git 历史。
