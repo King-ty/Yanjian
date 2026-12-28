@@ -14,12 +14,10 @@ import { createGatewayAdminClient } from './gateway-admin-client.ts';
 import { createSyncCoordinator } from './sync-coordinator.ts';
 import { createExternalServices } from './external-services.ts';
 import type {
-  AgentTokenRow,
   AppConfigDefaults,
   ConnectionConfig,
   ExternalNotice,
   LifecyclePort,
-  MintedAgentToken,
   StorageLike,
   SyncProgressInfo,
   ZoteroCollection,
@@ -49,6 +47,7 @@ export interface ControllerState {
   };
   connection: ConnectionConfig;
   gatewayUrl: string;
+  legacyGatewayUrl: string;
   autoSyncEnabled: boolean;
   pendingExternal: Record<string, boolean>;
   externalNotice: ExternalNotice | null;
@@ -227,9 +226,12 @@ export function createAppFacade(deps: {
     },
   });
 
+  // Consent can be revoked from a different tab. Never forward a replacement PAT.
+  const approvedGateway = () =>
+    configStore.getGatewayUrl() === gatewayUrl ? gatewayUrl : '';
   const admin = createGatewayAdminClient({
     fetchImpl: platform.fetch,
-    getGatewayUrl: () => gatewayUrl,
+    getGatewayUrl: approvedGateway,
     getOwnerToken: githubToken,
   });
 
@@ -261,6 +263,7 @@ export function createAppFacade(deps: {
       },
       connection: { ...connection },
       gatewayUrl,
+      legacyGatewayUrl: configStore.getLegacyGatewayUrl(),
       autoSyncEnabled,
       pendingExternal: external.getPendingSnapshot(),
       externalNotice,
@@ -324,8 +327,7 @@ export function createAppFacade(deps: {
     canAutoSync,
 
     setGatewayUrl(url: string) {
-      gatewayUrl = url.trim();
-      configStore.setGatewayUrl(gatewayUrl);
+      gatewayUrl = configStore.setGatewayUrl(url);
       rebuild();
     },
 
@@ -373,6 +375,8 @@ export function createAppFacade(deps: {
         );
       }
 
+      if (gatewayUrl || configStore.getGatewayUrl())
+        gatewayUrl = configStore.setGatewayUrl('');
       connection = {
         ownerRepo,
         branch,
@@ -403,6 +407,7 @@ export function createAppFacade(deps: {
 
     disconnectGitHub() {
       credentials.clear('github');
+      if (gatewayUrl) gatewayUrl = configStore.setGatewayUrl('');
       syncCoord.resetConnectionState();
       transport = null;
       rebuild();
@@ -415,6 +420,7 @@ export function createAppFacade(deps: {
 
     async startOAuth(remembered: boolean) {
       if (deps.oauthFlowRunner) {
+        if (!approvedGateway()) throw new Error('请先填写兼容网关地址');
         await deps.oauthFlowRunner({
           gatewayUrl,
           remembered,
@@ -427,7 +433,7 @@ export function createAppFacade(deps: {
       }
       if (!deps.navigateTo) throw new Error('当前环境不支持跳转授权');
       await startOAuthFlow({
-        gatewayUrl,
+        gatewayUrl: approvedGateway(),
         remembered,
         baseUrl: deps.oauthBaseUrl || '/',
         origin: deps.oauthOrigin || '',
@@ -442,17 +448,7 @@ export function createAppFacade(deps: {
       if (updateApply) updateApply();
     },
 
-    async listAgentTokens(): Promise<AgentTokenRow[]> {
-      return admin.listAgentTokens();
-    },
-
-    async mintAgentToken(agent: string, days: number): Promise<MintedAgentToken> {
-      return admin.mintAgentToken(agent, days);
-    },
-
-    async revokeAgentToken(id: string): Promise<void> {
-      return admin.revokeAgentToken(id);
-    },
+    ...admin,
 
     listDeletedRecords() {
       return baseActions.listDeletedRecords();

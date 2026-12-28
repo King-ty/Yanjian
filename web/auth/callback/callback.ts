@@ -40,6 +40,7 @@ async function run() {
           (gw || '').replace(/\/+$/, '') + '/auth/oauth/exchange',
           {
             method: 'POST',
+            redirect: 'error',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify(payload),
             cache: 'no-store',

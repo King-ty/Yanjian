@@ -1,6 +1,7 @@
 import { fetchWithInit } from '../utils/http.ts';
 import { bytesToBase64Url } from '../utils/encoding.ts';
 import type { StorageLike } from './types.ts';
+import { normalizeGatewayUrl } from './connection-config.ts';
 
 export const OAUTH_FLOW_KEY = 'yanjian.oauth.flow.v1';
 
@@ -28,17 +29,10 @@ export async function startOAuthFlow(opts: {
   navigate: (url: string) => void;
   returnHash?: string;
 }): Promise<void> {
-  const gatewayUrl = opts.gatewayUrl.trim().replace(/\/+$/, '');
-  if (
-    !gatewayUrl.startsWith('https://') &&
-    !gatewayUrl.startsWith('http://127.0.0.1') &&
-    !gatewayUrl.startsWith('http://localhost')
-  ) {
-    throw new Error('网关地址需为 https:// 开头');
-  }
-
+  const gatewayUrl = normalizeGatewayUrl(opts.gatewayUrl);
   const cfgRes = await fetchWithInit(opts.fetchImpl, gatewayUrl + '/auth/config', {
     method: 'GET',
+    redirect: 'error',
     cache: 'no-store',
     headers: { Accept: 'application/json' },
   });

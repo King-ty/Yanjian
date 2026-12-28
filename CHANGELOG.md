@@ -4,6 +4,10 @@
 
 Releases are listed newest first. Technical notes from release time are preserved verbatim (English + Chinese) for reference; for current product overview and installation steps see the READMEs.
 
+## Unreleased / 尚未发布
+
+- Direct GitHub connections use a fine-grained personal token by default. OAuth and agent token administration require explicit gateway approval. 默认用个人令牌直连 GitHub，明确启用个人网关后才可使用 OAuth 和 Agent 口令管理。
+
 ## [v0.8.0](https://github.com/King-ty/Yanjian/releases/tag/v0.8.0) — 2026-12-28
 
 `v0.8.0` adds dark mode and a Chinese/English UI, an Obsidian plugin language setting, and localized native notification `labels` templates on the same data contracts (see the feature list above), and fixes a first-connect sync edge case where an empty local base cache could trigger an unnecessary derived `desk.json` commit.

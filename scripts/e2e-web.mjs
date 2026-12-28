@@ -129,17 +129,28 @@ async function runBrowser(browserType, name) {
 
     await page.route('https://api.github.com/**', (route) => bridgeGitHub(route, fake));
 
+    const gatewayRequests = [];
+    const legacy = 'https://research-desk.yanjian-lab.workers.dev';
+    await page.route(legacy + '/**', route => { gatewayRequests.push(route.request().method()); return route.abort(); });
     await page.goto(siteUrl + '#settings', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', {name:/高级设置/}).click();
+    assert.equal(await page.getByPlaceholder('https://gateway.example.com').inputValue(), '');
+    await page.evaluate(gw => localStorage.setItem('yanjian.gateway.url.v1', gw), legacy);
+    await page.reload({ waitUntil:'domcontentloaded' });
     await page.getByPlaceholder('your-name/research-desk').fill(fake.ownerRepo);
     await page.getByPlaceholder('github_pat_…').fill('github_pat_fake_e2e_token_1234567890');
     await page.getByRole('button', { name: /验证并保存连接/ }).click();
 
     await page.getByText('已验证仓库权限并连接成功！').waitFor({ timeout: 20000 });
 
-    // Two login methods both visible to user.
-    await page.getByRole('button', { name: '使用 GitHub 一键登录' }).waitFor();
-    assert.ok(await page.getByText('方式二：粘贴 Fine-grained Token').isVisible());
-
+    assert.ok(await page.getByText('个人访问令牌（Fine-grained Token）').isVisible());
+    await page.reload({ waitUntil:'domcontentloaded' });
+    await page.getByText('已配置 Token',{exact:true}).waitFor();
+    assert.equal(await page.getByTestId('agent-tokens-panel').count(),0);
+    await page.getByRole('button', {name:/高级设置/}).click();
+    assert.equal(await page.getByPlaceholder('https://gateway.example.com').inputValue(),legacy);
+    assert.equal(await page.getByTestId('agent-tokens-panel').count(),0);
+    assert.deepEqual(gatewayRequests, []);
     // Navigate via mobile bottom tab bar to inbox.
     await page.getByRole('navigation', { name: '移动端主导航' }).getByRole('link', { name: '收件箱' }).click();
     await page.getByTestId('candidate-list').waitFor({ timeout: 10000 });
@@ -475,7 +486,9 @@ async function runAgentTokenWebFlow(browserType) {
     await page.getByRole('button', { name: /验证并保存连接/ }).click();
     await page.getByText('已验证仓库权限并连接成功！').waitFor({ timeout: 20000 });
 
-    await page.getByPlaceholder('https://research-desk.yanjian-lab.workers.dev').fill(gwUrl);
+    await page.getByRole('button', {name:/高级设置/}).click();
+    await page.getByPlaceholder('https://gateway.example.com').fill(gwUrl);
+    await page.getByRole('button', {name:'确认地址并启用网关'}).click();
     await page.getByPlaceholder('chatgpt').fill('kimi');
     await page.getByRole('button', { name: /生成新口令/ }).click();
     await page.getByTestId('minted-token-box').waitFor({ timeout: 10000 });
@@ -514,6 +527,9 @@ async function runAgentTokenWebFlow(browserType) {
       gwFetch,
     );
     assert.equal(afterRevoke.status, 401);
+    await page.getByRole('button', {name:'停用网关'}).click();
+    assert.equal(await page.getByTestId('agent-tokens-panel').count(),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('yanjian.gateway.approved.v2')),null);
     assert.deepEqual(errors, []);
     await context.close();
     console.log('E2E Web Agent Token self-service PASSED (browser mint -> token reads board & submits -> browser revoke -> 401)');

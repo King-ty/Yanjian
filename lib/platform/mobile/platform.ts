@@ -11,7 +11,6 @@ import {
   type MobileCredentialStore,
 } from './credentials.ts';
 
-export const DEFAULT_GATEWAY_ORIGIN = 'https://research-desk.yanjian-lab.workers.dev';
 const ALLOWED_OPEN_SCHEMES = new Set(['https:', 'zotero:', 'obsidian:']);
 
 function createMobileSyncLock(): SyncLock {
@@ -45,8 +44,8 @@ export async function createMobilePlatform(deps: {
     deps.configDefaults || {},
   );
   const getAllowedOrigins = () => {
-    const gw = configStore.getGatewayUrl() || DEFAULT_GATEWAY_ORIGIN;
-    return ['https://api.github.com', 'https://api.zotero.org', gw];
+    const gw = configStore.getGatewayUrl();
+    return ['https://api.github.com', 'https://api.zotero.org', ...(gw ? [gw] : [])];
   };
   const nativeFetch = createNativeFetch({
     bridgeCall: deps.bridgeCall,

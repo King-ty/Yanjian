@@ -109,6 +109,8 @@ Compatibility bridges:
 ## 4. Login & credential storage
 
 Web Settings offers **both options side by side** (user's choice):
+The default path connects directly with a fine-grained PAT. Only Settings → Advanced can write the confirmed gateway URL. A legacy v1 URL is an unconfirmed suggestion. A build-time URL only affects CSP. Changing the PAT or disconnecting clears the grant. An open tab checks current storage before every management request.
+
 1. GitHub one-click OAuth via slim gateway (`startGitHubOAuthLogin`):
    - Frontend fetches `${gatewayUrl}/auth/config` → `clientId`; generates PKCE `code_verifier` (stored in `sessionStorage`), `code_challenge`, and random `state`.
    - Redirects to `https://github.com/login/oauth/authorize` with `redirect_uri = <Pages origin>/<repo>/auth/callback`.

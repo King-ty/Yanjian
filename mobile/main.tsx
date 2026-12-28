@@ -92,9 +92,6 @@ async function main() {
 
   const configDefaults = {
     ownerRepo: qaRepo || '',
-    gatewayUrl:
-      import.meta.env.VITE_GATEWAY_URL ||
-      'https://research-desk.yanjian-lab.workers.dev',
   };
   const connectionStore = createConnectionConfigStore(
     window.localStorage,

@@ -209,6 +209,10 @@ test('connectWithPat validation, permissions, expectedRepoId and real sync; disc
   const minted = await facade.mintAgentToken('codex', 7);
   assert.equal(minted.token, 'minted');
   await facade.revokeAgentToken('hash-1');
+  ctx.storage.removeItem('yanjian.gateway.approved.v2');
+  await assert.rejects(facade.listAgentTokens(), /兼容网关/);
+  await assert.rejects(facade.mintAgentToken('a', 30), /兼容网关/);
+  await assert.rejects(facade.revokeAgentToken('stale'), /兼容网关/);
 
   // Deleted records delegation via facade.
   await facade.actions.accept({ id: 'DELME1', category: '笔记', title: 'To Delete', topic: '', url: '', body: 'b' });
@@ -332,6 +336,8 @@ test('AppFacade applyOAuthResult and oauthFlowRunner handle repo switching, expe
       await o.applyResult({ token: 'tok_full_oauth_123', remembered: true, expiresIn: 3600, returnHash: o.returnHash, ownerRepo: 'me/data', branch: 'main', expectedRepoId: 999, redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
     },
   });
+  await assert.rejects(ctx1.facade.startOAuth(true), /兼容网关/);
+  ctx1.facade.setGatewayUrl('https://gw.example');
   await ctx1.facade.startOAuth(true);
   assert.equal(seenHash, '#inbox');
   assert.equal(ctx1.platform.workspace.getSnapshot().state.records.Q1.title, 'Q one');
@@ -346,6 +352,7 @@ test('AppFacade applyOAuthResult and oauthFlowRunner handle repo switching, expe
   });
   // Preload connection with expectedRepoId via applyResult once, then re-run with omitted ownerRepo & expectedRepoId
   await ctx2.facade.applyOAuthResult({ token: 'tok_seed_123456', remembered: true, returnHash: '#inbox', ownerRepo: 'me/data', branch: 'dev', expectedRepoId: 999, redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
+  ctx2.facade.setGatewayUrl('https://gw.example');
   await ctx2.facade.startOAuth(false);
   assert.equal(seenHash, '#library');
   assert.equal(ctx2.platform.credentials.read('github').expiresAt, undefined);
@@ -356,6 +363,7 @@ test('AppFacade applyOAuthResult and oauthFlowRunner handle repo switching, expe
       await o.applyResult({ token: 'tok_other_1234567', remembered: true, returnHash: '#inbox', ownerRepo: 'other/repo', branch: 'main', redirectUri: 'https://king-ty.github.io/Yanjian/auth/callback' });
     },
   }, { from: 'https://api.github.com/repos/other/repo', to: 'https://api.github.com/repos/me/data' });
+  ctx3.facade.setGatewayUrl('https://gw.example');
   await ctx3.facade.startOAuth(true);
   const savedConn = JSON.parse(ctx3.storage.getItem('yanjian.connection.v1'));
   assert.equal(savedConn.ownerRepo, 'other/repo');

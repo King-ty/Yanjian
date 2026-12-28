@@ -7,6 +7,7 @@ import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import { Button } from '../ui/button.tsx';
 import { Input, Field } from '../ui/input.tsx';
 import { SectionCard } from '../ui/section-card.tsx';
+import AgentTokensPanel from '../agent-tokens-panel.tsx';
 import { GitHubSetupGuide } from '../github-setup-guide.tsx';
 
 export function GitHubSection() {
@@ -40,7 +41,10 @@ function GitHubForm({
   const { tr, dateLocale } = useI18n();
   const [ownerRepo, setOwnerRepo] = useState(state.connection.ownerRepo);
   const [branch, setBranch] = useState(state.connection.branch || 'main');
-  const [gatewayUrl, setGatewayUrl] = useState(state.gatewayUrl);
+  const [advanced, setAdvanced] = useState(false);
+  const [gatewayUrl, setGatewayUrl] = useState(
+    state.gatewayUrl || state.legacyGatewayUrl || '',
+  );
   const [pat, setPat] = useState('');
   const [rememberPat, setRememberPat] = useState(true);
   const [rememberOAuth, setRememberOAuth] = useState(true);
@@ -49,7 +53,6 @@ function GitHubForm({
     setBusy(true);
     setMsg(null);
     try {
-      controller.setGatewayUrl(gatewayUrl);
       await controller.connectWithPat({
         ownerRepo,
         branch,
@@ -102,58 +105,10 @@ function GitHubForm({
         </Field>
       </div>
 
-      <div className="rounded-xl border border-yj-line p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-yj-ink">
-            {tr('方式一：GitHub 一键授权登录')}
-          </div>
-          <label className="flex items-center gap-1.5 text-xs text-yj-muted">
-            <input
-              type="checkbox"
-              checked={rememberOAuth}
-              onChange={(e) => setRememberOAuth(e.target.checked)}
-            />
-            {tr('在此浏览器记住令牌')}
-          </label>
-        </div>
-        <p className="mt-1 text-xs leading-5 text-yj-muted">
-          {tr(
-            '通过研笺的极小兼容层完成 OAuth 换码（兼容层不保存你的 token）。需要填写兼容网关地址。',
-          )}
-        </p>
-        <Field label={tr('兼容网关地址（OAuth 换码与 Agent 投递口）')}>
-          <Input
-            value={gatewayUrl}
-            onChange={(e) => {
-              setGatewayUrl(e.target.value);
-              controller.setGatewayUrl(e.target.value);
-            }}
-            placeholder="https://research-desk.yanjian-lab.workers.dev"
-          />
-        </Field>
-        <Button
-          variant="primary"
-          className="mt-3 w-full sm:w-auto"
-          disabled={busy || !gatewayUrl.trim()}
-          onClick={async () => {
-            setBusy(true);
-            setMsg(null);
-            try {
-              await controller.startOAuth(rememberOAuth);
-            } catch (e) {
-              setMsg({ ok: false, text: toErrorMessage(e) });
-              setBusy(false);
-            }
-          }}
-        >
-          {tr('使用 GitHub 一键登录')}
-        </Button>
-      </div>
-
       <div className="space-y-3 rounded-xl border border-yj-line p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-semibold text-yj-ink">
-            {tr('方式二：粘贴 Fine-grained Token')}
+            {tr('个人访问令牌（Fine-grained Token）')}
           </div>
           <label className="flex items-center gap-1.5 text-xs text-yj-muted">
             <input
@@ -174,9 +129,86 @@ function GitHubForm({
             autoComplete="off"
           />
         </Field>
-        <Button variant="secondary" disabled={busy || !pat.trim()} onClick={savePat}>
+        <Button variant="primary" disabled={busy || !pat.trim()} onClick={savePat}>
           <KeyRound className="h-4 w-4" /> {busy ? tr('验证中…') : tr('验证并保存连接')}
         </Button>
+      </div>
+
+      <div className="rounded-xl border border-yj-line">
+        <button
+          type="button"
+          aria-expanded={advanced}
+          className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left text-sm font-medium text-yj-link"
+          onClick={() => setAdvanced(!advanced)}
+        >
+          {tr('高级设置 · 个人网关、OAuth 与 Agent 口令')}
+          <span aria-hidden="true">{advanced ? '−' : '+'}</span>
+        </button>
+        {advanced && (
+          <div className="space-y-3 border-t border-yj-line p-3.5">
+            <p className="text-xs leading-5 text-yj-muted">
+              {tr(
+                '仅启用你自己部署的网关。管理 Agent 口令时会将当前 GitHub 令牌发送到该地址。停用不会吊销已签发的口令。',
+              )}
+            </p>
+            <Field label={tr('兼容网关地址（OAuth 换码与 Agent 投递口）')}>
+              <Input
+                value={state.gatewayUrl || gatewayUrl}
+                readOnly={!!state.gatewayUrl}
+                autoCapitalize="off"
+                autoCorrect="off"
+                placeholder="https://gateway.example.com"
+                onChange={(e) => setGatewayUrl(e.target.value)}
+              />
+            </Field>
+            <Button
+              disabled={busy || (!state.gatewayUrl && !gatewayUrl.trim())}
+              onClick={() => {
+                setMsg(null);
+                try {
+                  controller.setGatewayUrl(state.gatewayUrl ? '' : gatewayUrl);
+                  if (state.gatewayUrl) setGatewayUrl('');
+                } catch (e) {
+                  setMsg({ ok: false, text: toErrorMessage(e) });
+                }
+              }}
+            >
+              {state.gatewayUrl ? tr('停用网关') : tr('确认地址并启用网关')}
+            </Button>
+            {state.gatewayUrl && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setMsg(null);
+                      try {
+                        await controller.startOAuth(rememberOAuth);
+                      } catch (e) {
+                        setMsg({ ok: false, text: toErrorMessage(e) });
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    {tr('使用 GitHub 一键登录')}
+                  </Button>
+                  <label className="flex items-center gap-1.5 text-xs text-yj-muted">
+                    <input
+                      type="checkbox"
+                      checked={rememberOAuth}
+                      onChange={(e) => setRememberOAuth(e.target.checked)}
+                    />
+                    {tr('在此浏览器记住令牌')}
+                  </label>
+                </div>
+                <AgentTokensPanel key={state.gatewayUrl} />
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {msg && (

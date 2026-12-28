@@ -77,9 +77,13 @@ node scripts/library.mjs verify "$YANJIAN_DIR"
 
 Open `../demo-desk/inbox/` to see the candidate report. Identical retries return `unchanged`. Point an MCP client at `node agents/mcp.mjs` with `YANJIAN_DIR` set (see [`agents/README.md`](agents/README.md)). Local mode never auto-commits or pushes.
 
-## Deploy your own instance
+## Connect your private library
 
-Topology: **GitHub Pages static web app + slim Cloudflare gateway + private GitHub data repo**. Full runbook: [`docs/architecture-v2.md`](docs/architecture-v2.md) §6.
+In Settings, enter your private repo, branch and a fine-grained personal access token restricted to that repo with read/write access to Contents. You can also start offline. Confirm the gateway again if you replace your personal token.
+
+### Optional self-hosted gateway
+
+Deploy a personal gateway for OAuth or HTTP agent token management. See the full runbook in [`docs/architecture-v2.md`](docs/architecture-v2.md) §6.
 
 1. **Create your private data repo** and push `main`: `node scripts/library.mjs init ../my-research-data` inside a fresh private GitHub repo. Note your numeric GitHub user ID (`gh api user --jq .id`) and `owner/repo`.
 2. **Create a KV namespace** (`npx wrangler kv namespace create MY_AGT_KV`), then `cp wrangler.jsonc wrangler.gateway.local.jsonc` (gitignored). Fill KV `id` and `vars`: `OWNER_ID` (string of user ID), `DATA_REPO` (`owner/private-data`), `DATA_BRANCH` (`main`), `ALLOWED_ORIGINS` (`https://<you>.github.io`), `GITHUB_CLIENT_ID`. Keep `main: "gateway/worker.ts"` and omit `durable_objects`/`migrations`; use a fresh Worker name (legacy slots with `DeskVault` DO bindings need `gateway/cutover-entry.ts`, see runbook).
@@ -90,7 +94,7 @@ Topology: **GitHub Pages static web app + slim Cloudflare gateway + private GitH
    ```
    (`GITHUB_VAULT_TOKEN`: fine-grained PAT scoped only to the data repo with `Contents: Read and write`.)
 4. **Deploy gateway & Pages**: `npx wrangler deploy --config wrangler.gateway.local.jsonc --dry-run && npx wrangler deploy --config wrangler.gateway.local.jsonc`. In repo Settings → Pages choose **GitHub Actions**, set `VITE_GATEWAY_URL` (and optional `VITE_DEFAULT_REPO`) in `.github/workflows/pages.yml`, and run **Deploy static web app to GitHub Pages** manually.
-5. **Connect & configure**: open your Pages URL → Settings → **使用 GitHub 一键登录** (or paste a fine-grained PAT) → you land on `#inbox`. Optional task cards come from `config/tasks.json` in the data repo.
+5. Open Settings → Advanced, check your gateway address and confirm it. You can then sign in with GitHub or manage agent tokens. Management requests send your GitHub token to that gateway. The build variable only configures the browser allowlist. Upgrades keep existing sign-ins and issued tokens but require confirmation of a legacy address. Disabling the gateway leaves issued tokens valid.
 
 ## Data layout & sync invariants
 

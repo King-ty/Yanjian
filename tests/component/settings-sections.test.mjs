@@ -55,8 +55,13 @@ test('GitHubSection PAT save keeps success message after inner form remount; err
   await actFlush();
   await waitFor(() => txt().includes('Only select repositories'), 2500, 'collapsible content expanded');
 
+  assert.equal(document.querySelectorAll('input[placeholder="https://gateway.example.com"]').length,0);
+  await clickEl(findButton('高级设置'));
   const gwInput = inputByLabel(document.body, '兼容网关地址');
   await typeInto(gwInput, 'https://gw.example');
+  assert.equal(controller.calls.some((c) => c.method === 'setGatewayUrl'), false);
+  await clickEl(findButton('确认地址并启用网关'));
+  await mock.setState({gatewayUrl:'https://gw.example'});
   assert.ok(controller.calls.some((c) => c.method === 'setGatewayUrl' && c.args[0] === 'https://gw.example'));
 
   const oauthRememberBox = inputByLabel(document.body, '在此浏览器记住令牌');
@@ -64,6 +69,9 @@ test('GitHubSection PAT save keeps success message after inner form remount; err
   await clickEl(findButton('使用 GitHub 一键登录'));
   await waitFor(() => txt().includes('网关地址需为 https:// 开头'), 2500, 'text present');
 
+  await clickEl(findButton('停用网关'));
+  await mock.setState({gatewayUrl:''});
+  assert.equal(controller.calls.filter(c=>c.method==='setGatewayUrl').length,2);
   const patInput = document.querySelector('input[placeholder="github_pat_…"]');
   await typeInto(patInput, 'bad');
   await clickEl(findButton('验证并保存连接'));
@@ -285,6 +293,9 @@ test('SettingsWorkspace renders sub-sections together with controller provider',
   await renderInDom(wrap(controller, React.createElement(SettingsWorkspace)));
   await actFlush();
   await waitFor(() => txt().includes('设置与连接'), 2500, 'text present');
+  assert.equal(controller.calls.some(c=>c.method==='listAgentTokens'),false);
+  await clickEl(findButton('高级设置'));
+  await settleAct(40);
   await waitFor(() => txt().includes('Agent 接入与口令管理'), 2500, 'text present');
   await waitFor(() => txt().includes('Zotero 直连推送'), 2500, 'text present');
   await waitFor(() => txt().includes('Obsidian 仓库同步'), 2500, 'text present');

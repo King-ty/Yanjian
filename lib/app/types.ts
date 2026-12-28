@@ -9,7 +9,6 @@ export interface ConnectionConfig {
 
 export interface AppConfigDefaults {
   ownerRepo?: string;
-  gatewayUrl?: string;
 }
 
 export interface LifecyclePort {
