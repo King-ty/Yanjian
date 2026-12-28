@@ -30,7 +30,7 @@
 | --- | --- | --- | --- | --- |
 | 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`）、中/英词表一致性与占位符校验、字面量 `tr('...')` 全仓扫描、`locale`/`theme`/外观协调器、DOM 主题与浏览器外观初始化适配、原生通知 labels 校验与透传/格式化、Obsidian 翻译与原生标签契约（`i18n-appearance.test.mjs`） | 63 个文件，319 个用例 |
 | 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） 含外观与语言设置卡及英文界面下分拣仍写中文存储标签值（`settings-sections.test.mjs`） | 11 个文件，48 个用例（合计 Node 测试 **367** 个用例） |
-| 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs` + `e2e-i18n-dark.mjs` + `e2e-papers.mjs` + `e2e-undo.mjs` + `e2e-zotero-modes.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量、暗色模式与中/英切换（系统跟随与持久化、英文下忽略仍写中文 `REASON_TAGS` 值、暗色英文全页 WCAG 审计、320px 英文零横向溢出） | 9 套流程（9 个 `E2E_ONLY` key + 组合别名 `journeys`） |
+| 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs` + `e2e-i18n-dark.mjs` + `e2e-papers.mjs` + `e2e-undo.mjs` + `e2e-zotero-modes.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量、暗色模式与中/英切换（系统跟随与持久化、英文下忽略仍写中文 `REASON_TAGS` 值、暗色英文全页 WCAG 审计、320px 英文零横向溢出） | 20 套流程（20 个 `E2E_ONLY` key + 组合别名 `journeys`） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
 ### 分工原则
@@ -84,7 +84,7 @@ npm run mobile:android:build # Gradle assembleDebug 打 APK
 npm run mobile:ios:build     # xcodebuild 打 iOS 模拟器 .app（非 QA，无 QA eval 端点）
 # 仅供自动化 QA 驱动：node scripts/build-ios-sim.mjs --qa（编出 YANJIAN_QA_DRIVER 宏）
 
-# 全部 9 套 Playwright E2E（自动先以 YANJIAN_WEB_BASE=/Yanjian/ 重新构建）
+# 全部 20 套 Playwright E2E（自动先以 YANJIAN_WEB_BASE=/Yanjian/ 重新构建）
 npm run test:e2e
 
 # 只跑指定 E2E（支持逗号分隔多个 key）
@@ -93,7 +93,7 @@ E2E_ONLY=chromium,webkit,two-tabs npm run test:e2e
 E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 ```
 
-### `E2E_ONLY` 可用的 key（共 9 套 / 9 个 key + 组合别名 `journeys`）
+### `E2E_ONLY` 可用的 key（共 20 套 / 20 个 key + 组合别名 `journeys`）
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 | `i18n-dark`（`scripts/e2e-i18n-dark.mjs`） | 外观与语言真实下拉切换、localStorage 跨刷新持久化、`html.lang`/`title` 同步、`auto` 切回系统语言/外观、`en-US` + OS dark 默认解析与 `emulateMedia` 实时切深浅色；英文下 3 个标签与自定义文案渲染、点英文「Not interested」远端落盘仍是中文 `不感兴趣`（且不写 `desk.json`）；收件箱/弹窗/图书馆/统计/设置/已忽略页在暗色英文下跑完整 `runA11yDomAudit`（WCAG 对比度、命名、label、ARIA）；320px 英文四页零横向溢出；本机演示一键载入 12 条候选、忽略/收录/统计联动、320px 零溢出且全程零外部网络请求、退出恢复原工作区；登录页与 OAuth 区隐私政策链接可见且指向线上 `privacy.html`；断网（外部请求 abort）点 OAuth 登录显示中文网络友好提示而非 `Native operation failed`；页面零未捕获异常 | Chromium |
 
 补充说明：
-- 组合别名 `E2E_ONLY=journeys` 一次跑 `edit-conflict,external-push,deeplink,offline` 四套；不写 `E2E_ONLY` 时按顺序全跑 9 套。中文断言的老套件在 `browser.newContext` 上显式传 `locale: 'zh-CN'`（因为「语言跟随系统」在无头浏览器默认 `en-US` 下会正确解析成英文）。
+- 组合别名 `E2E_ONLY=journeys` 一次跑 `edit-conflict,external-push,deeplink,offline` 四套；不写 `E2E_ONLY` 时按顺序全跑 20 套。中文断言的老套件在 `browser.newContext` 上显式传 `locale: 'zh-CN'`（因为「语言跟随系统」在无头浏览器默认 `en-US` 下会正确解析成英文）。
 - 新增单套 E2E 时：在 `e2e-journeys.mjs`、`e2e-concurrency-scale.mjs` 或 `e2e-quality.mjs` 中写独立导出函数并在对应 `run*` 入口用 `want('<key>')` 注册，再在 `e2e-web.mjs` 第 534 行的组合触发条件中按需登记（非 `journeys` 子集的新组默认总会调用入口函数，由入口内部 `want` 自行过滤）。
 
 ## 3. 覆盖率门禁与统计口径
@@ -206,7 +206,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（macOS **367/367**：unit 319 + component 48；Linux CI 跳过 1 个 swiftc 测试为 366 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.59% 行：16196/16262，97.33% 函数：1496/1537**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（9 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（macOS **367/367**：unit 319 + component 48；Linux CI 跳过 1 个 swiftc 测试为 366 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.59% 行：16196/16262，97.33% 函数：1496/1537**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（20 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
