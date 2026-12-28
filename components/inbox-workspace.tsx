@@ -5,7 +5,9 @@ import { Search, ChevronDown } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { useReviewFocus } from '@/hooks/use-review-focus.ts';
-import { usePagedList } from '@/hooks/use-paged-list.ts';
+import { inboxGroups } from '@/lib/domain/inbox-groups.ts';
+import { useCalendarDay } from '@/hooks/use-calendar-day.ts';
+import { InboxTimeline } from './inbox-timeline.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from './ui/button.tsx';
 import { Select } from './ui/select.tsx';
@@ -17,19 +19,8 @@ import MobileLinkDock from './mobile-link-dock.tsx';
 
 type Tab = 'pending' | 'dismissed' | 'all';
 
-function matches(
-  item: CandidateItem,
-  needle: string,
-  source: string,
-  tab: Tab,
-): boolean {
+function matches(item: CandidateItem, needle: string, tab: Tab): boolean {
   if (tab !== 'all' && item.status !== tab) return false;
-  if (
-    source &&
-    (item.source || item.task) !== source &&
-    !(item.folded || []).some((f) => f.source === source)
-  )
-    return false;
   if (!needle) return true;
   const foldedText = (item.folded || [])
     .map((f) => [f.title, f.body, f.source].join(' '))
@@ -63,7 +54,17 @@ export default function InboxWorkspace(props: {
   const controlsId = useId();
   const [q, setQ] = useState('');
   const [source, setSource] = useState('');
-  const isFiltered = Boolean(q.trim() || source);
+  const today = useCalendarDay();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const invalid = !!(from && to && from > to);
+  const isFiltered = Boolean(q.trim() || source || from || to);
+  const clear = () => {
+    setQ('');
+    setSource('');
+    setFrom('');
+    setTo('');
+  };
   const [detail, setDetail] = useState<CandidateItem | null>(null);
   const [zoteroHint, setZoteroHint] = useState<{ id: string; key: string } | null>(
     null,
@@ -80,12 +81,16 @@ export default function InboxWorkspace(props: {
     return [...set].sort();
   }, [state.feed.items]);
 
-  const filtered = useMemo(
-    () => state.feed.items.filter((it) => matches(it, q.trim(), source, tab)),
-    [state.feed.items, q, source, tab],
+  const result = useMemo(
+    () =>
+      inboxGroups(
+        state.feed.items.filter((it) => matches(it, q.trim(), tab)),
+        today,
+        { from, to, source },
+      ),
+    [state.feed.items, q, tab, today, from, to, source],
   );
-
-  const paged = usePagedList(filtered, tab + '|' + source + '|' + q, 50);
+  const scope = JSON.stringify([state.workspaceKey, today, tab, q, source, from, to]);
   const questions = useMemo(
     () => state.feed.records.filter((r) => r.kind === 'question'),
     [state.feed.records],
@@ -207,13 +212,10 @@ export default function InboxWorkspace(props: {
           <button
             type="button"
             className="flex w-full min-h-10 items-center gap-2 px-2 text-xs text-yj-link sm:hidden"
-            onClick={() => {
-              setQ('');
-              setSource('');
-            }}
+            onClick={clear}
           >
             <span className="min-w-0 flex-1 truncate text-left text-yj-muted">
-              {[q.trim(), source].filter(Boolean).join(' · ')}
+              {[q.trim(), source, from, to].filter(Boolean).join(' · ')}
             </span>
             {tr('清除筛选条件')}
           </button>
@@ -222,10 +224,10 @@ export default function InboxWorkspace(props: {
           id={controlsId}
           className={
             (expanded ? 'flex' : 'hidden') +
-            ' mt-2 flex-col gap-2 p-1 sm:mt-2.5 sm:flex sm:flex-row sm:p-0'
+            ' mt-2 flex-col gap-2 p-1 sm:mt-2.5 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:p-0'
           }
         >
-          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-[10px] border border-yj-input bg-yj-surface px-3 text-yj-muted">
+          <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-yj-input bg-yj-surface px-3 text-yj-muted">
             <Search className="h-4 w-4 shrink-0" />
             <input
               value={q}
@@ -254,6 +256,32 @@ export default function InboxWorkspace(props: {
               aria-hidden="true"
             />
           </div>
+          <div className="flex min-w-0 flex-wrap items-end gap-2 sm:basis-full lg:basis-auto">
+            {[
+              { name: tr('推荐起始日期'), value: from, set: setFrom },
+              { name: tr('推荐截止日期'), value: to, set: setTo },
+            ].map(({ name, value, set }, i) => (
+              <label
+                key={name}
+                className="flex min-w-0 grow basis-36 flex-col gap-1 text-xs text-yj-muted"
+              >
+                {name}
+                <input
+                  data-testid={i === 0 ? 'inbox-from' : 'inbox-through'}
+                  className="min-h-11 w-full min-w-0 rounded-[10px] border border-yj-input bg-yj-surface px-2"
+                  type="date"
+                  value={value}
+                  aria-invalid={invalid}
+                  onChange={(e) => set(e.target.value)}
+                />
+              </label>
+            ))}
+            {isFiltered && (
+              <Button size="sm" onClick={clear}>
+                {tr('清除筛选条件')}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -278,20 +306,18 @@ export default function InboxWorkspace(props: {
         />
       )}
 
-      {paged.shownCount === 0 && isFiltered ? (
+      {invalid ? (
+        <p className="text-sm text-yj-warn" role="alert">
+          {tr('起始日期不能晚于截止日期')}
+        </p>
+      ) : result.total === 0 && isFiltered ? (
         <div className="rounded-xl border border-dashed border-yj-line px-4 py-8 text-center text-yj-muted">
           <p>{tr('没有符合筛选条件的候选')}</p>
-          <Button
-            className="mt-3"
-            onClick={() => {
-              setQ('');
-              setSource('');
-            }}
-          >
+          <Button className="mt-3" onClick={clear}>
             {tr('清除筛选条件')}
           </Button>
         </div>
-      ) : paged.shownCount === 0 ? (
+      ) : result.total === 0 ? (
         <div className="rounded-2xl border border-dashed border-yj-line px-4 py-12 text-center text-yj-muted">
           <p className="text-base font-medium">
             {state.ready ? tr('这里暂时没有候选') : tr('正在加载本机数据…')}
@@ -321,14 +347,15 @@ export default function InboxWorkspace(props: {
           )}
         </div>
       ) : (
-        <ul
-          className="space-y-2 [overflow-anchor:none] sm:space-y-3"
-          data-testid="candidate-list"
-        >
-          {paged.shown.map((item) => (
+        <InboxTimeline
+          key={scope}
+          groups={result.groups}
+          selected={result.selected}
+          render={({ item, date, source: matched }) => (
             <CandidateCard
               key={item.id}
               item={item}
+              match={{ date, source: matched }}
               onAccept={quickAccept}
               onDismiss={quickDismiss}
               onToggleReason={(it, tag) => {
@@ -356,19 +383,8 @@ export default function InboxWorkspace(props: {
               onOpenUrl={(url) => controller.openExternalUrl(url)}
               onOpenAbout={openAbout}
             />
-          ))}
-        </ul>
-      )}
-
-      {paged.hasMore && (
-        <div className="mt-3 flex justify-center">
-          <Button variant="secondary" data-action="load-more" onClick={paged.loadMore}>
-            {tr('加载更多（已显示 {{shown}} / {{total}} 条）', {
-              shown: paged.shownCount,
-              total: paged.total,
-            })}
-          </Button>
-        </div>
+          )}
+        />
       )}
 
       <InboxDetailDialog

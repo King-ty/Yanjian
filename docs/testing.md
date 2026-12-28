@@ -111,6 +111,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
+| `timeline` | 时区、跨年午夜、来源与日期联动、跨日合并和分组分页 | Chromium / WebKit |
 | `compact` | 手机审核卡片、展开筛选和理由、十步连续审核与撤销、触控及键盘焦点 | Chromium / WebKit |
 | `restore-backup` | 备份互通、恢复预览过期、冷启动与保护副本，检查远端零请求 | Chromium |
 | `zotero-modes` | 关闭 GitHub 自动同步时验证按版本推送，完全手动模式重启、联网和同步的零请求，单篇与批选实际写入 | Chromium |
