@@ -2,6 +2,16 @@
 
 本文是仓库测试的单一参考入口。`AGENTS.md` 保存给编码 Agent 的硬性规则，`CONTRIBUTING.md` 保存 PR 提交要求，具体分层职责、写法模板、覆盖率算法口径、真环境实测记录与已知未覆盖清单以本文为准。
 
+## 快速回归和版本对照
+
+日常先跑 `npm run test:quick`、`npm run bench:quick` 和改动涉及的专项用例。提交前执行 `npm run verify` 和清除 `E2E_ONLY` 后的 `npm run test:e2e`。完整浏览器流程要求本轮生成 8 张截图，包括手机 Chromium 与 WebKit、320 / 390 / 1280 宽度、长弹窗、键盘测试和英文暗色。筛选运行标记为 partial。
+
+在干净的候选提交执行全量浏览器测试，然后执行 `npm run bench:compare -- --base HEAD^ --web`。也可用 `--base <SHA>`、`--candidate <SHA>`、`--samples 3` 指定本地可信提交和重复次数。脚本在临时目录分别运行两个版本的代码，交替先后顺序，使用同一套测量脚本。仅比较可信源码。完整样本为 1,000 和 5,000 条正式记录，分别配 1,600 和 8,000 条候选。`--quick` 缩小到 80 条记录和 48 条候选。样本包含经断言验证的跨月、重复来源、中文长文、正式问题关联和两层评议。
+
+对照报告写入 `test-results/evidence/report.md` 和 `report.json`，保留原始读数、环境、两端提交和中位数。请求与写入增加会使检查失败。耗时或内存同时增加超过 25% 和 1 毫秒或 1 MiB 时标记复核。进程峰值内存和解析前后堆差值分开报告。只跑基准不代表完成其他检查。
+
+指定 `--web` 时检查本次全量截图与提交是否一致。可选 `--native <目录>` 读取以 android、ios、harmony 命名的三张合成数据 PNG 和同目录的 `run.json`，其中 sha 为实际测试的完整提交，dirty 为 false，status 为 passed。缺失、损坏、工作树未提交或版本不符均判失败。CI 仅归档当前运行的合成截图与报告，保留 14 天。模拟器验收和物理设备验收分开记录。
+
 ## 1. 测试分层与职责
 
 全部 Node 测试基于 `node:test`，**不引入 Vitest / Jest / Testing Library / axe-core**，测试层不新增依赖（使用已有的 `esbuild`、`jsdom`、React 19 自带 `act`、`fake-indexeddb` 和 Node 原生 `stripTypeScriptTypes`）。运行时自 `v0.8.0` 起新增 **`i18next` 核心包**用于中/英词表插值（不加 `react-i18next`，React 侧为自研薄 hook 绑定）。
