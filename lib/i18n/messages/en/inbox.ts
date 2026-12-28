@@ -53,4 +53,12 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   '关联研究问题（可多选）': 'Linked research questions (multi-select)',
   忽略此候选: 'Dismiss candidate',
   确认收录: 'Confirm accept',
+  查看正式记录: 'View library record',
+  追加观点或推荐理由: 'Add a perspective or recommendation',
+  '只会在原笔记末尾追加这段文字，并标明来源和推荐日期。':
+    'Append this text to the note, with its source and recommendation date.',
+  确认追加: 'Append to note',
+  已追加到正式记录: 'Added to the library record',
+  这段观点已在笔记中: 'This perspective is already in the note',
+  查看记录或追加观点: 'View record or append a perspective',
 };

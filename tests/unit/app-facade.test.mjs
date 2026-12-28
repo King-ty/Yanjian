@@ -203,6 +203,9 @@ test('AppFacade runs end-to-end in pure Node: PAT connect, local-first dismiss +
 
     // Duplicate-source accept reuses existing record ID and skips redundant autoPush.
     const postCountBefore = zoteroCalls.filter((c) => c.method === 'POST').length;
+    const callsBeforeRepeat = zoteroCalls.length;
+    assert.equal(await facade.actions.accept(pending2), pending2.id);
+    assert.equal(zoteroCalls.length, callsBeforeRepeat, 'repeat ID does not trigger a lookup or push');
     const dupAcceptedId = await facade.actions.accept({
       id: 'DUP_CAND_PDF',
       category: '论文',

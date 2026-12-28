@@ -105,7 +105,16 @@ export function createWorkspaceSession(deps: {
     ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
     onChange: notify,
   });
-  const baseActions = createActions({
+  const actions = createActions({
+    onCreated(record): void {
+      if (
+        active &&
+        store.getSnapshot().state.integrations.zotero?.autoPush &&
+        credentials.read('zotero').token
+      ) {
+        void external.pushZotero(record);
+      }
+    },
     store,
     onLocalEdit: () => {
       syncCoord.notifyLocalEdit();
@@ -114,31 +123,13 @@ export function createWorkspaceSession(deps: {
     deviceId: 'web-' + crypto.randomUUID().slice(0, 8),
   });
 
-  // Single canonical actions object (accept wraps autoPush; never two divergent entries).
-  const actions = {
-    ...baseActions,
-    accept: async (...args: Parameters<typeof baseActions.accept>): Promise<string> => {
-      const id = await baseActions.accept(...args);
-      const rec = store.getSnapshot().state.records[id];
-      if (
-        id === args[0].id &&
-        rec &&
-        store.getSnapshot().state.integrations.zotero?.autoPush &&
-        credentials.read('zotero').token
-      ) {
-        void external.pushZotero(rec);
-      }
-      return id;
-    },
-  };
-
   const external = createExternalServices({
     store,
     credentials,
     fetchImpl: guardedFetch,
     getGithubToken: githubToken,
     getOwnerRepo: () => connection.ownerRepo,
-    actions: baseActions,
+    actions,
     onChange: notify,
     onNotice: (n) => {
       if (active) deps.onNotice(n);

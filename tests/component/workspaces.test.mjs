@@ -538,3 +538,51 @@ test('MobileLinkDock polls bridge consumeSharedUrls on interval for warm shares'
   await renderInDom(wrap(ctrl, React.createElement(MobileLinkDock, { intervalMs: 20 })));
   await waitFor(() => consumeCalls >= 2, 2000, 'interval poll fired at least twice');
 });
+
+test('InboxWorkspace protects accepted records and reports failed writes before showing success', async t => {
+  t.after(cleanupDom);
+  const items = [cand('ONE'), cand('TWO', { status: 'accepted', recordId: 'R1' })];
+  const feed = { items, records: [rec('R1')], counts: { total: 2, pending: 1, accepted: 1, dismissed: 0 } };
+  const opened = [], appended = [];
+  const failed = async () => { throw new Error('Storage unavailable'); };
+  const { controller } = createMockController({ feed }, { actions: {
+    accept: failed, dismiss: failed,
+    appendPerspective: async (item, text) => {
+      if (text === 'bad') return failed();
+      const fresh = !appended.includes(text);
+      appended.push(text);
+      assert.equal(item.recordId, 'R1');
+      return fresh;
+    },
+  } });
+  await renderInDom(wrap(controller, React.createElement(InboxWorkspace, { goSettings() {}, onOpenRecord: id => opened.push(id) })));
+  for (const action of ['accept', 'dismiss']) {
+    await clickEl(document.querySelector('[data-action="' + action + '"]'));
+    assert.match(document.querySelector('[role="alert"]').textContent, /Storage unavailable/);
+    assert.doesNotMatch(textOf(document.body), /撤销|已收录：Candidate/);
+  }
+  await clickEl([...document.querySelectorAll('[role="tab"]')].find(b => b.textContent.includes('全部')));
+  assert.equal(document.querySelectorAll('[data-candidate-id="TWO"] [data-action="dismiss"]').length, 0);
+  const open = () => clickEl(document.querySelector('[data-candidate-id="TWO"] [data-action="perspective"]'));
+  await open();
+  assert.equal(Boolean(findButton('确认收录')), false);
+  await clickEl(findButton('查看正式记录'));
+  assert.deepEqual(opened, ['R1']);
+  await open();
+  const draft = () => document.querySelector('[role="dialog"] textarea');
+  assert.equal(draft().value, 'Body of TWO');
+  await typeInto(draft(), '');
+  assert.equal(findButton('确认追加').disabled, true);
+  await typeInto(draft(), 'bad');
+  await clickEl(findButton('确认追加'));
+  assert.match(document.querySelector('[role="dialog"] [role="alert"]').textContent, /Storage unavailable/);
+  assert.equal(draft().value, 'bad');
+  await typeInto(draft(), 'selected');
+  await clickEl(findButton('确认追加'));
+  assert.match(textOf(document.body), /已追加到正式记录/);
+  await open();
+  await typeInto(draft(), 'selected');
+  await clickEl(findButton('确认追加'));
+  assert.match(textOf(document.body), /这段观点已在笔记中/);
+  assert.deepEqual(appended, ['selected', 'selected']);
+});

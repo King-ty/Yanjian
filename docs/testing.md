@@ -77,6 +77,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
+| `append` | 同一 DOI 不同来源手动追加，核对模拟远端原备注、星标和关联，刷新后跳转正式记录 | Chromium |
 | `batches` | 上传期间继续审核、手动模式下刷新保留计数、开启自动推送后只补一批、核对远端 8 条决定 | Chromium |
 | `workspace` | 两个模拟私库、双标签页、断开后 A → B → A、刷新及远端文件核对。配合 `node --test tests/unit/workspace-identity.test.mjs` 检查切分支、重命名、并发连接及旧缓存恢复 | Chromium |
 | `chromium` / `webkit` | 手机 390×844 收件箱筛选/忽略/撤销标签/收录/库内删除恢复/about 跳转/页面无溢出/CLI verify | Chromium / WebKit |
