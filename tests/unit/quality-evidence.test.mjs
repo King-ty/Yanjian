@@ -120,3 +120,32 @@ test('Playwright installer limits time and attempts, keeps permanent failures vi
   );
   assert.equal(calls, 3);
 });
+
+test('CI waits for the Linux package manager to finish before retrying browser downloads', async () => {
+  const { installSystemDependencies, browserArguments } =
+    await import('../../scripts/ci-browsers.mjs');
+  assert.equal(browserArguments.includes('--with-deps'), false);
+  let attempts = 0;
+  await installSystemDependencies({
+    run: (args, opts) => {
+      assert.deepEqual(args, ['install-deps', 'chromium', 'webkit']);
+      assert.equal(opts.timeout, undefined);
+      assert.equal(opts.killSignal, undefined);
+      return { status: ++attempts === 2 ? 0 : 100 };
+    },
+    pause: async () => {},
+  });
+  assert.equal(attempts, 2);
+  attempts = 0;
+  await assert.rejects(
+    installSystemDependencies({
+      run: () => {
+        attempts++;
+        return { status: 100 };
+      },
+      pause: async () => {},
+    }),
+    /dependencies failed/,
+  );
+  assert.equal(attempts, 2);
+});

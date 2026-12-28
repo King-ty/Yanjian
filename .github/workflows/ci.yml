@@ -28,7 +28,7 @@ jobs:
 
   local-first:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with:
@@ -47,6 +47,9 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Linux libraries for Chromium and WebKit
+        timeout-minutes: 8
+        run: node scripts/ci-browsers.mjs --system
       - name: Install Playwright browsers for mobile E2E
         timeout-minutes: 10
         run: node scripts/ci-browsers.mjs
