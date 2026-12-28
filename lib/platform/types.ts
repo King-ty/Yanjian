@@ -41,7 +41,17 @@ export interface LocalSnapshot {
   undo?: readonly ReviewUndo[];
 }
 
+export interface BackupRow {
+  info: BackupInfo;
+  state: WorkspaceState;
+  conflicts?: Conflict[];
+}
+
 export interface BackupInfo {
+  records?: number;
+  reports?: number;
+  bytes?: number;
+  pending?: number;
   id: string;
   at: number;
   reason: string;
@@ -87,6 +97,7 @@ export interface LocalStore {
   ): Promise<void>;
   reload(): Promise<void>;
   listBackups(): Promise<BackupInfo[]>;
+  readBackupRow(id: string): Promise<BackupRow | null>;
   readBackup(id: string): Promise<WorkspaceState | null>;
   close(): void;
 }

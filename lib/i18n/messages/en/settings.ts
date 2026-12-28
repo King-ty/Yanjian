@@ -214,4 +214,18 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
     'Removed from Yanjian. Checking the outcome in Zotero.',
   '备份失败，请检查资料格式、敏感字段和文件大小。':
     'Backup failed. Check the data format, sensitive fields and file size.',
+  创建本机快照: 'Create local snapshot',
+  收起历史快照: 'Hide history',
+  查看历史快照: 'View snapshot history',
+  '无法处理快照，请检查本机可用空间并重试。':
+    'Could not process the snapshot. Check available space and try again.',
+  '历史快照只保存在本机，清除站点数据前请另行导出。':
+    'Snapshots stay on this device. Export a copy before clearing site data.',
+  暂无本机快照: 'No local snapshots yet',
+  定期快照: 'Periodic',
+  手动快照: 'Manual',
+  操作前快照: 'Before changes',
+  '{{count}} 条记录 · {{size}} KB': '{{count}} records · {{size}} KB',
+  导出此快照: 'Export snapshot',
+  本机快照已不存在: 'The local snapshot is no longer available.',
 };

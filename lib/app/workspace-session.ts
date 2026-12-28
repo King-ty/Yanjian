@@ -1,3 +1,4 @@
+import { backupAfterEdits } from './backup-actions.ts';
 import { uncertain } from '../platform/zotero-jobs.ts';
 import { scheduleZotero } from './zotero-delivery.ts';
 import type { Platform, LocalStore } from '../platform/types.ts';
@@ -107,6 +108,7 @@ export function createWorkspaceSession(deps: {
     ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
     onChange: notify,
   });
+  const history = backupAfterEdits(store, () => platform.now());
   const actions = createActions({
     onUndoNotice(text) {
       if (active)
@@ -121,6 +123,7 @@ export function createWorkspaceSession(deps: {
     },
     store,
     onLocalEdit: () => {
+      history.request();
       syncCoord.notifyLocalEdit();
     },
     now: () => new Date(platform.now()),
@@ -149,6 +152,7 @@ export function createWorkspaceSession(deps: {
   function stop() {
     active = false;
     aborter.abort();
+    history.stop();
     syncCoord.stop();
     unsubscribe();
   }

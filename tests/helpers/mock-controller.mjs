@@ -133,7 +133,9 @@ export function createMockController(initialState = {}, overrides = {}) {
     flushNotifications: record('flushNotifications', undefined),
     submitSharedUrl: record('submitSharedUrl', undefined),
     consumeSharedUrls: record('consumeSharedUrls', []),
-    exportLocalBackup: syncRecord('exportLocalBackup', undefined),
+    exportLocalBackup: record('exportLocalBackup', undefined),
+    createLocalSnapshot: record('createLocalSnapshot',undefined),
+    listLocalSnapshots: record('listLocalSnapshots',[]),
     clearExternalNotice: syncRecord('clearExternalNotice', undefined),
   };
 

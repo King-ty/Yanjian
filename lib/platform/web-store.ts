@@ -1,12 +1,14 @@
 import type {
   DownloadRow,
   BackupInfo,
+  BackupRow,
   LocalSnapshot,
   LocalStore,
   SyncMeta,
 } from './types.ts';
 import type { StoredBase, WorkspaceState } from '../domain/workspace.ts';
 import { emptyWorkspace, cloneWorkspace } from '../domain/workspace.ts';
+import { expiredBackups, historyRow } from './history.ts';
 import { createDraftSession, cloneStoredBase } from './workspace-tx.ts';
 import { journalDiffAgainstState, type UnsyncedJournal } from './unsynced-journal.ts';
 
@@ -348,6 +350,7 @@ export function createIndexedDbStore(
           const prev = snapshot;
           const session = createDraftSession(prev);
           let nextSnapshot: LocalSnapshot;
+          let savedId = '';
           try {
             const diskRevision =
               (await requestToPromise(idbTx.objectStore('meta').get('revision'))) ?? 0;
@@ -392,14 +395,10 @@ export function createIndexedDbStore(
             idbTx.objectStore('meta').put(nextSnapshot.revision, 'revision');
 
             if (opts.forceBackup) {
-              const info: BackupInfo = {
-                id: now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
-                at: now(),
-                reason: opts.reason || 'manual',
-              };
-              idbTx
-                .objectStore('backups')
-                .put({ info, state: cloneWorkspace(prev.state) }, info.id);
+              const row = historyRow(prev, now(), opts.reason);
+              savedId = row.info.id;
+              idbTx.objectStore('backups').put(row, savedId);
+              idbTx.objectStore('kv').put(row.info, 'history:' + savedId);
             }
             await done;
           } catch (err) {
@@ -428,12 +427,15 @@ export function createIndexedDbStore(
           if (opts.forceBackup) {
             try {
               const backups = await api.listBackups();
-              if (backups.length > 30) {
+              const expired = expiredBackups(backups, savedId);
+              if (expired.length) {
                 const bdb = await database();
-                const btx = bdb.transaction('backups', 'readwrite');
+                const btx = bdb.transaction(['backups', 'kv'], 'readwrite');
                 const bdone = txDone(btx);
-                for (const b of backups.slice(30))
-                  btx.objectStore('backups').delete(b.id);
+                for (const id of expired) {
+                  btx.objectStore('backups').delete(id);
+                  btx.objectStore('kv').delete('history:' + id);
+                }
                 await bdone;
               }
             } catch {
@@ -449,13 +451,32 @@ export function createIndexedDbStore(
 
     async listBackups() {
       const db = await database();
-      const tx = db.transaction('backups', 'readonly');
+      const tx = db.transaction(['backups', 'kv'], 'readonly');
       const done = txDone(tx);
-      const rows = (await requestToPromise(
-        tx.objectStore('backups').getAll(),
-      )) as Array<{ info: BackupInfo }>;
+      const rows = tx.objectStore('backups');
+      const kv = tx.objectStore('kv');
+      const ids = await requestToPromise(rows.getAllKeys());
+      // A legacy snapshot has no summary. Fetch its body only for that row.
+      const result = await Promise.all(
+        ids.map(
+          async (id) =>
+            ((await requestToPromise(kv.get('history:' + id))) as
+              | BackupInfo
+              | undefined) ??
+            ((await requestToPromise(rows.get(id))) as BackupRow).info,
+        ),
+      );
       await done;
-      return rows.map((r) => r.info).sort((a, b) => b.at - a.at);
+      return result.sort((a, b) => b.at - a.at);
+    },
+    async readBackupRow(id) {
+      const db = await database();
+      const tx = db.transaction('backups', 'readonly');
+      const [row] = await Promise.all([
+        requestToPromise(tx.objectStore('backups').get(id)),
+        txDone(tx),
+      ]);
+      return (row as BackupRow | undefined) ?? null;
     },
 
     async readBackup(id) {
