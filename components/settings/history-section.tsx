@@ -1,3 +1,4 @@
+import { RestoreSection } from './restore-section.tsx';
 import { useState } from 'react';
 import { useController } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
@@ -8,6 +9,7 @@ export function HistorySection() {
   const { tr, dateLocale } = useI18n();
   type Rows = Awaited<ReturnType<typeof controller.listLocalSnapshots>>;
   const [rows, setRows] = useState<Rows | null>(null);
+  const [selected, select] = useState<Rows[number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   async function act(task?: () => Promise<void>) {
@@ -74,6 +76,16 @@ export function HistorySection() {
                 <Button
                   size="sm"
                   disabled={busy}
+                  onClick={() => {
+                    select(row);
+                    setRows(null);
+                  }}
+                >
+                  {tr('恢复此快照')}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={busy}
                   onClick={() => void act(() => controller.exportLocalBackup(row.id))}
                 >
                   {tr('导出此快照')}
@@ -83,6 +95,12 @@ export function HistorySection() {
           </ul>
         </div>
       )}
+      <RestoreSection
+        key={selected?.id ?? ''}
+        selected={selected}
+        clear={() => select(null)}
+        changed={() => void act()}
+      />
     </section>
   );
 }

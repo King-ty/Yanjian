@@ -415,7 +415,8 @@ export function createIndexedDbStore(
           deps.events?.announce();
 
           if (deps.journal) {
-            if (nextSnapshot.meta.dirtySince === null) deps.journal.clear();
+            if (nextSnapshot.meta.dirtySince === null || opts.reason === 'pre-restore')
+              deps.journal.clear();
             else if (session.baseChanged)
               deps.journal.retainUnconfirmed?.(nextSnapshot.base.state);
             else if (!opts.remote) {

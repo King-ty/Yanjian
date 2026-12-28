@@ -1,11 +1,10 @@
+import { createRestoreActions } from './restore-actions.ts';
 import { createBackupActions } from './backup-actions.ts';
 import { zoteroMode } from './zotero-delivery.ts';
 import { describeUndo } from '../domain/review-undo.ts';
 import type { Platform } from '../platform/types.ts';
 import { pendingEdits } from '../platform/workspace-tx.ts';
 import { createPlatformActions } from './platform-actions.ts';
-import type { Conflict, IntegrationsData } from '../domain/types.ts';
-import type { SyncPhase } from '../sync/auto-sync.ts';
 import {
   createWorkspaceSession,
   workspaceKey,
@@ -25,44 +24,11 @@ import type {
   ExternalNotice,
   LifecyclePort,
   StorageLike,
-  SyncProgressInfo,
+  ControllerState,
   ZoteroCollection,
 } from './types.ts';
 
-export interface ControllerState {
-  ready: boolean;
-  workspaceKey: string;
-  feed: ProjectedFeed;
-  undo: ReturnType<typeof describeUndo>;
-  integrations: IntegrationsData;
-  interests: string;
-  conflictsCount: number;
-  conflicts: Conflict[];
-  dirty: boolean;
-  pendingEdits: number;
-  syncing: boolean;
-  syncPhase: SyncPhase['phase'];
-  syncProgress: SyncProgressInfo | null;
-  syncMessage: string;
-  lastSyncedAt: string | null;
-  lastError: string | null;
-  githubConnected: boolean;
-  githubRemembered: boolean;
-  githubExpiresAt: number | null;
-  credentialStatus: {
-    github: boolean;
-    zotero: boolean;
-    obsidianVault: boolean;
-  };
-  connection: ConnectionConfig;
-  gatewayUrl: string;
-  legacyGatewayUrl: string;
-  autoSyncEnabled: boolean;
-  zoteroMode: ReturnType<typeof zoteroMode>;
-  pendingExternal: Record<string, boolean>;
-  externalNotice: ExternalNotice | null;
-  updateAvailable: boolean;
-}
+export type { ControllerState } from './types.ts';
 
 export function createAppFacade(deps: {
   platform: Platform;
@@ -202,7 +168,16 @@ export function createAppFacade(deps: {
     await refreshFeed();
     if (seq !== intent) return;
     if (started) await active.syncCoord.start(false);
-    if (key) await active.syncCoord.syncNow();
+    if (credential && active.store.getSnapshot().meta.restored === 'offline') {
+      await active.store.transact(
+        (tx) => {
+          if (seq === intent && tx.original.meta.restored === 'offline')
+            tx.updateMeta({ restored: 'reconnecting' });
+        },
+        { remote: true },
+      );
+    }
+    if (key && seq === intent) await active.syncCoord.syncNow();
     if (session === active) await refreshFeed();
   }
   async function applyOAuthResult(result: OAuthExchangeResult, seq = ++intent) {
@@ -294,6 +269,16 @@ export function createAppFacade(deps: {
 
   let stopUpdates: (() => void) | null = null;
 
+  const backupDeps = { active: () => session, connection: () => connection, platform };
+  function disconnectGitHub() {
+    intent++;
+    credentials.clear('github');
+    if (gatewayUrl) gatewayUrl = configStore.setGatewayUrl('');
+    session.stop();
+    session = createSession(connection, session.store);
+    if (started) void session.syncCoord.start(false);
+    rebuild();
+  }
   const api = {
     get actions() {
       return session.actions;
@@ -409,15 +394,7 @@ export function createAppFacade(deps: {
       return deps.consumeSharedRunner ? deps.consumeSharedRunner() : [];
     },
 
-    disconnectGitHub() {
-      intent++;
-      credentials.clear('github');
-      if (gatewayUrl) gatewayUrl = configStore.setGatewayUrl('');
-      session.stop();
-      session = createSession(connection, session.store);
-      if (started) void session.syncCoord.start(false);
-      rebuild();
-    },
+    disconnectGitHub,
 
     async syncNow() {
       if (!session.key && githubToken() && connection.ownerRepo)
@@ -515,10 +492,21 @@ export function createAppFacade(deps: {
       if (gatewayUrl) gatewayUrl = configStore.setGatewayUrl('');
       await activate({ ownerRepo: '', branch: 'main' }, seq);
     },
-    ...createBackupActions({
-      active: () => session,
-      connection: () => connection,
-      platform,
+    ...createBackupActions(backupDeps),
+    ...createRestoreActions({
+      ...backupDeps,
+      lock: platform.syncLock,
+      refresh: refreshFeed,
+      busy: () =>
+        session.syncCoord.getSnapshot().syncing ||
+        Object.values(session.external.getPendingSnapshot()).some(Boolean),
+      detach() {
+        autoSyncEnabled = false;
+        configStore.setAutoSyncEnabled(false);
+        session.credentials.clear('zotero');
+        session.credentials.clear('obsidianVault');
+        disconnectGitHub();
+      },
     }),
 
     clearExternalNotice() {
