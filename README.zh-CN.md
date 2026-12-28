@@ -127,11 +127,14 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 261 个 node:test + jsdom 测试（无 Vitest）
+npm run test:quick    # 日常改动快速回归
+npm test              # 全部单元与组件测试
 npm run test:coverage # V8 覆盖率门禁：行 >=99.5%、函数 >=96%
 npm run verify        # 总门禁（隐私、架构、lint、格式、tsc、覆盖率、构建冒烟、插件、dry-run）
 npm run check:worker  # 用 wrangler.jsonc 安全预览配置做 dry-run（不部署）
-npm run test:e2e      # 13 套 Playwright E2E（支持 E2E_ONLY=... 过滤）
+npm run test:e2e      # 全量浏览器测试并生成当次截图索引
+npm run bench:quick   # 小规模固定样本
+npm run bench:compare -- --base HEAD^ --web  # 干净工作树下对比两个版本，各运行 3 次
 ```
 
 三端构建、检查与签名命令（`npm run mobile:...`）见 [`docs/mobile-guide.md`](docs/mobile-guide.md)。贡献前请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。

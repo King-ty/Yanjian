@@ -127,11 +127,14 @@ node scripts/library.mjs verify <data-dir>
 
 ```sh
 npm ci
-npm test              # 261 unit + component tests (node:test + jsdom, no Vitest)
+npm run test:quick    # focused local regressions
+npm test              # unit and component tests
 npm run test:coverage # V8 coverage gate: >=99.5% lines, >=96% functions
 npm run verify        # full local gate (privacy, arch, lint, format, tsc, coverage, build, smoke, plugin, dry-run)
 npm run check:worker  # wrangler deploy --dry-run against safe preview config in wrangler.jsonc
-npm run test:e2e      # 13 Playwright suites (supports E2E_ONLY=... filter)
+npm run test:e2e      # full Playwright run with a fresh screenshot index
+npm run bench:quick   # small, deterministic workload
+npm run bench:compare -- --base HEAD^ --web  # clean HEAD, 3 trials for each version
 ```
 
 Mobile shell build, check and signing commands (`npm run mobile:...`): [`docs/mobile-guide.md`](docs/mobile-guide.md). Contributor conventions: [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).

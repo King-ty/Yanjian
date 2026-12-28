@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from '@playwright/test';
+import { browserShots, screenshotIndex } from './benchmark-report.mjs';
 import { createFakeGitHub } from '../tests/helpers/fake-github.mjs';
 import { handleGateway } from '../gateway/worker.ts';
 import { runExtraJourneys } from './e2e-journeys.mjs';
@@ -21,6 +22,13 @@ import { runQualityE2E } from './e2e-quality.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist-web');
+const shotDir = path.join(root,'test-results/screenshots');
+fs.mkdirSync(shotDir,{recursive:true});
+const evidenceSha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+const dirty=Boolean(execFileSync('git',['status','--porcelain','--untracked-files=normal'],{cwd:root,encoding:'utf8'}).trim());
+const startMs=Date.now();
+const captureState=(status,screens=[])=>fs.writeFileSync(path.join(shotDir,'run.json'),JSON.stringify({sha:evidenceSha,dirty,status,startMs,screens},null,2)+'\n');
+captureState('failed');
 if (!fs.existsSync(dist)) {
   console.error('dist-web missing — run npm run build first');
   process.exit(1);
@@ -161,6 +169,7 @@ async function runBrowser(browserType, name) {
 
     const cardsBefore = await page.locator('[data-candidate-id]').count();
     assert.ok(cardsBefore >= 2, 'candidates rendered from GitHub into IndexedDB');
+    await page.screenshot({path:path.join(shotDir,'inbox-'+name.toLowerCase()+'.png')});
 
     // Mobile layout must not overflow horizontally.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -582,6 +591,14 @@ try {
     siteUrl,
     only: only.length ? only : [],
   });
+  if (only.length) captureState('partial');
+  else {
+    const screens=screenshotIndex(shotDir,browserShots);
+    for(const row of screens){
+      if(row.status!=='ok'||fs.statSync(path.join(shotDir,row.name)).mtimeMs+1<startMs) throw new Error('Missing or stale screenshot: '+row.name);
+    }
+    captureState('passed',screens);
+  }
 } finally {
   staticServer.close();
 }
