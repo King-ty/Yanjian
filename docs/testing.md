@@ -24,6 +24,8 @@
 
 历史报告整理用 `node --test tests/unit/{inbox-migration,inbox-tree-mobile}.test.mjs`。以临时目录做 49、50、51 份文件断点和并发测试，对照备份、恢复、内容及统计。Android 与鸿蒙的提醒逻辑分别覆盖 999、1,000 和 1,001 份历史报告整批搬动及回退。
 
+首次连接用 `node --test tests/unit/repository-setup.test.mjs` 和 `E2E_ONLY=setup npm run test:e2e`。只用模拟 GitHub，检查确认前无写入、换库或分支变化中止、权限不足、空私库首文件创建回执、已有分支、首次同步失败与重试。OAuth 保留原有授权流程，空仓首文件创建仅在个人令牌直连下提供。
+
 用 `node scripts/benchmark-library.mjs --clients` 在临时目录和模拟 GitHub 上运行同一批数据。可核对 CLI、MCP 和网关的按日收件箱、精确查重、关键词、结构化筛选、分页、正文与损坏修复。输出包含请求次数和字节数，禁止换用个人资料库。
 
 备份互通用 `node --test tests/unit/portable-backup.test.mjs tests/unit/backup-script.test.mjs`。用临时目录往返校验应用与命令行归档，核对长正文、关系、决定、星标、冲突和待同步数，并验证损坏、敏感字段、越界路径、符号链接和已有目录会被拒绝。
@@ -111,6 +113,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
+| `setup` | 本机使用、私库权限、空库确认、初始化重试、首次读取失败和跳过 Agent | Chromium / WebKit |
 | `source-stats` | 人工统计去重和来源对照、日月趋势、零样本、同来源重复、多来源重合、独立评议 | Chromium / WebKit |
 | `timeline` | 时区、跨年午夜、来源与日期联动、跨日合并和分组分页 | Chromium / WebKit |
 | `compact` | 手机审核卡片、展开筛选和理由、十步连续审核与撤销、触控及键盘焦点 | Chromium / WebKit |

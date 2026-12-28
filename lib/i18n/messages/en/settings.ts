@@ -268,4 +268,37 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   完成核对: 'Finish review',
   '读取未完成，至少发现 {{count}} 条新候选，保留原进度，下次重试':
     'Incomplete check. Found at least {{count}} new candidates. The last successful checkpoint is kept for retry.',
+  '已有私库可直接填写。新建时勾选 Private，建议添加 README，记下仓库全名和默认分支。研笺不会代建仓库。':
+    'Use an existing private repository or create one yourself. Choose Private, add a README and note the full name and default branch.',
+  '填入私库、分支及令牌。验证后同步已有资料，缺少的研笺文件会自动初始化。空仓库需另行确认首次提交。':
+    'Enter the repository, branch and token. Verification syncs existing data and adds missing Yanjian files. An empty repository requires confirmation before its first commit.',
+  '同步完成后即可使用收件箱。Agent 和外部推送可稍后配置。':
+    'After sync, open the inbox. Agents and external delivery are optional.',
+  继续仅在本机使用: 'Continue on this device only',
+  已保存授权: 'Authorization saved',
+  已初始化资料结构: 'Data files initialized',
+  正在初始化资料结构: 'Initializing data files',
+  资料初始化未完成: 'Data initialization incomplete',
+  已识别已有分支: 'Existing branch found',
+  等待核对资料结构: 'Waiting to check data files',
+  首次同步已完成: 'Initial sync complete',
+  正在首次同步: 'Running initial sync',
+  '首次同步失败，授权已保留': 'Initial sync failed. Authorization retained.',
+  '进入收件箱，稍后配置 Agent': 'Open inbox and set up agents later',
+  '仅同步你选择的私库和分支。首次同步会补全缺少的研笺文件。':
+    'Only the selected private repository and branch will sync. Initial sync adds missing Yanjian files.',
+  '此私库没有分支。确认后仅在所选默认分支创建首个研笺文件，再开始同步。':
+    'This private repository has no branches. Confirm to create the first file on the selected default branch, then sync.',
+  初始化所选空私库: 'Initialize this empty repository',
+  重试资料初始化: 'Retry initialization',
+  重试首次同步: 'Retry initial sync',
+  '请核对私库名称、分支和令牌权限':
+    'Check your private repository name, branch and token permissions.',
+  '目标仓库或分支已变更，请重新验证': 'The repository or branch changed. Verify again.',
+  '未能确认初始化结果，请重新验证仓库':
+    'Could not confirm initialization. Verify your repository again.',
+  'GitHub 令牌权限不足（需要数据仓库 Contents 读写权限）':
+    'Give your token Contents read and write access for this repository.',
+  '该 Token 对此仓库只有读取权限，请使用具备 Contents 读写权限的 Fine-grained Token':
+    'This token has read-only access. Use a fine-grained token with Contents read and write access.',
 };

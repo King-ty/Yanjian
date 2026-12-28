@@ -32,6 +32,11 @@ export function GitHubSetupGuide() {
               >
                 {tr('新建仓库')} <ExternalLink className="inline h-3 w-3" />
               </a>
+              <p className="mt-1 text-yj-muted">
+                {tr(
+                  '已有私库可直接填写。新建时勾选 Private，建议添加 README，记下仓库全名和默认分支。研笺不会代建仓库。',
+                )}
+              </p>
             </li>
             <li>
               {tr('创建 Fine-grained token：')}
@@ -55,9 +60,10 @@ export function GitHubSetupGuide() {
             </li>
             <li>
               {tr(
-                '粘贴到上方令牌框保存。令牌只存在你自己的浏览器里，不会写入 Git 文件、日志或备份。',
+                '填入私库、分支及令牌。验证后同步已有资料，缺少的研笺文件会自动初始化。空仓库需另行确认首次提交。',
               )}
             </li>
+            <li>{tr('同步完成后即可使用收件箱。Agent 和外部推送可稍后配置。')}</li>
           </ol>
         </div>
       </CollapsibleContent>

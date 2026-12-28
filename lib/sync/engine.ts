@@ -53,6 +53,7 @@ export interface SyncEngineDeps {
   }) => Promise<void>;
   onProgress?: (p: {
     phase: 'listing' | 'downloading' | 'merging' | 'committing' | 'done';
+    needsInitialization?: boolean;
     done?: number;
     total?: number;
   }) => void;
@@ -261,7 +262,12 @@ export class SyncEngine {
         ? localSnap.base.state
         : emptyLikeBase();
 
-      this.onProgress?.({ phase: 'merging' });
+      this.onProgress?.({
+        phase: 'merging',
+        needsInitialization:
+          remotePathShas.size === 0 ||
+          (remotePathShas.size === 1 && remotePathShas.has('data/aliases.json')),
+      });
       const reconcile = (state: WorkspaceState) =>
         localSnap.meta.restored
           ? mergeRestored(state, remoteState)

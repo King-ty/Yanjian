@@ -14,6 +14,7 @@ import {
   actFlush, settleAct, waitFor} from '../helpers/react-env.mjs';
 import { createMockController } from '../helpers/mock-controller.mjs';
 import { ControllerContext } from '../../hooks/controller-context.tsx';
+import { EmptyRepository } from '../../lib/app/repository-identity.ts';
 import { GitHubSection } from '../../components/settings/github-section.tsx';
 import { ZoteroSection } from '../../components/settings/zotero-section.tsx';
 import { ObsidianSection } from '../../components/settings/obsidian-section.tsx';
@@ -38,6 +39,7 @@ test('GitHubSection PAT save keeps success message after inner form remount; err
       if (opts.token === 'bad') throw new Error('仓库格式应为 owner/repo');
       await setStateFn({
         githubConnected: true,
+        repositorySetup:'existing',lastSyncedAt:'2026-12-25T10:00:00Z',
         credentialStatus: { github: true, zotero: false, obsidianVault: false },
         connection: { ownerRepo: opts.ownerRepo.trim(), branch: opts.branch || 'main', expectedRepoId: 123 },
       });
@@ -408,4 +410,61 @@ test('AppearanceSection resolves system dark theme and system English language v
   await actFlush(() => coord.api.refreshAppearance());
   await waitFor(() => textOf(document.body).includes('外观与语言'), 2500, 'auto language refreshed back to Chinese');
   assert.equal(coord.api.getAppearanceState().resolvedTheme, 'light');
+});
+
+test('GitHubSection confirms only a fresh empty repo identity, renders retry in place and never treats a saved token as synced',async t=>{
+ t.after(cleanupDom);
+ const attempts=[];
+ const mock=createMockController({gatewayUrl:'',githubConnected:false,lastSyncedAt:null},{
+    connectWithPat:async input=>{
+      attempts.push(input);
+      if(!input.initializeEmpty) throw new EmptyRepository(1729);
+    },
+    setGatewayUrl:()=>{throw new Error('网关地址需为 https:// 开头');}
+ });
+ await renderInDom(wrap(mock.controller,React.createElement(GitHubSection)));
+ const repo=document.querySelector('input[placeholder="your-name/research-desk"]');
+ const secret=document.querySelector('input[type="password"]');
+ const connect=()=>clickEl(findButton('验证并保存连接'));
+ const confirm=()=>document.querySelector('[data-testid="empty-repo-confirm"]');
+ await typeInto(repo,'reader/example');
+ await typeInto(secret,'synthetic-local');
+ await connect();
+ assert.ok(confirm().textContent.includes('reader/example'));
+ await clickEl(findButton('取消'));
+ assert.equal(Boolean(confirm()),false);
+ await connect();
+ await typeInto(repo,'reader/reselected');
+ assert.equal(Boolean(confirm()),false);
+ await connect();
+ await typeInto(inputByLabel(document.body,'分支'),'main-candidate');
+ assert.equal(Boolean(confirm()),false);
+ await connect();
+ await typeInto(secret,'different-synthetic');
+ assert.equal(Boolean(confirm()),false);
+ await connect();
+ await clickEl(findButton('初始化所选空私库'));
+ assert.equal(attempts.filter(item=>item.initializeEmpty).length,1);
+ assert.equal(attempts.at(-1).expectedRepoId,1729);
+ assert.equal(attempts.at(-1).ownerRepo,'reader/reselected');
+ assert.equal(secret.value,'');
+ await mock.setState({githubConnected:true,repositorySetup:'initializing',syncing:true});
+ assert.ok(txt().includes('正在初始化资料结构'));
+ assert.ok(txt().includes('正在首次同步'));
+ await mock.setState({syncing:false,lastError:'输入的权限不足'});
+ assert.ok(txt().includes('首次同步失败，授权已保留'));
+ assert.ok(!txt().includes('已验证仓库权限并连接成功'));
+ assert.ok(!txt().includes('进入收件箱，稍后配置 Agent'));
+ await clickEl(findButton('重试资料初始化'));
+ await mock.setState({repositorySetup:'existing'});
+ await clickEl(findButton('重试首次同步'));
+ assert.equal(mock.calls.filter(c=>c.method==='syncNow').length,2);
+ await mock.setState({repositorySetup:'initialized',lastError:null,lastSyncedAt:'2026-01-01T00:00:00Z'});
+ assert.ok(txt().includes('已初始化资料结构'));
+ assert.ok(txt().includes('首次同步已完成'));
+ assert.ok(txt().includes('进入收件箱，稍后配置 Agent'));
+ await clickEl(findButton('高级设置'));
+ await typeInto(inputByLabel(document.body,'兼容网关地址'),'http://invalid.example.org');
+ await clickEl(findButton('确认地址并启用网关'));
+ assert.ok(txt().includes('网关地址需为 https:// 开头'));
 });

@@ -33,7 +33,10 @@ export interface SyncProgressInfo {
   total?: number;
 }
 
+export type RepositorySetup = 'checking' | 'initializing' | 'initialized' | 'existing';
+
 export interface SyncCoordinatorSnapshot {
+  repositorySetup: RepositorySetup;
   phase: SyncPhase['phase'];
   progress: SyncProgressInfo | null;
   message: string;
@@ -75,6 +78,7 @@ export interface ControllerState {
   dirty: boolean;
   pendingEdits: number;
   syncing: boolean;
+  repositorySetup: RepositorySetup;
   syncPhase: SyncPhase['phase'];
   syncProgress: SyncProgressInfo | null;
   syncMessage: string;

@@ -17,10 +17,7 @@ import {
 import { useHashRoute, type PageRoute } from '@/hooks/use-hash-route.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
-import {
-  createDemoSessionHandle,
-  type DemoSessionHandle,
-} from '@/lib/app/demo-facade.ts';
+import type { DemoSessionHandle } from '@/lib/app/demo-facade.ts';
 import { DemoModeContext } from './demo-context.tsx';
 import { DemoBanner } from './demo-controls.tsx';
 
@@ -60,6 +57,7 @@ export default function YanjianApp({
     enteringRef.current = true;
     try {
       const locale = baseController.getAppearanceState().locale;
+      const { createDemoSessionHandle } = await import('@/lib/app/demo-facade.ts');
       const handle = await createDemoSessionHandle({
         appearance: baseController,
         openExternal: (url) => baseController.openExternalUrl(url),

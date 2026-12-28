@@ -83,7 +83,9 @@ node scripts/library.mjs verify "$YANJIAN_DIR"
 
 ## 连接自己的资料库
 
-在「设置」填写私库、分支和仅授权该库的 GitHub 细粒度个人令牌，授予 Contents 读写权限即可直连。也可以先离线使用。更换个人令牌后需要重新确认网关地址。
+可以先选「继续仅在本机使用」。需要同步时，自己[新建 GitHub 私有仓库](https://github.com/new)，可选添加 README。在「设置」填写仓库名（owner/repo）、分支和仅授权该库 Contents 读写的细粒度个人令牌。更换个人令牌后需要重新确认网关地址。
+
+若[分支列表](https://docs.github.com/en/rest/branches/branches)为空，请核对仓库和默认分支，确认后研笺才会[创建首个资料文件](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)（`data/aliases.json`）。无需授予建库权限。若初始化受阻，可先在 GitHub 新建 README 后重新验证。已有分支走常规合并并补齐缺少的文件。看到「已保存授权」后还要核对首次同步结果。失败时可以在原处重试，成功后直接进入收件箱，稍后再配 Agent。
 
 研笺按已核验的仓库数字 ID 和分支保存工作区。重新连接同一仓库和分支即可切回。旧版未绑定的资料留在本机，在「设置 → 同步与本地数据 → 断开 GitHub 并打开本机资料」中可查看和导出。外部服务凭据可能需要在目标工作区重新填写。
 
