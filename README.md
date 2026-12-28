@@ -17,7 +17,7 @@ Yanjian is a fast-triage inbox: external agents (ChatGPT scheduled tasks, Claude
 ## Why Yanjian
 
 - **Inbox first, human in charge**: agents only propose candidates. Only you accept, dismiss or restore into the formal library (`records/`); prompt injection in external pages can at most pollute a candidate, never `records/`.
-- **Local-first, Git is truth**: IndexedDB responds instantly and works offline; background three-way merge batches into non-force GraphQL CAS commits (`expectedHeadOid`). Concurrent agent submissions never get overwritten; real conflicts go to a review list.
+- **Local-first edits** work offline in IndexedDB. A three-way merge reconciles changes with GitHub in the background, preserving new deliveries and surfacing conflicts for review.
 - **Zero LLM cost, tiny ops**: Yanjian calls **no LLM APIs**, runs **no crawler or external-agent scheduler**, and needs **no database server or vector store**. Static hosting on **GitHub Pages** plus an optional tiny Cloudflare Worker + KV gateway.
 - **Built for agents**: zero-dependency CLI and MCP stdio server, local checkout or direct-GitHub modes, and scoped `agt:` HTTP tokens (`/api/agent/v1`) that can write candidates but never formal records.
 
@@ -136,7 +136,7 @@ Deploy a personal gateway for OAuth or HTTP agent token management. See the full
 | `data/decisions/`, `data/feedback.json`, `data/tombstones.json` | Sharded review decisions, negative feedback ledger, deletion tombstones. |
 | `data/integrations.json`, `interests.md`, `config/tasks.json` | Non-secret integration settings, agent-readable interest profile (untrusted Markdown), task card snapshots. |
 
-Browser edits commit via GraphQL `createCommitOnBranch` with `expectedHeadOid` (CAS, **never force-push**). Migration/rebuild/verify commands (back up first with `scripts/backup.mjs`, see [`docs/backup.md`](docs/backup.md)):
+Small writes use GraphQL `createCommitOnBranch` with `expectedHeadOid`. Larger batches prepare Git trees and update the branch once with `force: false`. Back up with [`scripts/backup.mjs`](docs/backup.md) before migrating or rebuilding.
 
 ```sh
 node scripts/library.mjs migrate <data-dir>
