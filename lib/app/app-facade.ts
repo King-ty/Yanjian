@@ -1,3 +1,4 @@
+import { describeUndo } from '../domain/review-undo.ts';
 import type { Platform } from '../platform/types.ts';
 import { pendingEdits } from '../platform/workspace-tx.ts';
 import { createPlatformActions } from './platform-actions.ts';
@@ -30,6 +31,7 @@ export interface ControllerState {
   ready: boolean;
   workspaceKey: string;
   feed: ProjectedFeed;
+  undo: ReturnType<typeof describeUndo>;
   integrations: IntegrationsData;
   interests: string;
   conflictsCount: number;
@@ -240,6 +242,7 @@ export function createAppFacade(deps: {
       ready,
       workspaceKey: session.key,
       feed: cachedFeed,
+      undo: describeUndo(stateSnap.undo),
       integrations: stateSnap.state.integrations,
       interests: stateSnap.state.interests,
       conflictsCount: stateSnap.conflicts.length,

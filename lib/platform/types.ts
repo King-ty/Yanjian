@@ -1,3 +1,4 @@
+import type { ReviewUndo } from '../domain/review-undo.ts';
 import type { WorkspaceState, StoredBase } from '../domain/workspace.ts';
 import type {
   Conflict,
@@ -23,6 +24,7 @@ export interface LocalSnapshot {
   meta: SyncMeta;
   conflicts: Conflict[];
   revision: number;
+  undo?: readonly ReviewUndo[];
 }
 
 export interface BackupInfo {
@@ -45,6 +47,7 @@ export interface WorkspaceTx {
   setIntegrations(integrations: IntegrationsData): void;
   setInterests(text: string): void;
   setBase(base: StoredBase): void;
+  setUndo(steps: readonly ReviewUndo[]): void;
   setConflicts(conflicts: Conflict[]): void;
   updateMeta(patch: Partial<SyncMeta>): void;
   applyWorkspace(next: WorkspaceState): void;

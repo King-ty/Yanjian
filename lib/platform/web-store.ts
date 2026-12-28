@@ -172,6 +172,7 @@ export function createIndexedDbStore(
         ...DEFAULT_META,
         ...(metaMap.get('sync') as Partial<SyncMeta> | undefined),
       },
+      undo: (metaMap.get('undo') as LocalSnapshot['undo']) ?? [],
       conflicts: (metaMap.get('conflicts') as LocalSnapshot['conflicts']) || [],
       revision: (metaMap.get('revision') as number | undefined) || 0,
     };
@@ -295,6 +296,8 @@ export function createIndexedDbStore(
               idbTx.objectStore('kv').put(nextSnapshot.base, 'base');
             if (session.conflictsChanged)
               idbTx.objectStore('meta').put(nextSnapshot.conflicts, 'conflicts');
+            if (session.undoChanged)
+              idbTx.objectStore('meta').put(session.undo, 'undo');
             if (session.metaChanged)
               idbTx.objectStore('meta').put(nextSnapshot.meta, 'sync');
             idbTx.objectStore('meta').put(nextSnapshot.revision, 'revision');

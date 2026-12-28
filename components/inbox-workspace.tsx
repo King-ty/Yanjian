@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { bridgeErrorText } from '@/lib/i18n/errors.ts';
-import { Search, Undo2 } from 'lucide-react';
+import { ReviewUndoDock } from './review-undo-dock.tsx';
+import { Search } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { usePagedList } from '@/hooks/use-paged-list.ts';
@@ -63,7 +64,6 @@ export default function InboxWorkspace(props: {
   );
   const [writeError, setWriteError] = useState('');
   const [notice, setNotice] = useState('');
-  const [undo, setUndo] = useState<{ id: string; text: string } | null>(null);
 
   const sources = useMemo(() => {
     const set = new Set<string>();
@@ -85,32 +85,21 @@ export default function InboxWorkspace(props: {
     [state.feed.records],
   );
 
-  const showUndo = (id: string, text: string) => {
-    setUndo({ id, text });
-  };
-
-  const commit = async (task: () => Promise<unknown>, success?: () => void) => {
+  const commit = async (task: () => Promise<unknown>) => {
     setWriteError('');
     setNotice('');
     try {
       await task();
-      success?.();
     } catch (e) {
       setWriteError(bridgeErrorText(e, tr));
     }
   };
 
   const quickDismiss = (item: CandidateItem, reason = '') =>
-    commit(
-      () => controller.actions.dismiss(item.id, reason),
-      () => showUndo(item.id, item.title),
-    );
+    commit(() => controller.actions.dismiss(item.id, reason, item.title));
 
   const quickAccept = (item: CandidateItem) =>
-    commit(
-      () => controller.actions.accept(item),
-      () => showUndo(item.id, tr('已收录：') + item.title),
-    );
+    commit(() => controller.actions.accept(item));
 
   const openDetail = (item: CandidateItem) => {
     setDetail(item);
@@ -140,7 +129,7 @@ export default function InboxWorkspace(props: {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-20">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-wide text-yj-ink">
@@ -229,22 +218,14 @@ export default function InboxWorkspace(props: {
           {notice}
         </p>
       )}
-      {undo && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-yj-info-line bg-yj-pale px-3.5 py-2 text-sm">
-          <span className="truncate">{undo.text}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              void commit(
-                () => controller.actions.restore(undo.id),
-                () => setUndo(null),
-              );
-            }}
-          >
-            <Undo2 className="h-4 w-4" /> {tr('撤销')}
-          </Button>
-        </div>
+      {state.undo && (
+        <ReviewUndoDock
+          key={state.workspaceKey + '|' + state.undo.key}
+          onDone={() => {
+            setNotice('');
+            setWriteError('');
+          }}
+        />
       )}
 
       {paged.shownCount === 0 ? (
@@ -293,13 +274,18 @@ export default function InboxWorkspace(props: {
                   controller.actions.dismiss(
                     it.id,
                     nextTags.join('、').slice(0, REASON_MAX_LEN),
+                    it.title,
                   ),
                 );
               }}
               onCustomReason={(it, customReason) => {
-                void commit(() => controller.actions.dismiss(it.id, customReason));
+                void commit(() =>
+                  controller.actions.dismiss(it.id, customReason, it.title),
+                );
               }}
-              onRestore={(it) => void commit(() => controller.actions.restore(it.id))}
+              onRestore={(it) =>
+                void commit(() => controller.actions.restore(it.id, it.title))
+              }
               onOpenDetail={openDetail}
               onOpenUrl={(url) => controller.openExternalUrl(url)}
               onOpenAbout={openAbout}
@@ -339,10 +325,9 @@ export default function InboxWorkspace(props: {
           quickDismiss(it);
           setDetail(null);
         }}
-        onAccepted={(title) => {
+        onAccepted={() => {
           setWriteError('');
           setNotice('');
-          showUndo(detail?.id || '', tr('已收录：') + title);
           setDetail(null);
         }}
       />
