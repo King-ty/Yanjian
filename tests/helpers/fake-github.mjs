@@ -75,6 +75,17 @@ export function createFakeGitHub({
     return buildDir('');
   }
 
+  // A content GET reads one immutable blob. Materializing the entire
+  // checkout for each path makes server-side allocations dominate sync.
+  function fileAtCommit(commitSha, path) {
+    let row = { type: 'tree', sha: commits.get(commitSha)?.tree };
+    for (const part of path.split('/')) {
+      if (row?.type !== 'tree') return undefined;
+      row = trees.get(row.sha)?.find((entry) => entry.path === part);
+    }
+    return row?.type === 'blob' ? blobs.get(row.sha).toString('utf8') : undefined;
+  }
+
   function filesAtCommit(commitSha) {
     const commit = commits.get(commitSha);
     if (!commit) throw new Error('Unknown commit ' + commitSha);
@@ -321,9 +332,8 @@ export function createFakeGitHub({
       const refParam = u.searchParams.get('ref') || branches.get(branch);
       const commitSha = commits.has(refParam) ? refParam : branches.get(refParam);
       if (!commitSha) return jsonRes(404, { message: 'Not Found' });
-      const files = filesAtCommit(commitSha);
-      if (!files.has(path)) return jsonRes(404, { message: 'Not Found' });
-      const text = files.get(path);
+      const text = fileAtCommit(commitSha, path);
+      if (text === undefined) return jsonRes(404, { message: 'Not Found' });
       const accept = String(headers instanceof Headers ? headers.get('accept') : Object.entries(headers).find(([k]) => k.toLowerCase() === 'accept')?.[1] || '');
       if (accept.includes('application/vnd.github.raw')) {
         return new Response(text, {
