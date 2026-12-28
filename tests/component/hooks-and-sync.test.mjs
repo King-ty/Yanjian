@@ -139,3 +139,26 @@ test('SyncSection toggles autoSync, only saves dirty interests on blur, exports 
   assert.equal(textOf(view.container).includes('private-field-value'),false);
   assert.ok(textOf(view.container).includes('同步与本地数据'));
 });
+
+test('snapshot history creates, lists, exports from the selected row and reports storage failures',async t=>{
+ t.after(cleanupDom);
+ const {controller}=makeSyncController();
+ const snapshots=[];
+ const sent=[];
+ controller.createLocalSnapshot=async()=>{
+  snapshots.push(...['manual','auto','pre-restore'].map((reason,i)=>({at:1000+i,id:'ID'+i,reason,records:3,bytes:2300})));
+ };
+ controller.listLocalSnapshots=async()=>snapshots.slice();
+ controller.exportLocalBackup=async id=>sent.push(id);
+ const {container}=await renderInDom(React.createElement(ControllerContext.Provider,{value:controller},React.createElement(SyncSection)));
+ const click=label=>clickEl(findButton(label,container));
+ await click('查看历史快照');assert.match(textOf(container),/暂无本机快照/);
+ await click('收起历史快照');
+ await click('创建本机快照');
+ assert.match(textOf(container),/3 条记录 · 3 KB/);
+ await click('导出此快照');
+ assert.deepEqual(sent,['ID0']);
+ controller.createLocalSnapshot=async()=>{throw Error('quota');};
+ await click('创建本机快照');
+ assert.match(textOf(container),/无法处理快照/);
+});

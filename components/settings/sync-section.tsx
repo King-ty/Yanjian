@@ -1,3 +1,4 @@
+import { HistorySection } from './history-section.tsx';
 import { useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
@@ -78,6 +79,7 @@ export function SyncSection() {
       {failed && (
         <p role="alert">{tr('备份失败，请检查资料格式、敏感字段和文件大小。')}</p>
       )}
+      <HistorySection key={state.workspaceKey} />
     </SectionCard>
   );
 }
