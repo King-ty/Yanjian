@@ -154,3 +154,9 @@ select {
     font-size: 14px;
   }
 }
+
+/* Allow keyboard focus to clear the sticky header, undo bar and bottom navigation. */
+[data-candidate-id] :is(input, button) {
+  scroll-margin-block: calc(5rem + env(safe-area-inset-top, 0px))
+    calc(9rem + env(safe-area-inset-bottom, 0px));
+}

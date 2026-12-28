@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Keep common review actions on compact cards and move mobile undo into the header. 手机审核卡片常用操作直接可用，自定义理由按需展开，撤销移入顶栏。
 - Add an optional offline inbox migration with verified local backup, resumable steps and targeted rollback. 新增独立的离线历史收件箱整理工具，支持预览、校验备份、续跑与逐项回退。
 - Write and repair byte-bounded indexes on record changes and in portable backups. 大库保存和备份按字节分块，复用未变化的分块，支持离线校验与重建。
 - Stage large updates through Git trees and publish one branch update, preserving the old snapshot until every batch is ready. 大批同步完成全部准备后才一次更新分支，避免中断时暴露部分文件。

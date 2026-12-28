@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ExternalLink, Undo2, Check } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { ExternalLink, Undo2, Check, Ellipsis } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
 import { REASON_MAX_LEN, REASON_TAGS, reasonParts } from '@/lib/domain/feedback.ts';
 import { Button } from './ui/button.tsx';
@@ -28,34 +28,63 @@ function CustomReasonBox(props: {
   onSubmit: (text: string) => void;
 }) {
   const { tr } = useI18n();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(props.initial);
+  useLayoutEffect(() => {
+    if (open) {
+      input.current?.focus({ preventScroll: true });
+      input.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [open]);
   const submit = () => {
     const clean = text.trim();
     if (clean) props.onSubmit(clean);
   };
   return (
-    <div className="flex w-full items-center gap-1.5 sm:w-auto">
-      <input
-        type="text"
-        aria-label={tr('自定义忽略理由')}
-        placeholder={props.placeholder}
-        value={text}
-        maxLength={REASON_MAX_LEN}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') submit();
-        }}
-        className="min-h-9 w-full min-w-0 rounded-full border border-yj-line bg-yj-surface px-2.5 text-xs text-yj-ink placeholder:text-yj-muted focus:border-yj-blue sm:min-h-8 sm:w-44"
-      />
+    <>
       <button
         type="button"
-        data-action="custom-reason"
-        onClick={submit}
-        className="min-h-9 shrink-0 rounded-full border border-yj-line bg-yj-soft px-2.5 text-xs text-yj-muted hover:border-yj-blue hover:text-yj-link sm:min-h-8"
+        data-action="show-reason"
+        aria-controls={id}
+        aria-expanded={open}
+        aria-label={tr('填写自定义理由')}
+        className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-yj-line bg-yj-soft text-yj-muted aria-expanded:border-yj-blue aria-expanded:text-yj-link sm:hidden"
+        onClick={() => setOpen(!open)}
       >
-        {props.buttonLabel}
+        <Ellipsis className="size-4" />
       </button>
-    </div>
+      <div
+        id={id}
+        className={
+          (open ? 'flex' : 'hidden') +
+          ' w-full min-w-0 items-center gap-1.5 max-sm:col-span-full sm:flex sm:w-auto'
+        }
+      >
+        <input
+          ref={input}
+          type="text"
+          aria-label={tr('自定义忽略理由')}
+          placeholder={props.placeholder}
+          value={text}
+          maxLength={REASON_MAX_LEN}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit();
+          }}
+          className="min-h-11 w-full min-w-0 rounded-full border border-yj-line bg-yj-surface px-2.5 text-xs text-yj-ink placeholder:text-yj-muted focus:border-yj-blue sm:min-h-8 sm:w-44"
+        />
+        <button
+          type="button"
+          data-action="custom-reason"
+          onClick={submit}
+          className="min-h-11 shrink-0 rounded-full border border-yj-line bg-yj-soft px-2.5 text-xs text-yj-muted hover:border-yj-blue hover:text-yj-link sm:min-h-8"
+        >
+          {props.buttonLabel}
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -85,12 +114,12 @@ export function CandidateCard({
   return (
     <li
       data-candidate-id={item.id}
-      className="rounded-2xl border border-yj-line bg-yj-surface p-3.5 shadow-[0_1px_2px_rgba(26,41,62,0.03)] transition-shadow hover:shadow-sm sm:p-4"
+      className="rounded-2xl border border-yj-line bg-yj-surface p-3 [overflow-wrap:anywhere] shadow-[0_1px_2px_rgba(26,41,62,0.03)] transition-shadow hover:shadow-sm sm:p-4"
     >
       <div className="flex items-start gap-3">
         <span
           className={
-            'mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-serif text-base ' +
+            'mt-0.5 hidden sm:inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-serif text-base ' +
             (item.category === '论文'
               ? 'bg-[var(--yj-cat-paper-bg)] text-[var(--yj-cat-paper-fg)]'
               : item.category === '研究'
@@ -103,7 +132,7 @@ export function CandidateCard({
           {catLabel.slice(0, 1)}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-yj-muted">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-2 text-xs text-yj-muted">
             <span className="rounded bg-[var(--yj-topic-bg)] px-1.5 py-0.5 text-[var(--yj-topic-fg)]">
               {item.topic}
             </span>
@@ -130,11 +159,11 @@ export function CandidateCard({
           <button
             type="button"
             onClick={() => onOpenDetail(item)}
-            className="mt-1.5 block min-h-11 w-full text-left text-[16px] font-semibold leading-snug text-yj-ink hover:text-yj-link"
+            className="mt-1 line-clamp-2 min-h-11 w-full sm:mt-1.5 sm:line-clamp-none text-left text-[16px] font-semibold leading-snug text-yj-ink hover:text-yj-link"
           >
             {item.title}
           </button>
-          <p className="mt-1 line-clamp-3 text-sm leading-6 text-yj-body">
+          <p className="mt-1 line-clamp-2 text-sm leading-5 sm:line-clamp-3 sm:leading-6 text-yj-body">
             {item.body}
           </p>
           {item.folded && item.folded.length > 1 && (
@@ -159,7 +188,10 @@ export function CandidateCard({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-yj-line pt-3">
+      <div
+        data-testid="review-actions"
+        className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-yj-line pt-2 sm:mt-3 sm:gap-2 sm:pt-3"
+      >
         {item.status !== 'accepted' && (
           <Button
             variant="primary"
@@ -167,7 +199,7 @@ export function CandidateCard({
             data-action="accept"
             onClick={() => onAccept(item)}
           >
-            <Check className="h-4 w-4" /> {tr('收录')}
+            <Check className="hidden h-4 w-4 min-[360px]:block" /> {tr('收录')}
           </Button>
         )}
         {item.status === 'accepted' && (
@@ -190,25 +222,26 @@ export function CandidateCard({
             >
               {tr('忽略')}
             </Button>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="order-last grid w-full grid-cols-[1.3fr_1fr_1.2fr_auto] items-stretch gap-1 sm:order-none sm:contents">
               {REASON_TAGS.map((tag) => (
                 <button
                   key={tag}
                   type="button"
                   onClick={() => onDismiss(item, tag)}
-                  className="min-h-9 rounded-full border border-yj-line bg-yj-soft px-2.5 text-xs text-yj-muted hover:border-yj-blue hover:text-yj-link sm:min-h-8"
+                  data-action="reason"
+                  className="min-h-10 rounded-2xl border border-yj-line bg-yj-soft px-1 text-xs sm:rounded-full sm:px-2.5 text-yj-muted hover:border-yj-blue hover:text-yj-link sm:min-h-8"
                 >
                   {reasonTagLabel(tag, tr)}
                 </button>
               ))}
+              <CustomReasonBox
+                key={item.id}
+                initial=""
+                placeholder={tr('自定义理由(选填)')}
+                buttonLabel={tr('自定义忽略')}
+                onSubmit={(custom) => onDismiss(item, custom)}
+              />
             </div>
-            <CustomReasonBox
-              key={item.id}
-              initial=""
-              placeholder={tr('自定义理由(选填)')}
-              buttonLabel={tr('自定义忽略')}
-              onSubmit={(custom) => onDismiss(item, custom)}
-            />
           </>
         )}
         {item.status === 'dismissed' && (
@@ -262,10 +295,11 @@ export function CandidateCard({
             />
           </div>
         )}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-0 sm:gap-1">
           {item.url && (
             <button
               type="button"
+              data-action="original"
               aria-label={tr('打开原文链接')}
               onClick={() => onOpenUrl(item.url)}
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-yj-muted hover:bg-yj-pale hover:text-yj-link"
@@ -273,7 +307,12 @@ export function CandidateCard({
               <ExternalLink className="h-4 w-4" />
             </button>
           )}
-          <Button variant="ghost" size="sm" onClick={() => onOpenDetail(item)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-action="detail"
+            onClick={() => onOpenDetail(item)}
+          >
             {tr('详情')}
           </Button>
         </div>

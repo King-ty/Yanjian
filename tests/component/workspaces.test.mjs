@@ -65,6 +65,10 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
   assert.ok(document.querySelector('[data-testid="inbox-stats"]').textContent.includes('待确认 3'));
 
   // Dismiss C1 via card button -> undo banner appears -> undo restores C1.
+  const filters = document.querySelector('[data-testid="inbox-filters-toggle"]');
+  assert.equal(filters.getAttribute('aria-expanded'),'false');
+  await clickEl(filters);
+  assert.equal(filters.getAttribute('aria-expanded'),'true');
   const cardC1 = document.querySelector('[data-candidate-id="C1"]');
   await clickEl(cardC1.querySelector('[data-action="dismiss"]'));
   assert.ok(calls.some((c) => c.method === 'actions.dismiss' && c.args[0] === 'C1' && c.args[1] === ''));
@@ -81,6 +85,11 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
 
   // Custom free-text reason on pending C2: empty submit is a no-op; Enter submits trimmed text; non-Enter does not.
   const c2Input = cardC2.querySelector('input[aria-label="自定义忽略理由"]');
+  const expand = cardC2.querySelector('[data-action="show-reason"]');
+  assert.equal(expand.getAttribute('aria-expanded'),'false');
+  await clickEl(expand);
+  assert.equal(expand.getAttribute('aria-expanded'),'true');
+  assert.equal(document.activeElement===c2Input,true);
   const c2CustomBtn = cardC2.querySelector('[data-action="custom-reason"]');
   const c2CallsBefore = () => calls.filter((c) => c.method === 'actions.dismiss' && c.args[0] === 'C2').length;
   const beforeEmpty = c2CallsBefore();
@@ -88,6 +97,7 @@ test('InboxWorkspace tabs, search, source filter, dismiss+undo, accept+undo, rea
   assert.equal(c2CallsBefore(), beforeEmpty, 'empty custom submit ignored');
   await typeInto(c2Input, '  又是刷榜拼凑  ');
   await actFlush(() => {
+    c2Input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
     c2Input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', bubbles: true }));
   });
   assert.equal(c2CallsBefore(), beforeEmpty, 'non-Enter key does not submit');
@@ -624,4 +634,32 @@ test('Zotero batch confirms only checked records, allows cancel and reports part
   assert.deepEqual(sent,[['B1','B3']]);
   assert.match(document.body.textContent,/Zotero 已完成 1 \/ 2 篇/);
   assert.equal(choices().length,0);
+});
+
+test('removing a keyboard-reviewed card focuses the adjacent action, then the active tab', async (t) => {
+  t.after(cleanupDom);
+  const feedFor = (...ids) => ({
+    items: ids.map(id => cand(id)), records: [],
+    counts: { pending: ids.length, accepted: 0, dismissed: 0, total: ids.length },
+  });
+  const { controller, setState } = createMockController({ feed: feedFor('F1', 'F2', 'F3') });
+  await renderInDom(wrap(controller, React.createElement(InboxWorkspace, {
+    goSettings: () => {}, onOpenRecord: () => {},
+  })));
+  const review = async (id, key, ...remaining) => {
+    const button = document.querySelector('[data-candidate-id="' + id + '"] [data-action="dismiss"]');
+    await actFlush(() => {
+      button.focus();
+      button.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
+      button.click();
+    });
+    await setState({ feed: feedFor(...remaining) });
+  };
+  const focused = () => document.activeElement.closest('[data-candidate-id]')?.dataset.candidateId;
+  await review('F1', 'Enter', 'F2', 'F3');
+  assert.equal(focused(), 'F2');
+  await review('F3', ' ', 'F2');
+  assert.equal(focused(), 'F2');
+  await review('F2', 'Enter');
+  assert.equal(document.activeElement.matches('[role="tab"][aria-selected="true"]'), true);
 });

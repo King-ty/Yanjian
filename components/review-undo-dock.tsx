@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useState } from 'react';
 import { Undo2 } from 'lucide-react';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
@@ -6,7 +7,13 @@ import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import { toErrorMessage } from '@/lib/utils/error.ts';
 import { Button } from './ui/button.tsx';
 
-export function ReviewUndoDock({ onDone }: { onDone: () => void }) {
+export function ReviewUndoDock({
+  onDone,
+  slot,
+}: {
+  onDone: () => void;
+  slot?: HTMLDivElement | null;
+}) {
   const controller = useController();
   const { undo } = useControllerState();
   const { tr } = useI18n();
@@ -35,26 +42,40 @@ export function ReviewUndoDock({ onDone }: { onDone: () => void }) {
       setBusy(false);
     }
   }
-  return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-20 flex justify-center sm:bottom-5">
+  // Use the mobile header's existing height. A floating panel above the
+  // bottom navigation can hide an entire row of dismissal reasons.
+  const dock = (
+    <div className="pointer-events-none flex sm:fixed sm:inset-x-3 sm:bottom-5 sm:z-20 sm:justify-center">
       <div
         data-testid="review-undo"
-        className="pointer-events-auto w-full max-w-sm rounded-2xl border border-yj-info-line bg-yj-surface px-3 py-1.5 text-sm shadow-lg"
+        className="pointer-events-auto w-full max-w-sm bg-yj-surface text-sm sm:rounded-2xl sm:border sm:border-yj-info-line sm:px-3 sm:py-1.5 sm:shadow-lg"
       >
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-yj-ink" role="status">
+        <div className="flex min-h-11 items-center gap-1 sm:gap-2">
+          <span
+            className="sr-only min-[390px]:not-sr-only min-[390px]:min-w-0 min-[390px]:flex-1 min-[390px]:truncate min-[390px]:text-yj-ink"
+            role="status"
+          >
             {title} · {label}
           </span>
           <span className="shrink-0 text-xs text-yj-muted">
             {tr('可撤销 {{count}} 步', { count })}
           </span>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act()}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0 bg-yj-pale sm:bg-transparent"
+            disabled={busy}
+            onClick={() => void act()}
+          >
             <Undo2 className="h-4 w-4" />
             {tr('撤销')}
           </Button>
         </div>
         {error && (
-          <div role="alert" className="text-yj-warn">
+          <div
+            role="alert"
+            className="text-yj-warn max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:bg-yj-surface max-sm:px-3 max-sm:pb-2 max-sm:shadow-md"
+          >
             {localizeSystemMessage(error, tr)}
             {blocked && (
               <Button
@@ -71,4 +92,5 @@ export function ReviewUndoDock({ onDone }: { onDone: () => void }) {
       </div>
     </div>
   );
+  return slot ? createPortal(dock, slot) : dock;
 }

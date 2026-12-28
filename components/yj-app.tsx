@@ -95,6 +95,8 @@ function Shell({
   const state = useControllerState();
   const { tr } = useI18n();
 
+  const [reviewSlot, setReviewSlot] = useState<HTMLDivElement | null>(null);
+  const reviewing = route.page === 'inbox' && state.undo;
   const tabs: Array<{ key: PageRoute; label: string; icon: React.ReactNode }> = [
     { key: 'inbox', label: tr('收件箱'), icon: <Inbox className="h-5 w-5" /> },
     { key: 'library', label: tr('正式库'), icon: <Library className="h-5 w-5" /> },
@@ -109,15 +111,22 @@ function Shell({
 
   return (
     <div className="min-h-dvh pb-24 sm:pb-10">
-      <header className="sticky top-0 z-20 border-b border-yj-line bg-yj-surface/95 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-yj-line bg-yj-surface">
         <div className="mx-auto flex min-h-16 w-[min(1120px,94%)] items-center justify-between gap-3">
           <a
             href="#inbox"
-            className="font-serif text-[26px] font-bold tracking-widest text-yj-ink no-underline"
+            className={
+              'font-serif text-[26px] font-bold tracking-widest text-yj-ink no-underline ' +
+              (reviewing ? 'hidden sm:block' : '')
+            }
           >
             {tr('研笺')}
           </a>
 
+          <div
+            ref={setReviewSlot}
+            className="min-w-0 flex-1 empty:hidden sm:contents"
+          />
           <nav aria-label={tr('主导航')} className="hidden items-center gap-5 sm:flex">
             {tabs.map((t) => (
               <a
@@ -292,6 +301,7 @@ function Shell({
         >
           {route.page === 'inbox' && (
             <InboxWorkspace
+              reviewSlot={reviewSlot}
               goSettings={() => navigate('settings')}
               onOpenRecord={(id) => navigate('library', { recordId: id })}
             />

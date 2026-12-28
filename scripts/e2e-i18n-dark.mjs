@@ -143,6 +143,8 @@ export async function runI18nDarkFlow({ chromium, siteUrl }) {
       await page.getByRole('button', { name: tag, exact: true }).first().waitFor({ state: 'visible' });
     }
     assert.equal(await page.getByRole('button', { name: '不感兴趣', exact: true }).count(), 0, 'Chinese tag buttons not shown in English mode');
+    assert.equal(await page.getByPlaceholder('Custom reason (optional)').first().isVisible(),false);
+    await page.locator('[data-action="show-reason"]').first().tap();
     await page.getByPlaceholder('Custom reason (optional)').first().waitFor({ state: 'visible' });
     assert.ok((await page.getByTestId('inbox-stats').innerText()).includes('Pending '), 'English inbox stats rendered');
 

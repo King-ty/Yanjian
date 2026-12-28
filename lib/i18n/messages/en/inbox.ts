@@ -81,4 +81,8 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   '内容或关联已有修改，已保留当前版本':
     'The content or links have changed. Your current version is safe.',
   跳过这一步: 'Skip this step',
+  搜索和筛选: 'Search and filter',
+  清除筛选条件: 'Clear filters',
+  没有符合筛选条件的候选: 'No candidates match these filters',
+  填写自定义理由: 'Write a custom reason',
 };
