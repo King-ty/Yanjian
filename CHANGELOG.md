@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Resume interrupted first sync from verified files after reconnecting or reopening the browser. 首次同步中断后可复用已校验的本机文件，补齐缺少和变化的文件。
 - Reuse unchanged Git subtrees and skip workspace writes on a verified clean head. 仓库无变化时跳过本机写入，有变化时复用未变目录。
 - Copy each touched map once per local transaction and read the saved sync base only on demand. 本地事务内同一集合只复制一次，按需读取同步基线。
 - Undo cancels unsent Zotero requests, reconciles in-flight results read-only and keeps external annotations and collections. 撤销仅影响研笺，取消未发出的 Zotero 任务，只读核对在途结果，保留外部批注与收藏夹。

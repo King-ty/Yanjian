@@ -10,6 +10,8 @@
 
 增量同步用 `node --test tests/unit/incremental-trees.test.mjs`，对照冷启动、热缓存、断裂的目录和文件清单、审核冲突与在途编辑。`npm run bench` 还会断言未变版本只查询一次且不写本机。对照脚本为两个提交使用同一测量代码，旧版仍检查返回结果，保留优化前的请求数和写入次数。
 
+断点续传用 `npm run bench:resume`。临时 Chromium 资料夹、真实 IndexedDB、模拟仓库和浏览器进程重开，分别在下载 5,000 条记录和 1,000 份投递的 80% 时模拟断网、HTTP 429 和退出进程。恢复前改一条、删一条、另加一条。每轮应复用 4,798 个文件，只拉取 1,202 个文件。核对草稿、实际记录、投递数量和清理后的暂存行。`tests/unit/resume-downloads.test.mjs` 补测串库、已损坏的本机内容、返回缺文件与数据库配额异常。
+
 日常先跑 `npm run test:quick`、`npm run bench:quick` 和改动涉及的专项用例。提交前执行 `npm run verify` 和清除 `E2E_ONLY` 后的 `npm run test:e2e`。完整浏览器流程要求本轮生成 8 张截图，包括手机 Chromium 与 WebKit、320 / 390 / 1280 宽度、长弹窗、键盘测试和英文暗色。筛选运行标记为 partial。
 
 在干净的候选提交执行全量浏览器测试，然后执行 `npm run bench:compare -- --base HEAD^ --web`。也可用 `--base <SHA>`、`--candidate <SHA>`、`--samples 3` 指定本地可信提交和重复次数。脚本在临时目录分别运行两个版本的代码，交替先后顺序，使用同一套测量脚本。仅比较可信源码。完整样本为 1,000 和 5,000 条正式记录，分别配 1,600 和 8,000 条候选。`--quick` 缩小到 80 条记录和 48 条候选。样本包含经断言验证的跨月、重复来源、中文长文、正式问题关联和两层评议。
