@@ -28,8 +28,8 @@
 
 | 层 | 位置与入口 | 运行环境 | 负责测什么 | 当前规模 |
 | --- | --- | --- | --- | --- |
-| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`）、中/英词表一致性与占位符校验、字面量 `tr('...')` 全仓扫描、`locale`/`theme`/外观协调器、DOM 主题与浏览器外观初始化适配、原生通知 labels 校验与透传/格式化、Obsidian 翻译与原生标签契约（`i18n-appearance.test.mjs`） | 58 个文件，283 个用例 |
-| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） 含外观与语言设置卡及英文界面下分拣仍写中文存储标签值（`settings-sections.test.mjs`） | 11 个文件，47 个用例（合计 Node 测试 **330** 个用例） |
+| 纯逻辑单元测试与维护脚本测试 | `tests/unit/*.test.mjs`（`npm run test:unit`） | 纯 Node（无 `window`/`document`） | 领域规则、格式 golden 契约、移动端原生桥协议与平台适配层（含共享 OAuth 换码纯函数与移动端打包/隐私拦截）、脏仓库容错告警矩阵、三向合并、同步引擎 CAS/并发 fuzz、自动同步队列与唤醒风暴合并、跨午夜时区、凭据存储、HTTP 限流/UA/fetch receiver、Zotero 标题召回查重与收藏夹多页拉取、arXiv html/pdf/abs 归一与 about 交叉评议分拣防重、同作品未审普通卡折叠与忽略/恢复收敛、`computeReviewStats` 窗口/已审收录率/理由拆分/忽略间隔四档桶与 `actions.reviewStats`、/check 跨日有界扫描与容错、2,000+ 条大库结构基准、`gateway` 路由与鉴权、`app-facade` 动作、外部推送、维护 CLI（`library-script.test.mjs`）与备份脚本（`backup-script.test.mjs`）、口令迁移转换、本地通知端口参数/响应校验与通知协调器全分支（`notification-coordinator.test.mjs`）、中/英词表一致性与占位符校验、字面量 `tr('...')` 全仓扫描、`locale`/`theme`/外观协调器、DOM 主题与浏览器外观初始化适配、原生通知 labels 校验与透传/格式化、Obsidian 翻译与原生标签契约（`i18n-appearance.test.mjs`） | 62 个文件，314 个用例 |
+| 组件 / Hook 交互测试 | `tests/component/*.test.mjs`（`npm run test:component`） | Node 内 jsdom + 真 React 19 | 组件交互分支、表单输入 `onChange`/`onFocus`、弹窗字段/多选/二段删除、收录回调、错误提示与捕获分支、标签筛选与撤销、分页窗口、统计页全分区/窗口切换/手动刷新/空窗口/加载/报错恢复与 `#stats` 路由导航、路由 hash 同步、整壳导航与通知栏、通知设置卡全分支（`notifications-section.test.mjs`：权限请求、定时拉取开关、时间点增删与 `HH:MM` 输入、立即拉取忙碌与结果/失败、时间点上限禁用、平台不支持禁用提示、错误分支与网页端隐藏） 含外观与语言设置卡及英文界面下分拣仍写中文存储标签值（`settings-sections.test.mjs`） | 11 个文件，47 个用例（合计 Node 测试 **361** 个用例） |
 | 浏览器端到端测试 | `scripts/e2e-web.mjs` + `e2e-journeys.mjs` + `e2e-concurrency-scale.mjs` + `e2e-quality.mjs` + `e2e-i18n-dark.mjs` + `e2e-papers.mjs` + `e2e-undo.mjs` + `e2e-zotero-modes.mjs`（`npm run test:e2e`） | 真实 Chromium / WebKit 打开打包后的 `dist-web` | 从真实点击到 GitHub CAS 提交/拉取全链路、OAuth 回跳自动同步、Agent Token 自助签发吊销、冲突裁决、外部库直连、离线 SW、双标签并发、2,000 条大库窗口渲染、WCAG 对比度/命名/键盘、视觉布局不变量、暗色模式与中/英切换（系统跟随与持久化、英文下忽略仍写中文 `REASON_TAGS` 值、暗色英文全页 WCAG 审计、320px 英文零横向溢出） | 20 套流程（20 个 `E2E_ONLY` key + 组合别名 `journeys`） |
 | 大库基准报告 | `scripts/benchmark.mjs`（`npm run bench`） | Node + 内存 `fake-github` | 1k/5k 正式记录 + 200/1,000 份 inbox 报告下解析、投影、合并、初次拉取、增量忽略的耗时/内存报告；**只对结构可扩展性指标设硬断言**，不卡毫秒阈值 | 2 档规模，结构断言全过 |
 
@@ -51,11 +51,11 @@
 ## 2. 常用命令速查
 
 ```bash
-# 全量 Node 测试（unit + component，共 330 个用例全部通过）
+# 全量 Node 测试（unit + component，共 361 个用例全部通过）
 npm test
 
 # 分层单跑
-npm run test:unit        # 283 个用例（纯 Node，禁止引入 jsdom）
+npm run test:unit        # 314 个用例（纯 Node，禁止引入 jsdom）
 npm run test:component   # 47 个用例（自动带 register-tsx）
 
 # 单跑某个测试文件（涉及 .tsx 的测试必须带 --import 注册 tsx loader）
@@ -128,8 +128,8 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 `npm run test:coverage` 执行 `scripts/coverage-gate.mjs`：
 
 - **门禁阈值**：总体 **行覆盖率 ≥ 99.5%**、**函数覆盖率 ≥ 96%**（行门禁已随补测从 96% 上调到 99.5%）。当前本地实测（Node 24，CI 在 Node 22 与 Node 24 下运行同一覆盖率门禁与阈值）：
-  - **行覆盖率 99.67%（15132 / 15182）**
-  - **函数覆盖率 97.48%（1394 / 1430）**
+  - **行覆盖率 99.59%（15908 / 15974）**
+  - **函数覆盖率 97.33%（1460 / 1500）**
 - **不设门禁的指标**：**分支覆盖率（branch %）未纳入 `test:coverage` 阈值**（Node 原生分支报告器与自定义 `.tsx` loader 混跑时无法完整统计，避免混入部分统计造成误导数字；剩余未执行分支性质见 5.1 的逐文件说明）。
 - **纳入分母的代码**：
   - `lib/**/*.ts`、`gateway/**/*.ts`
@@ -206,7 +206,7 @@ test('example', async (t) => {
 
 ## 5. 当前剩余未测边界（与已完成真环境验证分开看）
 
-`npm test`（macOS **330/330**：unit 283 + component 47；Linux CI 跳过 1 个 swiftc 测试为 329 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.67% 行：15132/15182，97.48% 函数：1394/1430**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（20 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
+`npm test`（macOS **361/361**：unit 314 + component 47；Linux CI 跳过 1 个 swiftc 测试为 360 pass + 1 skipped）、`npm run test:coverage`（最新实测 **99.59% 行：15908/15974，97.33% 函数：1460/1500**，CI Node 22/24 跑同一 verify 门禁）、`npm run verify`（含 `mobile:web:build`、`mobile:smoke` 与 `mobile:project:check` 移动端打包/三端静态合规门禁）和 `npm run test:e2e`（20 套全量合跑）全绿。下面区分「还剩哪些行/分支没覆盖」「已真测过哪些真环境」「仍真实未测的边界与原因」。
 
 
 ### 5.1 纯代码层尚未测满的部分（基于修正后的真实 `coverage/summary.json`）
@@ -1488,3 +1488,82 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - 公开测试 `0.7.4 (704)`：「测试版本列表」状态列显示「正在…」，操作列为「撤销审核」，仍未过审。
   - 另注意互动中心同列表有另一款应用 `0.3.3` 的「上架申请审核未通过」通知，属于其他应用，不可误读为本项目上架被拒或过审。
 - **环境踩坑记录（内置浏览器通知权限弹窗）**：访问华为「消息中心」（`/message-center/myMessage`）时，页面会自动调用浏览器通知权限请求（非点击触发），在内置浏览器中触发 `WAITING_FOR_USER`（site permission prompt: notifications）守卫，导致后续 `page.visual.click` 与 `tab.navigate` 被拒绝。只读操作 `page.visual.snapshot` 不受影响可正常读正文；若需继续点击/导航，直接 `browser.close_tab` 销毁该标签页（弹窗随之消失），再用直链开新标签页读取，不要在弹窗挂起时重试点击或绕路。
+
+### 19.8 华为 AppGallery `0.7.4` 驳回整改与 `v0.8.1` 发布实测（2026-12-29）
+
+- **背景与驳回报告原文核查（内置浏览器只读核对，下载审核附件分析）**：
+  - `0.7.4 (704)` 两条线均未通过人工审核：正式上架（全网发布）于 `2026-12-28 19:54:54` 驳回（状态「待修改」，操作方「华为运营人员」），公开测试于 `2026-12-28 20:00` 驳回（审核报告生成时间 `20:00:33`）。测试环境均为 `HarmonyOS 7.0 (Mate 90) / API26 / Wi-Fi 联网 / 中文环境`。
+  - 正式上架报告共 **5 项**（应用信息 1、应用功能 1、用户隐私 2、其他 1）；公开测试报告共 **6 项**（分类计数同为 `1 / 1 / 2 / 2`，多出「其他」里的邀请测试建议）。
+  - 逐字读取报告条款后确认 4 个实质阻断问题 + 非阻断建议项：
+    1. **应用功能**：正式版「应用登录需要 GitHub 账号或者 Token，我们无法审核应用内相关功能与内容」（测试步骤点名生成口令与 Obsidian 仓库同步需要连接 GitHub 仓库），公开测试「应用应用登陆需要GitHub账号，我们无法审核应用内相关功能与内容」；官方要求「在应用审核信息选项中提交有效可用的账号和登录信息」。
+    2. **用户隐私**：「应用在首次启动、注册登录界面均未明确提示用户阅读隐私政策，不符合相关法律法规要求」（《审核指南》第 7.5 项），建议首启隐私弹窗或登录界面显著展示隐私政策。同分类第 2 条「建议使用标准化隐私声明托管服务」明确标注「本次问题暂不影响 APP 上架」。
+    3. **其他 / APP 备案（单机）**：「应用在不联网状态下无法使用，不属于单机，但勾选了“APP为单机APP”选项」，测试步骤为「不联网状态下，点击github一键登录，立即出现错误提示」；审核附件录屏（`rec_2`）显示断网点「使用 GitHub 一键登录」后界面出现英文 **`Native operation failed`**（另一处截图露出 `Failed to receive data from the peer`）。官方要求正确填写核准（备案）信息。
+    4. **应用信息 / 分类标签**：「应用分类/主标签与应用实际功能和用途不相符」，修改建议原文为「请提交至【商务】分类，并选择【笔记】标签替代【日程清单】并设置为主标签」。
+    5. 仅公开测试「其他」第 2 条建议「在提交公开测试版本前，优先通过“邀请测试”功能进行验证」。
+- **owner 拍板的整改策略（goal 内逐项确认）**：
+  1. 备案继续按「您的APP为单机APP」申报，把断网/未登录本机可用体验做实并在审核备注写清免登录体验路径（不隐瞒功能、不改用联网备案路线）。
+  2. 不向审核后台提交任何测试 PAT/账号，App 内提供「本机演示模式」供审核员免登录离线体验核心流程，演示数据与正式 Git 同步严格隔离。
+  3. 重提通道：**「正式上架」用 `v0.8.1` 重提 + 新建「邀请测试」版本**；已驳回的「公开测试」不再重提。分类改【商务】、主标签改【笔记】替代【日程清单】。
+  4. 全端统一版本 **`0.8.1` / `801`**，同步发 GitHub Release `v0.8.1` 与 Pages。
+- **代码整改内容**（普通非强推提交，合并了主线其他会话 PR #1–#10 后再提交，全程保留双方改动）：
+  - **桥错误本地化**：鸿蒙 `MobileHost.ets` 与 iOS `NativeBridge.swift` 不再回写硬编码英文 `'Native operation failed'`，改为 `message = code`（与 Android 原有一致）；新增 `lib/i18n/errors.ts` `bridgeErrorText(err, tr, fallback?)`，按 `code`（`network_failed`/`timeout`/`user_denied`/`cancelled`/`invalid_args`/`storage_unavailable`/`auth_failed` 等）映射中英 i18n 文案，并兜底过滤 `'Failed to receive data from the peer'` 等系统英文噪声；GitHub、Zotero、Obsidian、通知、冲突、收件箱、投递、统计及 Agent 口令面板等全部错误展示统一改用它，不再直接展示裸 `err.message`。
+  - **本机演示模式**：`lib/app/demo-data.ts`（生成 3 份报告共 12 条经 `validateReport` 校验的虚构候选，中英标题文案、中文规范 `category`）与 `lib/app/demo-facade.ts`（`createDemoSessionHandle`）在 `yj-app.tsx` 的 `DemoModeContext` 中创建一个**独立的内存态 `AppFacade` Controller** 并通过 `ControllerContext` 替换子树 controller。隔离手段：使用 `createMemoryLocalStore()`（不落 IndexedDB、不动用户真实工作区存储）+ 全新空内存 `CredentialPort`（无任何 GitHub/Zotero/Obsidian Token）+ **网络请求一律拒绝的 `fetch`**（`throw new Error('network_failed')`）；种子写入走 `{ remote: true }` 事务（`dirty` 恒为 `false`）；不注入 `shareSubmitRunner`（分享投递关闭）；退出时 `stop()` 释放全部监听并恢复原 `controller`（原工作区会话从未被停止或修改）。
+  - **鸿蒙原生首启隐私同意页**：`apps/mobile/harmonyos/entry/src/main/ets/pages/Index.ets` 原生 ArkUI 实现（参考 LifeLog `Index.ets` 已实测结构）。未同意前只渲染原生 `privacyConsent()`，**不挂载主 `Web` 组件、不调用 `MobileHost.initialize` 或 `attach`**；「同意并继续」写 `preferences`（store `yanjian_privacy`、key `acceptedVersion`、版本常量 `2026-12-29`）后调 `enterApp`（内部先 `MobileHost.initialize` 并挂载 Web），「不同意并退出」调 `terminateSelf()`。新增 `scripts/privacy-text.mjs` 把 `web/public/privacy.html` 提取为按段落分隔的纯文本（保留 `•` 列表与完整段落，不切碎中文行），由 `prepareMobileBundle` 在 `target === 'harmonyos'` 时自动写入 `rawfile/privacy.txt`（已加入 `.gitignore`），并在首启页内嵌 `Scroll` 展示全文及「查看完整在线隐私政策」外链按钮；原生 OAuth 弹窗标题栏也加了「隐私政策」按钮。`web/public/privacy.html` 生效日期更新为 `2026-12-29` 并新增「本机演示模式数据（可选）」说明。
+  - **登录与设置页隐私入口**：`components/settings/github-section.tsx` 在默认展开的 PAT 卡片与高级设置（OAuth 区底部常驻）均加入显著《隐私政策》链接（`https://king-ty.github.io/Yanjian/privacy.html`，`target="_blank" rel="noopener noreferrer"`），配中英说明文案；线上 `privacy.html` 已实测 HTTP 200。
+  - 版本号在全部约定位置（`package.json`、`package-lock.json`、`agents/service.mjs`、Android `build.gradle` 与 `NativeBridge.java`、iOS 两个 `Info.plist` 与 `NativeBridge.swift`、鸿蒙 `app.json5` 与 `MobileHost.ets`、`tests/unit/agents.test.mjs`）统一为 **`0.8.1` / `801`**；README 与 `docs/mobile-guide.md` IPA 文件名引用更新为 `yanjian-ios-0.8.1-unsigned.ipa`，README、`CHANGELOG.md`、`AGENTS.md` 同步更新。`obsidian-plugin/main.js` 未修改、未跟踪。
+
+- **本地自动化与模拟器验收（全部实测通过）**：
+  - `npm run verify` 13 步全绿（隐私扫描 379 文件、arch 129 模块 ≤550 行、lint/format 0 警告、5 目标 `tsc`、覆盖率门禁、Web 与移动构建冒烟、`mobile:project:check` 14 桥对齐、Obsidian 插件构建、Worker dry-run）。
+  - 合并主线 PR #1–#10 后 `npm test` macOS **321 pass / 0 fail**（unit **57 文件 275 用例** + component **11 文件 46 用例**；Linux CI 跳过 1 个 macOS `swiftc` 用例为 **320 pass + 1 skipped**）；`test:coverage` 实测 **行 99.72%（14840/14882）**、**函数 97.43%（1365/1401）**。新增单测覆盖 `bridgeErrorText` 各错误码中英映射与裸英文串过滤、演示报告 `validateReport` 合规、演示会话隔离/忽略/恢复/收录/导出/语言外观委托、**连接真实模拟私库执行演示分拣后远端 HEAD 与 commit 数不变且请求数为 0**、隐私文本提取与 `privacy.txt` 打包、隐私版本号与 `privacy.html`/`Index.ets` 一致、登录页隐私链接及断网 `MobileBridgeError('network_failed','Native operation failed')` 前端提示断言。
+  - 本地在最终 tag 提交 `de2712515dbd8e4a31d1e14e84190a528d9e0231` 干净树上执行 `npm run test:e2e` **19 套全量 PASS**（含 `papers`、`undo`、`i18n-dark` 扩展的演示零外部网络请求/忽略收录/退出恢复、隐私链接与断网 OAuth 中文提示场景）；`npm test` 另验证 0 `pageerror`。
+  - **鸿蒙模拟器 `Pura 70`（HarmonyOS API 26，127.0.0.1:15555）真编译签名安装冒烟（非 QA 包，无 QA 仓锁）全部通过**：
+    - 首启未同意前 `uitest dumpLayout` 组件类型统计中 **0 个 `Web` 组件**（只有原生 `Text`/`Scroll`/`Button`），原生弹窗显示摘要、全文滚动卡（生效日期 `2026-12-29`）与两个按钮（已截图目验排版整齐、无状态栏遮挡）。
+    - 点「不同意并退出」后 `pidof app.yanjian.mobile` 为空（进程退出）；重新拉起后弹窗再次出现（未把拒绝持久化为同意）；点「同意并继续」后 WebView 挂载并进入收件箱；`aa force-stop` 后重开**不再弹窗**（持久化同意生效）。
+    - 演示模式真实操作：点「立即体验本机演示」载入后 `待确认 12 · 已收录 0 · 已忽略 0` 与顶部演示横幅出现；点「不感兴趣」变「已忽略 1」，点「撤销」恢复「已忽略 0」；再次忽略并点另一张卡的「收录」后 `inbox-stats` 为「待确认 10 · 已收录 1 · 已忽略 1」，切到「正式库」显示「共 1 条已收录记录」且含该演示标题；点横幅「退出演示」后横幅消失并恢复原本机空收件箱（演示隔离、未连接状态不推送）。
+    - **模拟器断网验证（控制中心开飞行模式，`ping -c 1 223.5.5.5` 实测无响应，Mac 网络全程未动）**：用 ArkWeb DevTools CDP（`hdc fport tcp:<port> localabstract:webview_devtools_remote_<pid>` + Node `WebSocket` `Runtime.evaluate`，native value setter + `input` 事件填表）实测：
+      - 断网点「验证并保存连接」（PAT 模式）显示中文「网络连接中断或超时」；
+      - 断网点「**使用 GitHub 一键登录**」显示中文「网络连接不可用或请求超时，请检查网络后重试；离线时本机数据与演示功能仍可正常使用。」；
+      - 全程 `Native operation failed`、`network_failed` 裸串、`Failed to receive data from the peer` 在页面 `<p>` 文本中出现次数均为 **0**。测试后关闭飞行模式 `ping` 恢复在线，随后卸载测试包、清除全部 `fport` 转发、`Emulator -stop "Pura 70"` 关机，`hdc list targets` 为 `[Empty]` 且无残留模拟器进程，并恢复非 QA `dist-mobile`。
+    - **踩坑记录（下次避免）**：① 鸿蒙 `uitest uiInput text` 会拉起系统输入法并首次触发全屏「请选择中文键盘布局」向导页（需点「下一步」「完成」走完一次；用 `uitest uiInput inputText x y <text>` 直接注入可绕过）；② `uitest dumpLayout` 包含屏幕外 DOM 节点，按最大 y 坐标点按钮会点进底部导航栏或屏幕外，卡片按钮需确保中心 y 在可视区且不落入底部导航栏范围（`y≈2488` 以上），更稳妥的方式是直接用 ArkWeb DevTools CDP `Runtime.evaluate` 调 DOM `.click()` / 原生 value setter；③ 密码输入框在 `dumpLayout` 中 `text` 为 `•` 掩码，长度等于输入长度，不能用明文匹配断言。
+- **GitHub 发版、CI、Pages 与线上实测**：
+  - 普通 `git push origin main` 推送 `main` 到发版提交 `de2712515dbd8e4a31d1e14e84190a528d9e0231`（非强推；过程中多次正常 `git merge origin/main` 合入并行 PR #1–#10，未强推或覆盖他人提交）。
+  - `main` CI run **`52339747875`** 第 1 次运行（attempt 1）即 **3 个 job（`local-first`、`test (22)`、`test (24)`）全部 `success`**。
+  - 在 `de27125` 上创建并普通推送 annotated tag **`v0.8.1`**（解引用 commit 为 `de2712515dbd8e4a31d1e14e84190a528d9e0231`，未改任何历史 tag）。tag CI run **`52340561398`** attempt 1 **3 个 job 全部 `success`**。
+  - GitHub Release <https://github.com/King-ty/Yanjian/releases/tag/v0.8.1>：REST 复核 `tag_name == "v0.8.1"`、`draft == false`、`prerelease == false`、`/releases/latest` 为 `v0.8.1`，附件**恰好 4 个**（`yanjian-android-0.8.1-release.apk`、`yanjian-harmonyos-0.8.1-unsigned.hap`、`yanjian-ios-0.8.1-unsigned.ipa`、`SHA256SUMS.txt`）。用 `gh release download v0.8.1` 回下到全新目录执行 `shasum -a 256 -c SHA256SUMS.txt` **三包全 OK**，且回下的 `SHA256SUMS.txt` 与本地暂存逐字节一致，回下三包 SHA256 与本地暂存逐一相等：
+    - `yanjian-android-0.8.1-release.apk`：`92ac8169ac4185fe7ecf16f5631468fb1ad23334af650428554e4fb542401aaf`
+    - `yanjian-harmonyos-0.8.1-unsigned.hap`：`a5269952bd778fe40534aed94437357afc559ce033650dcae6073b4042a74334`
+    - `yanjian-ios-0.8.1-unsigned.ipa`：`3e992a13105cda108fde1068cf4997a69c4ee0dac842ab5f3ab1ccff58c3eaae`
+  - 三包深度预检与回下复核：APK `apksigner verify` v2 通过、证书 SHA-256 为 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`、`versionName=0.8.1`/`versionCode=801`；HAP 未签名、`versionName=0.8.1`/`versionCode=801`、权限仅 `ohos.permission.INTERNET`，内嵌 `resources/rawfile/privacy.txt`（生效日期 `2026-12-29`）；IPA 含 `PlugIns/YanjianShare.appex/YanjianShare`，主二进制与扩展二进制零 `/Users/`、`/home/`、`Objects-normal/`。APK/HAP 全部 zip 条目与 `.app` 外层及内层 HAP 字节扫描确认 **0 命中** QA 测试仓标记、本地个人路径、签名密码与数据私库名。
+  - Pages 手动部署 run **`52340601609`**（`headSha = de27125`）`completed success`。用真实 Chromium（Playwright，本机模式不登录 GitHub，`serviceWorkers: 'block'`）在线上 `https://king-ty.github.io/Yanjian/` 实测全过：`privacy.html` 返回 200 且含 `生效日期：2026-12-29` 与「本机演示模式数据」；本机演示一键载入 12 条候选 → 忽略（不感兴趣）→ 收录 → 正式库显示 1 条记录 → 统计页正常 → 退出演示恢复空收件箱，全程 **0 GitHub 写请求**、0 `pageerror`；切换暗色与英文后 `html.dark` 与 `lang="en"` 生效，设置页显示英文「Local demo mode」与「Privacy Policy」链接（`href` 指向线上 `privacy.html`）。
+- **不变量与未触碰项核验**：正式私有数据仓库 `Yanjian-data` 远端 `main` HEAD 始终为 `470140100d109d864bacc931ff8880f90fc8ac6d`，tree SHA 始终为 `27efa6aa17e37e8daaeae4e5aec92f4e94edebc3`（本轮零写入）。线上 Cloudflare Worker `research-desk` 最近一次部署经只读 `wrangler deployments list --name research-desk` 复核仍为 **`2026-12-28T06:13:10.438Z`**（版本 `fb682422-11a5-4122-bea2-b70c66c603e4`，早于本 goal 开始），本轮未执行任何 Worker 非 dry-run 部署。全程未触碰 Mac 鼠标键盘事件、未连接或触碰物理手机、未修改 `LifeLog` 目录任何文件、未修改 `obsidian-plugin/main.js`（且未被 git 跟踪）。
+  - 说明：上述单测/E2E/覆盖率数字为 `v0.8.1` tag 提交 `de27125`（合并 PR #1–#10 后）的实测快照；其后主线又合入并行 PR #11–#16，本文第 1、3、5 节当前统计行已同步到最新合并主线的实测值。
+
+- **AGC 后台正式上架重提与新建邀请测试实操记录（2026-12-29，内置浏览器 `desktop-1280` + `fit` 桌面宽屏操作，仅操作研笺应用，未触碰 LifeLog 页面）**：
+  - **应用分类与主标签（应用上架 → 应用信息）**：把「应用分类」由「应用 / 效率」改为 **`应用 / 商务`**（级联选择「应用 → 商务」；切换分类后原效率类标签被系统自动清空），点「管理标签」把「相关分类」筛选为「商务」后只勾选 **「笔记」** 并点「确认」。主表单随即显示「应用标签：笔记 [主标签]」（日程清单与学习均被替代，笔记自动成为主标签且属于商务分类），右上角点「保存」弹窗 **保存成功。** 并确认，`保存` 按钮变禁用。页面注明「此信息用于这个应用在应用市场客户端部分展示，任何更改将在提交版本信息后生效」，需随本次版本审核通过后生效。
+  - **软件包上传（应用上架 → 软件包管理）**：上传 `~/Downloads/Yanjian-0.8.1-release-signed.app`（放在 `~/Downloads` 下避免浏览器文件上传触发 `WAITING_FOR_USER` 授权拦截），「使用场景」选 **「测试和正式上架」**（正式与邀请测试共用同一包，版本选取弹窗「使用场景」列已核实两包均为「测试和正式上架」）。上传后服务端「解析包」约 40 秒完成，弹窗提示 `Yanjian-0.8.1-release-signed.app 上传成功` 并推荐「启动自检」——自检非必选，点「取消」跳过。包列表核对：`0.8.1 (801)`、上传时间 `2026-12-29 01:45:01`、大小 `0.31 MB`、合法性 **「已达标」**、上架自检列显示自检中（不影响提审）。
+  - **正式上架重提（版本信息 → 原 `0.7.4 待修改` 编辑页）**：
+    - 进入时「发布版本」为空（被驳回后需重新选包），点「去选择」在版本选取弹窗选中 `0.8.1 (801)` 并「确认选取」，页面标题立即变为 **`0.8.1新版本`**。
+    - 沿用并逐项截图核对：`软件包加密` = **加密（推荐）**；`发布国家或地区` = **特定国家或地区 → 中国大陆**；`内容分级` 主表单表格已有绑定数据（巴西 AL、其他区域 3+ 等，非「暂无数据」）；`隐私声明` = **自定义隐私政策** `https://king-ty.github.io/Yanjian/privacy.html`（已更新生效日期 `2026-12-29` 的同一线上 URL）；`备案信息` = **`您的APP为单机APP（已勾选）`**（页面蓝框保留联网场景提示，按 owner 拍板继续单机申报）；`应用审核信息` **未勾选「需要登录进行审核」**（按决策不提供测试 PAT/账号）；`上架` 时间 = **审核通过立即上架**；联系方式自动带出已验证信息（无需重新收短信验证码）。隐私标签、AI 声明等其他必填项在点「保存草稿」时全部通过服务端校验。
+    - `应用审核信息 → 备注` 全选替换为 **254 / 300** 字说明（单机本地优先离线可用、无需账号；首启点「同意并继续」→ 收件箱空态「立即体验本机演示」或设置顶部「载入本机演示数据」体验 12 条虚构候选筛选/忽略理由与自定义理由/撤销/收录/统计联动；演示数据仅存内存、退出清除、不联网不写库；登录与设置页附隐私链接、断网中文提示）。
+    - 提交流程：保存草稿（保存成功）→ 提交审核 → 跳过智能预检（点弹窗内「提交审核」）→ 发布信息确认（0.8.1(801) / 简体中文 / 中国大陆）→ 确认提交（先「保存草稿」弹「保存成功。」后页面会内部刷新一次，等加载结束再点右上角「提交审核」，避免 `PAGE_NOT_READY`）。结果时间线（「版本历史记录」读取）：
+      - `2026-12-29 01:43:30 准备提交`；
+      - `2026-12-29 01:53:54 预审中`（随后于 `2026-12-29 01:55:24` 转为「正在审核」，**自动化预审仅耗时约 90 秒**，「审核意见」列为空）；
+      - 复核时页面标题为 **`0.8.1新版本 – 正在等待审核`**（绿框「您的应用已提交到应用市场审核团队，正在等待审核」，右上为「撤销审核 / 催审」，步骤条三项全绿「已提交」）。
+  - **新建并提交「邀请测试」（应用测试 → 测试版本列表 → 创建测试版本）**：
+    - 创建弹窗「测试阶段」选 **邀请测试**（未选公开测试），「版本描述」填 **`研笺0.8.1邀请测试（本机演示与隐私合规）`**（22 / 30，内部区分用，不向用户展示）。
+    - 三步向导第 1 步「配置测试版本信息」：测试阶段「邀请测试」；`测试时间` 起止框支持直接点击后键入 `YYYY-MM-DD HH:MM:SS` 回车——填 **`2026-12-29 08:00:00 至 2027-01-27 08:00:00（29 天）`**（精确到秒相隔 29 天，满足「不能超过 30 天」且开始时间为提交当日将来的上午 8 点）；发布国家或地区「中国大陆」；「发布版本」选同一已上传的 `0.8.1 (801)`（自动带入 `0.31 MB` 包记录）；版本描述自动沿用创建弹窗文案；`应用图标`/`应用名称`/`应用介绍` 自动带出；`测试说明`（上限 1000 字）填入 0.8.1 新特性与本机演示步骤；`应用审核信息` 同样未勾「需要登录进行审核」，`备注` 填入同一份 **254 / 300** 字演示说明。点「保存」弹「保存成功。」，第 1 步全部必填字段通过服务端校验。
+    - 第 2 步「选择测试用户」与免邮箱方案：该步要求 `* 测试用户`（选择测试用户群组，首次进入时群组表格「暂无数据」）。点「管理测试用户」会**整页跳转**到「应用测试 → 测试用户」页（第 1 步已保存数据不丢），在「外部测试用户群组」下「创建测试群组」新建 **`研笺体验群组`**。进入群组「添加测试用户」弹窗有 `单个添加`（要邮件地址或手机号）/ `批量导入` / **`邀请码添加`** 三种方式——选「邀请码添加」后设有效期 **`30 天`**、可邀请用户上限 **`1000` 人**（与历史公开测试人数上限一致，对应邀请测试的人数上限控制），点「生成邀请码」得到邀请码 **`6xb8lcqfAUo`**（状态「生效中」，有效期 `2026.12.29 02:02:06 – 2027.01.28 02:02:06`，群组内新增「邀请码管理」标签页可查看与停止邀请）。测试者无需开发者预先收集任何邮箱/手机号，凭邀请码或版本分享链接即可参与；全程**未编造、未填写任何陌生人邮箱或手机号**。
+    - 回到「测试版本列表」点蓝色版本号 `801` 重进向导：第 1 步测试时间与版本描述均保留，但「支持设备 → 手机」复选框显示为未勾，重新勾选后点「下一步」进入第 2 步；勾选「研笺体验群组」（选中后显示「已选择1个群组」），`发送测试通知` 选 **`否`**（不向任何人推送骚扰通知），此时第 2 步右上角按钮由禁用的「保存」变为可用的 **`提交审核`**（步骤条第 3 个圆圈标题不可直接点跳）。
+    - 点「提交审核」一次提交成功（无 Auto Review 拦截、无中间确认弹窗），页面标题变为 `0.8.1测试版本 – 预审中`，约 `02:03` 提交后数分钟内过自动预审；约 `02:10` 复核时标题已为 **`0.8.1测试版本 – 正在等待审核`**（测试版本列表状态列「正在…」、操作列变为「撤销审核」；提交后只读视图「支持设备」复选框呈浅灰空框样式，与只读单选圈浅灰指示一致，平台已放行预审）。第 3 步「发布测试版本」页显示版本状态及系统自动生成的 **`版本分享链接`**（附「生成二维码」与复制按钮）：
+      **`https://appgallery.huawei.com/link/invite-test-wap?taskId=ca647167436b3fd25903fa883293b466`**
+    - 表单字段差异如实说明：邀请测试表单**没有**公开测试专属的「下载安装人数」输入框以及「AppGallery客户端测试专区」「生成分享链接」勾选框。邀请测试对应的人数控制通过邀请码「可邀请用户」上限实现（已设为 `1000`），分享入口通过邀请码（`6xb8lcqfAUo`）与系统生成的 `invite-test-wap` 版本分享链接实现。
+  - **公开测试未重提**：已驳回的 `0.7.4 (704)` 公开测试保留在「测试版本列表」底部折叠分组，未做任何修改或重新提审。
+  - **内置浏览器自动化新增踩坑（补充下次避坑）**：
+    1. 提示弹窗「保存成功。」里的「确认」按钮点击一次即可关闭，键盘 `Escape` 在该提示弹窗上不生效（外层 `agc-overlay` 遮罩仍在会导致后续 `page.element.click` 报 `ELEMENT_NOT_INTERACTABLE`）。
+    2. 同一内置浏览器各标签页共享 Cookie，但华为 CAS 登录态过期后已打开的 SPA 内存页看似在线、新开导航仍会跳 `id1.cloud.huawei.com/CAS` 扫码页；扫码成功后在**原标签页**直接导航到目标应用 hash URL 即可复用登录态，不要动其他应用的后台标签页。二维码约 2–3 分钟过期，等待扫码时看到「二维码已过期」用 `tab.reload` 刷新即可（点击「刷新」同样有效）。
+    3. `tab.set_device_mode` 用 `{enabled: true, profileId: "desktop-1280", orientation: "landscape", scaleMode: "fit"}`（`fit` 模式下**不能传 `scale` 字段**，否则报 schema 校验错）。切到该模式后 `page.visual.snapshot` 返回的 PNG 仍是 **1280×800 全分辨率**（`displayScale: 0.25` 只影响面板预览缩放，不影响截图清晰度与 `page.visual.click` 使用截图坐标）。
+    4. `page.visual.scroll` 的耗时随 `deltaY` 近似线性增长（`deltaY` 1200–1800 会耗时 20–31 秒），逐段检查表单用 `deltaY` 450–900 更划算；鼠标滚轮坐标务必放在主内容右侧空白处（如 `x=1100` 以上），不要落在多行 `textarea` 内，否则会滚动文本框内容而不是页面。
+    5. Auto Review 纪律与结果：本轮全程**未出现任何 `user authorization is ambiguous` 拦截**。原因是 goal 客观条件中已写明「用户已明确授权…提交研笺正式上架与邀请测试审核」，且每次只发一个 `page.visual.click`、先完成全部可逆填表与「保存草稿」、弹窗内确认按钮均位于弹窗中部（远离页面右上角固定栏）。完成后已关闭本轮打开的全部内置浏览器标签页（含早前打开的临时标签），未触碰用户自开标签。
+
+
+- **最新合并主线复跑确认（2026-12-29，代码基线 `39781f0` 含并行 PR #11–#16，外加本节文档与当前统计行更新）**：`npm run privacy:check` 通过（399 文件）、`npm run verify` 13 步全部通过、覆盖率门禁 `TOTAL: lines 99.59% (15908/15974), functions 97.33% (1460/1500)` 通过（阈值 ≥99.5% 行 / ≥96% 函数）；`npm run test:e2e` 未设 `E2E_ONLY` **20 套全量合跑全部 PASS**（含新增 `zotero-modes` 及 `i18n-dark` 本机演示零网络/隐私链接/断网本地化报错断言）。文档提交仅改动 `AGENTS.md` 与 `docs/testing.md` 统计行及本节，普通非强推推送后该提交 main CI 全绿后收尾。
