@@ -1,6 +1,6 @@
 import {uniqueReportPaths,ReportConflict} from '../lib/domain/report-files.ts';
 import { isDeepStrictEqual } from 'node:util';
-import { categories, reportLimit as REPORT_LIMIT, validURL } from '../lib/domain/reports.ts';
+import { categories, reportLimit as REPORT_LIMIT, validURL, reportLocation } from '../lib/domain/reports.ts';
 import { parseRecord, recordPath, readIndex, preview, sameEntry, searchIndexEntries } from '../lib/domain/records.ts';
 import {
   paginateCandidates,
@@ -82,16 +82,26 @@ async function makeIds(built) {
 }
 async function submit(built,store) {
   const {path,text,report:canonical}=built;
-  let saved=await store.read(path,REPORT_LIMIT),created=false;
-  if (saved===null) {
-    created=await store.create(path,new TextEncoder().encode(text));
-    saved=await store.read(path,REPORT_LIMIT);
-    check(saved!==null, 'Could not verify submission. Retry using the same key.');
+  const legacy=reportLocation(path).legacy;
+  async function existing(){
+    let actual=null;
+    for(const name of [legacy,path]){
+      const value=await store.read(name,REPORT_LIMIT);
+      if(value===null)continue;
+      let parsed;
+      try{parsed=JSON.parse(value);}catch{}
+      check(isDeepStrictEqual(parsed,canonical),'Candidate key already used with different content. No overwrite allowed.');
+      actual=name;
+    }
+    return actual;
   }
-  let previous;
-  try { previous=JSON.parse(saved); } catch {}
-  check(isDeepStrictEqual(previous,canonical), 'Candidate key already used with different content. No overwrite allowed.');
-  return {path,status:created?'created':'unchanged',verified:true};
+  let actual=await existing(),created=false;
+  if(!actual){
+    created=await store.create(path,new TextEncoder().encode(text));
+    actual=await existing();
+    check(actual,'Could not verify submission. Retry using the same key.');
+  }
+  return {path:actual,status:created?'created':'unchanged',verified:true};
 }
 async function readAliases(store) {
   const text=await store.read('data/aliases.json',1024*1024);

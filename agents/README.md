@@ -125,7 +125,7 @@ YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
 
 **多批次投递（同一天多次投递不撞文件名）**：
 - `submit` 支持在 JSON 顶层传可选 `batch`（1–8 位小写字母/数字/短横线，如 `"am"`、`"pm"`、`"0915a"`）和可选 `source`（1–24 位小写字母/数字/短横线）。
-- 传了 `batch` 时，落盘规范化为 `task = '<原 task>-<batch>'`（要求拼好后 `agent-` 后缀总长 ≤24 字符），文件路径为 `inbox/<date>-<task>-<batch>.json`，并把 `source` 写入报告供网页与查询端按干净来源筛选（未显式传 `source` 时自动取基础 `task` 去掉 `agent-` 的部分）。
+- 传了 `batch` 时，落盘规范化为 `task = '<原 task>-<batch>'`（要求拼好后 `agent-` 后缀总长 ≤24 字符），文件路径为 `inbox/YYYY/MM/DD/<task>-<batch>.json`，并把 `source` 写入报告供网页与查询端按干净来源筛选（未显式传 `source` 时自动取基础 `task` 去掉 `agent-` 的部分）。
 - **幂等重试规则**：同一 `date + task + batch` 对应唯一不可变文件路径。网络重试必须传相同 `date/task/batch/items`（返回 `unchanged`）；同路径不同内容会拒绝写入并报错，绝不覆盖。
 - 候选条目支持可选 **`about`** 字段（1–64 位字母/数字/`_`/`-`，填写已有正式记录 ID 或另一候选 ID）：用来投递**交叉评议、补充证据或冲突/反例提醒**。例如 Agent B 发现 Agent A 推荐的论文与正式库中某记录结论冲突，可投递一条候选，`about` 填该记录 ID，在 `body` 里说明冲突证据，由用户在网页决定取舍。
 

@@ -6,6 +6,7 @@ export interface GatewayEnv {
   GITHUB_VAULT_TOKEN: string;
   OWNER_ID: string;
   DATA_REPO: string;
+  DATA_REPO_ID?: string;
   DATA_BRANCH?: string;
   ALLOWED_ORIGINS?: string;
   ALLOW_LOCAL_HTTP?: string;

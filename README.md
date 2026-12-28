@@ -129,7 +129,7 @@ Deploy a personal gateway for OAuth or HTTP agent token management. See the full
 | Path in data repo | Purpose |
 | --- | --- |
 | `records/<kind>/<id>.md` | Record body + fixed 8-key JSON header (`id`, `kind`, `title`, `topic`, `url`, `starred`, `updatedAt`, `links`); `links` only point to `question` IDs (max 32). `id`/`kind` never change after creation. |
-| `inbox/YYYY-MM-DD-<task>.json` | Immutable candidate reports (≤24 KiB UTF-8, ≤8 items per agent report; categories `论文`/`开源`/`研究`/`新闻`/`兴趣`/`博客`). `0`-item reports allowed only from scheduled task storage, not `submit` (requires 1–8). |
+| `inbox/YYYY/MM/DD/<task>.json` (legacy flat paths are readable) | Immutable candidate reports (≤24 KiB UTF-8, ≤8 items per agent report; categories `论文`/`开源`/`研究`/`新闻`/`兴趣`/`博客`). `0`-item reports allowed only from scheduled task storage, not `submit` (requires 1–8). |
 | `data/desk.json`, `data/state.json`, `data/aliases.json` | Derived v1 index (never rewritten on steady-state dismiss-only batches), state and candidate ID aliases. |
 | `data/decisions/`, `data/feedback.json`, `data/tombstones.json` | Sharded review decisions, negative feedback ledger, deletion tombstones. |
 | `data/integrations.json`, `interests.md`, `config/tasks.json` | Non-secret integration settings, agent-readable interest profile (untrusted Markdown), task card snapshots. |

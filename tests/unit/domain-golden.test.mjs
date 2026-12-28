@@ -72,7 +72,7 @@ test('golden submission normalization: batch source comes from base task slug, n
     batch: 'am',
     items: [{ title: 'T', category: '论文', url: 'https://example.com/1', topic: 'X', body: 'B' }],
   });
-  assert.equal(built.path, 'inbox/2026-12-25-agent-kimi-am.json');
+  assert.equal(built.path, 'inbox/2026/12/25/agent-kimi-am.json');
   assert.equal(built.report.task, 'agent-kimi-am');
   assert.equal(built.report.source, 'kimi', 'source defaults to base agent slug without batch suffix');
 

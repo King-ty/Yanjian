@@ -1,9 +1,14 @@
-import { buildSubmission, submissionIds } from '../../lib/domain/submissions.ts';
+import {
+  buildSubmission,
+  submissionIds,
+  isAgentTarget,
+} from '../../lib/domain/submissions.ts';
 import { uniqueReportPaths } from '../../lib/domain/report-files.ts';
 import { validURL, validateReport, reportLimit } from '../../lib/domain/reports.ts';
 import { checkCandidatesAgainst } from '../../lib/domain/dedup.ts';
 import { gatewayReview } from '../repo-io.ts';
 import type { CandidateItem } from '../../lib/domain/types.ts';
+import { assertRepositoryIdentity } from '../../lib/sync/github-transport.ts';
 import { SyncError } from '../../lib/sync/errors.ts';
 import { HttpFail, readBodyJson } from '../http.ts';
 import type { RouteContext } from '../types.ts';
@@ -25,22 +30,38 @@ export async function handleAgentWriteRoutes(
   if (path === '/api/agent/v1/submissions') {
     const input = await readBodyJson(ctx.request, 32 * 1024);
     const built = buildSubmission(input, { forcedSource: agentName });
-    // Hard invariant: only immutable inbox/agent-*.json files may be created.
-    if (
-      !/^inbox\/\d{4}-\d{2}-\d{2}-agent-[a-z0-9][a-z0-9-]{0,23}\.json$/.test(built.path)
-    ) {
+    if (!isAgentTarget(built.path)) {
       return ctx.fail(400, 'Invalid submission target path');
+    }
+    const meta = await transport.getRepoMeta();
+    const expected = ctx.env.DATA_REPO_ID;
+    try {
+      assertRepositoryIdentity(
+        meta,
+        transport.ownerRepo,
+        expected === undefined ? undefined : Number(expected),
+        true,
+      );
+    } catch {
+      return ctx.fail(
+        403,
+        'Submissions require the configured private writable repository',
+      );
     }
     const ids = await submissionIds(built);
     try {
+      let location = built.path;
       const outcome = await transport.createImmutableInboxFile({
+        onLocation: (path) => {
+          location = path;
+        },
         branch,
         path: built.path,
         text: built.text,
         opId: crypto.randomUUID(),
       });
       return ctx.send(outcome === 'created' ? 201 : 200, {
-        path: built.path,
+        path: location,
         status: outcome === 'created' ? 'created' : 'unchanged',
         verified: true,
         ids,

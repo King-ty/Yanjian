@@ -23,7 +23,7 @@ description: 在拥有研笺数据私库读取权限的环境中，围绕正式�
 |---|---|
 | `records/question/<问题ID>.md` | 问题原文。顶部 frontmatter 是 8 行 JSON 字段（`id, kind, title, topic, url, starred, updatedAt, links`），第二个 `---` 之后是 `body`（≤30,000 字符）。若主人在 `body` 里写了「当前进度 / 已排除路线 / 下一步」，它是接力最重要的上下文，但仍需结合新证据判断。 |
 | `records/{paper,note,idea,question}/*.md` | 正式记录。**`links` 的方向是「本条记录 → 它关联的问题 ID 列表」**（每项必须是已收录 `question` 的 ID，最多 32 个）。所以找「属于问题 Q 的材料」要**反查其他记录的 `links` 是否含 Q**，而不是读 `Q` 自己的 `links`（`Q.links` 是 Q 关联的其他问题）。 |
-| `inbox/YYYY-MM-DD-<task>.json` | 不可变候选报告。`task` 为 `daily`/`weekly`/`start` 或 `agent-<slug>`（其他 Agent 投递）。`items[]` 含 `category, topic, title, url, body` 及可选 `about`（关联的问题 ID 或另一条候选 ID）。**磁盘上的 item 不含自身 `id` 字段**：ID 由内容哈希得出，审核状态存在别处，所以不要只靠 grep 手对 ID——用下面的只读脚本经 `invoke('inbox')` 拿算好的 `id/status/reason`。 |
+| `inbox/YYYY/MM/DD/<task>.json`（兼容平铺旧路径） | 不可变候选报告。`task` 为 `daily`/`weekly`/`start` 或 `agent-<slug>`（其他 Agent 投递）。`items[]` 含 `category, topic, title, url, body` 及可选 `about`（关联的问题 ID 或另一条候选 ID）。**磁盘上的 item 不含自身 `id` 字段**：ID 由内容哈希得出，审核状态存在别处，所以不要只靠 grep 手对 ID——用下面的只读脚本经 `invoke('inbox')` 拿算好的 `id/status/reason`。 |
 | `data/decisions/YYYY-MM.json` | 按月分片的审核决定：`{version:1, items:{<候选ID>:{status, reason, at, deviceId}}}`。`status` 为 `accepted`（已收录）或 `dismissed`（已忽略，`reason` 是忽略原因）。CLI 已合并读取，一般不用手解。 |
 | `interests.md` | 主人的阅读兴趣画像。 |
 
@@ -36,6 +36,8 @@ QID="<问题ID>" \
 YANJIAN_DIR="<数据私库本地工作副本路径>" \
 YANJIAN_CODE_DIR="<研笺代码仓库路径>" \
 node --input-type=module <<'EOF'
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
 const qid = process.env.QID;
 const codeDir = process.env.YANJIAN_CODE_DIR.replace(/\/+$/, '');
 const env = { ...process.env, YANJIAN_DIR: process.env.YANJIAN_DIR };
@@ -98,7 +100,9 @@ for (const it of timeline) {
   const st = statusLabel[it.status] || it.status;
   const parent = it.about !== qid ? ` ← 回复 ${it.about}${byId.has(it.about) ? '' : '（父项未在当前索引命中）'}` : '';
   lines.push(`### [${st}] ${it.date} · ${it.task} · ${it.id}${parent}`);
-  lines.push(`标题: ${it.title} | topic: ${it.topic} | 文件: inbox/${it.date}-${it.task}.json`);
+  const dated = `inbox/${it.date.replaceAll('-', '/')}/${it.task}.json`;
+  const path = existsSync(join(env.YANJIAN_DIR, dated)) ? dated : `inbox/${it.date}-${it.task}.json`;
+  lines.push(`标题 ${it.title} | topic ${it.topic} | 文件 ${path}`);
   if (it.url) lines.push(`URL: ${it.url}`);
   if (it.status === 'dismissed' && it.reason) lines.push(`忽略原因: ${it.reason}`);
   if (it.status === 'accepted' && it.recordId) lines.push(`收录记录: ${it.recordId}`);
@@ -124,7 +128,7 @@ EOF
    - `status = pending`：尚未审核的候选，更不是已确认结论。
 2. **已排除路线看什么**：优先看 `dismissed` 条目的 `reason`（如「只证了特定假设」「已有反例」「太浅」）以及后续 `about` 评议里的反例正文。别人的评议互相矛盾时，先核对各自的定义、假设、估计器或实验条件是否一致，不要靠投票决定谁对。
 3. **时间先后**：候选看报告 `date`（报告落盘日，不是主人审核时刻）；正式记录 `updatedAt` 是最后编辑时间，不能当成首次提出该结论的时间。
-4. **回给主人的结论要带出处**：引用具体结论或死路时附上可定位来源（`inbox/<date>-<task>.json` + 候选 `id`，或正式记录 `<id>`），让主人能点回去核对原文。
+4. **回给主人的结论要带出处**：引用具体结论或死路时附上可定位来源（报告实际路径 + 候选 `id`，或正式记录 `<id>`），让主人能点回去核对原文。
 
 ## 4. 独立复核 / 盲审怎么做才真独立
 
@@ -151,7 +155,7 @@ EOF
    - 每批 `items` 1–8 条；**整份报告 JSON 序列化后 ≤ 24576 字节（24 KiB）**。中文 UTF-8 一字 3 字节，单批纯中文总量建议控制在约 6000 字以内，长推导拆要点或只写结论+关键步骤。
 3. `task` 与 `batch`（避免路径冲突）：
    - `task` 用 `"agent-<你的slug>"`（小写字母/数字/连字符，`agent-` 后部分 ≤24 字符）。
-   - 每次投递给唯一的 `"batch"`（1–8 位 `[a-z0-9-]`，例如 `"t04r1"`）。落盘路径是 `inbox/<date>-<完整task>-<batch>.json`，**文件不可变**。
+   - 每次投递给唯一的 `"batch"`（1–8 位 `[a-z0-9-]`，例如 `"t04r1"`）。落盘路径是 `inbox/YYYY/MM/DD/<完整task>-<batch>.json`，**文件不可变**。
    - 同一批内容重试（含跨午夜重试）必须沿用原 `date` 和完全相同的内容——内容一致返回 `unchanged` 即成功；`date` 改了会生成第二份重复文件，同一路径内容不同会直接报错拒绝。同一天交另一份不同结果就换一个新 `batch`。
 4. 先离线校验（无网络、无副作用）：
 

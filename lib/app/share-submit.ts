@@ -1,3 +1,6 @@
+import type { ConnectionConfig } from './types.ts';
+import { verifyRepository } from './repository-identity.ts';
+import { createGitHubTransport } from '../sync/github-transport.ts';
 import { validURL } from '../domain/reports.ts';
 import { buildSubmission } from '../domain/submissions.ts';
 
@@ -58,4 +61,57 @@ export function buildShareCandidate(
     },
     { forcedSource: 'share' },
   );
+}
+
+export function createShareSubmitRunner(deps: {
+  connection: () => ConnectionConfig;
+  token: () => string | undefined;
+  fetchImpl: typeof fetch;
+}) {
+  return async (urlRaw: string, note = ''): Promise<void> => {
+    const token = deps.token();
+    if (!token) throw new Error('请先登录 GitHub 后再投递链接');
+    const conn = deps.connection();
+    if (!conn.ownerRepo || !conn.expectedRepoId) throw new Error('尚未配置数据仓库');
+    const { fetchImpl: send } = deps;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const current = deps.connection();
+      if (
+        deps.token() !== token ||
+        current.ownerRepo !== conn.ownerRepo ||
+        current.branch !== conn.branch ||
+        current.expectedRepoId !== conn.expectedRepoId
+      )
+        throw new Error('工作区已切换');
+      return send(input, init);
+    };
+    await verifyRepository(fetchImpl, token, conn, { requirePush: true });
+    const transport = createGitHubTransport({
+      ownerRepo: conn.ownerRepo,
+      token,
+      fetchImpl,
+    });
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const built = buildShareCandidate(urlRaw, note);
+      try {
+        await transport.createImmutableInboxFile({
+          branch: conn.branch || 'main',
+          path: built.path,
+          text: built.text,
+          opId: crypto.randomUUID(),
+        });
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (
+          !err ||
+          typeof err !== 'object' ||
+          (err as { status?: number }).status !== 409
+        )
+          throw err;
+      }
+    }
+    throw lastErr;
+  };
 }

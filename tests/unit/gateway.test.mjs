@@ -201,6 +201,25 @@ test('OAuth exchange: CORS allowlist, PKCE forwarding, owner check, no refresh t
   assert.equal(denied.status, 403);
 });
 
+test('submissions reject public, archived, redirected, mismatched and read-only destinations before sending content',async()=>{
+  const {env,kv,customFetch,fake} = setup();
+  const {token}=await seedAgentToken(kv,'radar');
+  const before=fake.commitCount();
+  for(const override of [{private:false},{archived:true},{full_name:'examples/other'},{id:0},{id:555},{permissions:{push:false}}]){
+    const requests=[];
+    const answer=await handleGateway(new Request('https://gw.example/api/agent/v1/submissions',{
+      method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(validBody),
+    }),{...env,DATA_REPO_ID:'123456'},async (url,init)=>{
+      requests.push(init?.method||'GET');
+      const res=await customFetch(url,init);
+      return requests.length===1?Response.json({...await res.json(),...override}):res;
+    });
+    assert.equal(answer.status,403);
+    assert.deepEqual(requests,['GET']);
+    assert.equal(fake.commitCount(),before);
+  }
+});
+
 test('Agent tokens: KV hash auth, forced source, strict inbox/agent-*.json scope, idempotency & conflict contract', async () => {
   const { fake, kv, env, customFetch } = setup();
   const { token } = await seedAgentToken(kv, 'radar');
@@ -249,7 +268,7 @@ test('Agent tokens: KV hash auth, forced source, strict inbox/agent-*.json scope
   const savedRaw = fake.filesAtHead()[j1.path];
   assert.ok(savedRaw, 'file written to inbox');
   assert.equal(JSON.parse(savedRaw).source, 'radar', 'source forced to bound agent slug');
-  assert.ok(j1.path.startsWith('inbox/2026-12-25-agent-'));
+  assert.ok(j1.path.startsWith('inbox/2026/12/25/agent-'));
 
   // Every file modified in the latest commit is inside inbox/ (never records/ or data/).
   // Identical retry -> 200 unchanged, no new commit.
@@ -266,6 +285,15 @@ test('Agent tokens: KV hash auth, forced source, strict inbox/agent-*.json scope
   assert.equal(fake.filesAtHead()[j1.path], savedRaw, 'immutable file never overwritten');
   assert.equal(fake.commitCount(), commitsBefore + 1);
 
+  // A retry during rollout recognizes a flat delivery and reports its actual path.
+  const legacyPath = j1.path.replace('2026/12/25/', '2026-12-25-');
+  await fake.externalCommit({[legacyPath]:savedRaw,[j1.path]:null});
+  const oldRetry=await call('/api/agent/v1/submissions','POST',validBody);
+  assert.equal(oldRetry.status,200);
+  assert.equal((await oldRetry.json()).path,legacyPath);
+  assert.equal(fake.readFileAtHead(j1.path),null);
+  assert.equal((await call('/api/agent/v1/submissions','POST',diffBody)).status,409);
+  assert.equal(fake.readFileAtHead(legacyPath),savedRaw);
   // Reserved non-agent task names rejected (cannot spoof daily/weekly/start).
   assert.equal((await call('/api/agent/v1/submissions', 'POST', { ...validBody, task: 'daily' })).status, 400);
   assert.equal((await call('/api/agent/v1/submissions', 'POST', { ...validBody, task: 'agent-bad!' })).status, 400);

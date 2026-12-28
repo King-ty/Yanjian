@@ -474,7 +474,7 @@ test('share-submit pure builders: URL extraction, sanitization, schema-valid can
   const batch = makeShareBatch();
   assert.match(batch, /^s[a-f0-9]{6}$/);
   const built = buildShareCandidate('https://example.com/item.', '第一行标题\n详细说明', { now: new Date('2026-12-26T08:00:00.000Z'), batch: 'fixed1' });
-  assert.equal(built.path, 'inbox/2026-12-26-agent-share-fixed1.json');
+  assert.equal(built.path, 'inbox/2026/12/26/agent-share-fixed1.json');
   assert.equal(validateReport(JSON.parse(built.text), built.path), true);
   const parsed = JSON.parse(built.text);
   assert.equal(parsed.source, 'share');
@@ -516,4 +516,31 @@ test('AppFacade share methods cover missing runner and injected runner branches'
   await facade2.submitSharedUrl('https://example.com/ok', '备注');
   assert.deepEqual(got, [['https://example.com/ok', '备注']]);
   assert.deepEqual(await facade2.consumeSharedUrls(), ['https://example.com/s1']);
+});
+
+test('shared links verify a pinned private repository and current workspace before publishing a dated report', async () => {
+  const { createShareSubmitRunner } = await import('../../lib/app/share-submit.ts');
+  const { createFakeGitHub } = await import('../helpers/fake-github.mjs');
+  for (const mode of ['public','mismatch','unpinned','switch','ok']) {
+    const repo = createFakeGitHub({privateRepo:mode!=='public'});
+    const conn={ownerRepo:'owner/research-desk',branch:'main',expectedRepoId:mode==='unpinned'?undefined:mode==='mismatch'?789:123456};
+    const submit=createShareSubmitRunner({
+      connection:()=>({...conn}), token:()=> 'sample', fetchImpl:async (...args)=>{
+        const response=await repo.fetch(...args);
+        if (mode==='switch') conn.branch='other';
+        return response;
+      }
+    });
+    if (mode==='ok') {
+      await submit('https://example.com/research', 'note');
+      const paths=Object.keys(repo.filesAtHead());
+      assert.equal(paths.length,1);
+      assert.match(paths[0],/^inbox\/\d{4}\/\d{2}\/\d{2}\/agent-share-[a-z0-9]+\.json$/);
+      assert.equal(JSON.parse(repo.readFileAtHead(paths[0])).items[0].body,'note');
+    } else {
+      await assert.rejects(submit('https://example.com/research'),/私有仓库|仓库数字|工作区|配置|连接/);
+      assert.equal(repo.commitCount(),1);
+      assert.equal(repo.requestLog.some(req=>req.method==='POST'),false);
+    }
+  }
 });
