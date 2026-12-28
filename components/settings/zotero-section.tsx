@@ -46,9 +46,6 @@ function ZoteroForm({
   const [zCol, setZCol] = useState(
     () => state.integrations.zotero?.collectionKey || '',
   );
-  const [zAutoPush, setZAutoPush] = useState(
-    () => state.integrations.zotero?.autoPush ?? false,
-  );
   const [zRemember, setZRemember] = useState(true);
   const [zBusy, setZBusy] = useState(false);
 
@@ -154,7 +151,6 @@ function ZoteroForm({
                   userId: zUser,
                   apiKey: zKey.trim(),
                   collectionKey: zCol,
-                  autoPush: zAutoPush,
                   remembered: zRemember,
                 });
                 setZCollections(cols);
@@ -180,18 +176,27 @@ function ZoteroForm({
               ? tr('验证并保存 Zotero 配置')
               : tr('读取收藏夹下拉列表')}
         </Button>
-        <label className="flex items-center gap-1.5 text-xs text-yj-muted">
-          <input
-            type="checkbox"
-            checked={zAutoPush}
+        <Field
+          label={tr('Zotero 推送方式')}
+          hint={tr(
+            '仅应用于本机当前工作区的新收录。切换方式会取消尚未发送的自动任务，失败后可手动重试。',
+          )}
+        >
+          <Select
+            aria-label={tr('Zotero 推送方式')}
+            value={state.zoteroMode}
             onChange={(e) => {
-              const v = e.target.checked;
-              setZAutoPush(v);
-              void controller.setZoteroAutoPush(v);
+              const next = e.target.value as typeof state.zoteroMode;
+              void controller
+                .setZoteroMode(next)
+                .catch((err) => setZMsg({ ok: false, text: bridgeErrorText(err, tr) }));
             }}
-          />
-          {tr('收录候选后自动推送到 Zotero')}
-        </label>
+          >
+            <option value="after-sync">{tr('对应版本同步到 GitHub 后推送')}</option>
+            <option value="immediate">{tr('收录后立即推送')}</option>
+            <option value="manual">{tr('完全手动，单篇或批量')}</option>
+          </Select>
+        </Field>
         {hasKey && (
           <Button size="sm" variant="ghost" onClick={() => controller.clearZoteroKey()}>
             {tr('清除本机 Key')}

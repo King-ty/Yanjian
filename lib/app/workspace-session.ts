@@ -1,3 +1,4 @@
+import { scheduleZotero } from './zotero-delivery.ts';
 import type { Platform, LocalStore } from '../platform/types.ts';
 import type { StorageLike, CredentialPort } from '../platform/credentials.ts';
 import { createMemoryLocalStore } from '../platform/memory-store.ts';
@@ -106,14 +107,8 @@ export function createWorkspaceSession(deps: {
     onChange: notify,
   });
   const actions = createActions({
-    onCreated(record): void {
-      if (
-        active &&
-        store.getSnapshot().state.integrations.zotero?.autoPush &&
-        credentials.read('zotero').token
-      ) {
-        void external.pushZotero(record);
-      }
+    prepareRecord(tx, record) {
+      if (active && credentials.read('zotero').token) scheduleZotero(tx, record);
     },
     store,
     onLocalEdit: () => {
@@ -130,13 +125,18 @@ export function createWorkspaceSession(deps: {
     getGithubToken: githubToken,
     getOwnerRepo: () => connection.ownerRepo,
     actions,
+    active: () => active && deps.current(),
+    onEdit: () => syncCoord.notifyLocalEdit(),
     onChange: notify,
     onNotice: (n) => {
       if (active) deps.onNotice(n);
     },
   });
 
-  const unsubscribe = store.subscribe(deps.onData);
+  const unsubscribe = store.subscribe((s) => {
+    deps.onData();
+    if (s.meta.zoteroJobs) external.resumeZotero();
+  });
   function stop() {
     active = false;
     aborter.abort();

@@ -1,6 +1,6 @@
 import { rememberReview, reviewUndoActions } from './undo-actions.ts';
 import { changeReviewGroup } from './review-actions.ts';
-import type { LocalStore } from './platform/types.ts';
+import type { LocalStore, WorkspaceTx } from './platform/types.ts';
 import { validRecord, idOK } from './domain/records.ts';
 import { REASON_MAX_LEN } from './domain/feedback.ts';
 import { validIntegrationsData } from './domain/integrations.ts';
@@ -20,6 +20,7 @@ import { buildRecordKeyIndex, canonicalKeyFor } from './domain/dedup.ts';
 
 export interface ActionDeps {
   store: LocalStore;
+  prepareRecord?: (tx: WorkspaceTx, record: RecordEntry) => void;
   onCreated?: (record: RecordEntry) => void;
   onLocalEdit?: () => void;
   now?: () => Date;
@@ -151,6 +152,7 @@ export function createActions(deps: ActionDeps) {
             throw new Error('收录字段不合法，请检查标题、URL 和正文长度');
           tx.deleteTombstone(id);
           tx.putRecord(record);
+          deps.prepareRecord?.(tx, record);
           created = record;
           changed = true;
         }

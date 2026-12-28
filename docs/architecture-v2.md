@@ -256,7 +256,7 @@ What was completed in this pass:
   - E2E verified in Chromium: browser mint -> token reads board & submits -> browser revoke -> token immediately gets 401.
 - Obsidian safety & Zotero parity:
   - Obsidian vault push now verifies `private === true`, non-archived, exact `full_name` and numeric `repoId` before any write.
-  - Zotero Settings: collections dropdown (no manual 8-char key typing), `autoPush` toggle actually triggers Zotero push after accept (`controller.acceptCandidate`), pre-push dedup link lookup and「已在你的 Zotero 文库中」hint + `zotero://select/library/items/<key>` links.
+  - The Zotero mode and delivery jobs live in per-workspace device metadata. A new acceptance can enqueue a job in its local transaction. The default worker checks the acknowledged edit version and the exact base record. Manual mode never enqueues work. No credentials or job IDs are synced.
   - Gateway `/api/agent/v1/inbox` restored strong URL/DOI dedup status via bounded (<= 2 MiB) read of `desk.json` (`recordKeys` populated); historical inbox files are never fetched; total GitHub calls per poll stay < 35.
 - Single source of truth: all domain modules live only in `lib/domain/*.ts` and are imported **directly** by the browser app, `gateway/`, CLI/MCP (`agents/`), Obsidian plugin (`obsidian-plugin/`) and offline maintenance scripts (`scripts/library.mjs`). The temporary compatibility re-export shells and monolithic Worker were retired after cutover; golden-value contract tests (`tests/unit/domain-golden.test.mjs`) pin exact domain tuples and formats.
 - iOS Local-first durability & offline shell:

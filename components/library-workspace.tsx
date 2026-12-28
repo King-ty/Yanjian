@@ -24,6 +24,10 @@ export default function LibraryWorkspace(props: {
   const { tr, locale, dateLocale } = useI18n();
   const sep = locale === 'en' ? ', ' : '、';
   const [kindFilter, setKindFilter] = useState<'all' | RecordKind>('all');
+  const [batch, setBatch] = useState<null | { key: string; ids: string[] }>(null);
+  const [summary, setSummary] = useState('');
+  const [sending, setSending] = useState(false);
+  const selected = batch?.key === state.workspaceKey ? batch.ids : null;
   const [starOnly, setStarOnly] = useState(false);
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<{
@@ -154,6 +158,44 @@ export default function LibraryWorkspace(props: {
         </label>
       </div>
 
+      {state.credentialStatus.zotero && state.feed.records.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {summary && (
+            <span role="status" className="self-center text-sm">
+              {summary}
+            </span>
+          )}
+          {selected && (
+            <Button
+              disabled={!selected.length || sending}
+              size="sm"
+              onClick={async () => {
+                setSending(true);
+                try {
+                  const result = await controller.pushZoteroBatch(selected);
+                  setSummary(tr('Zotero 已完成 {{sent}} / {{total}} 篇', result));
+                  setBatch(null);
+                } finally {
+                  setSending(false);
+                }
+              }}
+            >
+              {tr('推送所选 {{count}} 篇到 Zotero', { count: selected.length })}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={sending}
+            onClick={() =>
+              setBatch(selected ? null : { key: state.workspaceKey, ids: [] })
+            }
+          >
+            {selected ? tr('取消选择') : tr('批量推送到 Zotero')}
+          </Button>
+        </div>
+      )}
+
       {paged.shownCount === 0 ? (
         <div className="rounded-2xl border border-dashed border-yj-line px-4 py-12 text-center text-sm text-yj-muted">
           {tr('正式库暂无匹配记录')}
@@ -174,6 +216,24 @@ export default function LibraryWorkspace(props: {
               .filter((x): x is string => !!x);
             return (
               <li key={r.id} className="p-3.5 sm:p-4">
+                {selected && state.credentialStatus.zotero && (
+                  <label className="mb-2 flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(r.id)}
+                      disabled={sending}
+                      onChange={(e) =>
+                        setBatch({
+                          key: state.workspaceKey,
+                          ids: e.target.checked
+                            ? [...selected, r.id]
+                            : selected.filter((id) => id !== r.id),
+                        })
+                      }
+                    />
+                    {tr('选择 {{title}}', { title: r.title })}
+                  </label>
+                )}
                 <div className="flex items-start gap-3">
                   <span
                     className={

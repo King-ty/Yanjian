@@ -103,6 +103,8 @@ test('Zotero credential/config methods validation and token presence', async () 
   assert.equal(await ctx2.services.findZoteroMatch({ url: 'https://example.com/R1', title: 'Note R1' }), null, 'no key after clear -> null');
   await ctx2.services.saveZoteroCredentials({ userId: '123', apiKey: KEY, remembered: true });
   assert.equal(await ctx2.services.findZoteroMatch({ url: '', title: 't' }), null, 'empty url -> null');
+  assert.equal(await ctx2.services.findZoteroMatch({ url: 'https://example.com/R1', title: 'Match' }), null, 're-entering a key preserves manual mode');
+  await ctx2.services.setZoteroMode('after-sync');
   const match = await ctx2.services.findZoteroMatch({ url: 'https://example.com/R1', title: 'Match' });
   assert.equal(match.key, 'ZITEM001');
 
@@ -145,6 +147,10 @@ test('pushZotero dedup pending guard, missing config error notice, linked/create
   mode = 'hold';
   holdEnabled = true;
   holdPromise = new Promise((r) => { holdResolve = r; });
+  await ctx.store.transact(tx=>{
+    tx.putRecord(rec('R1'));
+    tx.putRecord(rec('R_OTHER',{title:'Other',url:'https://example.com/other'}));
+  });
   const p1 = ctx.services.pushZotero(rec('R1'));
   await postStarted;
   assert.equal(ctx.services.getPendingSnapshot()['zotero:R1'], true);

@@ -199,6 +199,7 @@ export async function pushRecordToZotero(opts: {
   collectionKey?: string;
   existingKey?: string;
   existingVersion?: number;
+  requireLookup?: boolean;
   record: RecordEntry;
   writeToken: string; // UUID per push task, stable across retries of same task
 }): Promise<{ key: string; status: 'created' | 'updated' | 'linked' }> {
@@ -276,8 +277,9 @@ export async function pushRecordToZotero(opts: {
           )
         : undefined;
       if (match?.key) return { key: match.key, status: 'linked' };
-    } catch {
-      // Search failure should not block creation; Zotero-Write-Token still dedups retries.
+    } catch (e) {
+      if (opts.requireLookup) throw e;
+      // Legacy standalone callers can opt out of a required preflight.
     }
   }
 

@@ -89,6 +89,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
+| `zotero-modes` | 关闭 GitHub 自动同步时验证按版本推送，完全手动模式重启、联网和同步的零请求，单篇与批选实际写入 | Chromium |
 | `undo` | 连续 11 步审核，重启后撤销最近 10 步，核对追加、撤销收录与另一台设备 | Chromium |
 | `papers` | 三来源跨月统一审核、换设备恢复、选择来源追加并保留独立草稿 | Chromium |
 | `recovery` | 两个模拟私库，两台设备。同步期间编辑、换库与恢复当月最后一条忽略，检查网关请求次数和远端内容 | Chromium |

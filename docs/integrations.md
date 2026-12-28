@@ -14,17 +14,19 @@
   - **不勾选「记住」**：token **绝不写入 `localStorage`**，只放在 `sessionStorage` 和当前标签页内存里（`localStorage` 中仅写入一个不含 token 的 `{sessionOnly: true, generation}` 标记用于跨标签通知清理）。
   - 密钥**绝不写入 `data/integrations.json`、绝不提交到 Git、绝不发送给研笺网关**。调用 Zotero 时 Key 只放进发往 `https://api.zotero.org` 请求的 `Zotero-API-Key` 请求头（从不拼进 URL）。
 - **非密钥设置与推送映射在 Git 数据仓库**：存放于 `data/integrations.json`（属于普通 JSON，会被 `scripts/backup.mjs` 自动纳入备份）。内容包括 Zotero 的 `userId`/`collectionKey`/`autoPush`、Obsidian 的仓库/目录配置，以及记录 ID 到 `zotero.key` / `obsidian.path` 的映射，随数据一起版本化同步。
-- **外部同步失败绝不影响研笺正式保存**：收录或详情编辑先把正式记录提交到研笺私库（V2 浏览器直连 GraphQL `createCommitOnBranch` CAS 非强推提交）。Zotero 或 Obsidian 的推送是随后执行的外部副作用：推送失败只在界面给出提示，绝不回滚已经入库的记录（E2E 与单测均覆盖「外部推送报错不回滚正式库」不变量）。`data/feedback.json` 的负反馈变更随本地同步批次一并提交。
+- **失败不回滚研笺。** 收录先在当前工作区完成本地事务。默认等 GitHub 核实对应记录的内容和编辑版本后再发送给 Zotero。选择立即或手动推送时不要求 GitHub 在线。外部失败不会删除已收录内容。
 
 ## Zotero 集成
 
 1. 在 `https://www.zotero.org/settings/keys` 创建 API Key（需要文库读写权限以推送条目），记下你的数字 **User ID**（同一页面显示的数字 ID，不是用户名）。
 2. 在「设置」页的 Zotero 区块填入用户 ID 和 API Key：
    - 点验证/保存时，浏览器直接调用 `listZoteroCollections` 拉取你的收藏夹列表（验证凭据可用后才写入 `CredentialPort` 与本地配置；验证失败不会覆盖原已保存的 Key）。收藏夹下拉支持**自动翻页拉全**（按每页 100 个 + `total-results` 头继续翻页，超过 100 个收藏夹的库也不会漏选项）。
-   - 选择目标收藏夹（可不选，默认放进库根目录），可配置 `autoPush`（收录时默认勾选同步到 Zotero）。
+   - 选择默认收藏夹，也可留空。推送方式保存在本机当前工作区，不影响 GitHub 自动同步。尚未在本机选择时，沿用显式旧设置 `autoPush: true` 的立即模式或 `false` 的完全手动模式。全新配置默认等待 GitHub 确认。
 3. 使用方式：
-   - **收件箱收录确认面板**：配置了 Zotero 后会出现「收录后同步到 Zotero」勾选框（默认值取自 `autoPush`，勾选收录后真正自动触发推送）。若候选有 URL，打开面板时会异步检查该来源是否已在你的 Zotero 文库中，若在则显示「已在你的 Zotero 文库中」提示，推送时直接关联不重复建条目。
-   - **正式记录详情弹窗**：提供「推到 Zotero」入口；推送成功后会出现 `zotero://select/library/items/<key>` 链接（可拉起桌面 Zotero）。
+   - **对应版本同步到 GitHub 后推送**。收录与本机待发送任务同时保存。对应版本已确认且内容仍与远端一致时才发送。其他记录的回执不会触发后续批次，新旧版本有差异时等下次同步。
+   - **收录后立即推送**。本地保存成功即可尝试发送。不开启 GitHub 自动同步也可用。
+   - **完全手动**。在正式库点击单条推送，或选择「批量推送到 Zotero」并勾选要发送的记录。打开候选详情、重启、联网或同步不触发查询与补推。手动操作仍会先查重。
+   - 切换模式时取消未启动的自动任务。不会补推历史资料。推送失败可手动重试，使用原任务的写入标识。成功后可通过 `zotero://select/library/items/<key>` 在 Zotero 中打开。
    - **写入内容（与 `lib/external-push.ts` 完全一致）**：
      - `itemType`：`kind === 'paper'` 时为 `journalArticle`（若 `url` 是 `arxiv.org` 链接则为 `preprint`）；非 `paper`（笔记/问题/想法等）为 `webpage`。
      - 字段：`title`、`url`、`abstractNote`（推荐/记录正文）、`extra`（固定写入 `Yanjian-ID: <记录ID>` 标记）、可提取到 DOI 时的 `DOI` 字段，以及目标 `collections: [<8位收藏夹key>]`（如配置）。注意 V2 浏览器直推不额外写 `date`/`tags` 字段（旧服务端实现字段见文末存档说明）。
