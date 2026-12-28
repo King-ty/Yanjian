@@ -486,20 +486,23 @@ test('Obsidian github-store offline cache fallback, non-retry refresh rethrow, t
   mode = 'net-fail';
   const sExhaust = createObsidianStore({ ownerRepo: 'o/plugin-edge', branch: 'main', token: 'tok' }, bridge);
   mode = 'normal';
-  await sExhaust.refresh();
+  const original = (await sExhaust.refresh()).items[0];
   mode = 'net-fail';
-  await assert.rejects(sExhaust.triage('dismiss', item, { reason: 'x' }), (e) => e instanceof Error);
+  await assert.rejects(sExhaust.triage('dismiss', original, { reason: 'x' }), (e) => e instanceof Error);
   mode = 'normal';
 
   // triage non-retry error -> throws immediately on first attempt without 3 retries
-  let refReqsDuring403 = 0;
+  let refReqsDuring403 = 0, forbidden=false;
   const countBridge = async (args) => {
+    if (!forbidden) return bridge(args);
     if (String(args.url).includes('/git/ref/')) refReqsDuring403++;
     if (String(args.url).includes('/git/ref/')) return { status: 403, text: '{"message":"Forbidden"}', headers: { 'content-type': 'application/json' } };
     return bridge(args);
   };
   const s403 = createObsidianStore({ ownerRepo: 'o/plugin-edge', branch: 'main', token: 'tok' }, countBridge);
-  await assert.rejects(s403.triage('dismiss', item), (e) => e.kind === 'blocked');
+  const localCard=(await s403.refresh()).items[0];
+  forbidden=true;
+  await assert.rejects(s403.triage('dismiss', localCard), (e) => e.kind === 'blocked');
   assert.equal(refReqsDuring403, 1, 'non-retry error did not retry 3 times');
   void requestCount;
 });

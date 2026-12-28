@@ -48,4 +48,5 @@ export const enPlugin: Record<keyof typeof zhPlugin, string> = {
   '连接失败：': 'Connection failed: ',
   '提示：如果 vault 本身通过 Obsidian Git 同步到公开 Git 仓库，请在 .gitignore 中加入 .obsidian/plugins/yanjian-inbox/data.json，避免令牌随 vault 外泄。':
     'Tip: if this vault syncs to a public Git repo via Obsidian Git, add .obsidian/plugins/yanjian-inbox/data.json to .gitignore so tokens never leak with the vault.',
+  '工作区已切换，请刷新后重试': 'Workspace changed. Refresh and try again.',
 };

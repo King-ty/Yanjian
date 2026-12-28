@@ -54,36 +54,67 @@ export function createObsidianStore(
 ) {
   let cfg = { ...initial };
   let transport: GitHubTransport | null = null;
-  let transportKey = '';
-  let pinnedId: number | undefined;
-  let generation=0;
-  // Per-instance local store so separate tests/configs never share mutable state.
-  const store = createMemoryLocalStore();
+  let generation = 0;
+  const pinned = new Map<string, number>();
+  const caches = new Map<string, ReturnType<typeof createMemoryLocalStore>>();
+  type Session = ReturnType<typeof createSession>;
+  let active: Session | undefined;
+  function checkSession(t: GitHubTransport) {
+    if (transport !== t) throw new Error('工作区已切换');
+  }
+  function createSession(t: GitHubTransport, id: number) {
+    const branch = cfg.branch || 'main';
+    const key = JSON.stringify([id, branch]);
+    const store = caches.get(key) ?? createMemoryLocalStore();
+    caches.set(key, store);
+    const engine = new SyncEngine({
+      store,
+      branch,
+      expectedRepoId: id,
+      getTransport: () => {
+        checkSession(t);
+        return t;
+      },
+      lock: { run: (work) => work() },
+      sleep: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 200))),
+    });
+    return {
+      t,
+      store,
+      engine,
+      actions: createActions({ store, deviceId: 'obsidian-plugin' }),
+      cards: new WeakSet<CandidateItem>(),
+    };
+  }
 
-  const engine = new SyncEngine({
-    store,
-    getTransport,
-    expectedRepoId:()=>pinnedId,
-    lock: { run: (work) => work() },
-    branch: () => cfg.branch || 'main',
-    sleep: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 200))),
-  });
-  const actions = createActions({
-    store,
-    deviceId: 'obsidian-plugin',
-  });
+  async function verified(t: GitHubTransport, writing = false) {
+    const meta = await t.getRepoMeta();
+    checkSession(t);
+    const name = t.ownerRepo.toLowerCase();
+    assertRepositoryIdentity(meta, t.ownerRepo, pinned.get(name), writing);
+    pinned.set(name, meta.id);
+    return meta;
+  }
+
+  async function sessionForRead() {
+    if (active) return active;
+    const t = getTransport();
+    const meta = await verified(t);
+    checkSession(t);
+    return (active ??= createSession(t, meta.id));
+  }
+
   function getTransport(): GitHubTransport {
     if (!cfg.token.trim() || !cfg.ownerRepo.trim()) {
       throw new Error('请先在插件设置中填写数据仓库 owner/repo 和 GitHub Token');
     }
-    const key = cfg.ownerRepo + '|' + cfg.token + '|' + cfg.branch;
-    if (!transport || transportKey !== key) {
-      const session=generation;
+    if (!transport) {
+      const session = generation;
       const fetchImpl = (async (
         input: unknown,
         init?: RequestInit,
       ): Promise<Response> => {
-        if (generation!==session) throw new Error('工作区已切换');
+        if (generation !== session) throw new Error('工作区已切换');
         const url = typeof input === 'string' ? input : (input as { url: string }).url;
         const headers: Record<string, string> = {};
         if (init?.headers) {
@@ -103,6 +134,7 @@ export function createObsidianStore(
           headers,
           ...(body !== undefined ? { body } : {}),
         });
+        if (generation !== session) throw new Error('工作区已切换');
         const status = res.status >= 200 && res.status <= 599 ? res.status : 502;
         const nullBody = status === 204 || status === 304;
         return new Response(nullBody ? null : res.text, {
@@ -118,49 +150,57 @@ export function createObsidianStore(
         fetchImpl,
         timeoutMs: 25000,
       });
-      transportKey = key;
     }
     return transport;
   }
 
   return {
+    get revision() {
+      return generation;
+    },
+
     get config() {
       return { ...cfg };
     },
 
     updateConfig(next: Partial<ObsidianStoreConfig>) {
-      const updated={...cfg,...next};
-      if(updated.ownerRepo!==cfg.ownerRepo||updated.branch!==cfg.branch||updated.token!==cfg.token) {
+      const updated = { ...cfg, ...next };
+      if (
+        updated.ownerRepo !== cfg.ownerRepo ||
+        updated.branch !== cfg.branch ||
+        updated.token !== cfg.token
+      ) {
         generation++;
-        transport=null;
-        if(updated.ownerRepo.trim().toLowerCase()!==cfg.ownerRepo.trim().toLowerCase()) pinnedId=undefined;
+        transport = null;
+        active = undefined;
       }
-      cfg=updated;
+      cfg = updated;
     },
 
     async verifyConnection(): Promise<{ fullName: string }> {
       const t = getTransport();
-      const meta = await t.getRepoMeta();
-      if (t!==getTransport()) throw new Error('工作区已切换');
-      assertRepositoryIdentity(meta,t.ownerRepo,pinnedId);
+      const meta = await verified(t);
+      checkSession(t);
       await t.getBranchHead(cfg.branch || 'main');
-      if (t!==getTransport()) throw new Error('工作区已切换');
-      pinnedId=meta.id;
+      checkSession(t);
       return { fullName: meta.full_name };
     },
 
     async refresh(): Promise<ProjectedFeed> {
+      const { t, engine, store, cards } = await sessionForRead();
+      checkSession(t);
       try {
         await engine.sync();
       } catch (e) {
-        // Offline graceful fallback: show already-cached local data if we synced before.
+        checkSession(t);
         const err = e as { kind?: string };
-        if (err?.kind === 'retry' && store.getSnapshot().base.headOid) {
-          return projectFeed(store.getSnapshot().state);
-        }
-        throw e;
+        if (err?.kind !== 'retry' || !store.getSnapshot().base.headOid) throw e;
       }
-      return projectFeed(store.getSnapshot().state);
+      checkSession(t);
+      const feed = await projectFeed(store.getSnapshot().state);
+      checkSession(t);
+      for (const item of feed.items) cards.add(item);
+      return feed;
     },
 
     async triage(
@@ -168,6 +208,8 @@ export function createObsidianStore(
       item: CandidateItem,
       opts: { kind?: RecordKind; reason?: string } = {},
     ): Promise<{ status: 'committed' | 'unchanged'; commitSha: string }> {
+      if (!active?.cards.has(item)) throw new Error('工作区已切换');
+      const { actions, t, engine } = active;
       // 1. Apply locally on the memory store (shared usecases rules).
       if (action === 'dismiss') {
         await actions.dismiss(item.id, opts.reason || '');
@@ -181,12 +223,15 @@ export function createObsidianStore(
       let lastError: unknown = null;
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
+          checkSession(t);
           const out = await engine.sync();
+          checkSession(t);
           return {
             status: out.pushedFiles > 0 ? 'committed' : 'unchanged',
             commitSha: out.commitSha || out.remoteHead,
           };
         } catch (e) {
+          checkSession(t);
           lastError = e;
           if ((e as { kind?: string }).kind !== 'retry') throw e;
           await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
@@ -223,11 +268,9 @@ export function createObsidianStore(
         ],
       });
       let location = built.path;
-      const t=getTransport();
-      const meta=await t.getRepoMeta();
-      if(t!==getTransport()) throw new Error('工作区已切换');
-      assertRepositoryIdentity(meta,t.ownerRepo,pinnedId,true);
-      pinnedId=meta.id;
+      const t = getTransport();
+      await verified(t, true);
+      checkSession(t);
       const status = await t.createImmutableInboxFile({
         onLocation: (path) => {
           location = path;
@@ -237,6 +280,7 @@ export function createObsidianStore(
         text: built.text,
         opId: crypto.randomUUID(),
       });
+      checkSession(t);
       return { path: location, status };
     },
   };

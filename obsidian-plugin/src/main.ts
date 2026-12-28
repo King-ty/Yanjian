@@ -117,8 +117,15 @@ export default class YanjianPlugin extends Plugin {
   async saveSettings(next: Partial<YanjianSettings>): Promise<void> {
     this.settings = { ...this.settings, ...next };
     this.settings.language = languagePreference(this.settings.language);
-    await this.saveData(this.settings);
+    const revision = this.store.revision;
     this.store.updateConfig(this.settings);
+    if (revision !== this.store.revision) {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+        const v = leaf.view;
+        if (v instanceof YanjianInboxView) v.clearWorkspace();
+      }
+    }
+    await this.saveData(this.settings);
   }
 
   async activateInboxView(): Promise<void> {
@@ -170,7 +177,10 @@ export default class YanjianPlugin extends Plugin {
       return;
     }
     try {
+      const revision = this.store.revision;
       const text = await this.app.vault.cachedRead(file);
+      if (revision !== this.store.revision)
+        throw new Error(this.tr('工作区已切换，请刷新后重试'));
       const urlMatch = /https:\/\/[^\s)\]]+/.exec(text);
       const res = await this.store.submitNote({
         title: file.basename,
@@ -213,6 +223,15 @@ class YanjianInboxView extends ItemView {
 
   getIcon(): string {
     return 'inbox';
+  }
+
+  clearWorkspace(): void {
+    this.items = [];
+    this.query = '';
+    this.filterStatus = 'pending';
+    this.busy = false;
+    this.renderChrome();
+    this.renderList();
   }
 
   refreshLocale(): void {
@@ -274,15 +293,20 @@ class YanjianInboxView extends ItemView {
   private async refreshData(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    const revision = this.plugin.store.revision;
+    const current = () => revision === this.plugin.store.revision;
     try {
       const feed = await this.plugin.store.refresh();
+      if (!current()) return;
       this.items = feed.items;
       this.renderList();
     } catch (e) {
-      if (this.statsEl) this.statsEl.setText(this.plugin.tr('读取失败：') + (e as Error).message);
+      if (!current()) return;
+      if (this.statsEl)
+        this.statsEl.setText(this.plugin.tr('读取失败：') + (e as Error).message);
       new Notice(this.plugin.tr('研笺刷新失败：') + (e as Error).message);
     } finally {
-      this.busy = false;
+      if (current()) this.busy = false;
     }
   }
 
@@ -411,7 +435,9 @@ class YanjianInboxView extends ItemView {
     reason = '',
     kind?: RecordKind,
   ): Promise<void> {
-    const prevStatus = item.status;
+    const revision = this.plugin.store.revision;
+    if (!this.items.includes(item)) return;
+    const previous = { ...item };
     item.status =
       action === 'accept' ? 'accepted' : action === 'dismiss' ? 'dismissed' : 'pending';
     if (action === 'accept') item.recordId = item.id;
@@ -420,7 +446,11 @@ class YanjianInboxView extends ItemView {
     this.renderList();
 
     try {
-      await this.plugin.store.triage(action, item, { reason, ...(kind ? { kind } : {}) });
+      await this.plugin.store.triage(action, item, {
+        reason,
+        ...(kind ? { kind } : {}),
+      });
+      if (revision !== this.plugin.store.revision) return;
       new Notice(
         action === 'accept'
           ? this.plugin.tr('已收录并同步到私库')
@@ -429,7 +459,8 @@ class YanjianInboxView extends ItemView {
             : this.plugin.tr('已恢复候选'),
       );
     } catch (e) {
-      item.status = prevStatus;
+      if (revision !== this.plugin.store.revision) return;
+      Object.assign(item, previous);
       this.renderList();
       new Notice(this.plugin.tr('操作失败已回退界面：') + (e as Error).message);
     }

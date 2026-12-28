@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { createObsidianStore, localDateString } from '../../obsidian-plugin/src/github-store.ts';
 import { createFakeGitHub } from '../helpers/fake-github.mjs';
 import { formatRecord, indexText, viewOf, stateText } from '../../lib/domain/records.ts';
+import { emptyWorkspace,serializeWorkspaceFiles } from '../../lib/domain/workspace.ts';
 import { validateReport } from '../../lib/domain/reports.ts';
 
 function bridgeRequestFn(fake) {
@@ -115,8 +116,10 @@ test('Obsidian plugin store: private repo gate, triage format compatibility, CAS
   assert.ok(fake.readFileAtHead('records/paper/' + candidate.id + '.md'), 'accepted record Markdown written');
 
   // Explicit kind override: plugin lets user choose target kind on accept.
-  await store.triage('accept', { ...candidate, id: 'CUSTOMKIND1', status: 'pending', recordId: 'CUSTOMKIND1' }, { kind: 'idea' });
-  assert.ok(fake.readFileAtHead('records/idea/CUSTOMKIND1.md'), 'explicit kind idea honored by plugin triage');
+  const second=(await store.refresh()).items.find(it=>it.title==='Concurrent');
+  assert.ok(second);
+  await store.triage('accept', second, {kind:'idea'});
+  assert.ok(fake.readFileAtHead('records/idea/'+second.id+'.md'), 'explicit kind idea honored by plugin triage');
 
   // Restore dismissed flow then dismiss again works; submitNote bidirectional.
   await store.triage('restore', candidate);
@@ -157,4 +160,92 @@ test('restoring the last decision from an Obsidian vault survives opening a clea
   assert.deepEqual(JSON.parse(fake.readFileAtHead('data/feedback.json')).items,[]);
   assert.equal((await fresh().refresh()).items[0].status,'pending');
   runLibraryVerify(fake.filesAtHead());
+});
+
+test('Obsidian revokes old cards, cache and retries when switching private repositories or branches', async () => {
+  const a = createFakeGitHub({ownerRepo:'o/a',repoId:1,initialFiles:fixtureFiles()});
+  const empty=Object.fromEntries(await serializeWorkspaceFiles(emptyWorkspace()));
+  const b = createFakeGitHub({ownerRepo:'o/b',repoId:2,initialFiles:empty});
+  const draft = createFakeGitHub({ownerRepo:'o/a',repoId:1,branch:'draft'});
+  let target=a,offline=false;
+  const store=createObsidianStore({ownerRepo:'o/a',branch:'main',token:'test'},async (request)=>{
+    if(offline) throw new Error('offline');
+    return bridgeRequestFn(target)(request);
+  });
+  const card=(await store.refresh()).items[0];
+  const a0=a.commitCount();
+  offline=true;
+  await assert.rejects(store.triage('accept',card));
+  store.updateConfig({ownerRepo:'o/b'});
+  target=b;
+  const b0=b.commitCount();
+  await assert.rejects(store.refresh(), e=>e.kind==='retry');
+  offline=false;
+  await assert.rejects(store.triage('accept',card),/工作区/);
+  const other=await store.refresh();
+  assert.deepEqual([other.items.length,other.records.length],[0,0]);
+  assert.deepEqual(b.filesAtHead(),empty);
+  assert.equal(b.commitCount(),b0);
+  target=draft;
+  store.updateConfig({ownerRepo:'o/a',branch:'draft'});
+  const branch=await store.refresh();
+  assert.deepEqual([branch.items.length,branch.records.length],[0,0]);
+  assert.equal(a.commitCount(),a0);
+  target=a;
+  store.updateConfig({branch:'main'});
+  const again=await store.refresh();
+  assert.equal(again.items[0].status,'accepted');
+  assert.equal(a.commitCount(),a0+1);
+  assert.equal(b.commitCount(),b0);
+  await assert.rejects(store.triage('restore',card),/工作区/);
+});
+
+test('Obsidian config changes cancel late replies and block the old repository id after a replacement',async()=>{
+  const a = createFakeGitHub({ownerRepo:'o/a',repoId:1,initialFiles:fixtureFiles()});
+  const b = createFakeGitHub({ownerRepo:'o/a',repoId:2});
+  let target=a;
+  let onReply;
+  const store=createObsidianStore({ownerRepo:'o/a',branch:'main',token:'test'},async request=>{
+    const response=await bridgeRequestFn(target)(request);
+    if(onReply && request.url.includes('/git/ref/'))onReply();
+    return response;
+  });
+  await store.refresh();
+  target=b;
+  await assert.rejects(store.refresh(),/ID/);
+  target=a;
+  onReply=()=>{
+    store.updateConfig({ownerRepo:'o/b'});
+    store.updateConfig({ownerRepo:'o/a'});
+  };
+  const before=a.commitCount();
+  await assert.rejects(store.refresh());
+  await assert.rejects(store.submitNote({title:'Sample',body:'A note'}));
+  assert.equal(a.commitCount(),before);
+});
+
+test('Obsidian accepts a verified rename, revokes stale cards after credential changes and keeps language-only changes local', async()=>{
+  let remote=createFakeGitHub({ownerRepo:'o/before',repoId:11,initialFiles:fixtureFiles()});
+  let offline=false;
+  const plugin=createObsidianStore({ownerRepo:'o/before',branch:'main',token:'mock'},async req=>{
+    if (offline)throw new Error('offline');
+    return bridgeRequestFn(remote)(req);
+  });
+  const item=(await plugin.refresh()).items[0];
+  const rev=plugin.revision;
+  plugin.updateConfig({language:'en'});
+  assert.equal(plugin.revision,rev);
+  offline=true;
+  await assert.rejects(plugin.triage('dismiss',item,{reason:'稍后看'}));
+  plugin.updateConfig({ownerRepo:'o/after',token:'replacement'});
+  assert.equal(plugin.revision,rev+1);
+  await assert.rejects(plugin.refresh());
+  remote=createFakeGitHub({ownerRepo:'o/after',repoId:11,initialFiles:remote.filesAtHead()});
+  offline=false;
+  const fresh=await plugin.refresh();
+  assert.equal(fresh.items[0].status,'dismissed');
+  assert.equal(fresh.items[0].reason,'稍后看');
+  plugin.updateConfig({token:'rotated'});
+  await assert.rejects(plugin.triage('restore',fresh.items[0]),/工作区/);
+  assert.equal((await plugin.refresh()).items[0].status,'dismissed');
 });
