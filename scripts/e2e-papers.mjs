@@ -56,7 +56,7 @@ export async function runPaperReview({ chromium, siteUrl, bridgeGitHub }) {
     };
     const a = await device();
     await one(a);
-    await a.locator('[data-action="dismiss"]').click();
+    await a.getByRole('button', { name: '无新意', exact: true }).click();
     await a.getByRole('tab', { name: /已忽略/ }).click();
     await one(a);
     await send(a);
@@ -68,6 +68,29 @@ export async function runPaperReview({ chromium, siteUrl, bridgeGitHub }) {
           ).length,
       );
     assert.deepEqual(decisions(), [1, 1, 1]);
+    async function checkStats(p, accepted) {
+      await p.goto(siteUrl + '#stats');
+      await p.getByRole('button', { name: '全部时间', exact: true }).click();
+      await p
+        .getByTestId('paper-sample')
+        .filter({ hasText: '论文 1 篇 · 已审 1 篇 · 收录 ' + accepted + ' 篇' })
+        .waitFor();
+      const rows = p.getByTestId('stats-sources').locator('li');
+      assert.equal(await rows.count(), 3);
+      for (const row of await rows.all()) {
+        assert.match(await row.innerText(), /投递 1 条 · 论文 1 次/);
+        assert.match(await row.innerText(), /独家 0 篇 · 多来源 1 篇/);
+        assert.ok(
+          (await row.innerText()).includes('已审收录率 ' + (accepted ? 100 : 0) + '%'),
+        );
+      }
+      if (!accepted) {
+        const reason = p.getByTestId('stats-reasons').locator('li');
+        assert.equal(await reason.count(), 1);
+        assert.match(await reason.innerText(), /无新意[^0-9]*1/);
+      }
+    }
+    await checkStats(a, 0);
     const b = await device();
     await b.getByRole('tab', { name: /已忽略/ }).click();
     await one(b);
@@ -103,6 +126,7 @@ export async function runPaperReview({ chromium, siteUrl, bridgeGitHub }) {
       saved.body,
       'Reason cyan\n\n### blue · 2026-01-10\n\nEdited blue note',
     );
+    await checkStats(b, 1);
     for (const [path, body] of Object.entries(files))
       assert.equal(fake.readFileAtHead(path), body);
     console.log(

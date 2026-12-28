@@ -6,6 +6,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Count each human review once and compare deliveries, distinct paper rates and daily or monthly trends by source. 个人审核去重，来源保留投递量，分开查看独家、重合、重复投递和按期收录率。
 - Group the inbox by local calendar days, filter by delivery range and page through periods independently. 收件箱按本地日期分组，可按推荐日期筛选和分组翻页，跨日同篇只显示一次。
 - Keep common review actions on compact cards and move mobile undo into the header. 手机审核卡片常用操作直接可用，自定义理由按需展开，撤销移入顶栏。
 - Add an optional offline inbox migration with verified local backup, resumable steps and targeted rollback. 新增独立的离线历史收件箱整理工具，支持预览、校验备份、续跑与逐项回退。

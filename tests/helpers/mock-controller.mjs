@@ -54,7 +54,7 @@ export function createMockController(initialState = {}, overrides = {}) {
     days,
     startDate: days === null ? '' : '2026-12-12',
     endDate: '2026-12-25',
-    overview: { total: 0, accepted: 0, dismissed: 0, pending: 0, decidedAcceptRate: null, aboutTotal: 0, aboutAccepted: 0, aboutPending: 0 },
+    overview: { total: 0, paperTotal:0,paperReviewed:0,paperAccepted:0,accepted: 0, dismissed: 0, pending: 0, decidedAcceptRate: null, aboutTotal: 0, aboutAccepted: 0, aboutPending: 0 },
     bySource: [],
     reasons: [],
     latency: { sameDay: 0, within1Day: 0, days2to3: 0, over3Days: 0, totalMeasured: 0 },
