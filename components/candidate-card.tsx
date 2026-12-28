@@ -159,7 +159,7 @@ export function CandidateCard({
           <button
             type="button"
             onClick={() => onOpenDetail(item)}
-            className="mt-1 line-clamp-2 w-full sm:mt-1.5 sm:line-clamp-none sm:min-h-11 text-left text-[16px] font-semibold leading-snug text-yj-ink hover:text-yj-link"
+            className="mt-1 line-clamp-2 min-h-11 w-full sm:mt-1.5 sm:line-clamp-none text-left text-[16px] font-semibold leading-snug text-yj-ink hover:text-yj-link"
           >
             {item.title}
           </button>
