@@ -49,6 +49,9 @@ export function cleanPayloadCopy(srcAppDir, stagingDir, execFileImpl = execFileS
   fs.mkdirSync(path.dirname(payloadApp), { recursive: true });
   fs.cpSync(srcAppDir, payloadApp, { recursive: true, verbatimSymlinks: true });
   stripSigningArtifacts(payloadApp);
+  for (const binPath of [path.join(payloadApp, 'YanjianMobile'), path.join(shareApp, 'YanjianShare')]) {
+    execFileImpl('xcrun', ['strip', '-S', binPath], { stdio: ['ignore', 'pipe', 'pipe'] });
+  }
   for (const plistPath of [path.join(payloadApp, 'Info.plist'), path.join(shareApp, 'Info.plist')]) {
     if (!fs.existsSync(plistPath)) throw new Error('Missing Info.plist in payload bundle: ' + plistPath);
     const obj = readPlistJson(plistPath, execFileImpl);
@@ -82,6 +85,9 @@ export function validateUnsignedDeviceApp(appDir, opts = {}) {
     }
     if (bin.includes(Buffer.from(qaSlug))) {
       throw new Error('Binary contains QA repo lock slug: ' + path.basename(p));
+    }
+    if (bin.includes(Buffer.from('/Users/')) || bin.includes(Buffer.from('/home/')) || bin.includes(Buffer.from('Objects-normal/'))) {
+      throw new Error('Binary contains local build path strings (debug symbols not stripped): ' + path.basename(p));
     }
     const fileOut = String(execFileImpl('file', [p], { encoding: 'utf8' }));
     if (!fileOut.includes('arm64') || fileOut.includes('x86_64')) {

@@ -426,6 +426,9 @@ test('build-ios-device-ipa payload cleanup, plist normalization and bundle/IPA v
     fs.appendFileSync(path.join(payloadApp, 'YanjianMobile'), 'yanjian-mobile-qa-demo');
     assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /QA repo/);
     fs.writeFileSync(path.join(payloadApp, 'YanjianMobile'), 'binary-main');
+    fs.appendFileSync(path.join(payloadApp, 'YanjianMobile'), '/Users' + '/builder/repo/Objects-normal/arm64/a.o');
+    assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /local build path/);
+    fs.writeFileSync(path.join(payloadApp, 'YanjianMobile'), 'binary-main');
 
     fs.mkdirSync(path.join(payloadApp, '_CodeSignature'), { recursive: true });
     assert.throws(() => validateUnsignedDeviceApp(payloadApp, { execFileImpl: okExec }), /_CodeSignature|must not exist/);

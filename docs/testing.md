@@ -1155,7 +1155,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - `yanjian-android-0.7.3-release.apk`：`versionCode='703' versionName='0.7.3'`，签名证书 SHA-256 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与历史版本同一 keystore 可覆盖升级），4 权限，自适应图标 XML 为 `<adaptive-icon>`（注意 aapt 编译后图标资源路径是混淆名如 `res/BW.xml`，用 `aapt dump badging` 取实际 `icon=` 路径再 `dump xmltree`，不要写死 `res/mipmap-anydpi-v26/ic_launcher.xml`）。
   - `yanjian-harmonyos-0.7.3-unsigned.hap`：未签名，内含 `module.json` `versionName: "0.7.3"`、`versionCode: 703`、`extensionAbilities` 含 `InboxWatchWork`（`type: "workScheduler"`），与模拟器 8/8 实测通过的代码同源构建。
   - `yanjian-ios-0.7.3-unsigned.ipa`：Mach-O `arm64` 且 `vtool` 为 `platform IOS`（非模拟器）、`CFBundleShortVersionString=0.7.3`/`CFBundleVersion=703`、含 `PlugIns/YanjianShare.appex`、零 `_CodeSignature`、零 `embedded.mobileprovision`。
-  - 三个包解压后逐文件扫描 `yanjian-mobile-qa-` 与 `<QA_REPO_ID>` **全部 0 命中**（无 QA 测试私库编译期锁）。三者 SHA256 分别为 `5592a4769d385637926593e01389ea6339cd25a1fd5c312afac3403c857d25c3`、`1eac62832c838c571eaefa4b988d321b8ab2caacbe332b796708963fd2f92a88`、`b2617ae24c9b3612ae615b6d368857abec073bf8673de3adea9fdfad134f0b13`（GitHub 回下复核结果见 §13.6）。
+  - 三个包解压后逐文件扫描 `yanjian-mobile-qa-` 与 `<QA_REPO_ID>` **全部 0 命中**（无 QA 测试私库编译期锁）。三者 SHA256 分别为 `5592a4769d385637926593e01389ea6339cd25a1fd5c312afac3403c857d25c3`、`1eac62832c838c571eaefa4b988d321b8ab2caacbe332b796708963fd2f92a88`、`b2617ae24c9b3612ae615b6d368857abec073bf8673de3adea9fdfad134f0b13`（GitHub 回下复核结果见 §13.6；其中 0.7.3 未签名 IPA 后经纯 `strip -S` 剥离构建路径更新，最新 SHA256 与新旧映射见 §17.3，APK/HAP 不变）。
 - **旧 QA 脚本提醒**：`scripts/qa/android-notif-verify.mjs` 与 `scripts/qa/ios-uitest/.../YanjianNotifUITests.swift` 内部仍调用已删除的 `notifications.setDailyReminder` / `intervalMinutes` 断言，**不可直接用来验收 v0.7.3**（`scripts/qa/harmony-notif-verify.py` 的 `tap-text`/`layout`/`shot` 等子命令本身是通用设备 UI 驱动工具，仍可用于手工辅助操作，但其 `--self-check` 之外针对旧闹钟的专用断言流程同样不适用）。本轮可复跑逻辑要点已完整记录于本节。
 - **诚实未测边界**：
   - **物理真机全程未触碰**：Android/鸿蒙/iPhone 真机上的通知送达、权限弹窗、后台唤醒/省电策略与华为零售机自签安装均未实测（按项目约定不做专项真机阶段，交由用户实测提 issue）。
@@ -1219,7 +1219,7 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
   - `yanjian-android-0.7.4-release.apk`：`versionCode='704' versionName='0.7.4'`，证书 SHA-256 仍为 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与历史版本同 keystore 可直接覆盖升级），4 权限不变。
   - `yanjian-harmonyos-0.7.4-unsigned.hap`：未签名，`versionName=0.7.4`/`versionCode=704`，权限只有 `ohos.permission.INTERNET`。
   - `yanjian-ios-0.7.4-unsigned.ipa`：构建脚本自检 `version=0.7.4` 通过；`vtool` 确认 `platform IOS`（非模拟器），结构校验同 `mobile:ios:ipa`。
-  - 三包解压后全文件扫描确认：**0 命中** `yanjian-mobile-qa-` / `<QA_REPO_ID>` / `PUBLISH_AGENT_REMINDER` / 手机完整 UDID。`SHA256SUMS.txt` 自验通过，三者本地 SHA256 分别为：`c173c136592f7afe46541c2757e327cf1eeb4608c89c12f45d4d1854df405c11`、`efa6387924362d968923d057a19caccaca06f480b76949e529aad1acd6ba7077`、`357ef5fc27a7dd370499528b4f4417f2ed5cafed2201b795bdcd67258799497f`。
+  - 三包解压后全文件扫描确认：**0 命中** `yanjian-mobile-qa-` / `<QA_REPO_ID>` / `PUBLISH_AGENT_REMINDER` / 手机完整 UDID。`SHA256SUMS.txt` 自验通过，三者本地 SHA256 分别为：`c173c136592f7afe46541c2757e327cf1eeb4608c89c12f45d4d1854df405c11`、`efa6387924362d968923d057a19caccaca06f480b76949e529aad1acd6ba7077`、`357ef5fc27a7dd370499528b4f4417f2ed5cafed2201b795bdcd67258799497f`（其后 0.7.4 未签名 IPA 经纯 `strip -S` 剥离构建路径更新，最新 SHA256 与新旧映射见 §17.3，APK/HAP 不变）。
 
 ### 14.4 本轮签名踩坑速查
 
@@ -1265,3 +1265,56 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - **测试更新与实测**：
   - `scripts/e2e-web.mjs` 中按文字点 `修改忽略理由` 胶囊的 E2E 断言由 `不相关` 更新为 `不感兴趣`；`tests/unit/platform-merge-coordinator.test.mjs` 与 `tests/unit/agents.test.mjs` 改为断言新标签与手写优先且不含旧 `优先找原论文` 指令；`tests/component/workspaces.test.mjs` 覆盖新胶囊点选忽略、空自定义不提交、非 Enter 键不提交、Enter 提交、按钮提交、已忽略胶囊切换保留旧片段、已忽略自定义保存合并当前标签；`tests/unit/stats.test.mjs` 新增 `reasonParts`/`REASON_TAGS`/`REASON_MAX_LEN` 单测。
   - 实测（macOS 本机 Node 24）：`npm run verify` **全部通过**（含隐私、arch:check、lint、format、5 环境 `tsc`、覆盖率 **行 99.92%（11823/11833）、函数 97.15%（1159/1193）**、构建冒烟、移动端工程门禁、Obsidian 插件构建、Worker dry-run）；`npm test` **246/246 全过**（unit **45 文件 208 用例** + component **9 文件 38 用例**）；`npm run test:e2e` **12 套 Playwright E2E 全部 PASS**（含 WebKit 一键分诊、320px 窄屏不溢出、a11y 键盘审计、视觉布局不变量）。`candidate-card.tsx` 与 `inbox-workspace.tsx` 均为 100% 行/函数覆盖。
+
+
+---
+
+## 17. `v0.7.5` 定版对齐与 IPA 构建路径安全收口（2026-12-28）
+
+> 版本 `0.7.5` / `705`。本版把 `v0.7.4` tag 之后进入 `main` 的改动（忽略理由精简、研究接力 skill、CLI 状态修复、隐私政策页等）统一打进 Release 安装包，与网页版对齐；同时收口打包脚本中的本机构建路径内嵌问题与维护者私库坐标外置。网关 Worker 代码本轮未变，未做生产 Worker 重部署。
+
+### 17.1 本版包含的用户可见改动
+
+- **收件箱忽略理由精简（§16）**：3 个固定标签（`不感兴趣` / `无新意` / `已看过`）+ 自定义理由输入（≤40 字），`v0.7.4` 安装包此前尚未包含，本版起三端安装包与网页版一致。
+- **研究接力与 CLI 修复（§15）**：本地/直连 Agent CLI/MCP 正确读取 `data/decisions` 分片得到忽略状态与原因；新增纯 Skill `skills/yanjian-research/SKILL.md`。
+- **公开隐私政策页**：`web/` 公开隐私政策页与构建产物，供应用商店审核及用户查看。
+- **维护与安全收口（不改变用户数据契约）**：
+  - QA 模拟器验收脚本去掉硬编码正式/测试私库名与数字 `repoId` 默认值，统一经 `scripts/qa/qa-coords.mjs` 从环境变量（`YANJIAN_QA_REPO` / `YANJIAN_QA_REPO_ID` / `YANJIAN_FORMAL_REPO`）或本机私有配置 `~/.config/yanjian-qa/qa-repo.json`（`fullName`/`repoId`/`formalRepo`）读取，缺失或 QA 仓等于正式仓直接报错拒绝；`scripts/check-source-privacy.mjs` 新增维护者私人仓库路径/日期全名/数字 ID 拦截规则（含正负单测）。
+  - README 中英同步修正 v0.7.3 通知机制重复旧段、`ReminderControl` 过期句与 iOS `project.pbxproj` 手工同步维护指引；13 个历史 Release 标题统一为「中文 | English」双语格式（附件除下述 IPA 安全处理外未变）。
+
+### 17.2 iOS 未签名 IPA 内嵌本机构建路径根因、修复与门禁
+
+- **实测发现的问题**：对历史发布包做「解压后逐文件扫描」时发现，`v0.7.2` / `v0.7.3` / `v0.7.4` 公开 Release 的未签名 IPA 中，主程序 Mach-O（`YanjianMobile`）符号表（`__LINKEDIT`）残留 **23 处 `N_SO`/`N_OSO` 调试符号字符串**，形如 `<本机工作区>/apps/mobile/ios/build/.../Objects-normal/arm64/*.o`（含本机用户目录前缀 `/Users/`）。原因：`mobile:ios:ipa` 使用 `CODE_SIGNING_ALLOWED=NO` 构建，Xcode 未执行 Strip 阶段，`cleanPayloadCopy` 原先只清理签名文件未剥离调试符号。扩展二进制 `YanjianShare`、全部已发布 Android APK（6 个）与鸿蒙 HAP（6 个）经同样解压扫描均为 **0 命中** `/Users/` 与私库坐标。此前 §14.6 的「不含敏感串」是对 zip 原始字节扫描，未覆盖 deflate 压缩后内部 Mach-O 符号表，教训与 §12.5 一致：**发布包核验必须解压逐文件扫字节**。
+- **打包脚本修复（`scripts/build-ios-device-ipa.mjs`）**：
+  - `cleanPayloadCopy` 在清理签名产物后，固定对暂存副本里的 `YanjianMobile` 与 `YanjianShare` 执行 `xcrun strip -S`（只剥离调试符号表，不动 DerivedData 原始构建产物，保持未签名状态供用户本地自签）。
+  - `validateUnsignedDeviceApp` 新增硬断言：任一二进制包含 `/Users/`、`/home/` 或 `Objects-normal/` 字符串即抛错拒绝打包（与原有 arm64/`platform IOS`/无 QA/无签名文件/plist 断言并列）。
+  - `AGENTS.md` 对应脚本契约说明、`tests/unit/mobile-prepare.test.mjs` 单测正反断言已同步（测试总数不变，仍 **246**）。
+- **历史 `v0.7.2`–`v0.7.4` 已发布 IPA 处理（owner 明确授权）**：
+  - 对已发布的 3 个 IPA 下载副本执行同一 `strip -S` 后重新压缩 `Payload/`；用 Python 按 Mach-O 64 `section_64` 结构逐 section 比对，**所有 section（`__text`/`__const`/`__cstring`/`__data` 等）实际字节与原版 100% 相等**，仅 `__LINKEDIT` 符号表缩小；两个 plist 版本号未变；继续通过仓库自带 `validateUnsignedDeviceApp` 与 `assertIpaZipEntries`。
+  - 仅覆盖替换这 3 个 Release 的 IPA 附件并同步更新各自 `SHA256SUMS.txt` 中的 IPA 行（APK 与 HAP 行及附件字节完全未动；Release 正文未改）。上传后重新从 GitHub 全量回下 3 个 Release 的全部附件：`shasum -a 256 -c SHA256SUMS.txt` **三包全部 OK**，下载版 IPA 中 `/Users/` 为 **0**，且逐 section 字节与原版相等。新旧 IPA SHA256 映射如下（APK/HAP 哈希未变，仍为各节原值）：
+
+| Tag | 原 IPA SHA256 | 替换后 IPA SHA256 |
+| --- | --- | --- |
+| `v0.7.2` | `b7590cc4bba72aee176cd18563e6670bcfb524e94af335efb690bc8bdf9dd194` | `1d135380534d11fa8d49adea59e0ca4e3ec054ae46e5b6ae1e9c38bb677a4d38` |
+| `v0.7.3` | `b2617ae24c9b3612ae615b6d368857abec073bf8673de3adea9fdfad134f0b13` | `e7c1063763349dd1e95319c5a18524674c8ccfd381463c2e99083e3aa48e5f8d` |
+| `v0.7.4` | `357ef5fc27a7dd370499528b4f4417f2ed5cafed2201b795bdcd67258799497f` | `5afccd6b7850ec2344555168c3e1c460f9642d07b5a72e2829f83368384191f7` |
+
+### 17.3 本轮门禁、版本一致性与 `0.7.5` 发布产物本地核验
+
+- **版本号对齐**：`0.7.5` / `705` 已同步到 `package.json`、`package-lock.json`（2 处）、`agents/service.mjs`、`apps/mobile/android/app/build.gradle` 与 `NativeBridge.java`、iOS 两个 `Info.plist` 与 `NativeBridge.swift`、鸿蒙 `AppScope/app.json5` 与 `MobileHost.ets`，以及 `tests/unit/agents.test.mjs` 版本断言；两份 README 的 IPA 下载文件名引用同步更新为 `yanjian-ios-0.7.5-unsigned.ipa`。
+- **门禁与测试实测（macOS 本机，Node 24）**：
+  - `npm run verify` **13 步全部通过**：隐私扫描 **317 文件**通过、架构门禁（92 TS/TSX 模块 ≤550 行）通过、lint/format 0 警告 0 错误、5 环境隔离 `tsc` 通过、测试 **246 pass / 0 fail**（unit 45 文件 208 用例 + component 9 文件 38 用例；Linux CI 按平台跳过 1 个 `swiftc` 用例）、覆盖率 **行 99.92%（11823/11833）、函数 97.15%（1159/1193）** 通过门禁、Web 与移动 Web 构建冒烟通过、`mobile:project:check` 通过（14 桥命令三端对齐、权限白名单）、Obsidian 插件构建通过、Worker `--dry-run` 通过。
+  - `npm run test:e2e`：**12 套 Playwright E2E 全部 PASS**（Chromium/WebKit 移动分拣、OAuth 回调链、Agent Token 自助、编辑与多端冲突合并、Zotero/Obsidian 直连推送不回滚、深链分页 320px、离线 SW 冷启、双标签并发、2,000 条窗口化、a11y 键盘、视觉布局不变量）。
+  - 本机 Gradle 8.14.3（AGP 8.11.0 匹配版本）经官方 `.sha256` 校验后放在 `~/.gradle/wrapper/dists/gradle-8.14.3-bin/local/`，`findGradleBin` 默认可直接找到（坑位记录补充：官方 CDN 直连极慢时可从镜像拉 zip，但必须与 `services.gradle.org` 官方 `.sha256` 核对一致后再解压）。
+- **`v0.7.5` 本地三包预检**（构建自最终发版源码树，暂存目录 `/tmp/yanjian-release-0.7.5/`，`SHA256SUMS.txt` 已 `shasum -a 256 -c` 自验 OK）：
+  - `yanjian-android-0.7.5-release.apk`（205,229 字节）：SHA-256 `81a4fb750bc8b369d7c8d1edc50b0275acad999ec99833017cbe908a58fdf0d9`；`apksigner verify` v2 通过；证书 SHA-256 仍为 `37540c6b3e1a05dcee0038088c85d72a43ed9c8bb027f2b115a5de38d7cba188`（与历史版本同 keystore，可直接覆盖升级）；`versionName=0.7.5` / `versionCode=705`；4 权限不变。
+  - `yanjian-harmonyos-0.7.5-unsigned.hap`（687,530 字节）：SHA-256 `bce0f19506efbe611bd77f6c0dc6d9a36807653cc78441937034f1b1062b6e2a`；未签名，`module.json` 中 `versionName=0.7.5` / `versionCode=705`，`requestPermissions` 仅 `['ohos.permission.INTERNET']`。
+  - `yanjian-ios-0.7.5-unsigned.ipa`（369,580 字节）：SHA-256 `e0619acd66691743560d639b89e3ce39e03fa10ad128baeb9bf82deaa1c1122a`；脚本直接产出即完成 `strip -S`，主 App 与 `PlugIns/YanjianShare.appex` 均 `arm64`、`platform IOS`（非模拟器）、未签名（零 `_CodeSignature` / `embedded.mobileprovision`），plist 版本均 `0.7.5` / `705`，二进制内 `/Users/`、`/home/`、`Objects-normal/` **全为 0**。
+  - 三包**解压后逐文件扫描** `/Users/`、`/home/`、`Objects-normal/`、私库坐标、QA 测试仓完整日期名与数字 `repoId`、`PUBLISH_AGENT_REMINDER` 均为 **0 命中**；按整包汇总确认包含全部新忽略理由 UI 字符串（`不感兴趣`、`无新意`、`已看过`、`自定义忽略`）。
+
+### 17.4 诚实未测边界
+
+- **物理手机全程未触碰**：Android/鸿蒙/iPhone 真机上的安装、通知权限弹窗、后台唤醒与通知送达均未实测（按 owner 决策交由真实用户提 GitHub issue 跟进）；`yanjian-ios-0.7.5-unsigned.ipa` **未在物理 iPhone 通过 SideStore/AltStore 真实侧载安装测试**（无物理 iPhone；免费 Apple ID 自签剥 App Group 时分享扩展走既有「复制链接」兜底）。
+- iOS 不支持后台定时联网拉取（如实返回 `unsupported-background-check`、不排假闹钟）；Android `setAndAllowWhileIdle` 为非精确窗口闹钟；鸿蒙物理机深度冻结时依赖回前台补漏或 `WorkScheduler`（最小 2h 官方周期）窗口。服务端远程推送（APNs / FCM / Push Kit）未实现。
+- 公开鸿蒙 HAP 为未签名包（调试 `.p7b` 绑定设备 UDID，作者签名包不可公开），华为真机自签方法见 README；华为 AGC 正在审核的 `0.7.4 (704)` 上架/公开测试两条线与本次公开 Release `v0.7.5` 相互独立，本次发版不改变其审核内容。
+- `strip -S` 剥离了本地调试符号表，开发者若在真机/模拟器上需符号化 crash 地址，需另保留对应 DerivedData 未剥离产物或 dSYM（公开分发的未签名包本就不带个人构建路径）。
