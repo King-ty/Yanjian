@@ -6,7 +6,7 @@ import { useController } from '@/hooks/controller-context.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { categoryLabel, kindLabel } from '@/lib/i18n/labels.ts';
 import { Button } from './ui/button.tsx';
-import { Input, Field } from './ui/input.tsx';
+import { Input, Field, Textarea } from './ui/input.tsx';
 import { Select } from './ui/select.tsx';
 import {
   Dialog,
@@ -21,6 +21,8 @@ export function InboxDetailDialog(props: {
   questions: RecordEntry[];
   zoteroKeyHint: string | null;
   onClose: () => void;
+  onOpenRecord?: (id: string) => void;
+  onAppended?: (changed: boolean) => void;
   onQuickDismiss: (item: CandidateItem) => void;
   onAccepted: (title: string) => void;
 }) {
@@ -41,6 +43,8 @@ export function InboxDetailDialog(props: {
             zoteroKeyHint={zoteroKeyHint}
             onQuickDismiss={props.onQuickDismiss}
             onAccepted={props.onAccepted}
+            onOpenRecord={props.onOpenRecord}
+            onAppended={props.onAppended}
           />
         )}
       </DialogContent>
@@ -54,7 +58,11 @@ function DetailBody({
   zoteroKeyHint,
   onQuickDismiss,
   onAccepted,
+  onOpenRecord,
+  onAppended,
 }: {
+  onOpenRecord?: (id: string) => void;
+  onAppended?: (changed: boolean) => void;
   detail: CandidateItem;
   questions: RecordEntry[];
   zoteroKeyHint: string | null;
@@ -73,12 +81,25 @@ function DetailBody({
   );
   const [error, setError] = useState('');
 
+  const [content, setContent] = useState(detail.body);
+  const [saving, setSaving] = useState(false);
+  const accepted = detail.status === 'accepted';
   const submit = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError('');
     try {
+      if (accepted) {
+        const changed = await controller.actions.appendPerspective(detail, content);
+        onAppended?.(changed);
+        return;
+      }
       await controller.actions.accept(detail, { kind, title, topic, links });
       onAccepted(title);
     } catch (err) {
       setError(toErrorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -145,67 +166,92 @@ function DetailBody({
         </div>
       )}
 
-      <div className="mt-4 space-y-3 rounded-xl border border-yj-line p-3.5">
-        <div className="text-sm font-medium text-yj-ink">
-          {tr('收录到正式库（可调整字段）')}
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label={tr('记录类型')}>
-            <Select
-              value={kind}
-              onChange={(e) => setKind(e.target.value as RecordKind)}
-            >
-              {(['paper', 'question', 'note', 'idea'] as const).map((k) => (
-                <option key={k} value={k}>
-                  {kindLabel(k, tr)}
-                </option>
-              ))}
-            </Select>
+      {accepted ? (
+        <div className="mt-4 space-y-3">
+          {onOpenRecord && (
+            <Button variant="secondary" onClick={() => onOpenRecord(detail.recordId)}>
+              {tr('查看正式记录')}
+            </Button>
+          )}
+          <Field
+            label={tr('追加观点或推荐理由')}
+            hint={tr('只会在原笔记末尾追加这段文字，并标明来源和推荐日期。')}
+          >
+            <Textarea
+              rows={4}
+              value={content}
+              maxLength={30000}
+              onChange={(e) => setContent(e.target.value)}
+            />
           </Field>
-          <div className="sm:col-span-2">
-            <Field label={tr('主题')}>
-              <Input
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                maxLength={80}
-              />
-            </Field>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3 rounded-xl border border-yj-line p-3.5">
+          <div className="text-sm font-medium text-yj-ink">
+            {tr('收录到正式库（可调整字段）')}
           </div>
-        </div>
-        <Field label={tr('标题')}>
-          <Input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={240}
-          />
-        </Field>
-        {questions.length > 0 && (
-          <Field label={tr('关联研究问题（可多选）')}>
-            <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-yj-line p-2">
-              {questions.map((qu) => (
-                <label
-                  key={qu.id}
-                  className="flex min-h-9 items-center gap-2 text-sm text-yj-ink"
-                >
-                  <input
-                    type="checkbox"
-                    checked={links.includes(qu.id)}
-                    onChange={(e) =>
-                      setLinks((prev) =>
-                        e.target.checked
-                          ? [...prev, qu.id]
-                          : prev.filter((x) => x !== qu.id),
-                      )
-                    }
-                  />
-                  <span className="truncate">{qu.title}</span>
-                </label>
-              ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label={tr('记录类型')}>
+              <Select
+                value={kind}
+                onChange={(e) => setKind(e.target.value as RecordKind)}
+              >
+                {(['paper', 'question', 'note', 'idea'] as const).map((k) => (
+                  <option key={k} value={k}>
+                    {kindLabel(k, tr)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label={tr('主题')}>
+                <Input
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  maxLength={80}
+                />
+              </Field>
             </div>
+          </div>
+          <Field label={tr('标题')}>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={240}
+            />
           </Field>
-        )}
-        {error && <p className="text-sm text-yj-warn">{error}</p>}
-      </div>
+          {questions.length > 0 && (
+            <Field label={tr('关联研究问题（可多选）')}>
+              <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-yj-line p-2">
+                {questions.map((qu) => (
+                  <label
+                    key={qu.id}
+                    className="flex min-h-9 items-center gap-2 text-sm text-yj-ink"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={links.includes(qu.id)}
+                      onChange={(e) =>
+                        setLinks((prev) =>
+                          e.target.checked
+                            ? [...prev, qu.id]
+                            : prev.filter((x) => x !== qu.id),
+                        )
+                      }
+                    />
+                    <span className="truncate">{qu.title}</span>
+                  </label>
+                ))}
+              </div>
+            </Field>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-yj-warn">
+          {error}
+        </p>
+      )}
 
       <DialogFooter>
         {detail.status === 'pending' && (
@@ -218,8 +264,18 @@ function DetailBody({
             {tr('忽略此候选')}
           </Button>
         )}
-        <Button variant="primary" onClick={submit}>
-          <Star className="h-4 w-4" /> {tr('确认收录')}
+        <Button
+          variant="primary"
+          onClick={submit}
+          disabled={saving || (accepted && !content.trim())}
+        >
+          {accepted ? (
+            tr('确认追加')
+          ) : (
+            <>
+              <Star className="h-4 w-4" /> {tr('确认收录')}
+            </>
+          )}
         </Button>
       </DialogFooter>
     </>

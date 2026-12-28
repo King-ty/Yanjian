@@ -59,7 +59,7 @@ export function createMockController(initialState = {}, overrides = {}) {
     positive: { starredRecords: 0, questionRecords: 0 },
   });
   const baseActions = {};
-  for (const k of ['dismiss', 'accept', 'restore', 'saveRecord', 'deleteRecord', 'toggleStar', 'resolveConflict', 'saveInterests', 'saveIntegrations', 'reviewStats']) {
+  for (const k of ['dismiss', 'accept', 'appendPerspective', 'restore', 'saveRecord', 'deleteRecord', 'toggleStar', 'resolveConflict', 'saveInterests', 'saveIntegrations', 'reviewStats']) {
     baseActions[k] = record('actions.' + k, k === 'accept' ? 'NEW_ID' : k === 'reviewStats' ? (days = 14) => emptyStats(days) : undefined);
   }
 

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { toErrorMessage } from '@/lib/utils/error.ts';
 import { Search, Undo2 } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
@@ -58,6 +59,8 @@ export default function InboxWorkspace(props: {
   const [zoteroHint, setZoteroHint] = useState<{ id: string; key: string } | null>(
     null,
   );
+  const [writeError, setWriteError] = useState('');
+  const [notice, setNotice] = useState('');
   const [undo, setUndo] = useState<{ id: string; text: string } | null>(null);
 
   const sources = useMemo(() => {
@@ -84,15 +87,28 @@ export default function InboxWorkspace(props: {
     setUndo({ id, text });
   };
 
-  const quickDismiss = (item: CandidateItem, reason = '') => {
-    void controller.actions.dismiss(item.id, reason);
-    showUndo(item.id, item.title);
+  const commit = async (task: () => Promise<unknown>, success?: () => void) => {
+    setWriteError('');
+    setNotice('');
+    try {
+      await task();
+      success?.();
+    } catch (e) {
+      setWriteError(toErrorMessage(e));
+    }
   };
 
-  const quickAccept = (item: CandidateItem) => {
-    void controller.actions.accept(item);
-    showUndo(item.id, tr('已收录：') + item.title);
-  };
+  const quickDismiss = (item: CandidateItem, reason = '') =>
+    commit(
+      () => controller.actions.dismiss(item.id, reason),
+      () => showUndo(item.id, item.title),
+    );
+
+  const quickAccept = (item: CandidateItem) =>
+    commit(
+      () => controller.actions.accept(item),
+      () => showUndo(item.id, tr('已收录：') + item.title),
+    );
 
   const openDetail = (item: CandidateItem) => {
     setDetail(item);
@@ -201,6 +217,16 @@ export default function InboxWorkspace(props: {
         </div>
       </div>
 
+      {writeError && (
+        <p role="alert" className="text-sm text-yj-warn">
+          {writeError}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm text-yj-success">
+          {notice}
+        </p>
+      )}
       {undo && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-yj-info-line bg-yj-pale px-3.5 py-2 text-sm">
           <span className="truncate">{undo.text}</span>
@@ -208,8 +234,10 @@ export default function InboxWorkspace(props: {
             size="sm"
             variant="ghost"
             onClick={() => {
-              void controller.actions.restore(undo.id);
-              setUndo(null);
+              void commit(
+                () => controller.actions.restore(undo.id),
+                () => setUndo(null),
+              );
             }}
           >
             <Undo2 className="h-4 w-4" /> {tr('撤销')}
@@ -241,15 +269,17 @@ export default function InboxWorkspace(props: {
                 const nextTags = tags.includes(tag)
                   ? tags.filter((x) => x !== tag)
                   : [...tags, tag];
-                void controller.actions.dismiss(
-                  it.id,
-                  nextTags.join('、').slice(0, REASON_MAX_LEN),
+                void commit(() =>
+                  controller.actions.dismiss(
+                    it.id,
+                    nextTags.join('、').slice(0, REASON_MAX_LEN),
+                  ),
                 );
               }}
               onCustomReason={(it, customReason) => {
-                void controller.actions.dismiss(it.id, customReason);
+                void commit(() => controller.actions.dismiss(it.id, customReason));
               }}
-              onRestore={(it) => void controller.actions.restore(it.id)}
+              onRestore={(it) => void commit(() => controller.actions.restore(it.id))}
               onOpenDetail={openDetail}
               onOpenUrl={(url) => controller.openExternalUrl(url)}
               onOpenAbout={openAbout}
@@ -270,7 +300,18 @@ export default function InboxWorkspace(props: {
       )}
 
       <InboxDetailDialog
-        detail={detail}
+        detail={
+          detail && (state.feed.items.find((it) => it.id === detail.id) ?? detail)
+        }
+        onOpenRecord={(id) => {
+          setDetail(null);
+          props.onOpenRecord?.(id);
+        }}
+        onAppended={(changed) => {
+          setWriteError('');
+          setNotice(changed ? tr('已追加到正式记录') : tr('这段观点已在笔记中'));
+          setDetail(null);
+        }}
         questions={questions}
         zoteroKeyHint={detail && zoteroHint?.id === detail.id ? zoteroHint.key : null}
         onClose={() => setDetail(null)}
@@ -279,6 +320,8 @@ export default function InboxWorkspace(props: {
           setDetail(null);
         }}
         onAccepted={(title) => {
+          setWriteError('');
+          setNotice('');
           showUndo(detail?.id || '', tr('已收录：') + title);
           setDetail(null);
         }}

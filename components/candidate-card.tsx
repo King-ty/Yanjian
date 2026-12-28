@@ -170,7 +170,17 @@ export function CandidateCard({
             <Check className="h-4 w-4" /> {tr('收录')}
           </Button>
         )}
-        {item.status !== 'dismissed' && (
+        {item.status === 'accepted' && (
+          <Button
+            size="sm"
+            variant="secondary"
+            data-action="perspective"
+            onClick={() => onOpenDetail(item)}
+          >
+            {tr('查看记录或追加观点')}
+          </Button>
+        )}
+        {item.status === 'pending' && (
           <>
             <Button
               variant="secondary"

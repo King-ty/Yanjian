@@ -18,9 +18,23 @@ import { buildRecordKeyIndex, canonicalKeyFor } from './domain/dedup.ts';
 
 export interface ActionDeps {
   store: LocalStore;
+  onCreated?: (record: RecordEntry) => void;
   onLocalEdit?: () => void;
   now?: () => Date;
   deviceId?: string;
+}
+
+function acceptedRecord(
+  state: WorkspaceState,
+  item: { id: string; about?: string },
+  url: string,
+): RecordEntry | undefined {
+  if (Object.hasOwn(state.records, item.id)) return state.records[item.id];
+  if (item.about) return;
+  const { key, strong } = canonicalKeyFor({ url });
+  if (!strong) return;
+  const id = buildRecordKeyIndex(Object.values(state.records)).get(key);
+  return id ? state.records[id] : undefined;
 }
 
 export function createActions(deps: ActionDeps) {
@@ -86,55 +100,77 @@ export function createActions(deps: ActionDeps) {
         >
       > = {},
     ): Promise<string> {
-      const snap = deps.store.getSnapshot().state;
-      const kind: RecordKind =
-        overrides.kind || (item.category === '论文' ? 'paper' : 'note');
-      const rawLinks =
-        overrides.links !== undefined
-          ? overrides.links
-          : item.about && snap.records[item.about]?.kind === 'question'
-            ? [item.about]
-            : [];
-      const links = validLinksFor(snap, rawLinks, item.id);
-      const record: RecordEntry = {
-        id: item.id,
-        kind,
-        title: (overrides.title ?? item.title).trim(),
-        topic: (overrides.topic ?? item.topic).trim(),
-        url: overrides.url ?? item.url,
-        starred: overrides.starred ?? false,
-        updatedAt: nowIso(),
-        links,
-        body: overrides.body ?? item.body,
-      };
-      if (!validRecord(record))
-        throw new Error('收录字段不合法，请检查标题、URL 和正文长度');
-
-      if (!item.about) {
-        const { key, strong } = canonicalKeyFor({
-          url: record.url,
-          title: record.title,
-        });
-        const existingId = strong
-          ? buildRecordKeyIndex(Object.values(snap.records)).get(key)
-          : undefined;
-        if (existingId && existingId !== item.id) {
-          const existing = snap.records[existingId];
-          if (!overrides.kind || overrides.kind === existing?.kind) {
-            await deps.store.transact((tx) => tx.deleteDecision(item.id));
-            notify();
-            return existingId;
-          }
-        }
-      }
-
+      let id = item.id;
+      let changed = false;
+      let created: RecordEntry | undefined;
       await deps.store.transact((tx) => {
-        tx.deleteTombstone(record.id);
-        tx.putRecord(record);
-        tx.deleteDecision(item.id);
+        const snap = tx.state;
+        const existing = acceptedRecord(snap, item, overrides.url ?? item.url);
+        // An explicit, distinct kind can still create a separate reading note.
+        // It can never change the kind or contents of an existing ID.
+        if (
+          existing &&
+          (existing.id === item.id ||
+            !overrides.kind ||
+            overrides.kind === existing.kind ||
+            overrides.kind === (item.category === '论文' ? 'paper' : 'note'))
+        ) {
+          id = existing.id;
+        } else {
+          const kind: RecordKind =
+            overrides.kind || (item.category === '论文' ? 'paper' : 'note');
+          const rawLinks =
+            overrides.links ??
+            (item.about && snap.records[item.about]?.kind === 'question'
+              ? [item.about]
+              : []);
+          const record: RecordEntry = {
+            id,
+            kind,
+            title: (overrides.title ?? item.title).trim(),
+            topic: (overrides.topic ?? item.topic).trim(),
+            url: overrides.url ?? item.url,
+            starred: overrides.starred ?? false,
+            updatedAt: nowIso(),
+            links: validLinksFor(snap, rawLinks, id),
+            body: overrides.body ?? item.body,
+          };
+          if (!validRecord(record))
+            throw new Error('收录字段不合法，请检查标题、URL 和正文长度');
+          tx.deleteTombstone(id);
+          tx.putRecord(record);
+          created = record;
+          changed = true;
+        }
+        if (snap.decisions[item.id]) {
+          tx.deleteDecision(item.id);
+          changed = true;
+        }
       });
-      notify();
-      return record.id;
+      if (changed) notify();
+      if (created) deps.onCreated?.(created);
+      return id;
+    },
+
+    async appendPerspective(item: CandidateItem, text: string): Promise<boolean> {
+      const content = text.trim();
+      if (!content) throw new Error('追加内容不能为空');
+      let changed = false;
+      await deps.store.transact((tx) => {
+        const current = acceptedRecord(tx.state, item, item.url);
+        if (!current || current.id !== item.recordId)
+          throw new Error('正式记录已变化，请重新打开候选');
+        const source = (item.source || item.task).replace(/[\r\n]+/g, ' ');
+        const block = '### ' + source + ' · ' + item.date + '\n\n' + content;
+        if (('\n\n' + current.body + '\n\n').includes('\n\n' + block + '\n\n')) return;
+        const body = current.body ? current.body + '\n\n' + block : block;
+        const next = { ...current, body, updatedAt: nowIso() };
+        if (!validRecord(next)) throw new Error('追加后正文长度超出上限');
+        tx.putRecord(next);
+        changed = true;
+      });
+      if (changed) notify();
+      return changed;
     },
 
     async saveRecord(entry: RecordEntry) {
