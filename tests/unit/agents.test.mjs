@@ -11,7 +11,7 @@ import { safeError } from '../../agents/store.mjs';
 const program=name=>fileURLToPath(new URL('../../agents/'+name,import.meta.url));
 const raw=await readFile(program('example.json'),'utf8');
 const report=JSON.parse(raw);
-const target='inbox/2026-01-05-agent-demo-1.json';
+const target='inbox/2026/01/05/agent-demo-1.json';
 const sample={id:'n1',body:'abc 一二三',title:'Test',topic:'Usage',url:'',kind:'note',starred:false,
   updatedAt:'2026-01-05T10:12:30.000Z',links:[]};
 const desktop={version:1,entries:[sample,{...sample,id:'n2',title:'another',body:'xyz'}]};
@@ -153,7 +153,10 @@ test('GitHub creates exactly the requested review file without a SHA and verifie
     switch(url){
       case host:return Response.json(repo);
       case host+'/git/trees/main':return tree([{type:'tree',mode:'040000',path:'inbox',sha:folder}]);
-      case host+'/git/trees/'+folder:return tree(!bytes?[]:[{type:'blob',mode:'100644',path:target.slice(6),sha:file,size:bytes.length}]);
+      case host+'/git/trees/'+folder:return tree(!bytes?[]:[{type:'tree',mode:'040000',path:'2026',sha:'4'.repeat(40)}]);
+      case host+'/git/trees/'+'4'.repeat(40):return tree([{type:'tree',mode:'040000',path:'01',sha:'5'.repeat(40)}]);
+      case host+'/git/trees/'+'5'.repeat(40):return tree([{type:'tree',mode:'040000',path:'05',sha:'6'.repeat(40)}]);
+      case host+'/git/trees/'+'6'.repeat(40):return tree([{type:'blob',mode:'100644',path:'agent-demo-1.json',sha:file,size:bytes.length}]);
       case host+'/git/blobs/'+file:
         reads++;
         return Response.json({sha:file,encoding:'base64',content:bytes.toString('base64'),size:bytes.length});
@@ -420,4 +423,23 @@ test('local inbox reads v2 decisions shards so dismissed about reviews keep stat
   for(const page of [JSON.parse(cli.stdout),JSON.parse(JSON.parse(mcp.stdout.trim().split('\n')[1]).result.content[0].text)]) {
     assert.deepEqual(page.items.map(i=>[i.id,i.status,i.reason]),board.items.map(i=>[i.id,i.status,i.reason]));
   }
+});
+
+test('legacy delivery keys are reserved, even after a switch to dated writes',async t=>{
+ const env=writable(await setup(t));
+ const old='inbox/2026-01-05-agent-demo-1.json';
+ await mkdir(join(env.YANJIAN_DIR,'inbox'));
+ await writeFile(join(env.YANJIAN_DIR,old),JSON.stringify(report));
+ const same=await invoke('submit',report,env);
+ assert.equal(same.path,old);
+ assert.equal(same.status,'unchanged');
+ await assert.rejects(invoke('submit',{...report,items:[{...report.items[0],body:'different'}]},env),/overwrite/);
+ await assert.rejects(readFile(join(env.YANJIAN_DIR,target),'utf8'),{code:'ENOENT'});
+});
+test('nested local symlink cannot redirect a dated write',async t=>{
+ const env=writable(await setup(t));
+ await mkdir(join(env.YANJIAN_DIR,'inbox'));
+ await symlink('../data',join(env.YANJIAN_DIR,'inbox','2026'));
+ await assert.rejects(invoke('submit',report,env),/directory/);
+ await assert.rejects(readFile(join(env.YANJIAN_DIR,'data/01/05/agent-demo-1.json')),{code:'ENOENT'});
 });

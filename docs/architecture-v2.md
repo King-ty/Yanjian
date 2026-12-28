@@ -82,7 +82,7 @@ tests/
 The data repository **does not need migration or renaming** and remains **Private**.
 
 - Report readers accept both `inbox/YYYY-MM-DD-<task>.json` and `inbox/YYYY/MM/DD/<task>.json`. The complete task includes any batch suffix. A day and task identify one immutable delivery. Matching JSON in both layouts counts once. Conflicting copies stop the operation. A date query lists the original folder and only the requested day’s ancestors. Full sync follows changed tree IDs even for late deliveries. The local tree cache format changes once to discover previously invisible subfolders.
-- Human triage and sync never overwrite or rewrite `inbox/` files. Readers preserve candidate IDs, date/task validation, source, cursor offsets and aliases across moves. The release of read compatibility does not move any files or switch writers.
+- Human triage and sync never overwrite or rewrite `inbox/` files. Readers preserve candidate IDs, date/task validation, source, cursor offsets and aliases across moves. New submissions use the dated path and compare both paths on every pinned retry. A matching legacy report returns its original location. Historical data moves only through the optional migration tool.
 - `records/<kind>/<id>.md` — exact 8 frontmatter keys (`id, kind, title, topic, url, starred, updatedAt, links`) + body; `formatRecord`/`parseRecord` round-trip and golden fixtures are pinned in `tests/unit/domain-golden.test.mjs` and `tests/unit/library-script.test.mjs`. `candidateId` tuples without `about` remain byte-identical.
 - `data/aliases.json`, `data/integrations.json`, `interests.md` — same paths and schemas. `integrations.json` stores non-secret settings and external links only.
 
@@ -138,7 +138,7 @@ Routes:
 - `GET /auth/config` → `{ clientId }` (public).
 - `POST /auth/oauth/exchange` → OAuth token exchange (CORS allowlist + redirect_uri allowlist + PKCE + owner ID check).
 - `GET /api/agent/v1/inbox` returns each recommendation with its own attribution and review status. Human triage in the web, mobile and plugin clients groups all ordinary recommendations with the same normalized DOI or URL. `foldRecommendations` retains each source. Group membership comes from the active workspace and alias map. A single edit writes or clears all affected monthly decisions. Only the user creates a formal record. The reports remain immutable.
-- `POST /api/agent/v1/submissions` (`buildSubmission` with `forcedSource` = token's `agent`; writes ONLY `inbox/<date>-agent-<slug>[-<batch>].json` via `createImmutableInboxFile` with CAS retry and content-level idempotency; returns 201 `created` / 200 `unchanged` / 409 on content conflict — legacy-compatible response contract).
+- `POST /api/agent/v1/submissions` (`buildSubmission` with `forcedSource` = token's `agent`; writes ONLY `inbox/YYYY/MM/DD/agent-<slug>[-<batch>].json` via `createImmutableInboxFile` with CAS retry and content-level idempotency; returns 201 `created` / 200 `unchanged` / 409 on content conflict — legacy-compatible response contract).
 - `POST /api/agent/v1/check` scans formal records, negative feedback, and the latest `CHECK_INBOX_REPORT_LIMIT` (12) inbox report files across days (~23 GitHub subrequests, safely below Workers' 50 cap), independent of server UTC date.
 - `GET /api/agent/v1/interests`, `GET /api/agent/v1/feedback`, `GET /api/agent/v1/records`, `GET /api/agent/v1/records/:id` — compatible routes, bounded reads.
 - Everything else (`/api/v1/*`, token minting routes, arbitrary paths) returns 404 for agent tokens.

@@ -1,5 +1,10 @@
-import { validateReport, candidateId, reportLimit } from './reports.ts';
+import { validateReport, candidateId, reportLimit, reportLocation } from './reports.ts';
 import type { Report } from './types.ts';
+
+export function isAgentTarget(path: string) {
+  const location = reportLocation(path);
+  return !!location && location.dated === path && location.task.startsWith('agent-');
+}
 
 const taskFullRe = /^agent-[a-z0-9][a-z0-9-]{0,23}$/;
 const batchRe = /^[a-z0-9][a-z0-9-]{0,7}$/;
@@ -113,7 +118,8 @@ export function buildSubmission(
     ...(source ? { source } : {}),
     items: raw.items as Report['items'],
   };
-  const path = 'inbox/' + (date as string) + '-' + fullTask + '.json';
+  const path =
+    'inbox/' + (date as string).replaceAll('-', '/') + '/' + fullTask + '.json';
   assertOk(
     validateReport(canonical, path),
     'Invalid report. Check category, field lengths and HTTPS URLs.',

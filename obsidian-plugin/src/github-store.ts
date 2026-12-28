@@ -3,6 +3,7 @@
 // Pure TypeScript (no `obsidian` imports) so it runs in Node unit tests unchanged.
 
 import {
+  assertRepositoryIdentity,
   createGitHubTransport,
   type GitHubTransport,
 } from '../../lib/sync/github-transport.ts';
@@ -54,12 +55,15 @@ export function createObsidianStore(
   let cfg = { ...initial };
   let transport: GitHubTransport | null = null;
   let transportKey = '';
+  let pinnedId: number | undefined;
+  let generation=0;
   // Per-instance local store so separate tests/configs never share mutable state.
   const store = createMemoryLocalStore();
 
   const engine = new SyncEngine({
     store,
     getTransport,
+    expectedRepoId:()=>pinnedId,
     lock: { run: (work) => work() },
     branch: () => cfg.branch || 'main',
     sleep: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 200))),
@@ -74,14 +78,13 @@ export function createObsidianStore(
     }
     const key = cfg.ownerRepo + '|' + cfg.token + '|' + cfg.branch;
     if (!transport || transportKey !== key) {
+      const session=generation;
       const fetchImpl = (async (
         input: unknown,
         init?: RequestInit,
       ): Promise<Response> => {
-        const url =
-          typeof input === 'string'
-            ? input
-            : (input as { url: string }).url;
+        if (generation!==session) throw new Error('工作区已切换');
+        const url = typeof input === 'string' ? input : (input as { url: string }).url;
         const headers: Record<string, string> = {};
         if (init?.headers) {
           new Headers(init.headers).forEach((v, k) => {
@@ -100,8 +103,7 @@ export function createObsidianStore(
           headers,
           ...(body !== undefined ? { body } : {}),
         });
-        const status =
-          res.status >= 200 && res.status <= 599 ? res.status : 502;
+        const status = res.status >= 200 && res.status <= 599 ? res.status : 502;
         const nullBody = status === 204 || status === 304;
         return new Response(nullBody ? null : res.text, {
           status,
@@ -127,16 +129,23 @@ export function createObsidianStore(
     },
 
     updateConfig(next: Partial<ObsidianStoreConfig>) {
-      cfg = { ...cfg, ...next };
+      const updated={...cfg,...next};
+      if(updated.ownerRepo!==cfg.ownerRepo||updated.branch!==cfg.branch||updated.token!==cfg.token) {
+        generation++;
+        transport=null;
+        if(updated.ownerRepo.trim().toLowerCase()!==cfg.ownerRepo.trim().toLowerCase()) pinnedId=undefined;
+      }
+      cfg=updated;
     },
 
     async verifyConnection(): Promise<{ fullName: string }> {
       const t = getTransport();
       const meta = await t.getRepoMeta();
-      if (meta.private !== true || meta.archived) {
-        throw new Error('数据仓库必须是 Private 私有且未归档的仓库');
-      }
+      if (t!==getTransport()) throw new Error('工作区已切换');
+      assertRepositoryIdentity(meta,t.ownerRepo,pinnedId);
       await t.getBranchHead(cfg.branch || 'main');
+      if (t!==getTransport()) throw new Error('工作区已切换');
+      pinnedId=meta.id;
       return { fullName: meta.full_name };
     },
 
@@ -183,9 +192,7 @@ export function createObsidianStore(
           await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
         }
       }
-      throw lastError instanceof Error
-        ? lastError
-        : new Error('同步失败，请稍后重试');
+      throw lastError instanceof Error ? lastError : new Error('同步失败，请稍后重试');
     },
 
     async submitNote(input: {
@@ -215,13 +222,22 @@ export function createObsidianStore(
           },
         ],
       });
-      const status = await getTransport().createImmutableInboxFile({
+      let location = built.path;
+      const t=getTransport();
+      const meta=await t.getRepoMeta();
+      if(t!==getTransport()) throw new Error('工作区已切换');
+      assertRepositoryIdentity(meta,t.ownerRepo,pinnedId,true);
+      pinnedId=meta.id;
+      const status = await t.createImmutableInboxFile({
+        onLocation: (path) => {
+          location = path;
+        },
         branch: cfg.branch || 'main',
         path: built.path,
         text: built.text,
         opId: crypto.randomUUID(),
       });
-      return { path: built.path, status };
+      return { path: location, status };
     },
   };
 }

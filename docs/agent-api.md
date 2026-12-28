@@ -4,6 +4,8 @@
 
 当前线上架构下，这套 API 由**极简网关 Worker**（`gateway/worker.ts` 路由；本仓库线上地址为 `https://research-desk.yanjian-lab.workers.dev`）提供，网关直接用服务端 secret `GITHUB_VAULT_TOKEN` 读写你的 GitHub 私有数据仓库，网关自身不依赖 Durable Object。网页本人浏览与筛选**不走**这套 API（由浏览器直连 GitHub 同步）。旧版单体 Worker 代码已在切槽验证后从工作区退役（完整源码保留在清理前的 git 提交历史与所有者备份中）。
 
+网关投递前会核验目标仓库名、私有状态、归档状态和写入权限。建议在网关私有配置中指定 `DATA_REPO_ID`（GitHub 仓库数字 ID），防止同名仓库被替换。身份不匹配时返回 403，不上传候选内容。请勿把实际配置提交到代码仓库。
+
 ## 与人的登录凭据严格隔离
 
 | 对比项 | 人用网页登录（V2：OAuth 用户 Token 或 Fine-grained PAT） | **Agent 接入 Token**（`agt:`） |
@@ -11,7 +13,7 @@
 | 用途 | 你自己的浏览器网页同步与设置 | 外部 Agent / 自动化脚本 |
 | 可访问路径 | 浏览器直连 `api.github.com`（数据私库）与网关 `/auth/oauth/exchange`、`/auth/agent-tokens`（需 Owner 身份） | **仅限网关 `/api/agent/v1/*`**。网关本身不提供 `/api/v1/*`（请求它返回 **`404`**），未定义的网关路径同样 **`404`**；携带非白名单浏览器 `Origin` 头的请求一律 **`403`** |
 | 写正式库 (`records/`) | 可以（浏览器直连 GitHub 非强推 CAS 提交） | **永远不能**（网关没有给 `agt:` 提供写正式库端点） |
-| 写 `daily` / `weekly` / 已有 inbox 文件 | 不涉及（外部定时任务写不可变报告） | **永远不能**（只能新建 `inbox/<date>-agent-<slug>[-<batch>].json`） |
+| 写 `daily` / `weekly` / 已有 inbox 文件 | 不涉及（外部定时任务写不可变报告） | **永远不能**（只能新建 `inbox/YYYY/MM/DD/agent-<slug>[-<batch>].json`） |
 | 签发/吊销 Token | 本人登录网页调网关 `/auth/agent-tokens`（网关实时调 GitHub `/user` 校验数字 ID 等于 `OWNER_ID` 且对私有数据仓库有写权限），或本地 `scripts/agt-token.mjs` | **永远不能**：`agt:` 过不了 `requireOwnerGitHubAuth` 的 GitHub `/user` 校验（在白名单 `Origin` 下返回 **`401`**；无白名单 `Origin` 时先返回 **`403`**） |
 | 投递来源 `source` | 由客户端传入 | **强制绑定为签发时填写的 `agent` 标识**，防止伪造其他 Agent 来源 |
 
@@ -98,6 +100,8 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 
 ### 投递候选（多批次与幂等）
 
+新报告按投递日期写入年、月、日三级目录。重试会检查同一日期和任务在两种布局中的实际内容，响应中的 `path` 指向实际文件。相同内容复用原件，冲突返回 409，不覆盖、不迁移。
+
 `POST /api/agent/v1/submissions`（`Content-Type: application/json`）
 
 ```json
@@ -122,7 +126,7 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 - `date`：合法 `YYYY-MM-DD` 日期。
 - `task`：`agent-<slug>`（1–24 位后缀），**禁止 `daily` / `weekly` / `start`**。
 - `batch`（可选）：1–8 位小写字母/数字/短横线。服务端把最终文件名任务标识规范化为 `task + '-' + batch`（拼接后 `agent-` 后缀总长不超过 24 字符，超长会明确报错提示缩短 slug）。
-  - 例：`task="agent-kimi", batch="am"` -> 文件名 `inbox/<date>-agent-kimi-am.json`，而存储报告 `source` 被强制设为 Token 绑定的 `'kimi'`（即使请求里写了 `source: "spoof"` 也会被覆盖）。
+  - 例：`task="agent-kimi", batch="am"` -> 文件名 `inbox/YYYY/MM/DD/agent-kimi-am.json`，而存储报告 `source` 被强制设为 Token 绑定的 `'kimi'`（即使请求里写了 `source: "spoof"` 也会被覆盖）。
   - 同一 Agent 上午 `batch="am"`、下午 `batch="pm"` 生成两个独立不可变文件，网页和白板按干净来源 `kimi` 归类与筛选。
   - 不传 `batch` 时保持旧规则（`task` 原样作为文件名后缀）。`validate` 离线校验也遵循同样的 `batch` 规范化规则。
 - `items`：1–8 条，每条 5 个必需字段 `category, topic, title, url, body`（同 v1 校验）+ 可选 `about`（已有正式记录 ID 或候选 ID，`1–64` 位字母/数字/`_-`），可用于投递**交叉评议、补充证据或冲突提醒**（研笺 UI 会把 `about` 渲染成卡片上的关联按钮）。

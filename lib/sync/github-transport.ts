@@ -26,6 +26,32 @@ export interface RepoMeta {
   full_name: string;
   default_branch?: string;
   archived?: boolean;
+  permissions?: { push?: boolean };
+}
+
+export function assertRepositoryIdentity(
+  meta: RepoMeta,
+  ownerRepo: string,
+  expectedRepoId?: number,
+  requirePush = false,
+) {
+  if (meta.archived)
+    throw new SyncError('blocked', '数据仓库必须是 Private 私有且未归档的仓库');
+  if (meta.private !== true)
+    throw new SyncError('blocked', '为保护研究隐私，数据仓库必须是 Private 私有仓库');
+  if (
+    !Number.isSafeInteger(meta.id) ||
+    meta.id < 1 ||
+    meta.full_name?.toLowerCase() !== ownerRepo.toLowerCase() ||
+    (expectedRepoId !== undefined && meta.id !== expectedRepoId)
+  )
+    throw new SyncError('blocked', '仓库数字 ID 与预期不符');
+  const perms = meta.permissions;
+  if (requirePush && perms?.push === false)
+    throw new SyncError(
+      'blocked',
+      '该 Token 对此仓库只有读取权限，请使用具备 Contents 读写权限的 Fine-grained Token',
+    );
 }
 
 export type TreeOptions = {
@@ -58,6 +84,7 @@ export interface GitHubTransport {
     path: string;
     text: string;
     sourceSlug?: string;
+    onLocation?: (path: string) => void;
     opId: string;
   }): Promise<'created' | 'unchanged'>;
 }
@@ -341,9 +368,10 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
       return null;
     },
 
-    async createImmutableInboxFile({ branch, path, text, opId }) {
+    async createImmutableInboxFile({ branch, path, text, opId, onLocation }) {
       assertSafeRelativePath(path);
-      if (!path.startsWith('inbox/') || !reportPath.test(path)) {
+      const loc = reportLocation(path);
+      if (!loc) {
         throw new SyncError(
           'blocked',
           'Inbox file path must be a valid immutable inbox report',
@@ -352,9 +380,13 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
       const op = opId || crypto.randomUUID();
       for (let attempt = 0; attempt < 5; attempt++) {
         const head = await this.getBranchHead(branch);
-        const existing = (await this.readFilesAt(head, [path])).get(path) ?? null;
-        if (existing !== null) {
-          if (jsonEquivalent(existing, text)) return 'unchanged';
+        const twins = await this.readFilesAt(head, [loc.dated, loc.legacy]);
+        const existing = [loc.dated, loc.legacy].filter((p) => twins.get(p) != null);
+        if (existing.length) {
+          if (existing.every((p) => jsonEquivalent(twins.get(p)!, text))) {
+            onLocation?.(existing[0]);
+            return 'unchanged';
+          }
           throw new SyncError(
             'blocked',
             '同名候选文件已存在但内容不同，禁止覆盖不可变文件',
@@ -375,9 +407,14 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
           if (err instanceof AmbiguousCommitError) {
             // Check whether commit already landed before retrying.
             const latest = await this.getBranchHead(branch);
-            const landed = (await this.readFilesAt(latest, [path])).get(path) ?? null;
-            if (landed !== null && jsonEquivalent(landed, text)) {
-              return 'created';
+            const landed = await this.readFilesAt(latest, [loc.dated, loc.legacy]);
+            const paths = [loc.dated, loc.legacy].filter((p) => landed.get(p) != null);
+            if (
+              paths.length &&
+              paths.every((p) => jsonEquivalent(landed.get(p)!, text))
+            ) {
+              onLocation?.(paths[0]);
+              return paths.includes(path) ? 'created' : 'unchanged';
             }
             throw err;
           }

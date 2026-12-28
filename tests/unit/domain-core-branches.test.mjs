@@ -160,7 +160,7 @@ test('paginateCandidates handles stale cursor paths (found predecessor and past-
 test('buildSubmission batch, source and about validation branches', async () => {
   const base = { date: '2026-12-25', task: 'agent-kimi', items: [item()] };
   const b1 = buildSubmission({ ...base, batch: 'am' });
-  assert.equal(b1.path, 'inbox/2026-12-25-agent-kimi-am.json');
+  assert.equal(b1.path, 'inbox/2026/12/25/agent-kimi-am.json');
   assert.equal(b1.report.source, 'kimi');
   assert.equal(b1.report.task, 'agent-kimi-am');
 

@@ -58,6 +58,19 @@ test('Obsidian plugin store: private repo gate, triage format compatibility, CAS
   const pubFake = createFakeGitHub({ ownerRepo: 'o/pub', privateRepo: false, initialFiles: fixtureFiles() });
   const pubStore = createObsidianStore({ ownerRepo: 'o/pub', branch: 'main', token: 'tok' }, bridgeRequestFn(pubFake));
   await assert.rejects(pubStore.verifyConnection(), /Private 私有/);
+  const before = pubFake.commitCount();
+  await assert.rejects(pubStore.submitNote({ title:'Local',body:'Private synthetic note' }), /Private 私有/);
+  assert.equal(pubFake.commitCount(),before);
+
+  const first = createFakeGitHub({ ownerRepo:'o/test',repoId:1 });
+  const other = createFakeGitHub({ ownerRepo:'o/test',repoId:2 });
+  let bridge = bridgeRequestFn(first);
+  const target = createObsidianStore({ ownerRepo:'o/test',branch:'main',token:'tok' }, (request)=>bridge(request));
+  await target.verifyConnection();
+  bridge = bridgeRequestFn(other);
+  const n = other.commitCount();
+  await assert.rejects(target.submitNote({ title:'Local',body:'Sample' }),/ID/);
+  assert.equal(other.commitCount(),n);
 
   // Normal private repo flow.
   const fake = createFakeGitHub({ ownerRepo: 'o/data', initialFiles: fixtureFiles() });
