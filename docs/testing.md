@@ -803,7 +803,7 @@ test('example', async (t) => {
   - **`actionButton` 参数补齐与兜底回归**：`ReminderRequestAlarm` 补上 `actionButton: [{ title: '关闭', type: reminderAgentManager.ActionButtonType.ACTION_BUTTON_TYPE_CLOSE }]`，保留 `ringDuration: 0`（尊重系统通知响铃开关）、`slotType: SERVICE_INFORMATION`、`daysOfWeek: [1..7]` 与 `getAllValidReminders()` 按 `reminderId + notificationId` 双重回读核验。hvigorw 编译通过；本地离线签名包开启每日提醒时正确回退 `定时状态：已排上每日提醒 · 原生模式：app-timer-fallback`、`原生详情：1700002`（截图 `harmony-s5-03-daily-fallback-card.jpeg` 已人工查看），关闭开关后 `dailyCancelled: true`。若 owner 后续换入带 `agentreminder` 能力的华为 Profile，同一 `try` 分支直接走原生 `agent-reminder`（零代码改动），失败才回退兜底。
 - **鸿蒙原生代理提醒 Profile 验收脚本 `scripts/qa/harmony-agent-reminder-verify.py`**：
   - 支持 `--self-check`（纯本地不连设备，6 组断言全部通过）与 `--p7b <路径> [--udid <UDID>]`（解析 `.p7b` 内嵌 JSON，严格校验 `bundle-info.bundle-name` 必须等于目标包名（拒绝借用 LifeLog 等其他 App 的 Profile）、`app-services-capabilities` 含 `com.huawei.service.notification.agentreminder`、`issuer` 不能为本地离线签 `pki_internal`、调试 Profile 的 `debug-info.device-ids` 绑定检查），不匹配以非零退出码明确报错并列出原因。
-  - **诚实边界与申请进度**：真华为 `app_gallery` 签发且含代理提醒能力的 `.p7b` 需在 owner 的华为开发者账号下开通「开放能力管理 → 代理提醒」并手动新建调试 Profile 后获得。**owner 已于 2026-12-26 23:07 在开发者后台完成提交，「我的申请」实测状态为「审核中」**（官方审核约 **3 个工作日**；包名 `app.yanjian.mobile`，应用分类设为 `应用 / 效率` 并通过系统检测，发布国家或地区设为「特定国家或地区 → 仅中国大陆」并通过系统检测，使用场景选「学习类提醒」，按官方模板填场景描述 222/512 字，上传 JPG 格式场景截图；全程由 owner 亲手点击最终「提交」）。实测该表单**举证材料限 1 个附件且规则要求 JPG 场景截图**，应用分类与上线国家由「应用信息检测结果」自动联网校验（两项绿勾即可，无需另传分类截图）。申请材料包（`01-功能场景截图.png`、`02-应用分类截图.png` 与说明）备在仓库外 `~/.config/yanjian-qa/harmony-application-pack/`。审核通过后仍需：① 回「开放能力管理 → 开放能力申请」勾选「代理提醒」能力开关并保存；② 到「开发者管理 → ID、证书和 Profile → Profile」**手动**新建调试 Profile（不要用 DevEco 自动签名）并下载 `.p7b`。拿到真 Profile 后的 `VerifyCloudCapability success`、强杀/重启准点触发实测**仍标记为外部依赖待办，未冒充已测**。
+  - **诚实边界与申请进度**：真华为 `app_gallery` 签发且含代理提醒能力的 `.p7b` 需在 owner 的华为开发者账号下开通「开放能力管理 → 代理提醒」并手动新建调试 Profile 后获得。**owner 于 2026-12-26 23:07 在开发者后台完成提交（当日「我的申请」状态为「审核中」）；2026-12-28 16:46 互动中心系统通知确认「您的服务申请已通过。对应能力已供您使用。」**（官方审核约 **3 个工作日**；包名 `app.yanjian.mobile`，应用分类设为 `应用 / 效率` 并通过系统检测，发布国家或地区设为「特定国家或地区 → 仅中国大陆」并通过系统检测，使用场景选「学习类提醒」，按官方模板填场景描述 222/512 字，上传 JPG 格式场景截图；全程由 owner 亲手点击最终「提交」）。实测该表单**举证材料限 1 个附件且规则要求 JPG 场景截图**，应用分类与上线国家由「应用信息检测结果」自动联网校验（两项绿勾即可，无需另传分类截图）。申请材料包（`01-功能场景截图.png`、`02-应用分类截图.png` 与说明）备在仓库外 `~/.config/yanjian-qa/harmony-application-pack/`。审核通过后仍需：① 回「开放能力管理 → 开放能力申请」勾选「代理提醒」能力开关并保存；② 到「开发者管理 → ID、证书和 Profile → Profile」**手动**新建调试 Profile（不要用 DevEco 自动签名）并下载 `.p7b`。拿到真 Profile 后的 `VerifyCloudCapability success`、强杀/重启准点触发实测**仍标记为外部依赖待办，未冒充已测**。
 
 ### 9.5 本轮新踩坑速查与复跑要点（全部实测踩过）
 
@@ -1446,3 +1446,17 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 - **边界与未触碰项核验**：
   - Worker 未重部署：只读 `wrangler deployments list` 显示线上 `research-desk` 最新部署仍为 **`2026-12-28T06:13:10.438Z`**（版本 `fb682422-11a5-4122-bea2-b70c66c603e4`，早于本 goal 开始时间）；`git diff d66afa8..4dd46d1 -- gateway wrangler.jsonc` 为空（`gateway/` 与默认 `wrangler.jsonc` 未改一行）。
   - 华为 AGC 审核线未做任何操作（`0.7.4 (704)` 上架与公开测试继续按原流程审核）；LifeLog 目录仅只读查阅未修改任何文件；私有数据仓库 `Yanjian-data` 历史与内容未被本轮功能或测试写入改动（HEAD 保持 `4701401`）。
+
+### 19.7 华为「代理提醒」能力审批通过与商店审核状态复核（2026-12-28 晚实测）
+
+- **操作通道**：内置浏览器（`mcp__desktop_browser__run`）后台不可见标签页，纯只读查看与截图，未点击撤销审核、未修改表单、未点上架/提审，全程零 Mac 鼠标键盘事件；结束后自建标签已全部关闭。
+- **「代理提醒」服务开通申请已审核通过（不是商店上架审核）**：
+  - 通知来源：华为开发者「互动中心」系统通知，发送时间 `2026-12-28 16:46`，标题「服务开通申请 服务：代理提醒 应用名称：研笺」。列表左侧状态标签显示「已关闭」，经点入正文核实其含义为**工单会话已办结关闭**（底部显示「当前会话已结束」），并非驳回。
+  - 正文原文：「尊敬的开发者：您的服务申请已通过。对应能力已供您使用。审核意见：后续请严格按照约定的场景使用代理提醒能力。若发现通过此能力发送其他场景的消息，将会立即禁用权益，带来的影响应用自行承担。感谢您的理解与支持。」
+  - 官方约束：申请时填报场景为「学习类提醒」，后续若启用该能力必须严格限于该约定场景使用，不可挪作他用。
+  - 与当前工程的关系：自 `v0.7.3` 起鸿蒙通知已改用 `WorkScheduler` 后台拉取 + `notificationManager.publish` 本地通知（因为「拉到新候选才通知」需要在触发时执行代码拉 GitHub，而代理提醒只会在到点弹出排程时写死的文案），`reminderAgentManager` 在 `ets/` 源码中调用数为 0，`module.json5` 权限白名单仅 `ohos.permission.INTERNET`。因此本次仅把白名单资格状态在文档中更新为「已通过」，**未在代码中启用 `PUBLISH_AGENT_REMINDER`、未新建含 `agentreminder` 能力的 Profile、未改变通知架构**；含该能力 Profile 的真机 `VerifyCloudCapability success` 实测仍为未开展边界（README 中「不依赖审核中的代理提醒配额」措辞已同步更新为「不依赖代理提醒配额」）。
+- **商店两条线仍为「正在审核」（未过审、不可点上架）**：同日约 18:24 与 18:35 两次独立进入 AGC 应用后台复核：
+  - 正式上架（版本类型「全网发布」）`0.7.4 (704)`：左侧菜单为黄点「`0.7.4` 正在审核」；「版本历史记录」最新状态为「正在审核」（`2026-12-27 22:30:57`），「审核意见」列为空，右上按钮为「撤销审核 / 催审」体系。因提审时上架时间设为「审核通过立即上架」，后续正式版一旦人工审核通过会由华为自动上架，无需手动点上架。
+  - 公开测试 `0.7.4 (704)`：「测试版本列表」状态列显示「正在…」，操作列为「撤销审核」，仍未过审。
+  - 另注意互动中心同列表有另一款应用 `0.3.3` 的「上架申请审核未通过」通知，属于其他应用，不可误读为本项目上架被拒或过审。
+- **环境踩坑记录（内置浏览器通知权限弹窗）**：访问华为「消息中心」（`/message-center/myMessage`）时，页面会自动调用浏览器通知权限请求（非点击触发），在内置浏览器中触发 `WAITING_FOR_USER`（site permission prompt: notifications）守卫，导致后续 `page.visual.click` 与 `tab.navigate` 被拒绝。只读操作 `page.visual.snapshot` 不受影响可正常读正文；若需继续点击/导航，直接 `browser.close_tab` 销毁该标签页（弹窗随之消失），再用直链开新标签页读取，不要在弹窗挂起时重试点击或绕路。
