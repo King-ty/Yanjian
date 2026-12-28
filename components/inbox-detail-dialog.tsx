@@ -1,3 +1,4 @@
+import { useDemoMode } from './demo-context.tsx';
 import { useState } from 'react';
 import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { ExternalLink, Star } from 'lucide-react';
@@ -70,6 +71,7 @@ function DetailBody({
   onAccepted: (title: string) => void;
 }) {
   const controller = useController();
+  const demo = useDemoMode();
   const { tr } = useI18n();
   const [kind, setKind] = useState<RecordKind>(
     detail.category === '论文' ? 'paper' : 'note',
@@ -117,7 +119,7 @@ function DetailBody({
           {detail.source || detail.task}
         </div>
         <DialogTitle className="mt-1">{detail.title}</DialogTitle>
-        {detail.url && (
+        {!demo.active && detail.url && (
           <a
             href={detail.url}
             target="_blank"

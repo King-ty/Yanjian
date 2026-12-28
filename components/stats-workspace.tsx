@@ -347,9 +347,7 @@ export default function StatsWorkspace() {
           {tr('统计')}
         </h1>
         <p className="mt-1 text-sm text-yj-muted">
-          {tr(
-            '全部基于本机已同步数据即时计算，不联网、不打分；用来判断哪个来源和哪种反馈真正有用。',
-          )}
+          {tr('根据本机资料计算来源表现和审核结果，不需要联网。')}
         </p>
       </div>
 

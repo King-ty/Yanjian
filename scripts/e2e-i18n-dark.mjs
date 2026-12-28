@@ -251,9 +251,9 @@ export async function runI18nDarkFlow({ chromium, siteUrl }) {
     await dp.waitForFunction(() => (document.querySelector('[data-testid="inbox-stats"]')?.textContent || '').includes('12'), null, { timeout: 10000 });
 
     await dp.locator('[data-candidate-id]').first().locator('[data-action="dismiss"]').click();
-    await dp.waitForFunction(() => (document.querySelector('[data-testid="inbox-stats"]')?.textContent || '').includes('已忽略 1'), null, { timeout: 10000 });
+    await dp.waitForFunction(() => (document.querySelector('[data-testid="inbox-stats"]')?.textContent || '').includes('已忽略 3'), null, { timeout: 10000 });
     await dp.locator('[data-candidate-id]').nth(1).locator('[data-action="accept"]').click();
-    await dp.waitForFunction(() => (document.querySelector('[data-testid="inbox-stats"]')?.textContent || '').includes('已收录 1'), null, { timeout: 10000 });
+    await dp.waitForFunction(() => (document.querySelector('[data-testid="inbox-stats"]')?.textContent || '').includes('已收录 3'), null, { timeout: 10000 });
 
     await dp.setViewportSize({ width: 320, height: 800 });
     await assertNoHorizontalOverflow(dp, 'demo mode inbox 320px');

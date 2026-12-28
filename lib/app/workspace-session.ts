@@ -40,6 +40,7 @@ export function createWorkspaceSession(deps: {
   connection: ConnectionConfig;
   store: LocalStore;
   allowed: () => boolean;
+  held: () => boolean;
   current: () => boolean;
   lifecycle?: LifecyclePort;
   onChange: () => void;
@@ -145,9 +146,22 @@ export function createWorkspaceSession(deps: {
     },
   });
 
+  let deferred = false;
+  function requestDelivery() {
+    if (deps.held()) {
+      deferred = true;
+      return;
+    }
+    deferred = false;
+    external.resumeZotero();
+  }
+  function holdBackground(held: boolean) {
+    syncCoord.holdBackground(held);
+    if (!held && deferred) requestDelivery();
+  }
   const unsubscribe = store.subscribe((s) => {
     deps.onData();
-    if (s.meta.zoteroJobs) external.resumeZotero();
+    if (s.meta.zoteroJobs) requestDelivery();
   });
   function stop() {
     active = false;
@@ -156,5 +170,15 @@ export function createWorkspaceSession(deps: {
     syncCoord.stop();
     unsubscribe();
   }
-  return { store, key, credentials, actions, external, syncCoord, stop };
+  return {
+    store,
+    key,
+    credentials,
+    actions,
+    external,
+    syncCoord,
+    stop,
+    requestDelivery,
+    holdBackground,
+  };
 }

@@ -140,6 +140,11 @@ export function createSyncCoordinator(deps: {
       queue.dispose();
     },
 
+    holdBackground(held: boolean) {
+      if (held) queue.pause();
+      else queue.resume();
+    },
+
     setAutoSyncEnabled(enabled: boolean) {
       if (!enabled) queue.pause();
       else if (deps.canAutoSync()) queue.request();

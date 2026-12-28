@@ -82,6 +82,7 @@ export function createMockController(initialState = {}, overrides = {}) {
     get calls() { return calls; },
     actions: { ...baseActions, ...(overrides.actions || {}) },
     setGatewayUrl: syncRecord('setGatewayUrl', undefined),
+    setDemoActive: syncRecord('setDemoActive', undefined),
     setAutoSyncEnabled: syncRecord('setAutoSyncEnabled', undefined),
     connectWithPat: record('connectWithPat', undefined),
     openLocalWorkspace:record('openLocalWorkspace',undefined),

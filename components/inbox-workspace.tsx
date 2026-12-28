@@ -115,6 +115,7 @@ export default function InboxWorkspace(props: {
   const openDetail = (item: CandidateItem) => {
     setDetail(item);
     setZoteroHint(null);
+    if (demo.active) return;
     void controller
       .findZoteroMatch(item)
       .then((m) => {
@@ -154,7 +155,7 @@ export default function InboxWorkspace(props: {
             })}
           </p>
         </div>
-        {!state.githubConnected && (
+        {!demo.active && !state.githubConnected && (
           <Button variant="secondary" size="sm" onClick={props.goSettings}>
             {tr('连接 GitHub 同步')}
           </Button>
@@ -323,9 +324,11 @@ export default function InboxWorkspace(props: {
             {state.ready ? tr('这里暂时没有候选') : tr('正在加载本机数据…')}
           </p>
           <p className="mt-2 text-sm">
-            {state.githubConnected
-              ? tr('Agent 投递新报告后，点击右上角同步即可拉取。')
-              : tr('可先去「设置」连接私有 GitHub 数据仓库，或稍后配置。')}
+            {demo.active
+              ? tr('可以切换到「全部」查看记录，或重置示例重新体验。')
+              : state.githubConnected
+                ? tr('Agent 投递新报告后，点击右上角同步即可拉取。')
+                : tr('可先去「设置」连接私有 GitHub 数据仓库，或稍后配置。')}
           </p>
           {!demo.active && !state.githubConnected && (
             <div className="mx-auto mt-4 max-w-md rounded-xl border border-yj-line bg-yj-surface p-3.5 text-left">

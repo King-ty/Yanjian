@@ -484,3 +484,24 @@ test('a conflict arriving during automatic lookup prevents the write by record e
   assert.equal(posts().length, 0);
   assert.ok(store.getSnapshot().state.records[id]);
 });
+
+test('demo defers newly observed primary deliveries and resumes only eligible jobs', async t=>{
+ const {app,rows,posts,store}=await setup(t);
+ await app.setZoteroMode('immediate');
+ app.setDemoActive(true);
+ // Represents a separate view finishing an edit in the primary store.
+ await app.actions.accept(rows[0]);
+ await tick();
+ assert.equal(posts().length,0);
+ assert.ok(store.getSnapshot().meta.zoteroJobs[rows[0].id]);
+ app.setDemoActive(false);
+ await until(()=>app.getState().integrations.links?.[rows[0].id]?.zotero?.key);
+ assert.equal(posts().length,1);
+ await app.setZoteroMode('manual');
+ app.setDemoActive(true);
+ await app.actions.accept(rows[1]);
+ app.setDemoActive(false);
+ await tick();
+ assert.equal(posts().length,1);
+ assert.equal(app.getState().zoteroMode,'manual');
+});

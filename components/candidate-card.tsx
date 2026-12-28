@@ -1,3 +1,4 @@
+import { useDemoMode } from './demo-context.tsx';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ExternalLink, Undo2, Check, Ellipsis } from 'lucide-react';
 import type { CandidateItem } from '@/lib/domain/types.ts';
@@ -106,6 +107,7 @@ export function CandidateCard({
   match,
 }: CandidateCardProps) {
   const { tr, locale } = useI18n();
+  const demo = useDemoMode();
   const sep = locale === 'en' ? ', ' : '、';
   const aboutId = item.about;
   const parts = reasonParts(item.reason);
@@ -308,7 +310,7 @@ export function CandidateCard({
           </div>
         )}
         <div className="ml-auto flex items-center gap-0 sm:gap-1">
-          {item.url && (
+          {!demo.active && item.url && (
             <button
               type="button"
               data-action="original"

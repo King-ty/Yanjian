@@ -68,8 +68,6 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   退出演示: 'Exit demo',
   '无需账号与网络，即可在本机体验收件箱筛选、忽略理由、收录与统计。演示数据仅保存在本次会话内存中，退出演示即清除，绝不写入或同步到任何仓库。':
     'No account or network needed to try inbox triage, dismiss reasons, accepting and statistics locally. Demo data lives only in session memory, is cleared on exit, and never syncs to any repository.',
-  '当前正在体验本机演示数据（仅内存、不联网、不写仓库）。':
-    'Demo mode active: demo data stays in memory only (no network, nothing written to your repository).',
   '无需登录即可体验：一键载入虚构演示候选，在本机试用忽略理由、收录与统计，不会触碰你的任何仓库。':
     'No sign-in needed: load synthetic demo candidates to try dismiss reasons, accepting and statistics locally without touching your repository.',
   观点来源: 'Perspective from',
@@ -94,4 +92,13 @@ export const enInbox: Record<keyof typeof zhInbox, string> = {
   推荐截止日期: 'Recommended through',
   起始日期不能晚于截止日期: 'Start date must be on or before end date',
   '匹配推荐 {{date}} · {{source}}': 'Matched delivery {{date}} · {{source}}',
+  离线演示: 'Offline demo',
+  '虚构资料 · 仅本机': 'Sample data · Offline',
+  重置示例: 'Reset demo',
+  示例问题: 'Sample question',
+  '语言和主题与日常使用共用。重置或退出会清除本次示例改动。':
+    'Language and theme also apply outside the demo. Resetting or leaving clears your sample edits.',
+  重置: 'Reset',
+  '可以切换到「全部」查看记录，或重置示例重新体验。':
+    'Switch to All to see reviewed items, or reset the demo to start over.',
 };

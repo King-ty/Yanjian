@@ -25,6 +25,7 @@ import { runTimeline } from './e2e-timeline.mjs';
 import { runSourceStats } from './e2e-source-stats.mjs';
 import { runRepositorySetup } from './e2e-setup.mjs';
 import { runQuestionRelations } from './e2e-question.mjs';
+import { runDemo } from './e2e-demo.mjs';
 import { runUploadBatches } from './e2e-upload-batches.mjs';
 import { runWorkspaceSwitch } from './e2e-workspace.mjs';
 import { runQualityE2E } from './e2e-quality.mjs';
@@ -587,6 +588,7 @@ const allSuites = [
   ['source-stats', () => runSourceStats({ chromium, webkit, siteUrl, bridgeGitHub, shotDir })],
   ['setup', () => runRepositorySetup({ chromium, webkit, siteUrl, bridgeGitHub, shotDir })],
   ['question', () => runQuestionRelations({ chromium, webkit, siteUrl, bridgeGitHub, shotDir })],
+  ['demo', () => runDemo({ chromium, webkit, siteUrl, bridgeGitHub, shotDir })],
   ['batches', () => runUploadBatches({ chromium, siteUrl, bridgeGitHub })],
 ];
 try {

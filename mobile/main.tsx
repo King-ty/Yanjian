@@ -155,8 +155,8 @@ async function main() {
     if (drainingShared) return;
     drainingShared = true;
     try {
-      if (navigateToInbox) window.location.hash = '#inbox';
       const urls = await facade.consumeSharedUrls();
+      if (navigateToInbox && urls.length) window.location.hash = '#inbox';
       for (const u of urls) {
         try {
           await submitSharedUrlImpl(u);

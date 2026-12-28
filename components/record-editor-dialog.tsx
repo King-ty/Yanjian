@@ -1,3 +1,4 @@
+import { useDemoMode } from './demo-context.tsx';
 import { useState } from 'react';
 import { bridgeErrorText } from '@/lib/i18n/errors.ts';
 import { Trash2 } from 'lucide-react';
@@ -52,6 +53,7 @@ function EditorBody({
   onClose: () => void;
 }) {
   const controller = useController();
+  const demo = useDemoMode();
   const { tr } = useI18n();
   const [rec, setRec] = useState<RecordEntry>(initial.record);
   const [error, setError] = useState('');
@@ -73,7 +75,9 @@ function EditorBody({
           {initial.isNew ? tr('新建正式库记录') : tr('编辑正式库记录')}
         </DialogTitle>
         <DialogDescription>
-          {tr('保存后立即写入本机 IndexedDB，并在后台同步到私有 Git 仓库。')}
+          {demo.active
+            ? tr('改动只保留在演示中。重置或退出后清除。')
+            : tr('先保存到本机。连接私库后，可手动同步或开启自动同步。')}
         </DialogDescription>
       </DialogHeader>
 
@@ -186,7 +190,7 @@ function EditorBody({
               onClose();
             }}
           >
-            {tr('确认删除（可同步墓碑）')}
+            {tr('确认删除')}
           </Button>
         )}
         <Button variant="secondary" onClick={onClose}>

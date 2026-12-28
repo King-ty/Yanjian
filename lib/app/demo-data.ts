@@ -1,205 +1,217 @@
-import type { Report } from '../domain/types.ts';
+import type { Category, RecordEntry, Report, ReportItem } from '../domain/types.ts';
+import { calendarDay, dayOffset } from '../domain/inbox-groups.ts';
+import { candidateId } from '../domain/reports.ts';
 import type { LocalStore } from '../platform/types.ts';
 
-interface DemoSeedItem {
-  category: '论文' | '开源' | '研究' | '新闻' | '兴趣' | '博客';
-  topic: string;
-  url: string;
-  zhTitle: string;
-  zhBody: string;
-  enTitle: string;
-  enBody: string;
-}
-
-const SEEDS: Array<{
-  task: string;
-  source: string;
-  dayOffset: number;
-  items: DemoSeedItem[];
-}> = [
-  {
-    task: 'agent-demo1',
-    source: 'chatgpt',
-    dayOffset: 0,
-    items: [
-      {
-        category: '论文',
-        topic: 'RL 后训练容错',
-        url: 'https://arxiv.org/abs/2601.01001',
-        zhTitle: '示例：用异步 actor 池隔离 rollout 故障，把训练中断率压到接近零',
-        zhBody:
-          '虚构演示候选（ChatGPT）：作者把推理 rollout worker 放进可独立重启的隔离池，训练主进程只消费带版本号的经验批次。理由是和你关注的「故障续跑而不只是快速报错」直接相关，值得看看它的队列背压设计。',
-        enTitle:
-          'Demo: isolating rollout failures with an async actor pool to keep training running',
-        enBody:
-          'Synthetic demo item (ChatGPT): isolates rollout workers in restartable pools and lets trainers consume versioned batches. Included because fault continuation (not just fast failure) is relevant to your research profile.',
-      },
-      {
-        category: '开源',
-        topic: '本地优先同步',
-        url: 'https://github.com/example-lab/local-merge-kit',
-        zhTitle: '示例：零依赖 CRDT 字段级合并小库，适合个人 Markdown 笔记同步',
-        zhBody:
-          '虚构演示候选（ChatGPT）：强调无需中心化服务器的三方合并策略，带完整冲突回放测试集。可对比研笺当前的字段级合并与冲突人工裁决取舍。',
-        enTitle: 'Demo: dependency-free field-level merge toolkit for Markdown notes',
-        enBody:
-          'Synthetic demo item (ChatGPT): field-level three-way merge with a conflict replay suite and no central server. Useful to compare against manual conflict review.',
-      },
-      {
-        category: '论文',
-        topic: '长上下文检索',
-        url: 'https://arxiv.org/abs/2601.01002',
-        zhTitle: '示例：先检索论证结构再检索原文，长综述问答准确率提升 9%',
-        zhBody:
-          '虚构演示候选（ChatGPT）：把论文摘要与实验结论拆成两层索引，避免长文档切块丢失因果关系。样本只在 3 个领域验证，泛化边界需要注意。',
-        enTitle:
-          'Demo: retrieving argument graphs before raw passages for long surveys',
-        enBody:
-          'Synthetic demo item (ChatGPT): two-level index separating claims from evidence passages, reporting +9% QA accuracy on three domains with limited cross-domain evaluation.',
-      },
-      {
-        category: '开源',
-        topic: 'Zotero 周边工具',
-        url: 'https://github.com/example-lab/zotero-tag-triage',
-        zhTitle: '示例：命令行批量整理 Zotero 未读标签与失效链接的检查器',
-        zhBody:
-          '虚构演示候选（ChatGPT）：只做元数据批处理不改 PDF，支持干跑预览和 JSON 报告导出，适合嵌入每周整理脚本。',
-        enTitle: 'Demo: CLI checker for stale tags and broken links in Zotero metadata',
-        enBody:
-          'Synthetic demo item (ChatGPT): metadata-only batch triage with dry-run previews and JSON reports; never touches PDF files.',
-      },
-      {
-        category: '研究',
-        topic: '实验可复现性',
-        zhTitle: '示例：社区复测 40 篇小模型推理论文，仅 23 篇默认脚本可一键复跑',
-        zhBody:
-          '虚构演示候选（ChatGPT）：统计复跑失败主要来自未固定的随机种子与隐藏依赖版本。提醒我们评估新论文时先看环境锁定与最小复现脚本。',
-        enTitle: 'Demo: reproducibility audit of 40 small-model inference papers',
-        enBody:
-          'Synthetic demo item (ChatGPT): only 23 of 40 audited papers rerun out of the box; failures mostly trace to unpinned seeds and implicit dependency versions.',
-        url: 'https://arxiv.org/abs/2601.01003',
-      },
-    ],
-  },
-  {
-    task: 'agent-demo2',
-    source: 'kimi',
-    dayOffset: 0,
-    items: [
-      {
-        category: '论文',
-        topic: 'MoE 路由数值稳定',
-        url: 'https://arxiv.org/abs/2601.01004',
-        zhTitle: '示例：用确定性 top-k 平局裁决消除 MoE 专家路由的非确定性抖动',
-        zhBody:
-          '虚构演示候选（Kimi）：在概率几乎相等的 token 上，默认并行排序会因浮点微差选不同专家。该文给出硬件无关的稳定 tie-break 哈希，代价是极小的额外计算。',
-        enTitle: 'Demo: deterministic tie-breaking for stable MoE expert routing',
-        enBody:
-          'Synthetic demo item (Kimi): replaces non-deterministic tie resolution with a hardware-independent hash so borderline tokens route identically across runs.',
-      },
-      {
-        category: '开源',
-        topic: 'AI Agent 评测',
-        url: 'https://github.com/example-lab/agent-trace-lens',
-        zhTitle: '示例：开源多 Agent 工具调用轨迹对比查看器，支持离线 HTML 报告',
-        zhBody:
-          '虚构演示候选（Kimi）：把多个 Agent 对同一问题的检索路径并排展示，适合用来分析外部 Agent 推荐理由质量，而不把数据交给云端。',
-        enTitle: 'Demo: offline trace comparison viewer for multi-agent tool calls',
-        enBody:
-          'Synthetic demo item (Kimi): side-by-side comparison of tool-call traces exported as self-contained offline HTML reports.',
-      },
-      {
-        category: '博客',
-        topic: '个人知识管理',
-        url: 'https://blog.example.com/local-first-inbox-workflow',
-        zhTitle: '示例：为什么「先收件箱快筛，再进主力笔记库」比全自动收藏更省心力',
-        zhBody:
-          '虚构演示候选（Kimi）：作者分享自己每天 10 分钟处理候选流的规则，强调给拒绝理由打标签能让后续检索输入更准。',
-        enTitle:
-          'Demo: why triage-first beats automatic collecting for research inboxes',
-        enBody:
-          'Synthetic demo item (Kimi): a practitioner workflow of ten-minute daily triage where explicit dismiss reasons improve later retrieval.',
-      },
-      {
-        category: '兴趣',
-        topic: '研究品味与判断',
-        url: 'https://arxiv.org/abs/2601.01005',
-        zhTitle: '示例：用负反馈样例反向约束文献推荐提示词的可行性小实验',
-        zhBody:
-          '虚构演示候选（Kimi）：对比只给正向兴趣和同时给负向样例时，Agent 推荐命中率的变化。实验规模小但结论和你的负反馈账本设计呼应。',
-        enTitle: 'Demo: conditioning literature recommendations on negative examples',
-        enBody:
-          'Synthetic demo item (Kimi): a small study comparing positive-only versus positive-plus-negative prompts; aligns with your feedback ledger.',
-      },
-    ],
-  },
-  {
-    task: 'agent-demo3',
-    source: 'claude',
-    dayOffset: 1,
-    items: [
-      {
-        category: '论文',
-        topic: '多模态文档理解',
-        url: 'https://arxiv.org/abs/2601.01006',
-        zhTitle: '示例：轻量版面模型与 VLM 分阶段读论文图表，显存占用减半',
-        zhBody:
-          '虚构演示候选（Claude）：先用规则筛掉纯装饰图，再把关键图表交给视觉模型精读，在学术图表问答基准上成本明显下降。适合做「值不值得精读」的粗筛参考。',
-        enTitle:
-          'Demo: staged figure reading cuts memory use while preserving QA accuracy',
-        enBody:
-          'Synthetic demo item (Claude): filters decorative figures with cheap layout rules before sending key figures to a vision-language model.',
-      },
-      {
-        category: '开源',
-        topic: '静态站点与隐私',
-        url: 'https://github.com/example-lab/private-notes-static',
-        zhTitle: '示例：把 Markdown 笔记发布为带密码保护的纯静态页面',
-        zhBody:
-          '虚构演示候选（Claude）：所有渲染在构建期完成、无需后端，强调读者端解密而非服务端鉴权；适合看本地优先内容外部分享的边界。',
-        enTitle:
-          'Demo: publishing Markdown notes as encrypted static pages without a backend',
-        enBody:
-          'Synthetic demo item (Claude): build-time rendering with client-side decryption and zero server-side session state.',
-      },
-      {
-        category: '研究',
-        topic: '文献综述自动化',
-        url: 'https://arxiv.org/abs/2601.01007',
-        zhTitle: '示例：系统综述筛选中，人工只看 AI 高置信候选项会漏掉多少关键论文？',
-        zhBody:
-          '虚构演示候选（Claude）：模拟不同自动化阈值下的召回率损失，结论支持「AI 排序但不替人做最终排除」的工作流定位。',
-        enTitle:
-          'Demo: recall loss when humans review only high-confidence AI candidates',
-        enBody:
-          'Synthetic demo item (Claude): simulates recall under automation thresholds; supports keeping final exclusion decisions with humans.',
-      },
-    ],
-  },
-];
+const questionId = 'demo-review';
+const discussion = 'agent-willow';
 
 export function buildDemoReports(
   nowMs: number,
   english: boolean,
 ): Array<{ path: string; report: Report }> {
-  return SEEDS.map((batch) => {
-    const date = new Date(nowMs - batch.dayOffset * 86400000)
-      .toISOString()
-      .slice(0, 10);
-    const report = {
-      date,
-      task: batch.task,
-      source: batch.source,
-      items: batch.items.map((it) => ({
-        title: english ? it.enTitle : it.zhTitle,
-        category: it.category,
-        url: it.url,
-        topic: it.topic,
-        body: english ? it.enBody : it.zhBody,
-      })),
-    };
-    return { path: 'inbox/' + date + '-' + batch.task + '.json', report };
+  const today = calendarDay(new Date(nowMs));
+  const day = (n: number) => dayOffset(today, -n);
+  const t = (zh: string, en: string) => (english ? en : zh);
+  const topic = t('证据检索', 'Evidence retrieval');
+  const item = (
+    key: string,
+    title: string,
+    body: string,
+    category: Category = '论文',
+    about?: string,
+  ): ReportItem => ({
+    category,
+    topic,
+    url: key ? 'https://example.org/yanjian-demo/' + key : '',
+    title: t('示例：', 'Demo: ') + title,
+    body,
+    ...(about ? { about } : {}),
   });
+  const batch = (age: number, source: string, items: ReportItem[]) => {
+    const date = day(age),
+      task = 'agent-' + source;
+    return {
+      path: 'inbox/' + date.replaceAll('-', '/') + '/' + task + '.json',
+      report: { date, task, source, items },
+    };
+  };
+  const shared = (summary: string) =>
+    item(
+      'shortlist',
+      t('先找证据，再给长综述排序', 'Shortlist evidence before ranking a long review'),
+      summary,
+    );
+  // A legacy ID makes a stable, explicit parent for the reply in both languages.
+  const parent = 'AUTO-' + day(1) + '-' + discussion + '-1';
+  return [
+    batch(0, 'willow', [
+      shared(
+        t(
+          '把摘要和图注分开检索，再合并候选。可以在详情里对比三个来源，保留最有用的看法。',
+          'Retrieve abstracts and captions separately. Compare the three perspectives in Details before keeping one.',
+        ),
+      ),
+      item(
+        'reader',
+        t('可离线回放检索结果的阅读器', 'An offline retrieval viewer'),
+        t(
+          '用固定样本复查排序位置，支持逐页查看遗漏段落。',
+          'Inspect missed passages one page at a time using a fixed sample.',
+        ),
+        '开源',
+      ),
+      item(
+        'plots',
+        t('图表里的反例会被摘要漏掉吗？', 'Can a chart contradict its abstract?'),
+        t(
+          '对照图注和原文，单独统计改变结论的图表。',
+          'Compare captions with the text and count figures that change a conclusion.',
+        ),
+      ),
+      item(
+        'labels',
+        t('让两位读者独立标注证据', 'Two independent readers label the evidence'),
+        t(
+          '先记录分歧，再比较标注标准。',
+          'Record disagreements before comparing the annotation rules.',
+        ),
+        '研究',
+      ),
+    ]),
+    batch(0, 'maple', [
+      shared(
+        t(
+          '补充实验只看了英文摘要。建议保留多语种对照，避免把语种差异当作排序改善。',
+          'The pilot only used English abstracts. Include a multilingual comparison to separate ranking from language effects.',
+        ),
+      ),
+      item(
+        'titles',
+        t('标题相同，版本却不同', 'Matching titles can hide different versions'),
+        t(
+          '分开记录预印本、正式版和勘误的时间戳。',
+          'Track the dates of preprints, final versions and corrections separately.',
+        ),
+      ),
+      item(
+        'queries',
+        t('问题改写对召回的影响', 'Query wording and recall'),
+        t(
+          '保留原问题作对照，用同一批资料重试关键词扩展。',
+          'Keep the original question as a control when expanding search terms.',
+        ),
+      ),
+      item(
+        'budget',
+        t('如何分配精读时间', 'A reading time budget'),
+        t(
+          '优先精读结论不一致的原文，并保留判断依据。',
+          'Read sources with conflicting conclusions first and preserve the reasons for your choice.',
+        ),
+        '博客',
+      ),
+      item(
+        'counter',
+        t('用反例测试检索遗漏', 'Testing for missed counterexamples'),
+        t(
+          '把已知反例藏在附录，测量不同窗口的召回率。',
+          'Place a known counterexample in the appendix and compare retrieval windows.',
+        ),
+      ),
+    ]),
+    batch(0, 'coral', [
+      shared(
+        t(
+          '按小节统计召回。正文和附录的差异可能比全篇平均值更有意义。',
+          'Measure recall by section. The gap between the main text and the appendix may matter more than the average.',
+        ),
+      ),
+      item(
+        'pilot',
+        t('为先导实验补一组盲测', 'Add a blind evaluation to the pilot'),
+        t(
+          '沿用原评议的题集，另留一组未见问题。检查两组是否得出一致结论。',
+          'Keep the original pilot and set aside unseen questions. Compare the two outcomes.',
+        ),
+        '研究',
+        parent,
+      ),
+      item(
+        'tables',
+        t('表格检索中保留列名', 'Keep column names in table retrieval'),
+        t(
+          '同一数字在不同列里含义不同。比较有无列名时的表现。',
+          'The same number may refer to different measures in different columns.',
+        ),
+      ),
+      item(
+        'audit',
+        t('复核长文的引文位置', 'Auditing citations in long texts'),
+        t(
+          '抽样核实每条引用是否真的支持对应结论。',
+          'Check whether sampled citations actually support each claim.',
+        ),
+        '开源',
+      ),
+      item(
+        'speed',
+        t('排序速度和阅读质量能否兼顾', 'Balancing ranking speed and reading quality'),
+        t(
+          '记录检索耗时，也记录研究者找到第一条可用证据的时间。',
+          'Record both retrieval latency and time to the first usable piece of evidence.',
+        ),
+      ),
+    ]),
+    batch(1, 'willow', [
+      item(
+        'proposal',
+        t('只用四份综述做检索评估', 'A pilot with just four reviews'),
+        t(
+          '先导结果适合提出假设，样本还不足以支持广泛结论。',
+          'This pilot can suggest a hypothesis, though the sample is too small for a general claim.',
+        ),
+        '研究',
+        questionId,
+      ),
+      shared(
+        t(
+          '早期版本在附录上的表现需要复核。',
+          'Recheck the earlier results on appendices.',
+        ),
+      ),
+    ]),
+    batch(2, 'maple', [
+      item(
+        'recall',
+        t('长综述里的证据召回', 'Evidence recall in long reviews'),
+        t(
+          '固定十个候选，分别核对正文、图注和附录中的证据。',
+          'At a fixed cutoff of ten, check evidence in text, captions and appendices separately.',
+        ),
+      ),
+    ]),
+    batch(3, 'coral', [
+      item(
+        'duplicate',
+        t('同一批短摘要的再分析', 'Another analysis of the same short abstracts'),
+        t(
+          '没有新语种或更长文档的样本。',
+          'The sample adds no new languages or longer texts.',
+        ),
+      ),
+    ]),
+    batch(4, 'willow', [
+      item(
+        'negative',
+        t('用负例校正检索排序', 'Negative examples for evidence ranking'),
+        t(
+          '将词汇相似、结论相反的段落纳入评估。',
+          'Include passages with similar wording but opposite conclusions.',
+        ),
+      ),
+    ]),
+  ];
 }
 
 export async function seedDemoStore(
@@ -208,12 +220,76 @@ export async function seedDemoStore(
   english: boolean,
 ): Promise<number> {
   await store.open();
-  const reports = buildDemoReports(nowMs, english);
+  const batches = buildDemoReports(nowMs, english);
+  const t = (zh: string, en: string) => (english ? en : zh);
+  const at = new Date(nowMs).toISOString();
+  const record = (
+    id: string,
+    kind: RecordEntry['kind'],
+    title: string,
+    body: string,
+  ): RecordEntry => ({
+    id,
+    kind,
+    title,
+    body,
+    starred: kind === 'question',
+    topic: t('证据检索', 'Evidence retrieval'),
+    url: '',
+    updatedAt: at,
+    links: kind === 'question' ? [] : [questionId],
+  });
+  const records = [
+    record(
+      questionId,
+      'question',
+      t('长综述里，怎样少漏掉反例？', 'How can a review find more counterexamples?'),
+      t(
+        '当前进度：区分正文和附录，复查只用摘要检索会漏掉的证据。',
+        'Compare main text and appendices. What would an abstract-only search miss?',
+      ),
+    ),
+    record(
+      'demo-note',
+      'note',
+      t('证据核对笔记', 'Evidence checklist'),
+      t('复查研究问题、样本和版本。', 'Check the question, sample and version.'),
+    ),
+    record(
+      'demo-idea',
+      'idea',
+      t('按语言分层抽样', 'Stratify by language'),
+      t(
+        '为语言较少的分组保留独立测试集。',
+        'Keep a separate test set for less represented languages.',
+      ),
+    ),
+  ];
+  const dismissed: Array<[string, string]> = [];
+  const aliases: Record<string, string> = {};
+  for (const { report } of batches) {
+    if (report.date === calendarDay(new Date(nowMs))) continue;
+    const item = report.items[0];
+    const id = await candidateId(report, item);
+    if (item.about) {
+      const legacy = 'AUTO-' + report.date + '-' + report.task + '-1';
+      aliases[id] = legacy;
+      dismissed.push([
+        legacy,
+        t('样本太小，需独立复验', 'Small sample, needs independent testing'),
+      ]);
+    } else if (report.source === 'coral') dismissed.push([id, '无新意']);
+    else records.push({ ...record(id, 'paper', item.title, item.body), url: item.url });
+  }
   await store.transact(
     (tx) => {
-      for (const r of reports) tx.addReport(r.path, r.report);
+      for (const r of batches) tx.addReport(r.path, r.report);
+      tx.setAliases(aliases);
+      for (const r of records) tx.putRecord(r);
+      for (const [id, reason] of dismissed)
+        tx.putDecision(id, { status: 'dismissed', reason, at, deviceId: 'demo' });
     },
     { remote: true },
   );
-  return reports.reduce((sum, r) => sum + r.report.items.length, 0);
+  return batches.reduce((n, b) => n + b.report.items.length, 0);
 }

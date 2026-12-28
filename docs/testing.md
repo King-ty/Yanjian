@@ -119,6 +119,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 
 | key | 覆盖内容 | 浏览器 |
 | --- | --- | --- |
+| `demo` | 主库含两种凭据、待推送和本地快照时，演示筛选、关联、来源、十次撤销、重置、切换和零外发 | Chromium / WebKit |
 | `question` | 研究问题、反向关联、回复、状态、原文和离线切换 | Chromium / WebKit |
 | `setup` | 本机使用、私库权限、空库确认、初始化重试、首次读取失败和跳过 Agent | Chromium / WebKit |
 | `source-stats` | 人工统计去重和来源对照、日月趋势、零样本、同来源重复、多来源重合、独立评议 | Chromium / WebKit |
