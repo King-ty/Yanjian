@@ -42,6 +42,7 @@
     "bench:resume": "node scripts/benchmark-resume.mjs",
     "bench:quick": "node --expose-gc scripts/benchmark.mjs --quick",
     "bench:compare": "node scripts/benchmark-compare.mjs",
+    "test:live:web": "YANJIAN_WEB_BASE=/Yanjian/ npm run build && node scripts/qa/live-browser.mjs",
     "qa:screens": "node scripts/qa/native-evidence.mjs",
     "mobile:web:build": "vite build --config vite.mobile.config.ts",
     "mobile:prepare": "node scripts/prepare-mobile.mjs",
