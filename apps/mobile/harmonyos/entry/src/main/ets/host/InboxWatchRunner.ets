@@ -1,6 +1,7 @@
 import { InboxTree, TreeEntry } from './InboxTree';
 import { WatchGitHub } from './WatchGitHub';
 import { http } from '@kit.NetworkKit';
+import { requestInBackground } from './NetworkTask';
 import { notificationManager } from '@kit.NotificationKit';
 import { common, wantAgent } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -185,25 +186,19 @@ function patchStatus(context: common.Context, summary: string, found: number, de
 }
 
 async function httpsGetText(url: string, token: string, accept: string): Promise<HttpText> {
-  const client = http.createHttp();
-  try {
-    const hdr: Record<string, string> = {
-      'User-Agent': 'Yanjian-Mobile/1.0',
-      'Accept': accept
-    };
-    if (token) hdr['Authorization'] = 'token ' + token;
-    const resp = await client.request(url, {
-      method: http.RequestMethod.GET,
-      header: hdr,
-      maxRedirects: 0,
-      connectTimeout: 20000,
-      readTimeout: 20000
-    });
-    const text = typeof resp.result === 'string' ? (resp.result as string) : '';
-    return { status: Number(resp.responseCode), text } as HttpText;
-  } finally {
-    try { client.destroy(); } catch (_) {}
-  }
+  const hdr: Record<string, string> = {
+    'User-Agent': 'Yanjian-Mobile/1.0',
+    'Accept': accept
+  };
+  if (token) hdr['Authorization'] = 'token ' + token;
+  const response = await requestInBackground(url, {
+    method: http.RequestMethod.GET,
+    header: hdr,
+    maxRedirects: 0,
+    connectTimeout: 20000,
+    readTimeout: 20000
+  }, false);
+  return { status: response.status, text: response.body } as HttpText;
 }
 
 async function publishWatchNotify(context: common.Context, title: string, body: string): Promise<boolean> {

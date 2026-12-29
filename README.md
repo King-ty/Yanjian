@@ -95,6 +95,8 @@ The header shows the number of pending edits. Click it to sync manually. With au
 
 Agents can filter by kind, linked question, topic, star and date. [Search](docs/library-index.md) supports both single-file and sharded indexes. Wide queries read up to four relevant preview files at a time and preserve the result order. Fetch the full record before citing a preview.
 
+On HarmonyOS, network requests run on a worker so a slow system proxy lookup can finish without blocking the app screen.
+
 Android and HarmonyOS reminders follow changed repository directories and count all new items across days. Path moves do not trigger duplicate alerts. Incomplete checks retain the last successful checkpoint. Full developer tests require JDK 17 or newer.
 
 Moving an indexed report to its dated path preserves question lookups when the date, task and contents are unchanged. The inbox reads both flat files and `inbox/YYYY/MM/DD/<task-with-batch>.json`. Identical copies count once, differing copies stop with a conflict. Updating the app does not move historical files. The [optional offline migration](docs/inbox-migration.md) supports read-only previews, verified backups, resume and rollback.
