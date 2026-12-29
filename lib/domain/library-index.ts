@@ -154,12 +154,26 @@ export async function openLibraryIndex(
       return { entry: row[0], partial: row[1] };
     });
   }
+  // A common search can touch every preview. Bound the number of decoded
+  // parts held at once, and consume each batch in the requested order.
+  async function visitPreviews(
+    plan: number[],
+    consume: (chunk: IndexedRecord[], index: number) => void,
+  ) {
+    const width = 4;
+    for (let start = 0; start < plan.length; start += width) {
+      const batch = plan.slice(start, start + width);
+      const chunks = await Promise.all(batch.map(previews));
+      for (const [i, chunk] of chunks.entries()) consume(chunk, batch[i]);
+    }
+  }
   return {
     sources,
     async forQuestion(id) {
       const scan = questionView(id);
-      for (let n = m.previews.length - 1; n >= 0; n--)
-        for (const record of (await previews(n)).reverse()) scan.add(record);
+      await visitPreviews([...m.previews.keys()].reverse(), (chunk) => {
+        for (const record of chunk.reverse()) scan.add(record);
+      });
       return scan.view;
     },
     async lookup(id) {
@@ -182,6 +196,8 @@ export async function openLibraryIndex(
       const found = await candidates(m, read, needle);
       const items: IndexPage['items'] = [];
       const selected = found ? [...found].sort((a, b) => a - b) : null;
+      const plan: number[] = [];
+      const starts: number[] = [];
       let end = m.count,
         total = 0;
       for (let n = m.previews.length - 1; n >= 0; n--) {
@@ -191,20 +207,24 @@ export async function openLibraryIndex(
         end = start;
         if (all && (visible + ref.count <= offset || visible >= offset + limit))
           continue;
-        if (selected && (selected.at(-1) ?? -1) < start) continue;
-        const chunk = await previews(n);
+        if (selected) {
+          if ((selected.at(-1) ?? -1) < start) continue;
+          while ((selected.at(-1) ?? -1) >= start) selected.pop();
+        }
+        starts[n] = start;
+        plan.push(n);
+      }
+      await visitPreviews(plan, (chunk, n) => {
+        const start = starts[n];
         for (let i = chunk.length - 1; i >= 0; i--) {
-          if (selected) {
-            if (selected.at(-1) !== start + i) continue;
-            selected.pop();
-          }
+          if (found && !found.has(start + i)) continue;
           const { entry, partial } = chunk[i];
           if (!all && !matches(entry)) continue;
-          const rank = all ? visible + chunk.length - i - 1 : total++;
+          const rank = all ? m.count - start - i - 1 : total++;
           if (rank >= offset && items.length < limit)
             items.push(indexHit(entry, partial));
         }
-      }
+      });
       if (all) total = m.count;
       return {
         scope: 'index',

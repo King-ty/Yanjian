@@ -93,7 +93,7 @@ The verified GitHub repository ID and branch select a local workspace. Switch ba
 
 The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload. If a reply is lost, the next sync checks the accepted commit before merging later edits. Competing changes to the same field still require review. In manual mode, click the pending count to upload your decision.
 
-Agents can filter by kind, linked question, topic, star and date. [Search](docs/library-index.md) supports both single-file and sharded indexes. Fetch the full record before citing a preview.
+Agents can filter by kind, linked question, topic, star and date. [Search](docs/library-index.md) supports both single-file and sharded indexes. Wide queries read up to four relevant preview files at a time and preserve the result order. Fetch the full record before citing a preview.
 
 Android and HarmonyOS reminders follow changed repository directories and count all new items across days. Path moves do not trigger duplicate alerts. Incomplete checks retain the last successful checkpoint. Full developer tests require JDK 17 or newer.
 
