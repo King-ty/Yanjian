@@ -37,7 +37,7 @@ function isBlockingError(e: { kind?: string; status?: number }): boolean {
   );
 }
 
-// Only explicit local edits and foreground/network events enqueue automatic work.
+// Only explicit lifecycle or scheduled events enqueue automatic work.
 // All runs execute on one serial promise chain (never overlapping). Generation guard
 // makes jobs enqueued before reset()/dispose() skip without touching live state.
 export class AutoSyncQueue {
@@ -115,19 +115,18 @@ export class AutoSyncQueue {
     return () => this.listeners.delete(listener);
   }
 
-  // Manual immediate sync: always runs once (even if autoSync disabled or caught up),
-  // serialized after any currently executing run. Covers automatic requests enqueued
-  // before this call started.
-  flushNow(): Promise<boolean> {
+  // Explicit clicks bypass the automatic mode switch. Lifecycle requests check
+  // it again at execution time so a queued exit cannot override manual mode.
+  flushNow(automatic = false): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false);
     this.cancelTimer();
     const target = this.requested;
     return this.enqueueRun(
-      false,
+      automatic,
       () => {
         this.completed = Math.max(this.completed, target);
       },
-      true,
+      !automatic,
     );
   }
 
@@ -260,12 +259,10 @@ export class AutoSyncQueue {
         if (this.blocked) {
           // A manual success or reset can unblock automatic work.
         } else if (this.requested > this.completed && this.allowed()) {
-          // Edits arriving while a batch is uploading are already debounced by the
-          // transfer. Only the successful batch may trigger an immediate follow-up.
-          if (result) {
-            this.cancelTimer();
-            this.startScheduled();
-          } else this.schedule();
+          // Only a distinct trigger, never an edit, can have queued a new job.
+          // A failed transfer waits for a fresh event, even once backoff expires.
+          if (result) this.schedule();
+          else this.completed = this.requested;
         } else {
           this.emit({ phase: 'idle' });
         }

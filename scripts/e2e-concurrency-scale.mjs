@@ -135,6 +135,7 @@ export async function runTwoTabsFlow({ chromium, siteUrl, verifyRemoteWithLibrar
     console.log('  cross-tab live propagation OK (card dismissed in A disappeared in idle B)');
 
     // 2. Concurrent disjoint dismissals in both tabs simultaneously -> both persist on GitHub.
+    await pageA.getByRole('button', {name: '立即同步', exact: true}).click();
     await waitUntil(() => dismissedIdsOnRemote(fake).has(targetCid), 25000, 'first dismissal synced to GitHub');
     const deskBefore = fake.readFileAtHead('data/desk.json');
 
@@ -149,6 +150,8 @@ export async function runTwoTabsFlow({ chromium, siteUrl, verifyRemoteWithLibrar
       pageB.locator(`[data-candidate-id="${cid2}"] [data-action="dismiss"]`).click(),
     ]);
 
+    await pageA.getByRole('button',{name:/^待同步\s*2$/}).waitFor();
+    await pageA.getByRole('button', {name: '立即同步', exact: true}).click();
     await waitUntil(() => {
       const d = dismissedIdsOnRemote(fake);
       return d.has(cid1) && d.has(cid2);
@@ -173,6 +176,8 @@ export async function runTwoTabsFlow({ chromium, siteUrl, verifyRemoteWithLibrar
       pageB.getByRole('button', { name: '保存', exact: true }).click(),
     ]);
 
+    await pageA.getByRole('button',{name:/^待同步\s*2$/}).waitFor();
+    await pageA.getByRole('button', {name: '立即同步', exact: true}).click();
     await waitUntil(() => {
       const f1 = fake.readFileAtHead('records/question/Q1.md') || '';
       const f2 = fake.readFileAtHead('records/question/Q2.md') || '';

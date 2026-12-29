@@ -167,6 +167,7 @@ export async function runI18nDarkFlow({ chromium, siteUrl }) {
     const deskBefore = fake.readFileAtHead('data/desk.json');
     const commitsBefore = fake.commitCount();
     await page.getByRole('button', { name: 'Not interested', exact: true }).first().click();
+    await page.getByRole('button', {name: 'Sync now', exact:true}).click();
     const deadline = Date.now() + 30000;
     while (fake.commitCount() < commitsBefore + 1 && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 200));

@@ -210,13 +210,16 @@ async function runBrowser(browserType, name) {
 
     assert.equal(await page.evaluate(() => window.candidateComputations), 0,
       'a warm local dismissal reuses stable candidate identities');
-    // AutoSyncQueue batches and pushes in background.
+    // Edits remain local until the user or lifecycle starts a sync.
+    await page.waitForTimeout(1250);
+    assert.equal(fake.commitCount(), commitsBefore, 'edits do not start a remote transfer');
+    await page.getByRole('button', {name: '立即同步', exact: true}).click();
     await page.waitForFunction((n) => false, null, { timeout: 1500 }).catch(() => {});
     const deadline = Date.now() + 45000;
     while (fake.commitCount() < commitsBefore + 1 && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 200));
     }
-    assert.equal(fake.commitCount(), commitsBefore + 1, 'one batched background commit landed on GitHub');
+    assert.equal(fake.commitCount(), commitsBefore + 1, 'one explicit batch commit landed on GitHub');
     assert.equal(fake.readFileAtHead('data/desk.json'), deskBefore, 'dismiss never rewrote desk.json in real browser flow');
 
     // Reload page -> IndexedDB persistence preserved and still connected.
@@ -231,6 +234,8 @@ async function runBrowser(browserType, name) {
     // Accept a candidate -> pushes Markdown record, library.mjs verify passes.
     const commitsBeforeAccept = fake.commitCount();
     await page.locator('[data-action="accept"]').first().click();
+    await page.getByRole('button', { name: /^待同步\s/ }).waitFor();
+    await page.getByRole('button', {name: '立即同步', exact: true}).click();
     const deadline2 = Date.now() + 45000;
     while (fake.commitCount() < commitsBeforeAccept + 1 && Date.now() < deadline2) {
       await new Promise((r) => setTimeout(r, 200));
@@ -296,7 +301,7 @@ async function runBrowser(browserType, name) {
 
     assert.deepEqual(errors, [], `${name} browser console/page errors: ${errors.join('; ')}`);
     await context.close();
-    console.log(`E2E [${name}] PASSED (mobile 390x844, strict CSP, 1-click triage -> batched GitHub commit, reload persistence, library verify)`);
+    console.log(`E2E [${name}] PASSED (mobile 390x844, strict CSP, local triage -> manual GitHub commit, reload persistence, library verify)`);
   } finally {
     await browser.close();
   }

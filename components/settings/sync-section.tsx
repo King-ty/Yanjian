@@ -40,7 +40,7 @@ export function SyncSection() {
           checked={state.autoSyncEnabled}
           onChange={(e) => controller.setAutoSyncEnabled(e.target.checked)}
         />
-        {tr('启用自动同步（点击合并后后台自动推送，回到前台时自动拉取）')}
+        {tr('启用自动同步（打开或返回时同步，离开时有修改才同步）')}
       </label>
       {state.workspaceKey && (
         <div className="space-y-2 text-xs text-yj-muted">

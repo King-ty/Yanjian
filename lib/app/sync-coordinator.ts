@@ -107,21 +107,23 @@ export function createSyncCoordinator(deps: {
             if (deps.canAutoSync()) queue.request();
           }),
           deps.lifecycle.onHidden(() => {
+            queue.pause();
             if (
               deps.canAutoSync() &&
               deps.store.getSnapshot().meta.dirtySince !== null
             ) {
-              void queue.flushNow().catch(() => {});
+              void queue.flushNow(true).catch(() => {});
             }
           }),
         );
       }
-      if (initialSyncEnabled) return queue.flushNow().then(() => undefined);
+      if (initialSyncEnabled) return queue.flushNow(true).then(() => undefined);
       return Promise.resolve();
     },
 
+    // The store tracks unconfirmed edits. Editing must not schedule a network job.
     notifyLocalEdit() {
-      queue.request();
+      notify();
     },
 
     resetConnectionState() {
@@ -147,7 +149,6 @@ export function createSyncCoordinator(deps: {
 
     setAutoSyncEnabled(enabled: boolean) {
       if (!enabled) queue.pause();
-      else if (deps.canAutoSync()) queue.request();
     },
 
     async syncNow(): Promise<void> {

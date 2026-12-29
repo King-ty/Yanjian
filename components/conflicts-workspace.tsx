@@ -105,9 +105,7 @@ export default function ConflictsWorkspace() {
                   variant="primary"
                   onClick={() => void runResolve(c.id, 'local')}
                 >
-                  {state.autoSyncEnabled && state.githubConnected
-                    ? tr('采用本机版本并同步')
-                    : tr('采用本机版本')}
+                  {tr('采用本机版本')}
                 </Button>
                 <Button
                   variant="secondary"
