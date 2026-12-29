@@ -223,6 +223,9 @@ async function review({ browser, siteUrl, bridgeGitHub, shotDir, width, en, dark
           return (
             head &&
             sync &&
+            head.querySelector('[data-testid="sync-details"]') &&
+            el.getBoundingClientRect().width >= 44 &&
+            el.getBoundingClientRect().height >= 44 &&
             el.getBoundingClientRect().right <= sync.getBoundingClientRect().left
           );
         }),

@@ -23,6 +23,9 @@ import { DemoBanner } from './demo-controls.tsx';
 
 const InboxWorkspace = React.lazy(() => import('./inbox-workspace.tsx'));
 const LibraryWorkspace = React.lazy(() => import('./library-workspace.tsx'));
+const SyncDetails = React.lazy(async () => ({
+  default: (await import('./sync-details.tsx')).SyncDetails,
+}));
 const StatsWorkspace = React.lazy(() => import('./stats-workspace.tsx'));
 const ConflictsWorkspace = React.lazy(() => import('./conflicts-workspace.tsx'));
 const SettingsWorkspace = React.lazy(() => import('./settings-workspace.tsx'));
@@ -140,7 +143,7 @@ function Shell({
   return (
     <div className="min-h-dvh pb-24 sm:pb-10">
       <header className="sticky top-0 z-20 border-b border-yj-line bg-yj-surface">
-        <div className="mx-auto flex min-h-16 w-[min(1120px,94%)] items-center justify-between gap-3">
+        <div className="mx-auto flex min-h-16 w-[min(1120px,94%)] items-center justify-between gap-3 max-[390px]:gap-1">
           <a
             href="#inbox"
             className={
@@ -189,12 +192,12 @@ function Shell({
               {tr('离线演示')}
             </span>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 max-[390px]:gap-0.5">
               {state.dirty && state.githubConnected && (
                 <button
                   type="button"
                   onClick={() => void controller.syncNow()}
-                  className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber"
+                  className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber max-sm:min-h-[44px] max-[390px]:px-1"
                   title={tr('本机有尚未上传到 GitHub 的改动，点击立即同步')}
                 >
                   {tr('待同步')} {state.pendingEdits}
@@ -210,26 +213,15 @@ function Shell({
                 }
                 onClick={() => void controller.syncNow()}
                 disabled={!state.githubConnected || state.syncing}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-yj-muted hover:bg-yj-pale hover:text-yj-link"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-yj-muted hover:bg-yj-pale hover:text-yj-link max-sm:h-[44px] max-sm:w-[44px]"
               >
                 <RefreshCw
                   className={'h-5 w-5 ' + (state.syncing ? 'animate-spin' : '')}
                 />
               </button>
-              <span
-                className={
-                  'hidden rounded-full px-2.5 py-1 text-xs sm:inline-block ' +
-                  (state.githubConnected
-                    ? 'bg-yj-success-bg text-yj-success'
-                    : 'bg-yj-soft text-yj-muted')
-                }
-              >
-                {state.githubConnected
-                  ? state.syncing
-                    ? tr('同步中')
-                    : tr('已连接')
-                  : tr('本机模式')}
-              </span>
+              <Suspense fallback={<span className="h-11 w-11" />}>
+                <SyncDetails key={state.workspaceKey} />
+              </Suspense>
             </div>
           )}
         </div>

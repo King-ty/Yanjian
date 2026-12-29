@@ -95,6 +95,7 @@ export function createSyncSchedule(deps: {
   settings: () => SyncSchedule;
   dirty: () => boolean;
   trigger: () => void;
+  onTick?: () => void;
   clock?: Clock;
 }) {
   const clock = deps.clock ?? realClock;
@@ -133,6 +134,7 @@ export function createSyncSchedule(deps: {
     arm(now);
     if ((options.daily && timed) || (interval && (options.checkRemote || deps.dirty())))
       deps.trigger();
+    else if (interval || changed) deps.onTick?.();
   }
   function reset() {
     cancel();
@@ -144,5 +146,5 @@ export function createSyncSchedule(deps: {
     period = now + options.minutes * 60000;
     arm(now);
   }
-  return { reset, cancel };
+  return { reset, cancel, next: () => (active ? Math.min(period, daily) : null) };
 }

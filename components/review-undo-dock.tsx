@@ -63,12 +63,12 @@ export function ReviewUndoDock({
           <Button
             size="sm"
             variant="ghost"
-            className="shrink-0 bg-yj-pale sm:bg-transparent"
+            className="shrink-0 bg-yj-pale max-sm:min-h-[44px] max-[390px]:w-[44px] max-[390px]:px-0 sm:bg-transparent"
             disabled={busy}
             onClick={() => void act()}
           >
-            <Undo2 className="h-4 w-4" />
-            {tr('撤销')}
+            <Undo2 className="h-4 w-4" aria-hidden="true" />
+            <span className="max-[390px]:sr-only">{tr('撤销')}</span>
           </Button>
         </div>
         {error && (

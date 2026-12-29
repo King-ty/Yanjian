@@ -1,3 +1,4 @@
+import { createSyncReceipt } from './sync-receipt.ts';
 import type { LocalStore } from '../platform/types.ts';
 import type { SyncLock } from '../platform/locks.ts';
 import type { GitHubTransport } from '../sync/github-transport.ts';
@@ -9,6 +10,8 @@ import type { LifecyclePort, SyncCoordinatorSnapshot, StorageLike } from './type
 export function createSyncCoordinator(deps: {
   store: LocalStore;
   storage?: StorageLike;
+  workspace?: string;
+  rateUntil?: () => number;
   getTransport: () => GitHubTransport | null;
   lock: SyncLock;
   getBranch: () => string;
@@ -22,12 +25,14 @@ export function createSyncCoordinator(deps: {
     recordsChanged: boolean;
   }) => Promise<void>;
 }) {
+  const receipt = createSyncReceipt(deps.storage, deps.workspace);
+  const recorded = receipt.read().lastSuccess;
   const snap: SyncCoordinatorSnapshot = {
     phase: 'idle',
     repositorySetup: 'checking',
     progress: null,
     message: '',
-    lastSyncedAt: null,
+    lastSyncedAt: recorded ? new Date(recorded).toISOString() : null,
     lastError: null,
     syncing: false,
   };
@@ -45,6 +50,7 @@ export function createSyncCoordinator(deps: {
       if (!snap.lastSyncedAt && p.phase === 'merging') {
         snap.repositorySetup = p.needsInitialization ? 'initializing' : 'existing';
       }
+      if (p.staged && p.done && p.total) receipt.update(p.done, p.total);
       if (p.phase === 'done') snap.progress = null;
       else {
         snap.progress = {
@@ -70,7 +76,9 @@ export function createSyncCoordinator(deps: {
     if (!snap.lastSyncedAt)
       snap.repositorySetup =
         snap.repositorySetup === 'initializing' ? 'initialized' : 'existing';
-    snap.lastSyncedAt = new Date(deps.now()).toISOString();
+    const completed = deps.now();
+    snap.lastSyncedAt = new Date(completed).toISOString();
+    receipt.confirm(completed, out.status === 'noop');
     snap.lastError = null;
     snap.message = out.pushedFiles ? `已同步 ${out.pushedFiles} 个文件` : '已是最新';
     return true;
@@ -102,6 +110,7 @@ export function createSyncCoordinator(deps: {
     storage && deps.lifecycle
       ? createSyncSchedule({
           settings: () => getSyncSchedule(storage),
+          onTick: notify,
           dirty: () => deps.store.getSnapshot().meta.dirtySince !== null,
           trigger: () => {
             if (visible && !snap.syncing && deps.canAutoSync()) queue.request();
@@ -114,6 +123,14 @@ export function createSyncCoordinator(deps: {
   }
 
   return {
+    timing() {
+      return {
+        asOf: deps.now(),
+        rateUntil: deps.rateUntil?.() ?? 0,
+        staged: receipt.read().staged,
+        next: schedule?.next() ?? null,
+      };
+    },
     getSnapshot(): SyncCoordinatorSnapshot {
       return { ...snap, progress: snap.progress ? { ...snap.progress } : null };
     },

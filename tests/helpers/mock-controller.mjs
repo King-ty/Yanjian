@@ -83,6 +83,7 @@ export function createMockController(initialState = {}, overrides = {}) {
     actions: { ...baseActions, ...(overrides.actions || {}) },
     setGatewayUrl: syncRecord('setGatewayUrl', undefined),
     setDemoActive: syncRecord('setDemoActive', undefined),
+    syncTiming:()=>({asOf:Date.now(),rateUntil:0,next:null,staged:null}),
     getSyncSchedule:()=>({minutes:10,daily:true,checkRemote:false,times:['09:00','20:00']}),
     setSyncSchedule:()=>{},
     onTimeChange:()=>{},
