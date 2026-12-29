@@ -111,7 +111,7 @@ async function main() {
   });
 
   platform.workspaceFor = workspaceFor;
-  if (info.platform === 'android') {
+  if (info.platform === 'android' || info.platform === 'ios') {
     platform.shallowReader = (opts) =>
       createShallowReader(
         opts,
