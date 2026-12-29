@@ -255,7 +255,7 @@ test('checkIosProject enforces bridge command parity, loopback kernel bind, plis
     fs.writeFileSync(pbxP, 'DEVELOPMENT_TEAM = ABCD123456;\n1234567890.app.yanjian.mobile');
     const nbP = path.join(dst, 'Sources/NativeBridge.swift');
     const nbOrig = fs.readFileSync(nbP, 'utf8');
-    fs.writeFileSync(nbP, nbOrig.replace('"exportText"', '"extraCmd"').replace('case "exportText":', 'case "removedHandler":').replace('yanjian-native-result', 'bad-evt'));
+    fs.writeFileSync(nbP, nbOrig.replace('"exportText"', '"extraCmd"').replace('case "exportText":', 'case "removedHandler":').replace('asCopy: true', 'asCopy: false').replace('yanjian-native-result', 'bad-evt'));
     const lbP = path.join(dst, 'Sources/LoopbackServer.swift');
     fs.writeFileSync(lbP, fs.readFileSync(lbP, 'utf8').replace('inet_addr("127.0.0.1")', 'INADDR_ANY'));
     const vcP = path.join(dst, 'Sources/ViewController.swift');
@@ -267,6 +267,7 @@ test('checkIosProject enforces bridge command parity, loopback kernel bind, plis
     assert.ok(bad.errors.some((e) => e.includes('DEVELOPMENT_TEAM')));
     assert.ok(bad.errors.some((e) => e.includes('personal team-prefixed') || e.includes('personal')));
     assert.ok(bad.errors.some((e) => e.includes('missing in iOS NativeBridge')));
+    assert.ok(bad.errors.some((e) => e.includes('iOS backup export must copy')));
     assert.ok(bad.errors.some((e) => e.includes('extra unknown command')));
     assert.ok(bad.errors.some((e) => e.includes('result event name mismatch')));
     assert.ok(bad.errors.some((e) => e.includes('bind explicitly to 127.0.0.1')));

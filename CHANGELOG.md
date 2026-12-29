@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Let iOS users choose a backup destination in Files. iOS 导出备份时可在“文件”里选择保存位置。
+
 - Clarify how to upload a conflict resolution when auto-sync is off. 手动模式的冲突裁决按钮和提示明确说明何时上传。
 
 - Verify the previous commit after a lost reply so later edits can sync without conflicting with your own upload. 丢失提交回执后核对已写入的版本，避免后续编辑与自己的上次提交冲突。

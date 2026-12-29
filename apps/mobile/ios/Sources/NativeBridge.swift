@@ -140,24 +140,25 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             NSLog("YanjianBridge share.consume memory=%d group=%d merged=%d", drained.count, groupUrls.count, merged.count)
             return ["urls": merged, "texts": [String]()]
         case "exportText":
-            let rawName = (args["filename"] as? String) ?? "export.json"
-            let content = (args["content"] as? String) ?? ""
-            if content.count > 5 * 1024 * 1024 { throw BridgeError(code: "invalid_args") }
-            let clean = String(rawName.map { ch -> Character in
-                (ch.isASCII && (ch.isLetter || ch.isNumber || ch == "." || ch == "_" || ch == "-")) ? ch : "_"
-            })
-            let name = clean.isEmpty ? "export.json" : clean
-            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-            let dest = dir.appendingPathComponent(name).standardizedFileURL
-            guard dest.deletingLastPathComponent().path == dir.standardizedFileURL.path else {
+            guard let name = args["filename"] as? String,
+                  name.utf8.count <= 80,
+                  name.range(of: #"^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.json$"#, options: .regularExpression) != nil,
+                  let content = args["content"] as? String,
+                  !content.isEmpty, content.utf8.count <= 5 * 1024 * 1024 else {
                 throw BridgeError(code: "invalid_args")
             }
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("export-" + UUID().uuidString, isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let source = folder.appendingPathComponent(name)
             do {
-                try content.data(using: .utf8)?.write(to: dest, options: .atomic)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+                try Data(content.utf8).write(to: source, options: [.atomic, .completeFileProtection])
             } catch {
                 throw BridgeError(code: "storage_unavailable")
             }
-            return ["path": dest.path]
+            try await BackupExport.shared.save(source)
+            return ["saved": true]
         default:
             throw BridgeError(code: "unknown_command")
         }
@@ -170,6 +171,59 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
         DispatchQueue.main.async { [weak self] in
             guard let wv = self?.mainWebView, Self.isTrustedURL(wv.url) else { return }
             wv.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+}
+
+// Retain the delegate until Files finishes copying the temporary archive.
+// Only the native picker receives a URL. Nothing grants access to Documents.
+@MainActor
+private final class BackupExport: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+    static let shared = BackupExport()
+    private var active: UIDocumentPickerViewController?
+    private var pending: CheckedContinuation<Void, Error>?
+
+    func save(_ source: URL) async throws {
+        guard active == nil, let host = NativeBridge.shared.presenter,
+              host.viewIfLoaded?.window != nil, host.presentedViewController == nil,
+              NativeBridge.isTrustedURL(host.webView.url) else {
+            throw BridgeError(code: "storage_unavailable")
+        }
+        let picker = UIDocumentPickerViewController(forExporting: [source], asCopy: true)
+        picker.delegate = self
+        picker.presentationController?.delegate = self
+        try await withCheckedThrowingContinuation { continuation in
+            active = picker
+            pending = continuation
+            host.present(picker, animated: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 270) { [weak self, weak picker] in
+                guard let picker, self?.active === picker else { return }
+                picker.dismiss(animated: true)
+                self?.finish(picker, error: BridgeError(code: "timeout"))
+            }
+        }
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        finish(controller, error: urls.isEmpty ? BridgeError(code: "storage_unavailable") : nil)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        finish(controller, error: BridgeError(code: "cancelled"))
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        finish(presentationController.presentedViewController, error: BridgeError(code: "cancelled"))
+    }
+
+    private func finish(_ controller: UIViewController, error: BridgeError?) {
+        guard controller === active, let continuation = pending else { return }
+        active = nil
+        pending = nil
+        if let error {
+            continuation.resume(throwing: error)
+        } else {
+            continuation.resume()
         }
     }
 }

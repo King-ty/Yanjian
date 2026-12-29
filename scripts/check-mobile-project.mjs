@@ -195,6 +195,11 @@ export function checkIosProject(projDir = path.join(root, 'apps/mobile/ios')) {
     errors.push('iOS LoopbackServer must bind explicitly to 127.0.0.1 via kernel socket bind');
   }
   if (!lbSrc.includes('#if YANJIAN_QA_DRIVER')) errors.push('iOS QA eval handler must be compile-gated by YANJIAN_QA_DRIVER');
+  if (!bridgeSrc.includes('UIDocumentPickerViewController(forExporting: [source], asCopy: true)') ||
+      !bridgeSrc.includes('documentPickerWasCancelled') ||
+      !bridgeSrc.includes('defer { try? FileManager.default.removeItem(at: folder) }')) {
+    errors.push('iOS backup export must copy through Files, handle cancellation and remove temporary data');
+  }
   const nbNotifSrc = readSrc('NotificationBridge.swift');
   if (!nbNotifSrc.includes('UNUserNotificationCenter') || !nbNotifSrc.includes('unsupported-background-check')) errors.push('iOS NotificationBridge must report unsupported-background-check and support UNUserNotificationCenter');
 
