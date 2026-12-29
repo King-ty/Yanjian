@@ -91,7 +91,7 @@ For a repository with [no branches](https://docs.github.com/en/rest/branches/bra
 
 The verified GitHub repository ID and branch select a local workspace. Switch back by reconnecting to the same repository and branch. Unlinked data from earlier versions stays on this device. To inspect and export it, use **Settings → Sync → Disconnect GitHub and open local data**. Credentials for external services may need to be entered again in the intended workspace.
 
-The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload.
+The header shows the number of pending edits. Click it to sync manually. With auto-sync enabled the first upload starts after 1 second of inactivity or 10 seconds at most. Changes made during upload go into one immediate follow-up batch on success. Turning off auto-sync also prevents the next automatic batch after a reload. If a reply is lost, the next sync checks the accepted commit before merging later edits. Competing changes to the same field still require review.
 
 Agents can filter by kind, linked question, topic, star and date. [Search](docs/library-index.md) supports both single-file and sharded indexes. Fetch the full record before citing a preview.
 

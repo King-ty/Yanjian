@@ -29,6 +29,7 @@ export interface SyncMeta {
   editVersion?: number;
   pendingEdits?: number;
   unverifiedOps: string[];
+  pendingCommit?: { opId: string; digest: string };
   notBefore: number;
   autoBlocked: string | null;
 }

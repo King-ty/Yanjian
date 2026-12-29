@@ -1,5 +1,6 @@
 import { DISCUSSIONS_PATH, isDiscussionPath } from '../domain/reports.ts';
 import { expandIndexChanges } from './index-publication.ts';
+import { pendingCommit, recoveredBase, verifyCommits } from './commit-recovery.ts';
 import { planReportRefresh } from './report-cache.ts';
 import { mergeRestored } from './restore-merge.ts';
 import { downloadChecked } from './downloads.ts';
@@ -107,24 +108,8 @@ export class SyncEngine {
     return typeof this.branch === 'function' ? this.branch() : this.branch;
   }
 
-  private async verifyUnverifiedOps(transport: GitHubTransport): Promise<void> {
-    const snap = this.store.getSnapshot();
-    const ops = snap.meta.unverifiedOps;
-    if (!ops.length) return;
-    const remaining: string[] = [];
-    for (const op of ops.slice(0, 5)) {
-      const found = await transport.findCommitByOpId(this.branchName(), op);
-      if (!found) {
-        // Content-diff-based outgoing diff already makes re-commits idempotent;
-        // keep a short record only if still absent to satisfy auditability.
-        remaining.push(op);
-      }
-    }
-    // Never let unverified list block normal content reconciliation: clear resolved ones.
-    const next = ops.filter((o) => remaining.includes(o)).slice(0, 10);
-    if (next.length !== ops.length) {
-      await this.store.transact((tx) => tx.updateMeta({ unverifiedOps: next }));
-    }
+  private verifyUnverifiedOps(transport: GitHubTransport, ref = this.branchName()) {
+    return verifyCommits(this.store, transport, ref);
   }
 
   private async checkRepoOnce(
@@ -164,8 +149,6 @@ export class SyncEngine {
     const repoCache = { checked: false };
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      if (attempt === 0) await this.verifyUnverifiedOps(transport);
-
       this.onProgress?.({ phase: 'listing' });
       await this.store.ensureBase?.();
       const offline = () => {
@@ -201,6 +184,7 @@ export class SyncEngine {
       // Even a clean cached head grants no permission to read new content or
       // write. Validate identity, visibility and archive status before either.
       await this.checkRepoOnce(transport, repoCache);
+      const proof = await this.verifyUnverifiedOps(transport, remoteHead);
       const directories: Record<string, string> = same
         ? { ...snap.base.cache!.directories }
         : {};
@@ -264,15 +248,27 @@ export class SyncEngine {
         remoteTexts = asm.remoteTexts;
       }
 
+      const recovered =
+        proof && !snap.meta.restored
+          ? await recoveredBase(
+              proof,
+              scope,
+              transport,
+              remoteHead,
+              directories,
+              remotePathShas,
+              remoteTexts,
+              remoteState,
+            )
+          : undefined;
       // Read local snapshot AFTER network awaits: concurrent local edits saved during pull
       // must be merged, never overwritten by a pre-download snapshot via applyWorkspace diff.
       if (this.store.getSnapshot().base.loaded === false)
         await this.store.ensureBase?.();
       const localSnap = this.store.getSnapshot();
       if (localSnap.base.headOid !== snap.base.headOid) continue;
-      const effectiveBaseState = localSnap.base.headOid
-        ? localSnap.base.state
-        : emptyLikeBase();
+      const effectiveBaseState =
+        recovered ?? (localSnap.base.headOid ? localSnap.base.state : emptyLikeBase());
 
       this.onProgress?.({
         phase: 'merging',
@@ -384,6 +380,7 @@ export class SyncEngine {
             ...acknowledgeEdits(tx.original.meta, included),
             restored: false,
             unverifiedOps: [],
+            pendingCommit: undefined,
           });
         });
         await staging?.clear().catch(() => {});
@@ -455,7 +452,10 @@ export class SyncEngine {
           tx.updateMeta({
             ...acknowledgeEdits(tx.original.meta, included),
             restored: false,
-            unverifiedOps: tx.original.meta.unverifiedOps.filter((o) => o !== opId),
+            unverifiedOps: tx.original.meta.unverifiedOps.filter(
+              (o) => o !== opId && o !== proof?.opId,
+            ),
+            pendingCommit: undefined,
           });
         });
 
@@ -485,12 +485,16 @@ export class SyncEngine {
           continue;
         }
         if (err instanceof AmbiguousCommitError) {
-          const prevOps = this.store.getSnapshot().meta.unverifiedOps;
-          if (!prevOps.includes(err.opId)) {
-            await this.store.transact((tx) =>
-              tx.updateMeta({ unverifiedOps: [...prevOps, err.opId].slice(-20) }),
+          const pending = await pendingCommit(scope, err.opId, remotePathShas, changes);
+          await this.store.transact((tx) => {
+            const rest = tx.original.meta.unverifiedOps.filter(
+              (op) => op !== err.opId && op !== proof?.opId,
             );
-          }
+            tx.updateMeta({
+              unverifiedOps: [...rest, err.opId].slice(-20),
+              pendingCommit: pending,
+            });
+          });
           throw new SyncError('retry', '提交结果待核实，下一轮同步自动核对', {
             retryAt: this.now() + 8000,
           });
