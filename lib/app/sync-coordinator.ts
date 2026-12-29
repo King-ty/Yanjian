@@ -3,10 +3,12 @@ import type { SyncLock } from '../platform/locks.ts';
 import type { GitHubTransport } from '../sync/github-transport.ts';
 import { SyncEngine } from '../sync/engine.ts';
 import { AutoSyncQueue, type SyncPhase } from '../sync/auto-sync.ts';
-import type { LifecyclePort, SyncCoordinatorSnapshot } from './types.ts';
+import { createSyncSchedule, getSyncSchedule } from './sync-schedule.ts';
+import type { LifecyclePort, SyncCoordinatorSnapshot, StorageLike } from './types.ts';
 
 export function createSyncCoordinator(deps: {
   store: LocalStore;
+  storage?: StorageLike;
   getTransport: () => GitHubTransport | null;
   lock: SyncLock;
   getBranch: () => string;
@@ -94,6 +96,22 @@ export function createSyncCoordinator(deps: {
 
   let cleanups: Array<() => void> = [];
   let stopped = false;
+  let visible = deps.lifecycle?.isForeground?.() ?? true;
+  const storage = deps.storage;
+  const schedule =
+    storage && deps.lifecycle
+      ? createSyncSchedule({
+          settings: () => getSyncSchedule(storage),
+          dirty: () => deps.store.getSnapshot().meta.dirtySince !== null,
+          trigger: () => {
+            if (visible && !snap.syncing && deps.canAutoSync()) queue.request();
+          },
+        })
+      : null;
+  function resetSchedule() {
+    if (!stopped && visible && deps.canAutoSync()) schedule?.reset();
+    else schedule?.cancel();
+  }
 
   return {
     getSnapshot(): SyncCoordinatorSnapshot {
@@ -102,11 +120,17 @@ export function createSyncCoordinator(deps: {
 
     start(initialSyncEnabled: boolean): Promise<void> {
       if (deps.lifecycle) {
+        resetSchedule();
         cleanups.push(
           deps.lifecycle.onForeground(() => {
-            if (deps.canAutoSync()) queue.request();
+            visible = true;
+            resetSchedule();
+            if (deps.canAutoSync() && !snap.syncing) queue.request();
           }),
           deps.lifecycle.onHidden(() => {
+            if (!visible) return;
+            visible = false;
+            schedule?.cancel();
             queue.pause();
             if (
               deps.canAutoSync() &&
@@ -117,7 +141,8 @@ export function createSyncCoordinator(deps: {
           }),
         );
       }
-      if (initialSyncEnabled) return queue.flushNow(true).then(() => undefined);
+      if (initialSyncEnabled && visible)
+        return queue.flushNow(true).then(() => undefined);
       return Promise.resolve();
     },
 
@@ -139,15 +164,19 @@ export function createSyncCoordinator(deps: {
       stopped = true;
       for (const fn of cleanups) fn();
       cleanups = [];
+      schedule?.cancel();
       queue.dispose();
     },
 
+    resetSchedule,
     holdBackground(held: boolean) {
+      resetSchedule();
       if (held) queue.pause();
       else queue.resume();
     },
 
     setAutoSyncEnabled(enabled: boolean) {
+      resetSchedule();
       if (!enabled) queue.pause();
     },
 

@@ -10,19 +10,7 @@ import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from '../ui/button.tsx';
 import { SectionCard } from '../ui/section-card.tsx';
-import { Field } from '../ui/input.tsx';
-
-function suggestNextTime(existing: string[]): string {
-  const set = new Set(existing);
-  const last = existing[existing.length - 1] || '09:00';
-  const [lh, lm] = last.split(':').map(Number);
-  for (let step = 1; step <= 24; step++) {
-    const h = (lh + step) % 24;
-    const candidate = `${String(h).padStart(2, '0')}:${String(lm || 0).padStart(2, '0')}`;
-    if (!set.has(candidate)) return candidate;
-  }
-  return '12:00';
-}
+import { TimePoints } from './time-points.tsx';
 
 export function NotificationsSection() {
   const controller = useController();
@@ -52,6 +40,7 @@ export function NotificationsSection() {
     setLocalErr('');
     try {
       await controller.updateNotificationSettings(patch);
+      if (patch.times) controller.onTimeChange();
       setMsg(tr('时间设置已保存'));
     } catch (e) {
       setLocalErr(bridgeErrorText(e, tr, tr('时间设置保存失败')));
@@ -119,55 +108,11 @@ export function NotificationsSection() {
         {tr('每天到点自动拉取新候选（有新才弹通知，没新不打扰）')}
       </label>
 
-      <Field label={tr('每天拉取时间点（本机时间）')}>
-        <div className="space-y-2" data-testid="watch-times-list">
-          {view.settings.times.map((t, idx) => (
-            <div key={idx} className="flex items-center gap-2">
-              <input
-                type="time"
-                aria-label={tr('推送时间点{{n}}', { n: idx + 1 })}
-                className="min-h-11 rounded-lg border border-yj-line bg-yj-surface px-3 text-sm text-yj-ink"
-                disabled={unsupported || busy}
-                value={t}
-                onChange={(e) => {
-                  if (!e.target.value) return;
-                  const next = view.settings.times.map((v, j) =>
-                    j === idx ? e.target.value : v,
-                  );
-                  void runUpdate({ times: next });
-                }}
-              />
-              {view.settings.times.length > 1 && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={tr('删除时间点{{n}}', { n: idx + 1 })}
-                  disabled={unsupported || busy}
-                  onClick={() =>
-                    void runUpdate({
-                      times: view.settings.times.filter((_, j) => j !== idx),
-                    })
-                  }
-                >
-                  {tr('删除')}
-                </Button>
-              )}
-            </div>
-          ))}
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={unsupported || busy || view.settings.times.length >= 5}
-            onClick={() =>
-              void runUpdate({
-                times: [...view.settings.times, suggestNextTime(view.settings.times)],
-              })
-            }
-          >
-            {tr('添加时间点')}
-          </Button>
-        </div>
-      </Field>
+      <TimePoints
+        busy={busy}
+        times={view.settings.times}
+        change={(times) => void runUpdate({ times })}
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <Button

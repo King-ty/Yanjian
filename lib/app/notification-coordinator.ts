@@ -70,7 +70,7 @@ export function isValidTimePoints(value: unknown): value is string[] {
   return validTimePoints(value);
 }
 
-function normalizeSettings(raw: unknown): NotificationSettings {
+export function normalizeSettings(raw: unknown): NotificationSettings {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
     return cloneDefaultSettings();
   const r = raw as Record<string, unknown>;

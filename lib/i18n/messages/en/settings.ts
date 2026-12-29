@@ -1,6 +1,16 @@
 import type { zhSettings } from '../zh/settings.ts';
 
 export const enSettings: Record<keyof typeof zhSettings, string> = {
+  '前台检查间隔（分钟）': 'Foreground interval (minutes)',
+  请输入正整数分钟: 'Enter a positive whole number of minutes.',
+  无本地修改时也检查远端: 'Check the remote even without pending edits',
+  '仅在前台计时。默认有本地修改才联网，远端新增会在下次双向同步时拉取。':
+    'The interval runs while visible. By default it only connects when edits are pending. The next two-way sync fetches remote additions.',
+  按每日时间表双向同步: 'Sync both ways at the daily times',
+  '使用通知设置中的本机时间。提醒可单独关闭，错过的同步在返回时合并执行。':
+    'Uses the local times under Notifications. Reminders can be off. Returning to the app covers missed syncs in one check.',
+  '离开后错过的时间点会在返回时合并同步。':
+    'Returning to the app covers missed syncs in one check.',
   设置与连接: 'Settings & connections',
   'GitHub 数据仓库连接': 'GitHub data repo connection',
   '已配置 Token': 'Token configured',

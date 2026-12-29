@@ -16,6 +16,7 @@ export interface AppConfigDefaults {
 }
 
 export interface LifecyclePort {
+  isForeground?: () => boolean;
   onForeground(cb: () => void): () => void;
   onHidden(cb: () => void): () => void;
 }

@@ -1,3 +1,4 @@
+import { ScheduleFields } from './schedule-fields.tsx';
 import { HistorySection } from './history-section.tsx';
 import { useRef, useState } from 'react';
 import { Download } from 'lucide-react';
@@ -42,6 +43,7 @@ export function SyncSection() {
         />
         {tr('启用自动同步（打开或返回时同步，离开时有修改才同步）')}
       </label>
+      {state.autoSyncEnabled && <ScheduleFields />}
       {state.workspaceKey && (
         <div className="space-y-2 text-xs text-yj-muted">
           <p>

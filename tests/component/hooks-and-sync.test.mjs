@@ -100,6 +100,9 @@ function makeSyncController(overrides = {}) {
     }).api,
     subscribe: () => () => {},
     getState: () => state,
+    getSyncSchedule:()=>({minutes:10,daily:true,checkRemote:false,times:['09:00','20:00']}),
+    setSyncSchedule:()=>{},
+    onTimeChange:()=>{},
     setAutoSyncEnabled: (v) => calls.autoSync.push(v),
     exportLocalBackup: () => { calls.export++; },
     actions: {
@@ -217,4 +220,27 @@ test('restore preview switches input and mode, refreshes stale results and sanit
  assert.match(textOf(container),/尚未上传/);
  await click('完成核对');
  assert.ok(container.querySelector('input[type=file]'));
+});
+
+test('schedule controls validate minutes and report persistence errors without exposing details',async t=>{
+ t.after(cleanupDom);
+ const {controller}=makeSyncController();
+ const saved=[];
+ controller.setSyncSchedule=patch=>saved.push(patch);
+ const {container}=await renderInDom(React.createElement(ControllerContext.Provider,{value:controller},React.createElement(SyncSection)));
+ const input=container.querySelector('input[type=number]');
+ assert.equal(input.value,'10');
+ await typeInto(input,'0');
+ await blur(input);
+ assert.equal(input.getAttribute('aria-invalid'),'true');
+ assert.equal(saved.length,0);
+ await typeInto(input,'3');
+ await blur(input);
+ const [,remote,daily]=container.querySelectorAll('input[type=checkbox]');
+ await clickEl(remote);await clickEl(daily);
+ assert.deepEqual(saved,[{minutes:3},{checkRemote:true},{daily:false}]);
+ controller.setSyncSchedule=()=>{throw Error('hidden')};
+ await clickEl(findButton('添加时间点',container));
+ assert.match(container.textContent,/时间设置保存失败/);
+ assert.doesNotMatch(container.textContent,/hidden/);
 });
