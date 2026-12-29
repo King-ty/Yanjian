@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Let a new workspace sync while the previous one awaits a response. 修复在同步中切换工作区时，新分支可能停在「尚未同步」的问题。
+
 - Save larger mobile backups as one file through the system picker. 手机端逐段校验并传输大于 5 MiB 的备份，用户只需选择一次保存位置。
 
 - Keep a delayed local journal write from reverting a completed restore after a force-stop. 修复恢复完成后立即强退、重启时旧的待同步副本可能覆盖恢复结果的问题。

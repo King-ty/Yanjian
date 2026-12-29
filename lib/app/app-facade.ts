@@ -512,7 +512,7 @@ export function createAppFacade(deps: {
     ...createBackupActions(backupDeps),
     ...createRestoreActions({
       ...backupDeps,
-      lock: platform.syncLock,
+      lock: { run: (work) => session.lock.run(work) },
       refresh: refreshFeed,
       busy: () =>
         session.syncCoord.getSnapshot().syncing ||
