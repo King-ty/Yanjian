@@ -2,12 +2,44 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
+import { invokeGateway } from '../../agents/gateway-client.mjs';
 import { invoke, tools } from '../../agents/service.mjs';
 import { safeError } from '../../agents/store.mjs';
 import { handleGateway } from '../../gateway/worker.ts';
 import { createFakeGitHub } from '../helpers/fake-github.mjs';
 import { formatRecord } from '../../lib/domain/records.ts';
 import { agentKvKey, buildAgentTokenRecord } from '../../scripts/agt-token.mjs';
+
+test('gateway gives index reads a longer deadline without extending or retrying submissions', async (t) => {
+  const deadlines = [];
+  let current;
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    deadlines.push(ms);
+    current = new AbortController();
+    return current.signal;
+  });
+  const cfg = { base: 'https://example.org', token: 'synthetic' };
+  let calls = 0;
+  const slow = async (_, { signal }) => {
+    calls++;
+    assert.equal(signal, current.signal);
+    current.abort();
+    signal.throwIfAborted();
+  };
+  const readTimeout = /Gateway query timed out/;
+  for (const command of ['list', 'get', 'search', 'relations', 'inbox', 'check']) {
+    const input = command === 'get' || command === 'relations' ? { id: 'Q' } :
+      command === 'search' ? { query: 'term' } : {};
+    await assert.rejects(invokeGateway(command, input, cfg, slow), readTimeout);
+  }
+  await assert.rejects(invokeGateway('submit', {}, cfg, slow), /submission timed out.*same batch key/);
+  await assert.rejects(invokeGateway('interests', {}, cfg, async () => {
+    calls++;
+    return { json: () => { current.abort(); throw new Error('invalid'); } };
+  }), readTimeout);
+  assert.equal(calls, 8);
+  assert.deepEqual(deadlines, [...Array(6).fill(120000), 25000, 25000]);
+});
 
 function setupGateway() {
   const today = new Date().toISOString().slice(0, 10);

@@ -60,6 +60,8 @@ curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT
 - `GET /api/agent/v1/records?q=<关键词>&offset=<0起>&limit=<1..50>` -> `{scope:'index', total, items, next, sha}`（搜索正式库索引摘要；长文 `partial:true` 时用下面详情接口取全文）
 - `GET /api/agent/v1/records/<id>` -> `{entry, sha}`（一条完整正式记录）
 
+CLI 与 MCP 查询记录、关联、收件箱或查重时，网关请求的等待上限为两分钟。兴趣读取和投递仍为 25 秒。客户端超时不代表写入失败。投递超时后先核对收件箱，如有需要，使用相同批次标识重试。客户端不会自动重发。
+
 列表和搜索可同时传入 `kind`、`topic`、`starred=true|false`、`link`、`from`、`to`。前四项精确匹配。起止日期包含边界，取记录更新时间中的日期部分。例如 `GET /api/agent/v1/records?kind=paper&link=Q1&from=2026-01-01`。索引版本不支持、缺少所需分块、摘要或长度错误时请求失败。全文读取根据精确编号在同一版本查找 Markdown，即使索引需要重建仍可取回原文。
 
 ### 问题关联与讨论
