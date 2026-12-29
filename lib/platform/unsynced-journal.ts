@@ -6,6 +6,8 @@ import type { StorageLike } from './credentials.ts';
 // Guards against Safari ITP wiping IndexedDB before offline/unsynced edits reach GitHub.
 export interface UnsyncedJournalData {
   version: 1;
+  // IndexedDB commits first. A delayed WebView flush can leave this mirror behind.
+  revision?: number;
   decisions: Record<string, Decision | null>;
   records: Record<string, RecordEntry | null>;
   tombstones: Record<string, Tombstone | null>;
@@ -21,8 +23,11 @@ export interface JournalDelta {
 
 export interface UnsyncedJournal {
   read(): UnsyncedJournalData | null;
-  recordDelta(delta: JournalDelta): void;
-  retainUnconfirmed?(state: Parameters<typeof journalDiffAgainstState>[1]): void;
+  recordDelta(delta: JournalDelta, revision?: number): void;
+  retainUnconfirmed?(
+    state: Parameters<typeof journalDiffAgainstState>[1],
+    revision?: number,
+  ): void;
   clear(): void;
 }
 
@@ -45,6 +50,11 @@ export function createLocalStorageJournal(
       if (!p || p.version !== 1) return null;
       return {
         version: 1,
+        ...(typeof p.revision === 'number' &&
+        Number.isSafeInteger(p.revision) &&
+        p.revision > 0
+          ? { revision: p.revision }
+          : {}),
         decisions: p.decisions && typeof p.decisions === 'object' ? p.decisions : {},
         records: p.records && typeof p.records === 'object' ? p.records : {},
         tombstones:
@@ -78,9 +88,10 @@ export function createLocalStorageJournal(
 
   return {
     read,
-    recordDelta(delta) {
+    recordDelta(delta, revision) {
       try {
         const cur = read() || DEFAULT_DATA();
+        cur.revision = revision;
         if (delta.decisions) Object.assign(cur.decisions, delta.decisions);
         if (delta.records) Object.assign(cur.records, delta.records);
         if (delta.tombstones) Object.assign(cur.tombstones, delta.tombstones);
@@ -90,10 +101,10 @@ export function createLocalStorageJournal(
         // Best-effort redundancy only.
       }
     },
-    retainUnconfirmed(state) {
+    retainUnconfirmed(state, revision) {
       try {
         const remaining = journalDiffAgainstState(read(), state);
-        write({ ...DEFAULT_DATA(), ...remaining });
+        write({ ...DEFAULT_DATA(), ...remaining, revision });
       } catch {
         // The durable database remains authoritative.
       }
