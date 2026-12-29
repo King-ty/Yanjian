@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Inspect sync status and verified staging progress in the header. 顶部可展开同步详情，查看进度、待同步事项及限流时间。
+
 - Preserve binary pack responses on HarmonyOS. 鸿蒙首次同步通过二进制通道接收浅克隆数据。
 
 - Enable depth-one imports through the iOS bridge. iOS 初次载入支持深度为 1 的只读浅克隆。

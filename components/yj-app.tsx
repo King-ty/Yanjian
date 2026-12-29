@@ -23,6 +23,9 @@ import { DemoBanner } from './demo-controls.tsx';
 
 const InboxWorkspace = React.lazy(() => import('./inbox-workspace.tsx'));
 const LibraryWorkspace = React.lazy(() => import('./library-workspace.tsx'));
+const SyncDetails = React.lazy(async () => ({
+  default: (await import('./sync-details.tsx')).SyncDetails,
+}));
 const StatsWorkspace = React.lazy(() => import('./stats-workspace.tsx'));
 const ConflictsWorkspace = React.lazy(() => import('./conflicts-workspace.tsx'));
 const SettingsWorkspace = React.lazy(() => import('./settings-workspace.tsx'));
@@ -216,20 +219,9 @@ function Shell({
                   className={'h-5 w-5 ' + (state.syncing ? 'animate-spin' : '')}
                 />
               </button>
-              <span
-                className={
-                  'hidden rounded-full px-2.5 py-1 text-xs sm:inline-block ' +
-                  (state.githubConnected
-                    ? 'bg-yj-success-bg text-yj-success'
-                    : 'bg-yj-soft text-yj-muted')
-                }
-              >
-                {state.githubConnected
-                  ? state.syncing
-                    ? tr('同步中')
-                    : tr('已连接')
-                  : tr('本机模式')}
-              </span>
+              <Suspense fallback={<span className="h-11 w-11" />}>
+                <SyncDetails key={state.workspaceKey} />
+              </Suspense>
             </div>
           )}
         </div>

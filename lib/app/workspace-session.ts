@@ -95,6 +95,8 @@ export function createWorkspaceSession(deps: {
   // Sync and restore share one lock per verified workspace, even across tabs.
   const lock = (key && platform.syncLock.forWorkspace?.(key)) || platform.syncLock;
   const syncCoord = createSyncCoordinator({
+    workspace: key,
+    rateUntil: () => rateWindow.until(),
     store,
     storage: deps.storage,
     getTransport() {

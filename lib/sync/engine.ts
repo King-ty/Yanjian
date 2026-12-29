@@ -57,6 +57,7 @@ export interface SyncEngineDeps {
   onProgress?: (p: {
     phase: 'listing' | 'downloading' | 'merging' | 'committing' | 'done';
     needsInitialization?: boolean;
+    staged?: boolean;
     done?: number;
     total?: number;
   }) => void;
@@ -242,7 +243,12 @@ export class SyncEngine {
           paths: fetchList,
           shas: remotePathShas,
           progress: (done) =>
-            this.onProgress?.({ phase: 'downloading', done, total: fetchList.length }),
+            this.onProgress?.({
+              phase: 'downloading',
+              done,
+              total: fetchList.length,
+              staged: !!staging,
+            }),
         });
         const asm = await assembleRemoteState(input, remotePathShas, changedTexts);
         remoteState = asm.state;

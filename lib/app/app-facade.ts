@@ -346,6 +346,7 @@ export function createAppFacade(deps: {
     },
 
     canAutoSync,
+    syncTiming: () => session.syncCoord.timing(),
 
     // Pause future automatic work without interrupting submitted transfers.
     setDemoActive(active: boolean) {
