@@ -175,12 +175,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
                   !content.isEmpty, content.utf8.count <= 5 * 1024 * 1024 else {
                 throw BridgeError(code: "invalid_args")
             }
-            let folder = FileManager.default.temporaryDirectory
-                .appendingPathComponent("export-" + UUID().uuidString, isDirectory: true)
+            let folder = await backupParts.exportFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
             let source = folder.appendingPathComponent(name)
             do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try Data(content.utf8).write(to: source, options: [.atomic, .completeFileProtection])
             } catch {
                 throw BridgeError(code: "storage_unavailable")

@@ -3,8 +3,8 @@ import Foundation
 // This private staging area is never exposed to the web view. The document
 // picker receives a complete protected file, even for multi-message exports.
 actor BackupParts {
-    static let shared = BackupParts()
-    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("YanjianBackupParts", isDirectory: true)
+    static let shared = BackupParts(temporaryDirectory: FileManager.default.temporaryDirectory)
+    private let root: URL
     private var transfer: UUID?
     private var folder: URL?
     private var handle: FileHandle?
@@ -13,9 +13,31 @@ actor BackupParts {
     private var expiry: Task<Void, Never>?
     private var deadline: TimeInterval = 0
 
-    private init() {
-        // A force-quit may have interrupted cleanup of the previous transfer.
-        try? FileManager.default.removeItem(at: root)
+    init(temporaryDirectory: URL) {
+        root = temporaryDirectory.appendingPathComponent("YanjianBackupParts", isDirectory: true)
+        // A force-quit can interrupt the document picker's deferred cleanup.
+        let fm = FileManager.default
+        try? fm.removeItem(at: root)
+
+        // Older single-message exports were outside the shared staging area.
+        // Only remove an app-owned directory with one recognized regular file.
+        guard let entries = try? fm.contentsOfDirectory(at: temporaryDirectory, includingPropertiesForKeys: nil) else { return }
+        for dir in entries {
+            let key = dir.lastPathComponent
+            guard key.hasPrefix("export-"), UUID(uuidString: String(key.dropFirst(7))) != nil,
+                  let flags = try? dir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  flags.isDirectory == true, flags.isSymbolicLink == false,
+                  let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil),
+                  files.count == 1, let file = files.first,
+                  file.lastPathComponent.range(of: #"^yanjian-(local-backup|checks)-[0-9]{13}\.json\z"#, options: .regularExpression) != nil,
+                  let kind = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  kind.isRegularFile == true, kind.isSymbolicLink == false else { continue }
+            try? fm.removeItem(at: dir)
+        }
+    }
+
+    func exportFolder() -> URL {
+        root.appendingPathComponent(UUID().uuidString, isDirectory: true)
     }
 
     private func reset() {
@@ -49,7 +71,7 @@ actor BackupParts {
         }
         do {
             if transfer == nil {
-                let dir = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                let dir = exportFolder()
                 folder = dir
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 let url = dir.appendingPathComponent("data.tmp")
