@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Initialize a branch whose latest commit has no files without misreporting an access error. 首次同步可以初始化最新提交中没有文件的分支，避免误报权限错误。
+
 - Let iOS users choose a backup destination in Files. iOS 导出备份时可在“文件”里选择保存位置。
 
 - Clarify how to upload a conflict resolution when auto-sync is off. 手动模式的冲突裁决按钮和提示明确说明何时上传。

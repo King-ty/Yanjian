@@ -7,6 +7,7 @@ import {
   partPath,
   LibraryIndexError,
 } from '../domain/index-format.ts';
+import { EMPTY_TREE_SHA } from '../domain/git-trees.ts';
 import type { FileChange, WorkspaceState } from '../domain/workspace.ts';
 import type { GitHubTransport } from './github-transport.ts';
 import { gitBlobSha } from './git-sha.ts';
@@ -52,7 +53,10 @@ export async function expandIndexChanges(
   )
     return;
   const next = await materializeIndex(header.content);
-  const { parts, headerBytes } = await transport.listIndexParts(ref, directories.data);
+  const { parts, headerBytes } =
+    directories[''] === EMPTY_TREE_SHA
+      ? { parts: new Map<string, string>(), headerBytes: undefined }
+      : await transport.listIndexParts(ref, directories.data);
   for (const [path, content] of next) {
     if (path === INDEX_PATH) header.content = content;
     else if (!parts.has(path) || parts.get(path) !== (await gitBlobSha(content))) {

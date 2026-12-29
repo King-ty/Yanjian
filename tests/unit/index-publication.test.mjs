@@ -78,6 +78,38 @@ const device = (repo, state) => {
 const readIndex = async (files) =>
   openLibraryIndex(files[idx], async (p) => files[p] ?? null);
 
+test('an empty commit needs no tree lookup or base tree, even on the first sharded upload', async () => {
+  for (const count of [0, 1150]) {
+    const repo = createFakeGitHub();
+    const before = repo.head();
+    const empty = repo.commits.get(before).tree;
+    assert.equal(empty, '4b825dc642cb6eb9a060e54bf8d69288fbee4904');
+    repo.hooks.onRequest = ({ method, url, init }) => {
+      if (method === 'GET' && url.includes('/git/trees/'))
+        return new Response('{}', { status: 404 });
+      if (method === 'POST' && url.endsWith('/git/trees'))
+        assert.notEqual(JSON.parse(init.body).base_tree, empty);
+    };
+    const d = device(repo, initialState(count));
+    await d.sync();
+    assert.deepEqual(repo.commits.get(repo.head()).parents, [before]);
+    assert.equal(repo.requestLog.filter((r) => r.url.includes('/git/trees/')).length, 0);
+    const files = repo.filesAtHead();
+    if (count) assert.equal(JSON.parse(files[idx]).count, count);
+    else assert.equal(Object.keys(files).length, 7);
+  }
+});
+
+test('an unreadable nonempty tree does not authorize initialization', async () => {
+  const repo = createFakeGitHub({ initialFiles: { 'README.md': 'keep me' } });
+  const before = repo.head();
+  repo.hooks.onRequest = ({ url }) =>
+    url.includes('/git/trees/') ? new Response('{}', { status: 404 }) : null;
+  await assert.rejects(device(repo, emptyWorkspace()).sync(), (e) => e.status === 404);
+  assert.equal(repo.head(), before);
+  assert.ok(repo.requestLog.every((r) => r.method === 'GET'));
+});
+
 test('large library publishes bounded parts in one commit, reuses unchanged parts and never fetches them for review', async () => {
   const repo = createFakeGitHub({
     initialFiles: {

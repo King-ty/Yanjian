@@ -11,6 +11,10 @@ export class TreeReadError extends Error {
   }
 }
 
+// Git's canonical SHA-1 tree for zero entries (git hash-object -t tree --stdin
+// with empty input). Only use this for an ID supplied by a verified parent.
+export const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
 const HEX_SHA = /^[0-9a-f]{40}$/;
 
 export function treeShaOK(value: unknown): value is string {
