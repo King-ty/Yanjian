@@ -8,6 +8,7 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 - Preserve the selected branch across mobile QA restarts and OAuth sign-in. 移动 QA 包重启和 OAuth 登录时保留已选测试分支。
 
+- Reject HTTP errors from the iOS simulator QA endpoint so an error cannot pass a readiness check. iOS 模拟器 QA 工具遇到 HTTP 错误时中止，防止把错误响应误判为页面就绪。
 - Record per-step verification results and screenshot checksums for the tested commit. Capture all three simulators locally with `npm run qa:screens`. Isolate CI uploads and flag incomplete benchmark pairs. Verify resumed sync and index publication in browser tests. 支持本机三端模拟器截图，按提交记录各步验证结果和截图校验值，隔离 CI 归档目录，标记不完整的性能对照。全量浏览器测试现会复核断点续传与索引发布。
 - Reset the isolated offline demo and explore shared recommendations, ten-step undo, research questions and source trends. 离线演示可一键重置，可体验同篇合并、十步撤销、研究问题和来源趋势。
 - Query an explicit question thread from CLI, MCP, gateway or the research skill. CLI、MCP、网关与研究 Skill 可按问题检索，按需核对原文、审核状态与忽略原因。
