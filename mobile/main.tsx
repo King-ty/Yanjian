@@ -10,6 +10,7 @@ import {
 } from '../lib/platform/mobile/bridge.ts';
 import { createMobilePlatform } from '../lib/platform/mobile/platform.ts';
 import { createMobileOAuthRunner } from '../lib/platform/mobile/oauth.ts';
+import { bindQaConnection } from '../lib/platform/mobile/qa-connection.ts';
 import { createAppFacade } from '../lib/app/app-facade.ts';
 import { createShareSubmitRunner, extractSharedUrls } from '../lib/app/share-submit.ts';
 import { createConnectionConfigStore } from '../lib/app/connection-config.ts';
@@ -90,13 +91,13 @@ async function main() {
     window.localStorage,
     configDefaults,
   );
-  if (qaRepo) {
-    connectionStore.setConnection({
-      ownerRepo: qaRepo,
-      branch: 'main',
-      ...(qaRepoId !== undefined ? { expectedRepoId: qaRepoId } : {}),
-    });
-  }
+  const qaConnection = qaRepo
+    ? bindQaConnection(window.localStorage, connectionStore, {
+        ownerRepo: qaRepo,
+        branch: __YANJIAN_QA_BRANCH__.trim(),
+        ...(qaRepoId !== undefined ? { expectedRepoId: qaRepoId } : {}),
+      })
+    : undefined;
 
   const { platform, flushCredentials } = await createMobilePlatform({
     workspace,
@@ -115,16 +116,14 @@ async function main() {
       window.location.hash = h;
     },
   });
-  const oauthFlowRunner = qaRepo
+  const oauthFlowRunner = qaConnection
     ? (o: Parameters<typeof baseOAuthRunner>[0]) =>
         baseOAuthRunner({
           ...o,
           applyResult: (r) =>
             o.applyResult({
               ...r,
-              ownerRepo: qaRepo,
-              branch: 'main',
-              ...(qaRepoId !== undefined ? { expectedRepoId: qaRepoId } : {}),
+              ...qaConnection(),
             }),
         })
     : baseOAuthRunner;
