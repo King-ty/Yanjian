@@ -129,6 +129,10 @@ test('AutoSyncQueue treats kind:retry with HTTP 403 rate-limit as retryable, nev
   t.after(() => queue.dispose());
   queue.request();
   const deadline = Date.now() + 1500;
+  while (Date.now() < deadline && !phases.includes('retry')) await new Promise(r=>setTimeout(r,10));
+  await new Promise(r=>setTimeout(r,50));
+  assert.equal(runs,1,'no automatic request at expiry');
+  queue.request();
   while (Date.now() < deadline && !(runs >= 2 && phases.includes('idle'))) {
     await new Promise((r) => setTimeout(r, 20));
   }

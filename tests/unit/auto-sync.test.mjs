@@ -259,3 +259,27 @@ test('a reset during a transfer does not starve a new generation',async()=>{
   assert.equal(runs,2);
   q.dispose();
 });
+
+test('GitHub limits gate all sync entry points through the advertised time and never trigger a run on expiry', async () => {
+  for (const status of [403,429]) for(const minutes of [1,5,10,60]) {
+    const clock=fakeClock(), times=[], states=[];
+    const wait=minutes*60000;
+    const q=new AutoSyncQueue(async()=>{
+      times.push(clock.now());
+      if(times.length===1)throw {kind:'retry',status,retryAt:clock.now()+wait};
+      return true;
+    },()=>true,state=>states.push(state),clock);
+    q.request();
+    clock.advance(1000);await tick();
+    assert.equal(states.find(s=>s.phase==='retry')?.at,2000+wait);
+    q.request(); q.resume();
+    clock.advance(wait-1);
+    assert.equal(await q.flushNow(),false);
+    clock.advance(1);await tick();
+    assert.deepEqual(times,[2000]);
+    assert.equal(clock.pendingCount(),0);
+    assert.equal(await q.flushNow(),true);
+    assert.deepEqual(times,[2000,2000+wait]);
+    q.dispose();
+  }
+});
