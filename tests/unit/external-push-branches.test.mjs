@@ -388,6 +388,10 @@ test('pushRecordToObsidian safety gates, lookup errors, unchanged/updated, CAS r
 
     // Verify expected Markdown helper consistency.
     const expected = obsidianMarkdownFor({ ...rLinked, body: 'Changed body' }, qTitles);
+    assert.equal(f.readFileAtHead(third.path).replace(/^---\nyanjian_export_sha256: "[a-f0-9]{64}"\n/,'---\n'), expected);
+    await f.externalCommit({[third.path]:expected});
+    const legacy = await pushRecordToObsidian({fetchImpl:f.fetch, config:obCfg,vaultToken:'tok',record:{...rLinked, body:'Changed body'},questionTitles:qTitles});
+    assert.equal(legacy.status, 'unchanged');
     assert.equal(f.readFileAtHead(third.path), expected);
   }
 
@@ -431,4 +435,29 @@ test('pushRecordToObsidian safety gates, lookup errors, unchanged/updated, CAS r
       (e) => e instanceof ExternalPushError && /并发更新频繁/.test(e.message),
     );
   }
+});
+
+test('pushing to an edited vault must not overwrite annotations, even after a concurrent change',async()=>{
+ const {r,files}=vaultFixture();
+ for(const variant of ['body','header','legacy','malformed','concurrent','unrelated']){
+  const f=createFakeGitHub({ownerRepo:'o/vault',repoId:123456,initialFiles:files});
+  const push=(record=r)=>pushRecordToObsidian({fetchImpl:f.fetch,config:obCfg,vaultToken:'tok',record,questionTitles:{}});
+  const first=await push();
+  const text=f.readFileAtHead(first.path);
+  const annotation='Annotated in the desktop editor';
+  const edited=variant==='header'?text.replace('title: ', 'tags_from_user: yes\ntitle: '):
+    variant==='legacy'?obsidianMarkdownFor(r,{})+'\n'+annotation:
+    variant==='malformed'?text.replace('yanjian_export_sha256: ', 'removed: '):
+    variant==='unrelated'?'example from a different note\nyanjian_id: '+r.id+'\n'+annotation:
+    text+'\n'+annotation;
+  const edit=async()=>f.externalCommit({[first.path]:edited});
+  const changed={...r,body:'Changed at the source'};
+  if(variant==='concurrent')f.hooks.beforeCommitMutation=edit;
+  else {
+   await edit();
+   await assert.rejects(push(),e=>e.status===409);
+  }
+  await assert.rejects(push(changed),e=>e.status===409);
+  assert.equal(f.readFileAtHead(first.path),edited);
+ }
 });

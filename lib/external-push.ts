@@ -1,3 +1,4 @@
+import { sha256Hex } from './utils/encoding.ts';
 import { fetchWithInit } from './utils/http.ts';
 import { chooseObsidianPath, obsidianMarkdownFor } from './domain/integrations.ts';
 import { extractDoi } from './domain/dedup.ts';
@@ -318,7 +319,23 @@ export async function pushRecordToZotero(opts: {
 }
 
 // Browser-direct Obsidian vault push using non-force GraphQL createCommitOnBranch.
-// Overwrites ONLY files containing the matching yanjian_id.
+// A note ID identifies the record, but the user may have edited the exported
+// file in Obsidian. Only update an intact export, including on CAS retries.
+async function intactExport(text: string, id: string): Promise<boolean> {
+  const marker = /^---\nyanjian_export_sha256: "([a-f0-9]{64})"\n/.exec(text);
+  if (!marker) return false;
+  const raw = '---\n' + text.slice(marker[0].length);
+  const end = raw.indexOf('\n---\n', 4);
+  return (
+    end > 0 &&
+    raw
+      .slice(4, end)
+      .split('\n')
+      .includes('yanjian_id: ' + JSON.stringify(id)) &&
+    (await sha256Hex(raw)) === marker[1]
+  );
+}
+
 export async function pushRecordToObsidian(opts: {
   fetchImpl: typeof fetch;
   config: NonNullable<IntegrationsData['obsidian']>;
@@ -352,6 +369,9 @@ export async function pushRecordToObsidian(opts: {
     );
   }
 
+  const raw = obsidianMarkdownFor(record, opts.questionTitles);
+  const content =
+    '---\nyanjian_export_sha256: "' + (await sha256Hex(raw)) + '"\n' + raw.slice(4);
   for (let attempt = 0; attempt < 3; attempt++) {
     const head = await transport.getBranchHead(config.branch);
     const lookupPath = async (p: string): Promise<string | null> => {
@@ -381,7 +401,6 @@ export async function pushRecordToObsidian(opts: {
       opts.existingPath || '',
     );
     const prevText = await lookupPath(targetPath);
-    const content = obsidianMarkdownFor(record, opts.questionTitles);
 
     if (prevText !== null) {
       const owns =
@@ -395,8 +414,24 @@ export async function pushRecordToObsidian(opts: {
       }
     }
 
+    // Treat a byte-identical legacy export as a no-op. A different legacy
+    // note has no trustworthy baseline for distinguishing an edit.
     const status =
-      prevText === null ? 'created' : prevText === content ? 'unchanged' : 'updated';
+      prevText === null
+        ? 'created'
+        : prevText === content || prevText === raw
+          ? 'unchanged'
+          : 'updated';
+    if (
+      status === 'updated' &&
+      prevText !== null &&
+      !(await intactExport(prevText, record.id))
+    ) {
+      throw new ExternalPushError(
+        '笔记已修改或缺少导出校验信息，已保留原文。请先备份并核对两边的内容。',
+        409,
+      );
+    }
     const deepLink =
       'obsidian://open?vault=' +
       encodeURIComponent(config.vault) +
