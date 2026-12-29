@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Localize sync retry messages and avoid promising an automatic retry in manual mode. 同步受限或分支频繁变化时提供中英文重试提示，手动模式下不再误报会自动重试。
+
 - Let HarmonyOS sync a zero-byte `interests.md` and preserve the status of empty HTTP responses. 鸿蒙保留空响应的 HTTP 状态，避免把空的研究兴趣文件误报为网络中断。
 
 - Keep the restore controls and bottom navigation in view when a backup filename is long. 选取长文件名备份后，窄屏仍可完整显示恢复操作和底部导航。

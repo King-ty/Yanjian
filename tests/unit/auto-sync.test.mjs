@@ -139,6 +139,31 @@ test('manual flushNow runs immediately even when autoSync disallowed or caught u
   q.dispose();
 });
 
+test('a manual retryable failure stays idle after Retry-After until the user tries again', async () => {
+  const clock = fakeClock();
+  const flags = [];
+  const states = [];
+  const q = new AutoSyncQueue(async (automatic) => {
+    flags.push(automatic);
+    if (flags.length === 1) {
+      throw Object.assign(new Error('GitHub API 限流，请稍后重试'), {
+        kind: 'retry', status: 429, retryAt: clock.now() + 1000,
+      });
+    }
+    return true;
+  }, () => false, (state) => states.push(state), clock);
+  q.request();
+  assert.equal(await q.flushNow(), false);
+  assert.equal(states.find((s) => s.phase === 'retry')?.at, 2000);
+  clock.advance(60000);
+  await tick();
+  assert.deepEqual(flags, [false]);
+  assert.equal(clock.pendingCount(), 0);
+  assert.equal(await q.flushNow(), true);
+  assert.deepEqual(flags, [false, false]);
+  q.dispose();
+});
+
 test('blocked on 401 stops automatic work until reset, manual flush can retry recovery', async () => {
   const clock = fakeClock();
   const phases = [];

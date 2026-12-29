@@ -76,7 +76,12 @@ export const enCommon: Record<keyof typeof zhCommon, string> = {
     'Changed for now, but preferences could not be saved here and may reset after restart.',
   已是最新: 'Up to date',
   '正在同步…': 'Syncing…',
-  稍后自动重试: 'Will retry shortly',
+  请稍后重试: 'Please try again later.',
+  'GitHub API 限流，请稍后重试':
+    'GitHub API rate limit reached. Please try again later.',
+  '远端分支更新频繁，请稍后重试':
+    'The remote branch is changing frequently. Please try again later.',
+  网络连接中断或超时: 'The connection was interrupted or timed out.',
   需要处理: 'Action needed',
   同步未完成: 'Sync incomplete',
   网络暂不可用: 'Network temporarily unavailable',

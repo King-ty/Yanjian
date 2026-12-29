@@ -83,7 +83,7 @@ export function createSyncCoordinator(deps: {
       if (s.phase === 'running') snap.message = '正在同步…';
       else if (s.phase === 'retry') {
         snap.lastError = s.message || '网络暂不可用';
-        snap.message = s.message || '稍后自动重试';
+        snap.message = s.message || '请稍后重试';
       } else if (s.phase === 'blocked') {
         snap.lastError = s.message || '同步需要处理';
         snap.message = '需要处理';

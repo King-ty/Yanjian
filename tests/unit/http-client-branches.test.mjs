@@ -114,6 +114,7 @@ test('createHttpClient maps rate limits, retries, auth, server errors and signal
     await assert.rejects(request('https://x/'), (e) => {
       assert.equal(e.kind, 'retry');
       assert.equal(e.status, 429);
+      assert.equal(e.message, 'GitHub API 限流，请稍后重试');
       assert.ok(e.retryAt >= before + 3000 && e.retryAt <= Date.now() + 3100);
       return true;
     });
@@ -131,7 +132,7 @@ test('createHttpClient maps rate limits, retries, auth, server errors and signal
     ]);
     await assert.rejects(request('https://x/1'), (e) => e.kind === 'retry' && e.status === 403);
     await assert.rejects(request('https://x/2'), (e) => e.kind === 'retry' && e.retryAt > Date.now() + 4000);
-    await assert.rejects(request('https://x/3'), (e) => e.kind === 'retry', 'secondary rate limit via JSON message');
+    await assert.rejects(request('https://x/3'), (e) => e.kind === 'retry' && e.message === 'GitHub API 限流，请稍后重试', 'secondary rate limit via JSON message');
     await assert.rejects(request('https://x/4'), (e) => e.kind === 'blocked' && e.status === 403, 'plain text 403 non-JSON body -> permission denied');
     await assert.rejects(request('https://x/5'), (e) => e.kind === 'blocked' && /权限不足/.test(e.message));
   }

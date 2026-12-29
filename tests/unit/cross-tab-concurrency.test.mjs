@@ -118,7 +118,7 @@ test('AutoSyncQueue treats kind:retry with HTTP 403 rate-limit as retryable, nev
   const queue = new AutoSyncQueue(
     async () => {
       runs++;
-      if (runs === 1) throw new SyncError('retry', 'GitHub API 限流，稍后自动重试', { status: 403, retryAt: Date.now() + 20 });
+      if (runs === 1) throw new SyncError('retry', 'GitHub API 限流，请稍后重试', { status: 403, retryAt: Date.now() + 20 });
       return true;
     },
     () => true,
