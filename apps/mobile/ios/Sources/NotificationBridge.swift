@@ -44,16 +44,9 @@ final class NotificationBridge: NSObject, UNUserNotificationCenterDelegate {
         return s.authorizationStatus == .authorized || s.authorizationStatus == .provisional || s.authorizationStatus == .ephemeral
     }
 
-    func status() async -> [String: Any] {
+    func status(summaryOnly: Bool = false) async -> [String: Any] {
         let enabled = await permissionEnabledNow()
-        let center = UNUserNotificationCenter.current()
-        let reqs = await center.pendingNotificationRequests()
-        let delivered = await center.deliveredNotifications()
-        var targetMap: [String: String] = [:]
-        for n in delivered {
-            if let t = n.request.content.userInfo["target"] as? String { targetMap[n.request.identifier] = t }
-        }
-        return [
+        var snapshot: [String: Any] = [
             "permissionEnabled": enabled,
             "watchScheduled": false,
             "reminderMode": "unsupported-background-check",
@@ -61,11 +54,21 @@ final class NotificationBridge: NSObject, UNUserNotificationCenterDelegate {
             "scheduledCount": 0,
             "lastCheckAt": 0,
             "lastFound": 0,
-            "lastCheckSummary": "unsupported",
-            "pendingIds": reqs.map { $0.identifier },
-            "deliveredIds": delivered.map { $0.request.identifier },
-            "deliveredTargets": targetMap
+            "lastCheckSummary": "unsupported"
         ]
+        // Only explicit inspection callers need identifiers and delivery targets.
+        if summaryOnly { return snapshot }
+        let center = UNUserNotificationCenter.current()
+        let reqs = await center.pendingNotificationRequests()
+        let delivered = await center.deliveredNotifications()
+        var targetMap: [String: String] = [:]
+        for n in delivered {
+            if let t = n.request.content.userInfo["target"] as? String { targetMap[n.request.identifier] = t }
+        }
+        snapshot["pendingIds"] = reqs.map { $0.identifier }
+        snapshot["deliveredIds"] = delivered.map { $0.request.identifier }
+        snapshot["deliveredTargets"] = targetMap
+        return snapshot
     }
 
     func requestPermission() async -> [String: Any] {
@@ -108,7 +111,7 @@ final class NotificationBridge: NSObject, UNUserNotificationCenterDelegate {
         _ = (enabled, inc, branch, times)
         // iOS does not allow user apps to wake up and pull remote data on a timer.
         // Report unsupported explicitly instead of scheduling a blind empty alarm.
-        return await status()
+        return await status(summaryOnly: true)
     }
 
     func applyPendingTarget() {

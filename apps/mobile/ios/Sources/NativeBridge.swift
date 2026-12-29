@@ -121,7 +121,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             await MainActor.run { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
             return ["ok": true]
         case "notifications.status":
-            return await NotificationBridge.shared.status()
+            return await NotificationBridge.shared.status(summaryOnly: args["summaryOnly"] as? Bool == true)
         case "notifications.requestPermission":
             return await NotificationBridge.shared.requestPermission()
         case "notifications.postLocal":

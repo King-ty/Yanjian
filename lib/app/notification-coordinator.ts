@@ -89,6 +89,7 @@ export function normalizeSettings(raw: unknown): NotificationSettings {
 
 export function createNotificationCoordinator(deps: {
   port: NotificationPort;
+  backgroundChecks?: boolean;
   storage: StorageLike;
   getRepoConfig: () => InboxWatchRepoConfig;
   getLabels?: () => InboxWatchLabels;
@@ -104,7 +105,8 @@ export function createNotificationCoordinator(deps: {
 
   let permissionEnabled = false;
   let watchScheduled = false;
-  let reminderMode = '';
+  const foregroundOnly = deps.backgroundChecks === false;
+  let reminderMode = foregroundOnly ? BACKGROUND_UNSUPPORTED_MODE : '';
   let nextTriggerAt = 0;
   let scheduledCount = settings.times.length;
   let lastCheckAt = 0;
@@ -266,8 +268,8 @@ export function createNotificationCoordinator(deps: {
           };
           if (!writeSettings(next)) throw new Error(error || '保存通知设置失败');
           settings = next;
-          const st = await pushConfigToNative(false);
-          applyStatus(st);
+          // Times still drive foreground sync on platforms without a watch scheduler.
+          if (!foregroundOnly) applyStatus(await pushConfigToNative(false));
           lastNotice = settings.watchEnabled
             ? reminderMode === BACKGROUND_UNSUPPORTED_MODE
               ? '当前平台不支持到点自动拉取'
@@ -287,6 +289,11 @@ export function createNotificationCoordinator(deps: {
     runInboxCheckNow() {
       return enqueue(async () => {
         try {
+          if (foregroundOnly) {
+            lastNotice = summaryNotice('unsupported', 0);
+            notifyListeners();
+            return;
+          }
           const st = await pushConfigToNative(true);
           applyStatus(st);
           lastNotice = summaryNotice(st.lastCheckSummary, st.lastFound);
@@ -309,6 +316,11 @@ export function createNotificationCoordinator(deps: {
     api,
     start() {
       const persisted = writeSettings(settings);
+      // The settings screen requests permission status when opened.
+      if (foregroundOnly) {
+        notifyListeners();
+        return Promise.resolve();
+      }
       return enqueue(async () => {
         try {
           const st = await pushConfigToNative(false);

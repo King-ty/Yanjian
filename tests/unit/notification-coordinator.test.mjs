@@ -443,3 +443,22 @@ test('coordinator runInboxCheckNow maps every summary kind and handles errors', 
   cFail.dispose();
   coord.dispose();
 });
+
+test('iOS keeps foreground times without configuring unsupported watches, reads permission on demand', async()=>{
+ const store=memStorage();let queried=0,scheduled=0;
+ const c=createNotificationCoordinator({storage:store,backgroundChecks:false,getRepoConfig:()=>({ownerRepo:'',branch:'main'}),
+ port:{
+  async configureWatch(){scheduled++;throw new Error('unsupported watch should not be configured')},
+  async status(){queried++;return sampleStatus({reminderMode:'unsupported-background-check',permissionEnabled:true,watchScheduled:false})}
+ }});
+ await c.start();
+ assert.equal(c.api.getNotificationState().reminderMode,'unsupported-background-check');
+ await c.api.updateNotificationSettings({times:['13:42']});
+ assert.deepEqual(JSON.parse(store.getItem(NOTIFY_SETTINGS_KEY)).times,['13:42']);
+ await c.api.runInboxCheckNow();
+ assert.equal(scheduled,0);
+ assert.equal(queried,0);
+ assert.equal(c.api.getNotificationState().error,'');
+ await c.api.refreshNotificationStatus();assert.equal(queried,1);
+ assert.equal(c.api.getNotificationState().permissionEnabled,true);c.dispose();
+});
