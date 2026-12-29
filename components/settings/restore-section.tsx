@@ -97,7 +97,7 @@ export function RestoreSection({
             key={rev}
             type="file"
             accept=".json,application/json"
-            className="mt-1 block w-full text-sm"
+            className="mt-1 block w-full truncate text-sm"
             onChange={(e) => {
               reset();
               setFile(e.target.files?.[0] ?? null);

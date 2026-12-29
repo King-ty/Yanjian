@@ -12,6 +12,10 @@ Chromium 用键盘展开教程，检查两个链接和排错入口的焦点顺�
 
 在独立的鸿蒙模拟器上，首次同步大库时同时观察界面交互与下载进度。系统可能在创建请求时同步查询代理信息。发生应用冻结时，检查主线程堆栈是否停在网络桥的请求入口，并核对重新启动后暂存文件能否继续复用。项目检查会拒绝网络桥直接创建客户端，以及绕过 TaskPool 调用请求函数的改动。静态检查不能代替原生构建和模拟器回归。
 
+## 窄屏备份恢复
+
+运行 `E2E_ONLY=restore-backup npm run test:e2e`，用含中文的长文件名检查 320 像素视口下的选择和预览。再在鸿蒙模拟器从系统文件选择器读回默认长文件名的导出，检查底部导航末项完整可见。选取和预览后都要对比 `document.documentElement.scrollWidth` 与 `clientWidth`。发生溢出时 `innerWidth` 可能随内容增大，不能用作屏幕宽度基准。
+
 ## 手机端备份传输
 
 运行 `node --test tests/unit/mobile-backup-transfer.test.mjs tests/unit/mobile-bridge.test.mjs` 验证单次导出、跨 Unicode 字符边界分段、错误回执、旧壳拒绝、取消和超限。大归档沿用 `exportText`。每段的 `transfer`、`total` 和 UTF-8 字节偏移必须匹配，单段不超过 1 MiB。缺段、重复和次序错误都不能打开系统保存窗口。原生端只将完整归档交给系统，放弃传输时清理临时副本。

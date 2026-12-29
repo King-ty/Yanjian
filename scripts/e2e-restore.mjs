@@ -77,10 +77,38 @@ export async function runBackupRestore({ chromium, siteUrl, bridgeGitHub }) {
     await btn('预览恢复差异').click();
     await page.getByText(/无法预览/).waitFor();
     assert.equal(await btn('确认恢复到本机').count(), 0);
-    await upload.setInputFiles(repacked);
+    // Use a long valid name as returned by a system document picker. Some
+    // WebViews expand innerWidth when content overflows. Compare to clientWidth.
+    await page.setViewportSize({ width: 320, height: 640 });
+    const filename = 'yanjian-local-backup-' + '资料-'.repeat(16) + '1234567890123.json';
+    await upload.setInputFiles({
+      name: filename,
+      mimeType: 'application/json',
+      buffer: readFileSync(repacked),
+    });
+    const checkWidth = async () => {
+      const bounds = await upload.evaluate((input) => {
+        const root = document.documentElement;
+        return {
+          name: input.files[0]?.name,
+          width: root.clientWidth,
+          content: root.scrollWidth,
+          overflow: getComputedStyle(input).overflowX,
+          text: getComputedStyle(input).textOverflow,
+          right: input.getBoundingClientRect().right,
+        };
+      });
+      assert.equal(bounds.name, filename);
+      assert.equal(bounds.width, 320);
+      assert.ok(bounds.content <= bounds.width + 1 && bounds.right <= bounds.width);
+      assert.match(bounds.overflow, /^(hidden|clip)$/);
+      assert.equal(bounds.text, 'ellipsis');
+    };
+    await checkWidth();
     await page.getByLabel('替换本机资料').check();
     await btn('预览恢复差异').click();
     await page.getByText('研究兴趣或外部库设置有变化。').waitFor();
+    await checkWidth();
     await edit('during preview');
     await page.waitForFunction(
       () => document.querySelector('textarea')?.defaultValue === 'during preview',
