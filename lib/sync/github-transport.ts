@@ -1,4 +1,9 @@
-import { listTreeDir, treeShaOK, TreeReadError } from '../domain/git-trees.ts';
+import {
+  EMPTY_TREE_SHA,
+  listTreeDir,
+  treeShaOK,
+  TreeReadError,
+} from '../domain/git-trees.ts';
 import {
   reportPath,
   isDiscussionPath,
@@ -195,6 +200,9 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
         if (!treeShaOK(sha)) throw new TreeReadError();
         const prefix = dir ? dir + '/' : '';
         dirs[dir] = sha;
+        // GitHub may return 404 for the empty tree even on a readable branch.
+        // Do not infer emptiness from HTTP errors or reuse stale cached files.
+        if (sha === EMPTY_TREE_SHA) return;
         if (previous && previous.directories[dir] === sha) {
           for (const [path, oid] of Object.entries(previous.directories))
             if (path.startsWith(prefix)) dirs[path] = oid;

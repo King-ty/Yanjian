@@ -1,3 +1,4 @@
+import { EMPTY_TREE_SHA } from '../domain/git-trees.ts';
 import type { FileChange } from '../domain/workspace.ts';
 import { gitBlobSha } from './git-sha.ts';
 import { textToBase64 } from '../utils/encoding.ts';
@@ -64,7 +65,10 @@ export async function publishTree(opts: {
   let size = 128; // includes the SHA, delimiters and JSON keys
   async function stage() {
     if (!tree.length) return;
-    const next = await object('trees', { base_tree: treeSha, tree });
+    const next = await object('trees', {
+      base_tree: treeSha === EMPTY_TREE_SHA ? undefined : treeSha,
+      tree,
+    });
     treeSha = objectId(next.sha);
     tree.length = 0;
     size = 128;
