@@ -7,6 +7,7 @@ import {
 } from '../../lib/domain/records.ts';
 import { projectFeed } from '../../lib/domain/projection.ts';
 import { indexQuestionRelations } from '../../lib/domain/question-relations.ts';
+import { reportLocation } from '../../lib/domain/reports.ts';
 import { queryRelations } from '../../lib/domain/relation-query.ts';
 import { gitBlobSha } from '../../lib/sync/git-sha.ts';
 import test from 'node:test';
@@ -144,6 +145,53 @@ test('question lookup returns only explicit links, nested discussion and review 
     assert.equal(lastPage.discussion[0].id, third);
     assert.equal(lastPage.linked[0].id, 'P');
   }
+});
+
+test('large date-path moves and rollbacks keep the discussion index usable on all readers', async (t) => {
+  const { repo, call, engine, first } = await fixture(51);
+  const original = repo.filesAtHead();
+  const edits = {};
+  for (const [path, raw] of Object.entries(original)) {
+    const loc = reportLocation(path);
+    if (!loc) continue;
+    edits[path] = null;
+    edits[path === loc.legacy ? loc.dated : loc.legacy] = raw;
+  }
+  await repo.externalCommit(edits);
+  const root = await mkdtemp(join(tmpdir(), 'yanjian-path-move-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const [p, raw] of Object.entries(repo.filesAtHead())) {
+    const dest = join(root, p);
+    await mkdir(dirname(dest), { recursive: true });
+    await writeFile(dest, raw);
+  }
+  const local = () => invoke('relations', { id: 'Q' }, { YANJIAN_DIR: root });
+  const page = await local();
+  assert.equal(page.discussionTotal, 3);
+  const row = page.discussion.find((d) => d.id === first);
+  assert.ok(edits[row.path]);
+  for (const kind of ['direct', 'gateway']) {
+    repo.requestLog.length = 0;
+    const { sha, ...reading } = await call({ id: 'Q' }, kind);
+    if (sha) assert.equal(sha, repo.head());
+    assert.deepEqual(reading, page);
+    assert.ok(repo.requestLog.length < 32);
+  }
+  await writeFile(join(root, row.path), edits[row.path] + ' ');
+  await assert.rejects(local(), /index incomplete/);
+
+  // An actual content change at a new path still consumes delta budget.
+  const update = JSON.parse(edits[row.path]);
+  update.items[0].title = 'Revised reply';
+  await repo.externalCommit({ [row.path]: JSON.stringify(update) });
+  for (const kind of ['direct', 'gateway']) {
+    const revised = await call({ id: 'Q' }, kind);
+    assert.ok(revised.discussion.some((d) => d.title === 'Revised reply'));
+  }
+  await repo.externalCommit({ [row.path]: edits[row.path] });
+  await engine.sync();
+  await repo.externalCommit(Object.fromEntries(Object.keys(edits).map((p) => [p, original[p] ?? null])));
+  assert.equal((await call({ id: 'Q' })).discussionTotal, 3);
 });
 
 test('CLI and MCP read relations offline from a checkout with identical responses', async (t) => {
