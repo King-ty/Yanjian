@@ -8,6 +8,7 @@ import { createNativeFetch } from '../../lib/platform/mobile/http.ts';
 import { createMobileOAuthRunner, expectedMobileCallbackUrl, MOBILE_CALLBACK_PREFIX } from '../../lib/platform/mobile/oauth.ts';
 import { createConnectionConfigStore } from '../../lib/app/connection-config.ts';
 import { createMobilePlatform } from '../../lib/platform/mobile/platform.ts';
+import { bindQaConnection } from '../../lib/platform/mobile/qa-connection.ts';
 import { exchangeOAuthCode, OAUTH_FLOW_KEY, startOAuthFlow } from '../../lib/app/oauth-flow.ts';
 import { createMemoryLocalStore } from '../../lib/platform/memory-store.ts';
 
@@ -20,6 +21,38 @@ function memStorage() {
     m,
   };
 }
+
+test('mobile QA keeps a verified branch on restart and uses it for the next OAuth connection', () => {
+  const storage = memStorage();
+  const store = createConnectionConfigStore(storage);
+  const target = { ownerRepo: 'example-owner/sample-qa', branch: 'trial-safe', expectedRepoId: 1234567 };
+  const current = bindQaConnection(storage, store, target);
+  assert.deepEqual(store.getConnection(), target);
+  const selected = { ...target, branch: 'trial-b' };
+  store.setConnection(selected);
+  assert.deepEqual(current(), selected);
+  bindQaConnection(storage, store, target);
+  assert.deepEqual(store.getConnection(), selected);
+  const changed = { ...target, branch: 'new-run' };
+  bindQaConnection(storage, store, changed);
+  assert.deepEqual(store.getConnection(), changed);
+});
+
+test('mobile QA never borrows a branch from a different or unverified repository', () => {
+  const storage = memStorage();
+  const store = createConnectionConfigStore(storage);
+  const target = { ownerRepo: 'team/sample', branch: 'trial', expectedRepoId: 97 };
+  const current = bindQaConnection(storage, store, target);
+  for (const other of [{ ownerRepo: 'team/other' }, { expectedRepoId: 98 }, { expectedRepoId: undefined }, { branch: 'a..b' }]) {
+    store.setConnection({ ...target, branch: 'another', ...other });
+    assert.deepEqual(current(), target);
+    bindQaConnection(storage, store, target);
+    assert.deepEqual(store.getConnection(), target);
+  }
+  assert.throws(() => bindQaConnection(storage, store, { ...target, branch: 'bad/name' }), /Invalid QA branch/);
+  const locked = { ...storage, setItem() { throw Error('storage unavailable'); } };
+  assert.throws(() => bindQaConnection(locked, createConnectionConfigStore(locked), { ...target, branch: 'another' }), /persist QA/);
+});
 
 function deferred() {
   let resolve, reject;

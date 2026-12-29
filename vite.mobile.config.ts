@@ -21,6 +21,9 @@ export default defineConfig({
   define: {
     __YANJIAN_QA_REPO__: JSON.stringify(process.env.YANJIAN_QA_REPO || ''),
     __YANJIAN_QA_REPO_ID__: JSON.stringify(process.env.YANJIAN_QA_REPO_ID || ''),
+    __YANJIAN_QA_BRANCH__: JSON.stringify(
+      process.env.YANJIAN_QA_REPO ? process.env.YANJIAN_QA_BRANCH || 'main' : '',
+    ),
   },
   build: {
     outDir: '../dist-mobile',

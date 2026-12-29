@@ -10,6 +10,8 @@ Native phone shells are implemented and verified on simulators for all three pla
 
 ### Native shells, credentials & OAuth
 
+For QA bundles, set `YANJIAN_QA_REPO`, `YANJIAN_QA_REPO_ID` and optionally `YANJIAN_QA_BRANCH` before `npm run mobile:web:build`. The initial branch defaults to `main`. Within the same verified QA repository a branch selected in Settings survives restarts and OAuth. Changing the build's initial branch resets that selection. The branch setting has no effect on ordinary builds. Keep QA build artifacts private.
+
 - **Shared UI + native thin shells**: reuses the existing React 19 components, `AppFacade`, `SyncEngine` and IndexedDB store, packaged into an offline `dist-mobile/` bundle (`mobile/` entry + `vite.mobile.config.ts`, strict CSP `connect-src 'self'`, no inline scripts). Each native shell (`apps/mobile/`) is a small host + one JS↔native bridge (`window.YanjianNative.postMessage` + `yanjian-native-result` event, 14 narrow commands in current source — the original 10 plus 4 `notifications.*` commands added in `0.7.0`):
   - **HarmonyOS NEXT** (`apps/mobile/harmonyos/`): ArkTS Stage ArkWeb shell loading virtual `https://yanjian.local` via `onInterceptRequest` from `rawfile/web`; tokens in **Asset Store**; declares only `ohos.permission.INTERNET` (since `v0.7.4` — unused `PUBLISH_AGENT_REMINDER` was removed so a debug profile without restricted ACL permissions passes install-time permission grant checks on retail phones).
   - **Android** (`apps/mobile/android/`): pure Java WebView shell (`app.yanjian.mobile`, minSdk 26, targetSdk 36, declares `INTERNET`, `ACCESS_NETWORK_STATE` (required by JobScheduler network constraint), `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` permissions, cleartext disabled) loading `https://yanjian.local` via `shouldInterceptRequest` from app assets; tokens encrypted with **Android Keystore (AES/GCM)**; supports real `ACTION_SEND` share intents.
@@ -72,6 +74,8 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
 三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**应用商店状态（截至 2026-12-28）**：华为 AppGallery 的「正式上架（全网发布）」与「公开测试」均已提交 `0.7.4 (704)`，目前仍在审核中（商店内暂不可下载；正式版已设为「审核通过立即上架」，过审后由华为自动发布）。鸿蒙「代理提醒」服务白名单能力已于同日获批（官方约束仅限申请约定的学习类提醒场景），但当前通知架构走 `WorkScheduler` + 本地通知，不使用也不声明该能力权限。`v0.7.1` 及以前只提供 iOS 模拟器包；**`v0.7.2` 起额外提供未签名的真机 `arm64` `.ipa`** 供 SideStore/AltStore 用用户自己的免费 Apple ID 自签（不提供已签名的 App Store/TestFlight 包，也不需要付费开发者账号——见下方「免费 Apple 开发者账号下的 iOS 使用方式」）。GitHub Pages 上的手机网页版本身仍完整可用，并支持 Safari「添加到主屏幕」全屏使用。
 
 ### 原生薄壳、凭证与 OAuth
+
+构建 QA 包时，在 `npm run mobile:web:build` 前设置 `YANJIAN_QA_REPO`、`YANJIAN_QA_REPO_ID` 和可选的 `YANJIAN_QA_BRANCH`。初始分支默认为 `main`。同一已核实测试库里，在设置中选择的分支会在重启和 OAuth 登录时保留。更改构建时的初始分支会重置选择。普通包忽略该变量。请勿公开 QA 构建产物。
 
 - **共享 UI + 原生薄壳**：直接复用现有 React 19 组件、`AppFacade`、`SyncEngine` 与 IndexedDB 本地库，打成离线内置包 `dist-mobile/`（`mobile/` 入口 + `vite.mobile.config.ts`，严格 CSP `connect-src 'self'`、无内联脚本）。各端原生壳（`apps/mobile/`）只负责宿主与一套 JS↔原生桥（`window.YanjianNative.postMessage` + `yanjian-native-result` 事件，当前源码共 14 个窄命令——原 10 个加 `0.7.0` 新增 4 个 `notifications.*`）：
   - **鸿蒙 NEXT**（`apps/mobile/harmonyos/`）：ArkTS Stage 模型 ArkWeb 壳，虚拟源 `https://yanjian.local` 经 `onInterceptRequest` 从 `rawfile/web` 本地回包；Token 存 **Asset Store**；仅声明 `ohos.permission.INTERNET` 一项权限（自 `v0.7.4` 起移除了未使用的 `PUBLISH_AGENT_REMINDER`，避免真机调试 Profile 未含受限 ACL 时安装被权限授予校验拦下）。
