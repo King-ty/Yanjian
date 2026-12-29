@@ -1,4 +1,3 @@
-import { fileIo as fs } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
 import { util } from '@kit.ArkTS';
 
@@ -119,19 +118,4 @@ export async function doOAuthExchange(gatewayUrl: string, code: string, codeVeri
   } finally {
     client.destroy();
   }
-}
-
-
-export function saveExportFile(filesDir: string, filename: string, content: string): string {
-  const clean = filename.replace(/[^A-Za-z0-9._-]/g, '_');
-  const base = clean.length > 0 ? clean : 'export.json';
-  const path = filesDir + '/' + base;
-  const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
-  try {
-    fs.writeSync(file.fd, content);
-    fs.fsyncSync(file.fd);
-  } finally {
-    fs.closeSync(file);
-  }
-  return path;
 }

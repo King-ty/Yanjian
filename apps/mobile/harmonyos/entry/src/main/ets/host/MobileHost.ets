@@ -2,7 +2,8 @@ import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { webview } from '@kit.ArkWeb';
 import { readAllCreds, writeCred, removeCred, StoredCred } from './Credentials';
-import { doHttpRequest, doOAuthExchange, NativeHttpResult, saveExportFile } from './NetBridge';
+import { doHttpRequest, doOAuthExchange, NativeHttpResult } from './NetBridge';
+import { saveBackup } from './BackupDocument';
 import { NotifyBridge } from './NotifyBridge';
 import type { RepoConfigArgs } from './NotifyBridge';
 import { systemShare } from '@kit.ShareKit';
@@ -47,7 +48,6 @@ interface OkData { ok: boolean; }
 interface SlotsData { slots: Record<string, StoredCred | null>; }
 interface UrlsData { urls: string[]; texts: string[]; }
 interface CallbackData { callbackUrl: string; }
-interface PathData { path: string; }
 interface HttpPayload { status: number; headers: Record<string, string>; bodyBase64: string; }
 
 const VIRTUAL_URL_RE = /^https:\/\/yanjian\.local\/index\.html(?:#.*)?$/;
@@ -70,6 +70,7 @@ export class MobileHost {
   private context: common.UIAbilityContext;
   private controller: webview.WebviewController | null = null;
   private sharedUrls: string[] = [];
+  private savingBackup: boolean = false;
   private pendingTargetHash: string = '';
   private oauthResolve: ((data: CallbackData) => void) | null = null;
   private oauthReject: ((err: Error) => void) | null = null;
@@ -185,9 +186,18 @@ export class MobileHost {
         return { urls, texts: [] } as UrlsData;
       }
       case 'exportText': {
-        if (typeof args.filename !== 'string' || typeof args.content !== 'string' || args.content.length > 5 * 1024 * 1024) throw new Error('invalid_args');
-        const p = saveExportFile(this.context.filesDir, args.filename, args.content);
-        return { path: p } as PathData;
+        if (typeof args.filename !== 'string' || typeof args.content !== 'string' ||
+          this.savingBackup) throw new Error('invalid_args');
+        this.savingBackup = true;
+        try {
+          const page = this.controller;
+          await saveBackup(this.context, args.filename, args.content, (): boolean =>
+            this.trusted() && this.controller === page &&
+            /^https:\/\/yanjian\.local\/index\.html#\/?settings(?:\?.*)?$/.test(page?.getUrl() ?? ''));
+          return { ok: true } as OkData;
+        } finally {
+          this.savingBackup = false;
+        }
       }
       default:
         throw new Error('unknown_command');
