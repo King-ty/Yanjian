@@ -21,6 +21,8 @@ For QA bundles, set `YANJIAN_QA_REPO`, `YANJIAN_QA_REPO_ID` and optionally `YANJ
 
 When using the iOS simulator QA driver, wait for a successful page readiness check before sending actions. `evalIos` rejects HTTP errors, including a 400 response during startup. Only retry a read-only readiness check. Verify the saved state before repeating a write.
 
+**Android restore.** In Settings, select a JSON backup using the system document picker. Cancel and reopen it to retry. The main WebView only accepts a single document on the local settings page. Preview and confirm before restoring. The OAuth window has no file chooser. General file and content URL access stays disabled.
+
 ### Sharing into Inbox
 
 - **Sharing into Inbox (never direct formal records)**: in-app link dock accepts pasted URLs and writes `agent-share` immutable `inbox/*` candidate reports (`source: "share"`) via `createImmutableInboxFile` (never direct formal records). System share intake is implemented and simulator-verified on all three shells:
@@ -87,6 +89,8 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
 - **OAuth 登录（网关与 GitHub App 零改动）**：全屏原生模态 WebView 加载 GitHub 授权，原生拦截现有 Pages 回调 URL（`https://king-ty.github.io/Yanjian/auth/callback`）而不加载 Pages，再由原生 HTTP 携带固定 `Origin: https://king-ty.github.io` 请求 `/auth/oauth/exchange`（窄命令 `oauth.exchange`）。与网页回调页共用纯函数 `exchangeOAuthCode`（PKCE/state 严格校验保留）。要让 `ghu_` OAuth 令牌能访问你的私有数据仓库，需把该 OAuth GitHub App 安装到对应私有仓库（GitHub App 按仓库安装的平台规则；也可改用粘贴 PAT 连接）。
 
 使用 iOS 模拟器 QA 驱动时，先确认页面已就绪再执行操作。遇到启动期间的 HTTP 400 等错误，`evalIos` 会抛出异常。仅自动重试只读的就绪检查。重复写入前先核实实际保存结果。
+
+**Android 恢复。** 在设置中通过系统文件选择器选取一个 JSON 备份。取消后可再次选择。仅本地设置页接受单个文件，先核对预览再确认恢复。授权窗口无文件选择入口，WebView 保持禁用通用文件和内容网址读取权限。
 
 ### 分享进收件箱
 

@@ -193,7 +193,8 @@ test('checkAndroidProject enforces minimal permissions, no passwords, command pa
     const nbP = path.join(dst, 'app/src/main/java/app/yanjian/mobile/NativeBridge.java');
     fs.writeFileSync(nbP, fs.readFileSync(nbP, 'utf8').replace('"exportText"', '"removedCmd"').replace('yanjian-native-result', 'wrong-event'));
     const mainP = path.join(dst, 'app/src/main/java/app/yanjian/mobile/MainActivity.java');
-    fs.writeFileSync(mainP, fs.readFileSync(mainP, 'utf8').replace('"YanjianNative"', '"OtherBridge"'));
+    fs.writeFileSync(mainP, fs.readFileSync(mainP, 'utf8').replace('"YanjianNative"', '"OtherBridge"')
+      .replace('onShowFileChooser(', 'noPicker(').replace('setAllowContentAccess(false)', 'setAllowContentAccess(true)'));
 
     const bad = checkAndroidProject(dst);
     assert.ok(bad.errors.some((e) => e.includes('permissions')));
@@ -203,6 +204,8 @@ test('checkAndroidProject enforces minimal permissions, no passwords, command pa
     assert.ok(bad.errors.some((e) => e.includes('extra unknown command')));
     assert.ok(bad.errors.some((e) => e.includes('event name mismatch')));
     assert.ok(bad.errors.some((e) => e.includes('proxy name mismatch')));
+    assert.ok(bad.errors.some((e) => e.includes('backup picker')));
+    assert.ok(bad.errors.some((e) => e.includes('content URL access')));
 
     const nbClean = fs.readFileSync(path.join(projSrc, 'app/src/main/java/app/yanjian/mobile/NativeBridge.java'), 'utf8');
     const m = nbClean.replace('COMMANDS.add(c)', 'COMMANDS.add(c)').replace(/new String\[\]\{/, 'new String[]{ "extraUnknown",');
