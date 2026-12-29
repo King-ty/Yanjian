@@ -119,6 +119,8 @@ Android 可通过系统文件选择器打开一个 JSON 备份。手机端导出
 
 ### 可选的自部署网关
 
+CLI 与 MCP 通过网关查询索引时最多等待两分钟。投递仍在 25 秒后超时。重试前先查收件箱并沿用同一批次标识。
+
 需要 OAuth 或 Agent HTTP 口令管理时再部署。完整手册与回滚步骤见 [`docs/architecture-v2.md`](docs/architecture-v2.md) §6。
 
 1. **建私有数据仓库**并推送 `main`：在新私有仓库内运行 `node scripts/library.mjs init ../my-research-data` 后初始化 git 并推送。记下你的 **GitHub 数字用户 ID**（`gh api user --jq .id`）和 `owner/repo`。

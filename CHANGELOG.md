@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Give gateway index reads more time and distinguish a timed-out submission from a failed connection. 延长网关索引读取等待时间，区分投递超时和网络连接失败。
+
 - Choose a backup destination with the HarmonyOS system picker. 鸿蒙可用系统文档选择器保存当前资料与历史快照。
 
 - Keep questions and replies searchable across bulk moves between flat and dated inbox paths. 批量整理或回退历史报告后，仍可查询问题关联和回复。

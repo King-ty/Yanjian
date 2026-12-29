@@ -14,12 +14,22 @@ export function gatewayConfigFromEnv(env) {
 }
 
 async function gwRequest(cfg, path, method, body, fetcher) {
+  // A single lookup can stream several index parts from a private repository.
+  // Keep the original submission deadline and never replay a timed-out write.
+  const indexed = path.startsWith('/records') || path.startsWith('/relations?') ||
+    path.startsWith('/inbox?') || path === '/check';
+  const signal = AbortSignal.timeout(indexed ? 120_000 : 25_000);
   let res;
+  function checkDeadline() {
+    check(!signal.aborted, path === '/submissions'
+      ? 'Gateway submission timed out. Check the inbox before retrying with the same batch key.'
+      : 'Gateway query timed out. Retry later or use a local checkout.');
+  }
   try {
     res = await fetcher(cfg.base + '/api/agent/v1' + path, {
       method,
       redirect: 'error',
-      signal: AbortSignal.timeout(25000),
+      signal,
       headers: {
         Accept: 'application/json',
         Authorization: 'Bearer ' + cfg.token,
@@ -28,10 +38,11 @@ async function gwRequest(cfg, path, method, body, fetcher) {
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
   } catch {
+    checkDeadline();
     check(false, 'Could not reach the Yanjian gateway. Check network and gateway URL.');
   }
   let data = null;
-  try { data = await res.json(); } catch { /* ignore non-JSON error body */ }
+  try { data = await res.json(); } catch { checkDeadline(); }
   if (!res.ok) {
     const detail = data && typeof data.error === 'string' ? data.error.replace(/[\r\n]/g, ' ').slice(0, 140) : '';
     const statusLabel = res.status === 401 ? 'Agent token invalid or expired' : res.status === 403 ? 'Agent token scope forbidden' : 'Gateway request failed (HTTP ' + res.status + ')';

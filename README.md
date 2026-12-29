@@ -119,6 +119,8 @@ Accepting the same candidate again keeps your existing record intact. When anoth
 
 ### Optional self-hosted gateway
 
+CLI and MCP allow up to two minutes for gateway index queries. Submissions still time out after 25 seconds. Check the inbox before retrying the same batch.
+
 Deploy a personal gateway for OAuth or HTTP agent token management. See the full runbook in [`docs/architecture-v2.md`](docs/architecture-v2.md) §6.
 
 1. **Create your private data repo** and push `main`: `node scripts/library.mjs init ../my-research-data` inside a fresh private GitHub repo. Note your numeric GitHub user ID (`gh api user --jq .id`) and `owner/repo`.
