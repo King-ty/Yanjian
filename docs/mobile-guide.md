@@ -25,6 +25,8 @@ When using the iOS simulator QA driver, wait for a successful page readiness che
 
 **Backup errors.** The export button stays busy until native storage replies. The current mobile bridge accepts up to 5 MiB per JSON archive. Keep local snapshots until you have verified an exported copy. Explicit cancellation is safe to retry.
 
+**iOS export.** Choose a folder in Files for a backup or a history snapshot. The system copies the JSON file to your chosen destination. The app removes its temporary copy on completion or cancellation. To verify a backup, select it again in Settings and preview the differences.
+
 **Android export.** Choose a destination in the system save dialog for a current backup or a history snapshot. The app writes the chosen JSON file with a temporary document grant. Cancel to return without saving. Verify the file with a restore preview before removing other copies.
 
 ### Sharing into Inbox
@@ -97,6 +99,8 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
 **Android 恢复。** 在设置中通过系统文件选择器选取一个 JSON 备份。取消后可再次选择。仅本地设置页接受单个文件，先核对预览再确认恢复。授权窗口无文件选择入口，WebView 保持禁用通用文件和内容网址读取权限。
 
 **备份异常。** 导出期间按钮会等待系统返回结果。当前手机端支持不超过 5 MiB 的 JSON 归档，确认外部文件可用前请保留本机快照。主动取消后可以重试。
+
+**iOS 导出。** 导出当前资料或历史快照时，在“文件”中选择目标文件夹。系统将 JSON 复制到所选位置，完成或取消后应用会清理临时副本。可以回到设置选取刚刚保存的文件，预览差异来核对备份。
 
 **Android 导出。** 当前资料和历史快照均通过系统保存对话框选择位置。应用使用临时授权写入所选 JSON 文件，取消后返回。建议先通过恢复预览核对文件，再清理其他副本。
 
