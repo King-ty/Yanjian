@@ -503,7 +503,7 @@ export class SyncEngine {
       }
     }
 
-    throw new SyncError('retry', '远端分支更新频繁，稍后自动重试');
+    throw new SyncError('retry', '远端分支更新频繁，请稍后重试');
   }
 }
 

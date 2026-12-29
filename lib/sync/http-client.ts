@@ -136,7 +136,7 @@ export function createHttpClient(opts: {
           }
         }
         if (limited) {
-          throw new SyncError('retry', 'GitHub API 限流，稍后自动重试', {
+          throw new SyncError('retry', 'GitHub API 限流，请稍后重试', {
             status: res.status,
             retryAt: computeRetryAt(res),
           });

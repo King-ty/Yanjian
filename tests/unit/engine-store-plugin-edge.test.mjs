@@ -176,7 +176,7 @@ test('SyncEngine onAfterCommit swallow, AmbiguousCommitError unverifiedOps track
     const e2 = makeEngine(fake2);
     await createActions({ store: e2.store }).saveRecord(mkRec('HM2'));
     e2.transport.commitFiles = async () => { throw new HeadMovedError(); };
-    await assert.rejects(e2.engine.sync({ maxAttempts: 2 }), (e) => e instanceof SyncError && e.kind === 'retry' && /远端分支更新频繁/.test(e.message));
+    await assert.rejects(e2.engine.sync({ maxAttempts: 2 }), (e) => e instanceof SyncError && e.kind === 'retry' && e.message === '远端分支更新频繁，请稍后重试');
   }
 });
 
