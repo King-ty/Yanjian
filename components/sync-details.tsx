@@ -40,10 +40,10 @@ export function SyncDetails() {
     ? Cloud
     : paused
       ? PauseCircle
-      : !online
-        ? CloudOff
-        : state.syncing
-          ? RefreshCw
+      : state.syncing
+        ? RefreshCw
+        : !online && !rate
+          ? CloudOff
           : warn
             ? CircleAlert
             : state.dirty
@@ -55,16 +55,16 @@ export function SyncDetails() {
       ? state.syncing
         ? tr('正在暂停')
         : tr('同步已暂停')
-      : !online
-        ? tr('当前离线')
-        : rate
-          ? tr('请求受限')
-          : state.syncing
-            ? tr('同步中')
-            : state.conflictsCount
-              ? tr('存在冲突')
-              : state.lastError
-                ? tr('同步未完成')
+      : rate
+        ? tr('请求受限')
+        : state.syncing
+          ? tr('同步中')
+          : state.conflictsCount
+            ? tr('存在冲突')
+            : state.lastError
+              ? tr('同步未完成')
+              : !online
+                ? tr('设备提示离线')
                 : tr('已连接');
   const progress = state.syncProgress;
   const time = (value: number | string) =>
@@ -178,17 +178,20 @@ export function SyncDetails() {
         )}
         {connected && (
           <p className="mt-3 text-xs leading-relaxed text-yj-muted">
+            {!online && !paused && !rate && !state.syncing && (
+              <span className="block">
+                {tr('设备提示离线，仍可尝试同步。修改保存在本机。')}
+              </span>
+            )}
             {paused
               ? tr('已发出的请求会处理完，继续前不会发起新批次。')
-              : !online
-                ? tr('离线修改保存在本机。')
-                : rate
-                  ? tr('到期后等待下次同步，不会自动重试。')
-                  : !state.autoSyncEnabled
-                    ? tr('自动同步已关闭。')
-                    : controller.getSyncSchedule().checkRemote
-                      ? tr('每次前台周期检查都会查询远端。')
-                      : tr('周期检查仅在本机有修改时联网。')}
+              : rate
+                ? tr('到期后等待下次同步，不会自动重试。')
+                : !state.autoSyncEnabled
+                  ? tr('自动同步已关闭。')
+                  : controller.getSyncSchedule().checkRemote
+                    ? tr('每次前台周期检查都会查询远端。')
+                    : tr('周期检查仅在本机有修改时联网。')}
           </p>
         )}
         {connected && (
@@ -206,10 +209,10 @@ export function SyncDetails() {
               <Button
                 type="button"
                 data-testid="sync-run"
-                disabled={!paused && (rate || !online)}
+                disabled={!paused && rate}
                 onClick={() => {
                   if (paused) controller.setSyncPaused(false);
-                  if (!rate && online) void controller.syncNow();
+                  if (!rate) void controller.syncNow();
                 }}
               >
                 {paused

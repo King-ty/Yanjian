@@ -77,7 +77,7 @@ test('sync details show actual timing, staged count, progress and errors without
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
   try {
     await actFlush(() => window.dispatchEvent(new window.Event('offline')));
-    assert.match(content(), /当前离线/);
+    assert.match(content(), /设备提示离线/);
   } finally {
     delete navigator.onLine;
   }
@@ -127,4 +127,63 @@ test('manual actions wait for an in-flight request to settle before resuming', a
   assert.match(textOf(el('sync-run')), /重试同步/);
   await clickEl(el('sync-run'));
   assert.equal(requests, 2);
+});
+
+test('an offline hint permits explicit sync, retry and resume while respecting a server wait', async (t) => {
+  t.after(cleanupDom);
+  const previous = Object.getOwnPropertyDescriptor(navigator, 'onLine');
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+  t.after(() => {
+    if (previous) Object.defineProperty(navigator, 'onLine', previous);
+    else delete navigator.onLine;
+  });
+  const m = createMockController({ githubConnected: true, autoSyncEnabled: false });
+  let requests = 0;
+  let paused = false;
+  let rateUntil = 0;
+  m.controller.syncTiming = () => ({
+    asOf: Date.now(),
+    rateUntil,
+    paused,
+    next: null,
+    staged: null,
+  });
+  m.controller.setSyncPaused = (value) => {
+    paused = value;
+  };
+  m.controller.syncNow = async () => {
+    requests++;
+  };
+  await renderInDom(
+    React.createElement(
+      ControllerContext.Provider,
+      { value: m.controller },
+      React.createElement(SyncDetails),
+    ),
+  );
+  const el = (id) => document.querySelector('[data-testid="' + id + '"]');
+  await clickEl(el('sync-details'));
+  await waitFor(() => el('sync-run'), 3000, 'manual action');
+  assert.equal(requests, 0);
+  assert.equal(el('sync-run').disabled, false);
+  assert.match(textOf(el('sync-details-panel')), /自动同步已关闭/);
+  await clickEl(el('sync-run'));
+  assert.equal(requests, 1);
+  await m.setState({ lastError: '网络连接中断或超时' });
+  await clickEl(el('sync-run'));
+  assert.equal(requests, 2);
+  await clickEl(el('sync-pause'));
+  await m.setState({ lastError: null });
+  await clickEl(el('sync-run'));
+  assert.equal(paused, false);
+  assert.equal(requests, 3);
+  rateUntil = Date.now() + 60000;
+  await m.setState({ lastError: 'GitHub API 限流，请稍后重试' });
+  assert.equal(el('sync-run').disabled, true);
+  assert.match(textOf(el('sync-details-panel')), /请求受限/);
+  await clickEl(el('sync-pause'));
+  await m.setState({ pendingEdits: 1 });
+  await clickEl(el('sync-run'));
+  assert.equal(paused, false);
+  assert.equal(requests, 3);
 });
