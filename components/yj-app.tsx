@@ -196,6 +196,7 @@ function Shell({
               {state.dirty && state.githubConnected && (
                 <button
                   type="button"
+                  disabled={state.syncing || controller.syncTiming().paused}
                   onClick={() => void controller.syncNow()}
                   className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber max-sm:min-h-[44px] max-[390px]:px-1"
                   title={tr('本机有尚未上传到 GitHub 的改动，点击立即同步')}
@@ -212,7 +213,11 @@ function Shell({
                     : tr('未连接 GitHub（当前仅本机）')
                 }
                 onClick={() => void controller.syncNow()}
-                disabled={!state.githubConnected || state.syncing}
+                disabled={
+                  !state.githubConnected ||
+                  state.syncing ||
+                  controller.syncTiming().paused
+                }
                 className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-yj-muted hover:bg-yj-pale hover:text-yj-link max-sm:h-[44px] max-sm:w-[44px]"
               >
                 <RefreshCw
@@ -260,8 +265,13 @@ function Shell({
             <button
               type="button"
               className="min-h-9 rounded-lg bg-yj-blue px-3 text-xs font-semibold text-white"
+              disabled={state.dirty && controller.syncTiming().paused}
               onClick={async () => {
-                if (controller.getState().dirty) await controller.syncNow();
+                if (controller.getState().dirty) {
+                  await controller.syncNow();
+                  if (controller.syncTiming().paused || controller.getState().lastError)
+                    return;
+                }
                 controller.applyWebUpdate();
               }}
             >

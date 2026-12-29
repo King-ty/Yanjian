@@ -1,3 +1,4 @@
+import { SyncError } from '../sync/errors.ts';
 import { createSyncReceipt } from './sync-receipt.ts';
 import type { LocalStore } from '../platform/types.ts';
 import type { SyncLock } from '../platform/locks.ts';
@@ -12,7 +13,7 @@ export function createSyncCoordinator(deps: {
   storage?: StorageLike;
   workspace?: string;
   rateUntil?: () => number;
-  getTransport: () => GitHubTransport | null;
+  getTransport: (beforeRequest: () => void) => GitHubTransport | null;
   lock: SyncLock;
   getBranch: () => string;
   getExpectedRepoId?: () => number | undefined;
@@ -37,10 +38,24 @@ export function createSyncCoordinator(deps: {
     syncing: false,
   };
   const notify = () => deps.onChange();
+  const pauseKey = 'yanjian.sync.paused.v1.' + deps.workspace;
+  let paused = false;
+  if (deps.workspace) {
+    try {
+      paused = deps.storage?.getItem(pauseKey) === '1';
+    } catch {
+      /* Session-only mode. */
+    }
+  }
+  const allowed = () => !paused && deps.canAutoSync();
+  // Do not abort an in-flight mutation. Its response is still the source of truth.
+  const beforeRequest = () => {
+    if (paused) throw new SyncError('retry', '同步已暂停');
+  };
 
   const engine = new SyncEngine({
     store: deps.store,
-    getTransport: deps.getTransport,
+    getTransport: () => deps.getTransport(beforeRequest),
     lock: deps.lock,
     branch: deps.getBranch,
     expectedRepoId: () => deps.getExpectedRepoId?.(),
@@ -51,6 +66,7 @@ export function createSyncCoordinator(deps: {
         snap.repositorySetup = p.needsInitialization ? 'initializing' : 'existing';
       }
       if (p.staged && p.done && p.total) receipt.update(p.done, p.total);
+      if (p.phase === 'downloading' || p.phase === 'committing') beforeRequest();
       if (p.phase === 'done') snap.progress = null;
       else {
         snap.progress = {
@@ -72,6 +88,7 @@ export function createSyncCoordinator(deps: {
   });
 
   async function runOnce(): Promise<boolean> {
+    beforeRequest();
     const out = await engine.sync();
     if (!snap.lastSyncedAt)
       snap.repositorySetup =
@@ -86,12 +103,16 @@ export function createSyncCoordinator(deps: {
 
   const queue = new AutoSyncQueue(
     async () => runOnce(),
-    () => deps.canAutoSync(),
+    allowed,
     (s: SyncPhase) => {
       snap.phase = s.phase;
       snap.syncing = s.phase === 'running';
       if (s.phase === 'running') snap.message = '正在同步…';
-      else if (s.phase === 'retry') {
+      else if (paused && s.phase === 'retry' && s.message === '同步已暂停') {
+        snap.progress = null;
+        snap.lastError = null;
+        snap.message = s.message;
+      } else if (s.phase === 'retry') {
         snap.lastError = s.message || '网络暂不可用';
         snap.message = s.message || '请稍后重试';
       } else if (s.phase === 'blocked') {
@@ -113,18 +134,19 @@ export function createSyncCoordinator(deps: {
           onTick: notify,
           dirty: () => deps.store.getSnapshot().meta.dirtySince !== null,
           trigger: () => {
-            if (visible && !snap.syncing && deps.canAutoSync()) queue.request();
+            if (visible && !snap.syncing && allowed()) queue.request();
           },
         })
       : null;
   function resetSchedule() {
-    if (!stopped && visible && deps.canAutoSync()) schedule?.reset();
+    if (!stopped && visible && allowed()) schedule?.reset();
     else schedule?.cancel();
   }
 
   return {
     timing() {
       return {
+        paused,
         asOf: deps.now(),
         rateUntil: deps.rateUntil?.() ?? 0,
         staged: receipt.read().staged,
@@ -142,23 +164,20 @@ export function createSyncCoordinator(deps: {
           deps.lifecycle.onForeground(() => {
             visible = true;
             resetSchedule();
-            if (deps.canAutoSync() && !snap.syncing) queue.request();
+            if (allowed() && !snap.syncing) queue.request();
           }),
           deps.lifecycle.onHidden(() => {
             if (!visible) return;
             visible = false;
             schedule?.cancel();
             queue.pause();
-            if (
-              deps.canAutoSync() &&
-              deps.store.getSnapshot().meta.dirtySince !== null
-            ) {
+            if (allowed() && deps.store.getSnapshot().meta.dirtySince !== null) {
               void queue.flushNow(true).catch(() => {});
             }
           }),
         );
       }
-      if (initialSyncEnabled && visible)
+      if (initialSyncEnabled && visible && !paused)
         return queue.flushNow(true).then(() => undefined);
       return Promise.resolve();
     },
@@ -197,7 +216,23 @@ export function createSyncCoordinator(deps: {
       if (!enabled) queue.pause();
     },
 
+    setPaused(value: boolean) {
+      if (stopped || paused === value || (!value && snap.syncing)) return;
+      paused = value;
+      if (deps.workspace) {
+        try {
+          deps.storage?.setItem(pauseKey, paused ? '1' : '0');
+        } catch {
+          /* Preserve the in-memory pause when storage is full. */
+        }
+      }
+      if (paused) queue.pause();
+      resetSchedule();
+      notify();
+    },
+
     async syncNow(): Promise<void> {
+      if (paused) return;
       // Single path through queue (never bypasses counters or serial chain).
       snap.lastError = null;
       snap.message = '正在同步…';

@@ -1,6 +1,15 @@
 import type { zhCommon } from '../zh/common.ts';
 
 export const enCommon: Record<keyof typeof zhCommon, string> = {
+  暂停同步: 'Pause sync',
+  正在暂停: 'Pausing',
+  同步已暂停: 'Sync paused',
+  等待继续同步: 'Waiting to resume',
+  继续同步: 'Resume sync',
+  重试同步: 'Retry sync',
+  前往处理冲突: 'Resolve conflicts',
+  '已发出的请求会处理完，继续前不会发起新批次。':
+    'Requests already sent will finish. New batches will wait until you resume.',
   同步详情: 'Sync details',
   当前离线: 'Offline',
   请求受限: 'Rate limited',

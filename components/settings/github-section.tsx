@@ -83,14 +83,19 @@ function GitHubForm({
       variant="secondary"
       data-testid="retry-or-sync"
       disabled={state.syncing || busy}
-      onClick={() => void controller.syncNow()}
+      onClick={() => {
+        controller.setSyncPaused(false);
+        void controller.syncNow();
+      }}
     >
       <RefreshCw className={'h-4 w-4 ' + (state.syncing ? 'animate-spin' : '')} />{' '}
-      {needsRetry
-        ? state.repositorySetup === 'initializing'
-          ? tr('重试资料初始化')
-          : tr('重试首次同步')
-        : tr('立即同步')}
+      {controller.syncTiming().paused
+        ? tr('继续同步')
+        : needsRetry
+          ? state.repositorySetup === 'initializing'
+            ? tr('重试资料初始化')
+            : tr('重试首次同步')
+          : tr('立即同步')}
     </Button>
   );
   const syncError = state.lastError && (

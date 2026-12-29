@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   ChevronDown,
+  PauseCircle,
   CircleCheck,
   CloudOff,
   CircleAlert,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useController, useControllerState } from '@/hooks/controller-context.tsx';
 import { isOnline, watchConnectivity } from '@/lib/platform/connectivity.ts';
+import { Button } from './ui/button.tsx';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import {
@@ -28,34 +30,42 @@ export function SyncDetails() {
   const [open, setOpen] = useState(false);
   const [, update] = useState(0);
   const timing = controller.syncTiming();
+  const paused = timing.paused;
   const rate = timing.rateUntil > timing.asOf;
   const connected = state.githubConnected;
-  const problem = rate || !online || !!state.lastError || state.conflictsCount > 0;
+  const problem =
+    paused || rate || !online || !!state.lastError || state.conflictsCount > 0;
   const warn = connected && problem;
   const Icon = !connected
     ? Cloud
-    : !online
-      ? CloudOff
-      : state.syncing
-        ? RefreshCw
-        : warn
-          ? CircleAlert
-          : state.dirty
-            ? Cloud
-            : CircleCheck;
+    : paused
+      ? PauseCircle
+      : !online
+        ? CloudOff
+        : state.syncing
+          ? RefreshCw
+          : warn
+            ? CircleAlert
+            : state.dirty
+              ? Cloud
+              : CircleCheck;
   const text = !connected
     ? tr('本机模式')
-    : !online
-      ? tr('当前离线')
-      : rate
-        ? tr('请求受限')
-        : state.syncing
-          ? tr('同步中')
-          : state.conflictsCount
-            ? tr('存在冲突')
-            : state.lastError
-              ? tr('同步未完成')
-              : tr('已连接');
+    : paused
+      ? state.syncing
+        ? tr('正在暂停')
+        : tr('同步已暂停')
+      : !online
+        ? tr('当前离线')
+        : rate
+          ? tr('请求受限')
+          : state.syncing
+            ? tr('同步中')
+            : state.conflictsCount
+              ? tr('存在冲突')
+              : state.lastError
+                ? tr('同步未完成')
+                : tr('已连接');
   const progress = state.syncProgress;
   const time = (value: number | string) =>
     new Date(value).toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN', {
@@ -130,11 +140,13 @@ export function SyncDetails() {
             <dd>
               {!connected
                 ? tr('未连接 GitHub（当前仅本机）')
-                : !state.autoSyncEnabled
-                  ? tr('等待手动同步')
-                  : timing.next && timing.next > timing.asOf
-                    ? time(timing.next)
-                    : tr('返回前台后检查')}
+                : paused
+                  ? tr('等待继续同步')
+                  : !state.autoSyncEnabled
+                    ? tr('等待手动同步')
+                    : timing.next && timing.next > timing.asOf
+                      ? time(timing.next)
+                      : tr('返回前台后检查')}
             </dd>
           </div>
         </dl>
@@ -166,16 +178,58 @@ export function SyncDetails() {
         )}
         {connected && (
           <p className="mt-3 text-xs leading-relaxed text-yj-muted">
-            {!online
-              ? tr('离线修改保存在本机。')
-              : rate
-                ? tr('到期后等待下次同步，不会自动重试。')
-                : !state.autoSyncEnabled
-                  ? tr('自动同步已关闭。')
-                  : controller.getSyncSchedule().checkRemote
-                    ? tr('每次前台周期检查都会查询远端。')
-                    : tr('周期检查仅在本机有修改时联网。')}
+            {paused
+              ? tr('已发出的请求会处理完，继续前不会发起新批次。')
+              : !online
+                ? tr('离线修改保存在本机。')
+                : rate
+                  ? tr('到期后等待下次同步，不会自动重试。')
+                  : !state.autoSyncEnabled
+                    ? tr('自动同步已关闭。')
+                    : controller.getSyncSchedule().checkRemote
+                      ? tr('每次前台周期检查都会查询远端。')
+                      : tr('周期检查仅在本机有修改时联网。')}
           </p>
+        )}
+        {connected && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {state.conflictsCount > 0 && (
+              <a
+                className="inline-flex min-h-11 items-center rounded-lg bg-yj-amber-bg px-3 text-sm text-yj-amber"
+                href="#conflicts"
+                onClick={() => setOpen(false)}
+              >
+                {tr('前往处理冲突')}
+              </a>
+            )}
+            {!state.syncing && (
+              <Button
+                type="button"
+                data-testid="sync-run"
+                disabled={!paused && (rate || !online)}
+                onClick={() => {
+                  if (paused) controller.setSyncPaused(false);
+                  if (!rate && online) void controller.syncNow();
+                }}
+              >
+                {paused
+                  ? tr('继续同步')
+                  : state.lastError
+                    ? tr('重试同步')
+                    : tr('立即同步')}
+              </Button>
+            )}
+            {!paused && (
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="sync-pause"
+                onClick={() => controller.setSyncPaused(true)}
+              >
+                {tr('暂停同步')}
+              </Button>
+            )}
+          </div>
         )}
       </DialogContent>
     </Dialog>

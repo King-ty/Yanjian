@@ -192,3 +192,75 @@ test('hidden startup, repeated hide and disabled mode cannot poll', async (t) =>
   hide();
   assert.equal(transportCalls, 0);
 });
+
+test('explicit pause blocks startup and queued requests, persists per workspace, and protects in-flight receipts', async (t) => {
+  const store = createMemoryLocalStore();
+  await store.open();
+  const disk = storage();
+  let fg,
+    hide,
+    gates = 0,
+    check;
+  const make = (workspace, storage = disk) => {
+    const sync = createSyncCoordinator({
+      workspace,
+      storage,
+      store,
+      getTransport(beforeRequest) {
+        check = beforeRequest;
+        beforeRequest();
+        gates++;
+        return null;
+      },
+      getBranch: () => 'main',
+      canAutoSync: () => true,
+      now: Date.now,
+      onChange() {},
+      lock: { run: (fn) => fn() },
+      lifecycle: {
+        onForeground: (fn) => {
+          fg = fn;
+          return () => {};
+        },
+        onHidden: (fn) => {
+          hide = fn;
+          return () => {};
+        },
+      },
+    });
+    t.after(() => sync.stop());
+    return sync;
+  };
+  const a = make('one');
+  await a.start(false);
+  await a.syncNow();
+  assert.equal(gates, 1);
+  a.setPaused(true);
+  assert.throws(check, /暂停/);
+  assert.equal(a.timing().next, null);
+  a.stop();
+  const b = make('one');
+  assert.equal(b.timing().paused, true);
+  await b.start(true);
+  fg();
+  hide();
+  fg();
+  await b.syncNow();
+  assert.equal(gates, 1);
+  assert.equal(make('two').timing().paused, false);
+  b.setPaused(false);
+  assert.ok(b.timing().next);
+  await b.syncNow();
+  assert.equal(gates, 2);
+  assert.equal(make('one').timing().paused, false);
+  const unavailable = make('noop', {
+    getItem() {
+      throw Error();
+    },
+    setItem() {
+      throw Error();
+    },
+  });
+  unavailable.setPaused(true);
+  assert.equal(unavailable.timing().paused, true);
+});

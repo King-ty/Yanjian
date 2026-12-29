@@ -70,6 +70,10 @@ test('sync details show actual timing, staged count, progress and errors without
   });
   assert.match(content(), /等待手动同步/);
   assert.match(content(), /存在冲突/);
+  assert.equal(
+    document.querySelector('a[href="#conflicts"]').getAttribute('href'),
+    '#conflicts',
+  );
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
   try {
     await actFlush(() => window.dispatchEvent(new window.Event('offline')));
@@ -78,4 +82,49 @@ test('sync details show actual timing, staged count, progress and errors without
     delete navigator.onLine;
   }
   assert.equal(calls, 0);
+});
+
+test('manual actions wait for an in-flight request to settle before resuming', async (t) => {
+  t.after(cleanupDom);
+  let pause = false,
+    requests = 0;
+  const m = createMockController({ githubConnected: true, syncing: true });
+  m.controller.syncTiming = () => ({
+    paused: pause,
+    rateUntil: 0,
+    asOf: Date.now(),
+    next: null,
+    staged: null,
+  });
+  m.controller.syncNow = async () => {
+    requests++;
+  };
+  m.controller.setSyncPaused = (value) => {
+    pause = value;
+  };
+  await renderInDom(
+    React.createElement(
+      ControllerContext.Provider,
+      { value: m.controller },
+      React.createElement(SyncDetails),
+    ),
+  );
+  const el = (id) => document.querySelector('[data-testid="' + id + '"]');
+  await clickEl(el('sync-details'));
+  await waitFor(() => el('sync-pause'), 3000, 'pause');
+  await clickEl(el('sync-pause'));
+  assert.equal(pause, true);
+  await m.setState({ syncing: true, message: 'inflight' });
+  assert.match(textOf(el('sync-details-panel')), /正在暂停/);
+  assert.equal(el('sync-run'), null);
+  await m.setState({ syncing: false });
+  assert.equal(requests, 0);
+  assert.match(textOf(el('sync-run')), /继续同步/);
+  await clickEl(el('sync-run'));
+  assert.equal(pause, false);
+  assert.equal(requests, 1);
+  await m.setState({ lastError: '网络连接中断或超时' });
+  assert.match(textOf(el('sync-run')), /重试同步/);
+  await clickEl(el('sync-run'));
+  assert.equal(requests, 2);
 });

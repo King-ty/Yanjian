@@ -99,7 +99,11 @@ export function createWorkspaceSession(deps: {
     rateUntil: () => rateWindow.until(),
     store,
     storage: deps.storage,
-    getTransport() {
+    getTransport(beforeRequest) {
+      const syncFetch: typeof fetch = async (input, init) => {
+        beforeRequest();
+        return guardedFetch(input, init);
+      };
       const token = githubToken();
       if (!key || !token) return null;
       const transport = createGitHubTransport({
@@ -107,13 +111,13 @@ export function createWorkspaceSession(deps: {
         token,
         batchInitial: platform.kind === 'web',
         rateWindow,
-        fetchImpl: guardedFetch,
+        fetchImpl: syncFetch,
       });
       if (platform.shallowReader)
         transport.readInitial = platform.shallowReader({
           ownerRepo: connection.ownerRepo,
           token,
-          fetchImpl: guardedFetch,
+          fetchImpl: syncFetch,
           rateWindow,
         });
       return transport;

@@ -102,7 +102,8 @@ export function createAppFacade(deps: {
     return current(connection) ? credentials.read('github').token : '';
   }
   function canAutoSync() {
-    return !demoActive && autoSyncEnabled && !!session.key && !!githubToken();
+    if (demoActive || !autoSyncEnabled || !session.key) return false;
+    return !!githubToken() && !session.syncCoord.timing().paused;
   }
   function rebuild() {
     uiState = buildUiState();
@@ -347,6 +348,7 @@ export function createAppFacade(deps: {
 
     canAutoSync,
     syncTiming: () => session.syncCoord.timing(),
+    setSyncPaused: (value: boolean) => session.syncCoord.setPaused(value),
 
     // Pause future automatic work without interrupting submitted transfers.
     setDemoActive(active: boolean) {

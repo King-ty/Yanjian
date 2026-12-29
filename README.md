@@ -97,6 +97,8 @@ Open the status indicator beside the refresh button for sync details. The panel 
 
 With automatic sync enabled, the foreground timer checks every 10 minutes by default. If there are no local changes, it skips the network unless you opt into checking the remote. You can set the interval in whole minutes. Daily two-way sync follows local time (09:00 and 20:00 initially) and shares a timetable with the independent candidate reminders on mobile. Background reminders can only read candidates. Reopening covers missed syncs in one check. Disable automatic sync and reminders to stop both.
 
+Open the sync details in the header to run, retry or pause a sync and review conflicts. A pause applies to the current workspace on this device. In-flight requests can finish. A submitted change is reconciled before any retry. Verified downloads are reused when you resume. Resuming keeps your manual or automatic preference.
+
 On a new Web workspace the first download groups text objects by their Git IDs at the selected commit. Every file is verified before staging. Incomplete or truncated responses fall back to individual reads at the same commit. Rate limits suspend the transfer. A retry rechecks the branch and reuses verified files. Later syncs only fetch changes.
 
 The first import on Android, iOS and HarmonyOS requests a depth-one, read-only Git pack for the exact commit returned by GitHub. Only blobs matching the verified file list can enter the workspace. Unsupported responses or oversized packs fall back to individual API reads. A resumed transfer reuses verified files without requesting the pack again. No Git checkout or credentials are saved in a remote URL.
