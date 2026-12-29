@@ -143,7 +143,7 @@ function Shell({
   return (
     <div className="min-h-dvh pb-24 sm:pb-10">
       <header className="sticky top-0 z-20 border-b border-yj-line bg-yj-surface">
-        <div className="mx-auto flex min-h-16 w-[min(1120px,94%)] items-center justify-between gap-3">
+        <div className="mx-auto flex min-h-16 w-[min(1120px,94%)] items-center justify-between gap-3 max-[390px]:gap-1">
           <a
             href="#inbox"
             className={
@@ -192,12 +192,12 @@ function Shell({
               {tr('离线演示')}
             </span>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 max-[390px]:gap-0.5">
               {state.dirty && state.githubConnected && (
                 <button
                   type="button"
                   onClick={() => void controller.syncNow()}
-                  className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber"
+                  className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber max-[390px]:px-1"
                   title={tr('本机有尚未上传到 GitHub 的改动，点击立即同步')}
                 >
                   {tr('待同步')} {state.pendingEdits}
