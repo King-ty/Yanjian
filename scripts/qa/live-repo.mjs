@@ -1,3 +1,5 @@
+import { fixtureRef } from './fixture-git.mjs';
+import { blobQuery, MAX_BLOBS } from '../../lib/sync/blob-query.ts';
 // Opt-in only. A fresh orphan branch prevents existing data entering the test.
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -56,6 +58,22 @@ export function reviewFixture(count = 100) {
   return files;
 }
 
+export function checkBlobRead(body, target) {
+  const v = body?.variables;
+  if (
+    !v ||
+    body.operationName !== 'ReadBlobs' ||
+    typeof v.owner !== 'string' ||
+    typeof v.name !== 'string' ||
+    v.owner + '/' + v.name !== target
+  )
+    return false;
+  const count = Object.keys(v).length - 2;
+  if (count < 1 || count > MAX_BLOBS || body.query !== blobQuery(count)) return false;
+  for (let i = 0; i < count; i++) if (!oid(v['oid' + i])) return false;
+  return Object.keys(body).length === 3;
+}
+
 const oid = (s) => typeof s === 'string' && /^[\da-f]{40}$/.test(s);
 export function checkSubmission(body, target, branch, expected) {
   const input = body?.variables?.input;
@@ -69,31 +87,6 @@ export function checkSubmission(body, target, branch, expected) {
     /^yjqa-[a-f0-9]{20}$/.test(branch) &&
     oid(expected) &&
     input.expectedHeadOid === expected
-  );
-}
-
-function dropOwnedBranch(repo, branch, tip) {
-  requireThat(/^yjqa-[a-f0-9]{20}$/.test(branch) && oid(tip), 'QA lease');
-  const ref = 'refs/heads/' + branch;
-  // Refuse deletion if another writer advanced our test branch after inspection.
-  execFileSync(
-    'git',
-    [
-      '-c',
-      'credential.helper=',
-      '-c',
-      'credential.helper=!gh auth git-credential',
-      'push',
-      '--no-verify',
-      '--force-with-lease=' + ref + ':' + tip,
-      'https://github.com/' + repo + '.git',
-      ':' + ref,
-    ],
-    {
-      stdio: 'pipe',
-      timeout: 60000,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-    },
   );
 }
 
@@ -150,25 +143,31 @@ export async function isolatedBranch(work, options = {}) {
   const files = options.files ?? reviewFixture();
   const tree = Object.entries(files).map(([path, content]) => {
     requireThat(
-      /^(inbox|records|data)\/[\w./-]+$/.test(path) &&
+      /^(?:(inbox|records|data)\/[\w./-]+|interests\.md)$/.test(path) &&
         !path.includes('..') &&
         typeof content === 'string',
       'QA file',
     );
     return { path, content, mode: '100644', type: 'blob' };
   });
-  const rootTree = await api('/git/trees', { tree });
-  const identity = { name: 'QA Fixture', email: 'fixture@example.org' };
-  const start = await api('/git/commits', {
-    message: 'Synthetic QA fixtures',
-    tree: rootTree.sha,
-    parents: [],
-    author: identity,
-    committer: identity,
-  });
-  requireThat(oid(start.sha), 'QA root');
-  let tip = start.sha;
-  await api('/git/refs', { ref: 'refs/heads/' + branch, sha: tip });
+  let tip;
+  if (tree.length > 500) {
+    await guard();
+    tip = fixtureRef(config.qaRepo, branch, '', tree);
+  } else {
+    const rootTree = await api('/git/trees', { tree });
+    const identity = { name: 'QA Fixture', email: 'fixture@example.org' };
+    const start = await api('/git/commits', {
+      message: 'Synthetic QA fixtures',
+      tree: rootTree.sha,
+      parents: [],
+      author: identity,
+      committer: identity,
+    });
+    requireThat(oid(start.sha), 'QA root');
+    tip = start.sha;
+    await api('/git/refs', { ref: 'refs/heads/' + branch, sha: tip });
+  }
   try {
     requireThat((await head()) === tip, 'QA setup');
     async function forward(url, method, body) {
@@ -177,6 +176,11 @@ export async function isolatedBranch(work, options = {}) {
       const read =
         method === 'GET' &&
         (u.pathname === prefix || u.pathname.startsWith(prefix + '/'));
+      const batch =
+        method === 'POST' &&
+        u.pathname === '/graphql' &&
+        !u.search &&
+        checkBlobRead(body, config.qaRepo);
       const write =
         method === 'POST' &&
         u.pathname === '/graphql' &&
@@ -186,7 +190,7 @@ export async function isolatedBranch(work, options = {}) {
         u.origin === 'https://api.github.com' &&
           !u.username &&
           !u.password &&
-          (read || write),
+          (read || batch || write),
         'QA network scope',
       );
       if (write) await guard();
@@ -234,7 +238,7 @@ export async function isolatedBranch(work, options = {}) {
       (await guard()) === defaultBranch && (await head()) === tip,
       'QA cleanup stopped: tip moved',
     );
-    dropOwnedBranch(config.qaRepo, branch, tip);
+    fixtureRef(config.qaRepo, branch, tip);
     requireThat((await head(defaultBranch)) === before, 'QA default branch changed');
   }
 }

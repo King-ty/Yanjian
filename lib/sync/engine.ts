@@ -234,6 +234,7 @@ export class SyncEngine {
         }
         const fetchList = [...new Set([...toFetch, ...missingCachedSmall])];
         const changedTexts = await downloadChecked({
+          initial: !valid,
           cache: staging,
           scope,
           transport,

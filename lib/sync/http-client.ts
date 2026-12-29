@@ -79,7 +79,7 @@ export function createRateWindow(
   };
 }
 
-function computeRetryAt(res: Response): number {
+export function computeRetryAt(res: Response): number {
   const now = Date.now();
   const retryAfter = res.headers.get('retry-after');
   if (retryAfter) {

@@ -103,6 +103,7 @@ export function createWorkspaceSession(deps: {
       return createGitHubTransport({
         ownerRepo: connection.ownerRepo,
         token,
+        batchInitial: platform.kind === 'web',
         rateWindow,
         fetchImpl: guardedFetch,
       });
