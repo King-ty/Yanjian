@@ -88,11 +88,12 @@ export async function queryRelations(
   }
   const review = createReviewContext(metadata, readChecked, entries);
   const reports = new Map<string, Report>();
+  const moved: DiscussionIndex['reports'] = new Map();
   async function load(path: string) {
     const hit = reports.get(path);
     if (hit) return hit;
     const text = await read(path, reportLimit);
-    const sha = tracked.get(path);
+    const sha = tracked.get(path) || moved.get(path)?.sha;
     if (text === null || (sha && sha !== (await gitBlobSha(text))))
       throw new DiscussionIndexError();
     const report = parseReportText(text);
@@ -104,12 +105,22 @@ export async function queryRelations(
   // A new twin must be compared before favoring the dated name. Bound this
   // work up front so many copied legacy reports cannot trigger a full scan.
   const current = (path: string) =>
-    catalog.reports.get(path)?.sha === tracked.get(path) && tracked.has(path);
+    moved.has(path) ||
+    (catalog.reports.get(path)?.sha === tracked.get(path) && tracked.has(path));
   const names: string[] = [];
   const pending = new Set<string>();
   for (const [path, sha] of tracked) {
     const r = reportLocation(path);
     if (!r) continue;
+    // A move keeps the exact date and task. Git must also confirm the blob.
+    // Plain checkouts use immutable report names and verify each selected
+    // source in load(). Never assume twins on disk have matching contents.
+    const other = path === r.legacy ? r.dated : r.legacy;
+    if (!tracked.has(other) && !current(path)) {
+      const prior = catalog.reports.get(other);
+      if (prior && (sha === prior.sha || (sha === '' && !catalog.reports.has(path))))
+        moved.set(path, prior);
+    }
     if (path === r.legacy && tracked.has(r.dated)) {
       if ((sha && sha === tracked.get(r.dated)) || (current(path) && current(r.dated)))
         continue;
@@ -129,9 +140,9 @@ export async function queryRelations(
   );
   const edges = new Map<string, { id: string; about: string; path: string }>();
   for (const path of paths) {
-    const packed = catalog.reports.get(path);
+    const packed = moved.get(path) ?? catalog.reports.get(path);
     const loc = reportLocation(path)!;
-    const fresh = packed && tracked.get(path) === packed.sha;
+    const fresh = packed && current(path);
     const pairs = fresh ? packed.edges : await discussionEdges(await load(path));
     for (const [key, about] of pairs) {
       const resolved = resolveCandidateId(key, loc, review.aliases);

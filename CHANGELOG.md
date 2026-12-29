@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Keep questions and replies searchable across bulk moves between flat and dated inbox paths. 批量整理或回退历史报告后，仍可查询问题关联和回复。
+
 - Keep statistics labels readable while switching time ranges. 切换统计时间范围时，按钮文字不再短暂变淡。
 
 - Initialize a branch whose latest commit has no files without misreporting an access error. 首次同步可以初始化最新提交中没有文件的分支，避免误报权限错误。

@@ -51,7 +51,7 @@ node agents/cli.mjs relations Q1 --candidate="$REPLY_ID"
 
 MCP 的 `yanjian_relations` 接受相同的 `id`、`offset`、`limit` 与可选 `candidate`。先读 `linked` 和 `discussion`，再按 `next` 翻页直到为空。两组共用偏移量，每组一页最多 12 条。正式资料由 `links` 反查，讨论由 `about` 追溯到问题或关联材料。每条回复返回来源、报告路径、父 ID、深度、当前审核结果和忽略理由。指定关联的候选 ID 才返回该条原文。仅关键词命中的条目请单列。
 
-查询为只读。新路径和旧路径都能查询，尚未进入索引的补投也会计入。GitHub 读取锁定一次调用的版本。本地目录遵循不可变报告的约定，以路径识别原有报告并在读取时核对内容和索引，新增内容需用新的报告名。请勿在查询期间手改原件。在没有索引的旧资料库或补投过多时，先由所有者同步，或在已备份的本地副本按[重建说明](../docs/library-index.md)执行维护。详见[网关参数](../docs/agent-api.md)与[研究 Skill](../skills/yanjian-research/SKILL.md)。
+查询为只读。新路径和旧路径都能查询，尚未进入索引的补投也会计入。GitHub 读取锁定一次调用的版本。本地目录遵循不可变报告的约定。相同日期和完整任务名的报告在平铺路径和日期目录之间移动时，沿用原有索引，读取入选原文时核对内容。新增内容需用新的报告名。请勿在查询期间手改原件。在没有索引的旧资料库或补投过多时，先由所有者同步，或在已备份的本地副本按[重建说明](../docs/library-index.md)执行维护。详见[网关参数](../docs/agent-api.md)与[研究 Skill](../skills/yanjian-research/SKILL.md)。
 
 ## 30 秒试用
 
