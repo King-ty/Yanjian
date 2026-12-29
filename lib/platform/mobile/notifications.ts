@@ -1,3 +1,4 @@
+import { readCheckHistory } from '../../domain/check-history.ts';
 import type {
   InboxWatchRepoConfig,
   NotificationPort,
@@ -81,6 +82,13 @@ function statusFromRaw(raw: unknown): NotificationStatusData {
     lastCheckAt: raw.lastCheckAt as number,
     lastFound: raw.lastFound as number,
     lastCheckSummary: raw.lastCheckSummary,
+    ...(Array.isArray(raw.checks) ? { checks: readCheckHistory(raw.checks) } : {}),
+    ...(typeof raw.lastSuccessAt === 'number' &&
+    Number.isSafeInteger(raw.lastSuccessAt) &&
+    raw.lastSuccessAt > 0 &&
+    raw.lastSuccessAt <= 8640000000000000
+      ? { lastSuccessAt: raw.lastSuccessAt }
+      : {}),
     ...(typeof raw.detail === 'string' && raw.detail ? { detail: raw.detail } : {}),
   };
 }

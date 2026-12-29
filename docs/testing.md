@@ -1634,3 +1634,7 @@ The harness creates a synthetic orphan branch. Browser inputs use a dummy creden
 ### 可选实库双端同步验证
 
 在按前文配置且独立于日常资料的 GitHub 私库上运行 `npm run test:live:sync`。它创建随机临时分支，在两个独立内存工作区上调用正式同步引擎，核对无变化的请求与修订数、单侧修改、双端合并、同字段冲突、提交回执丢失和十份报告的索引补齐。并发用例先真实提交另一端，再在客户端注入过期版本响应，避免发送不满足分支保护条件的写入。丢失回执用例丢弃真实成功响应，再读远端核对父提交。只有预期分支头未变才会清理。这个命令不进入常规 CI，也不代替浏览器和原生界面验证。
+
+### Reminder checks on a device
+
+In Settings, run an inbox check on a disposable branch. Repeat on Android and HarmonyOS using the same source revision. Start from a successful baseline, add a valid report and an invalid one, check twice, then repair the invalid report. Both failed checks must leave the baseline untouched. The successful retry counts each new report once. Check again to confirm zero repeats. Close and relaunch the app. The newest 20 checks remain on the device, and changing the connected workspace clears the previous list. A missing permission, HTTP rate limit, incomplete read and network error have separate outcomes. Settings show the last success separately even if it falls outside the latest 20 checks. iOS has foreground sync times only. Never include repository coordinates, raw exceptions or tokens with test evidence.

@@ -10,6 +10,7 @@ import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from '../ui/button.tsx';
 import { SectionCard } from '../ui/section-card.tsx';
+import { CheckHistory } from './check-history.tsx';
 import { TimePoints } from './time-points.tsx';
 
 export function NotificationsSection() {
@@ -118,6 +119,7 @@ export function NotificationsSection() {
         <Button
           size="sm"
           variant="secondary"
+          data-testid="watch-now"
           disabled={checking || unsupported}
           onClick={() => void checkNow()}
         >
@@ -159,13 +161,20 @@ export function NotificationsSection() {
           {new Date(view.lastCheckAt).toLocaleTimeString(
             locale === 'en' ? 'en-US' : 'zh-CN',
           )}{' '}
-          ·{' '}
           {view.lastCheckSummary === 'incomplete'
             ? tr('读取未完成，至少发现 {{count}} 条新候选，保留原进度，下次重试', {
                 count: view.lastFound,
               })
-            : view.lastCheckSummary}
+            : view.checks?.length
+              ? ''
+              : view.lastCheckSummary}
         </p>
+      )}
+      {!unsupported && (
+        <CheckHistory
+          checks={view.checks ?? []}
+          lastSuccessAt={view.lastSuccessAt ?? 0}
+        />
       )}
       {view.detail && (
         <p className="text-xs text-yj-muted">

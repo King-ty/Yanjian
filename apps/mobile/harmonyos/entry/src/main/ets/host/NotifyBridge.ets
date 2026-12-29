@@ -5,7 +5,7 @@ import { preferences } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { runInboxWatchOnce, readWatchState, updateWatchConfigState, updateWatchForegroundState } from './InboxWatchRunner';
-import type { InboxWatchLabelSet } from './InboxWatchRunner';
+import type { InboxWatchLabelSet, WatchCheck } from './InboxWatchRunner';
 import type { BridgeArgs } from './MobileHost';
 
 function validLabelStr(s: string): boolean {
@@ -22,6 +22,8 @@ export interface NotifyStatusResult {
   reminderMode: string;
   nextTriggerAt: number;
   scheduledCount: number;
+  checks: WatchCheck[];
+  lastSuccessAt: number;
   lastCheckAt: number;
   lastFound: number;
   lastCheckSummary: string;
@@ -210,6 +212,8 @@ export class NotifyBridge {
       reminderMode: 'timepoint-timer+work-fallback',
       nextTriggerAt: wantedEnabled && Number.isFinite(nextMs) ? nextMs : 0,
       scheduledCount: wantedEnabled ? times.length : 0,
+      checks: ws.checks,
+      lastSuccessAt: ws.lastSuccessAt,
       lastCheckAt: Number.isFinite(lastCheckAt) ? lastCheckAt : 0,
       lastFound: Number.isInteger(lastFound) ? lastFound : 0,
       lastCheckSummary: typeof summary === 'string' ? summary : '',

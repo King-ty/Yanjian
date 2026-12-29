@@ -462,3 +462,18 @@ test('iOS keeps foreground times without configuring unsupported watches, reads 
  await c.api.refreshNotificationStatus();assert.equal(queried,1);
  assert.equal(c.api.getNotificationState().permissionEnabled,true);c.dispose();
 });
+
+test('check history is parsed at the native boundary and cannot be mutated through the view',async()=>{
+ const at=Date.UTC(2026,2,1), row={at,ms:512,result:'limited',found:0,status:429};
+ const data=sampleStatus({lastSuccessAt:at-1000,checks:[null,{...row,debug:'synthetic_value'}],lastCheckSummary:'limited'});
+ const port=createMobileNotificationPort(async()=>data);
+ const c=createNotificationCoordinator({port,storage:memStorage(),getRepoConfig:()=>({ownerRepo:'test/repo',branch:'main'})});
+ await c.api.runInboxCheckNow();
+ const view=c.api.getNotificationState();
+ assert.equal(view.lastNotice,'检查受到限流');
+ assert.deepEqual(view.checks,[row]);assert.equal(view.lastSuccessAt,at-1000);
+ view.checks[0].result='modified';assert.deepEqual(c.api.getNotificationState().checks,[row]);
+ data.lastCheckSummary='unauthorized';await c.api.runInboxCheckNow();
+ assert.equal(c.api.getNotificationState().lastNotice,'仓库不存在或无权读取');
+ c.dispose();
+});

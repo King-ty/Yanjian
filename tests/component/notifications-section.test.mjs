@@ -188,3 +188,19 @@ test('NotificationsSection iOS keeps foreground sync times editable without back
   assert.equal(findButton('立即拉取一次').disabled, true);
   assert.ok(txt().includes('当前平台不支持'));
 });
+
+test('checks show the latest twenty outcomes, codes, timing, count and last success',async t=>{
+ t.after(cleanupDom);
+ const at=Date.UTC(2026,2,1), row={at,ms:32,result:'no-new',status:200,found:0};
+ const checks=Array.from({length:20},(_,i)=>({...row,at:at-i}));
+ checks[0]={...row,ms:712,result:'limited',status:429};
+ const h=setupMock({checks,lastCheckAt:at,lastCheckSummary:'limited',lastSuccessAt:at-1});
+ await renderInDom(wrap(h.mock.controller,React.createElement(NotificationsSection)));
+ const section=()=>document.querySelector('[data-testid="watch-history"]');
+ assert.equal(section().querySelectorAll('li').length,20);
+ for(const s of ['本机检查记录','上次成功检查','没有新增候选','检查受到限流','712 ms','HTTP 429','候选数 0']) assert.ok(textOf(section()).includes(s),s);
+ await h.setView({checks:[{...row,result:'unauthorized',status:403}]});
+ assert.match(textOf(section()),/仓库不存在或无权读取/);
+ await h.setView({checks:[],lastSuccessAt:0});
+ assert.match(textOf(section()),/尚无检查记录/);
+});
