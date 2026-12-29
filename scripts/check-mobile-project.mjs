@@ -139,6 +139,15 @@ export function checkAndroidProject(projDir = path.join(root, 'apps/mobile/andro
   if (!proxyName || !mainSrc.includes('"' + proxyName + '"')) errors.push('Android bridge proxy name mismatch');
   if (!evtName || !nbSrc.includes("'" + evtName + "'")) errors.push('Android bridge result event name mismatch');
   if (!mainSrc.includes('https://yanjian.local')) errors.push('Android host missing virtual package URL');
+  if (!mainSrc.includes('mainWebView.setWebChromeClient(new BackupChooser())') ||
+      !mainSrc.includes('onShowFileChooser(') || !mainSrc.includes('Intent.ACTION_OPEN_DOCUMENT') ||
+      !mainSrc.includes('DocumentsContract.isDocumentUri(') || !mainSrc.includes('onActivityResult(')) {
+    errors.push('Android backup picker must open a single document in the local WebView');
+  }
+  if (!mainSrc.includes('setAllowFileAccess(false)') || !mainSrc.includes('setAllowContentAccess(false)') ||
+      /setAllow(?:Content|File)Access\s*\(\s*true\s*\)/.test(mainSrc)) {
+    errors.push('Android WebView must keep file and content URL access disabled');
+  }
   if (!manifest.includes('ReminderReceiver') || !fs.existsSync(path.join(javaDir, 'ReminderReceiver.java')) || !fs.existsSync(path.join(javaDir, 'NotificationBridge.java'))) errors.push('Android ReminderReceiver or NotificationBridge missing');
   if (!manifest.includes('InboxWatchService') || !fs.existsSync(path.join(javaDir, 'InboxWatchService.java')) || !fs.existsSync(path.join(javaDir, 'InboxWatchRunner.java'))) errors.push('Android InboxWatchService/InboxWatchRunner missing');
   const receiverSrc = fs.readFileSync(path.join(javaDir, 'ReminderReceiver.java'), 'utf8');

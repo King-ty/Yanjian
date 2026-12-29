@@ -10,10 +10,13 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -56,6 +59,7 @@ public class MainActivity extends android.app.Activity {
         mainWebView.setBackgroundColor(Color.WHITE);
         configureWebSettings(mainWebView);
         mainWebView.setWebViewClient(new LocalClient());
+        mainWebView.setWebChromeClient(new BackupChooser());
         mainWebView.addJavascriptInterface(bridge = new NativeBridge(this, mainWebView), "YanjianNative");
         root.addView(mainWebView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -64,6 +68,62 @@ public class MainActivity extends android.app.Activity {
         handleTargetIntent(getIntent());
         NotificationBridge.scheduleTimesFromPrefs(this);
         mainWebView.loadUrl(VIRTUAL_ORIGIN + "/index.html");
+    }
+
+    private static final int OPEN_BACKUP = 5101;
+    private ValueCallback<Uri[]> pendingBackup;
+
+    private boolean onBackupPage() {
+        if (mainWebView == null) return false;
+        String url = mainWebView.getUrl();
+        if (url == null || !url.startsWith(VIRTUAL_ORIGIN + "/index.html#")) return false;
+        String route = Uri.parse(url).getFragment();
+        return route != null && route.matches("/?settings([?].*)?");
+    }
+
+    private final class BackupChooser extends WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> reply, FileChooserParams params) {
+            boolean json = false;
+            for (String type : params.getAcceptTypes()) {
+                if ("application/json".equalsIgnoreCase(type) || ".json".equalsIgnoreCase(type)) json = true;
+            }
+            if (view != mainWebView || !onBackupPage() || !json || params.isCaptureEnabled()
+                    || params.getMode() != FileChooserParams.MODE_OPEN || pendingBackup != null) {
+                return false;
+            }
+            pendingBackup = reply;
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json");
+            try {
+                startActivityForResult(intent, OPEN_BACKUP);
+            } catch (ActivityNotFoundException | SecurityException e) {
+                finishBackup(null);
+            }
+            return true;
+        }
+    }
+
+    private void finishBackup(Uri result) {
+        ValueCallback<Uri[]> reply = pendingBackup;
+        pendingBackup = null;
+        if (reply != null) reply.onReceiveValue(result == null ? null : new Uri[]{result});
+    }
+
+    @Override
+    protected void onActivityResult(int request, int code, Intent data) {
+        super.onActivityResult(request, code, data);
+        if (request != OPEN_BACKUP || pendingBackup == null) return;
+        Uri uri = code == RESULT_OK && data != null && data.getClipData() == null ? data.getData() : null;
+        // Accept only the single document granted by the system picker for this page.
+        if (uri == null || !onBackupPage() || !"content".equals(uri.getScheme())
+                || !DocumentsContract.isDocumentUri(this, uri)
+                || (data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+            finishBackup(null);
+            return;
+        }
+        finishBackup(uri);
     }
 
     private void applyInsets(View v) {
@@ -398,6 +458,7 @@ public class MainActivity extends android.app.Activity {
 
     @Override
     protected void onDestroy() {
+        finishBackup(null);
         dismissOAuthModalInternal();
         cleanupOAuthWebView();
         if (mainWebView != null) {
