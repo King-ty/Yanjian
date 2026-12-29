@@ -14,6 +14,8 @@ test('extractPrivacyText converts policy HTML blocks cleanly without HTML tags o
   assert.ok(text.includes('生效日期：' + PRIVACY_POLICY_VERSION));
   assert.ok(text.includes('• 本机演示模式数据（可选）'));
   assert.ok(text.includes('• GitHub 登录令牌'));
+  assert.ok(text.includes('断开并清除本机 Token'));
+  assert.ok(text.includes('删除个人令牌'));
   assert.ok(!text.includes('<li') && !text.includes('<p>'));
   assert.ok(text.length > 800);
 
@@ -40,6 +42,7 @@ test('privacy version and URL constants align across policy HTML and HarmonyOS I
   assert.ok(ets.includes('terminateSelf()'));
   assert.ok(ets.includes("getRawFileContentSync('privacy.txt')"));
   assert.ok(ets.includes('PRIVACY_SUMMARY'));
+  assert.ok(ets.includes('新连接请填写个人令牌、私有仓库和分支'));
 });
 
 test('prepareMobileBundle and writeHarmonyPrivacyText produce rawfile/privacy.txt for HarmonyOS only', () => {

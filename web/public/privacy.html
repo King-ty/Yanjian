@@ -61,10 +61,10 @@
     <h2>二、我们处理哪些数据、存在哪里</h2>
     <ul>
       <li>
-        <strong>GitHub 登录令牌</strong>：由你本人通过 GitHub OAuth
-        登录或手动填写获得。仅保存在设备本地（浏览器本地存储、Android Keystore
-        加密存储、HarmonyOS Asset Store 或 iOS Keychain），仅作为请求头发送给 GitHub API
-        完成授权访问。开发者无法读取。
+        <strong>GitHub 登录令牌</strong
+        >来自你在设置中填写的个人令牌或原有授权。仅保存在设备本地（浏览器本地存储、Android
+        Keystore 加密存储、HarmonyOS Asset Store 或 iOS Keychain），仅作为请求头发送给
+        GitHub API 完成授权访问。开发者无法读取。
       </li>
       <li>
         <strong>候选推荐、评审意见、文献条目与偏好配置</strong
@@ -74,9 +74,8 @@
         仓库外，研笺不会把这些内容上传到开发者的服务器。
       </li>
       <li>
-        <strong>Agent 投递的 Token（Agent Token）</strong>：若你在网页端主动为 Agent
-        签发限定权限的令牌，令牌仅显示一次、由你自行交给你的 Agent
-        使用；网关仅保存其哈希摘要与元信息，不保存明文。
+        <strong>Agent 投递的 Token（Agent Token）</strong>由网关实例所有者管理。
+        应用不提供签发入口。已有口令仍由相应的网关验证，网关存储口令摘要与元数据。
       </li>
       <li>
         <strong>本机演示模式数据（可选）</strong
@@ -96,9 +95,8 @@
     <h2>三、申请的权限与用途</h2>
     <ul>
       <li>
-        <strong>网络访问（INTERNET）</strong>：用于连接 GitHub OAuth 授权、GitHub
-        REST/GraphQL API（读写你自己选择的私有数据仓库），以及你主动配置的 Zotero API
-        等外部集成。
+        <strong>网络访问（INTERNET）</strong>：用于连接 GitHub REST/GraphQL
+        API（读写你自己选择的私有数据仓库），以及你主动配置的 Zotero API 等外部集成。
       </li>
       <li>
         <strong>本地通知（通知权限）</strong>：用于在你设定的时间点拉取到有新候选且 App
@@ -113,23 +111,26 @@
 
     <h2>四、第三方服务</h2>
     <p>
-      核心同步与登录依赖
-      <strong>GitHub, Inc.</strong
-      >（<code>github.com</code>、<code>api.github.com</code>、<code>oauth2</code>
-      相关端点）。你与 GitHub 之间的通信受其隐私政策约束。研笺默认网关域名仅用于可选的
-      OAuth 代码交换与 Agent Token 管理路由，不存储你的 GitHub 访问令牌明文。
+      核心同步依赖 <strong>GitHub, Inc.</strong>（<code>github.com</code>、
+      <code>api.github.com</code>）。你与 GitHub 之间的通信受其隐私政策约束。
+      设置页通过个人令牌直连 GitHub。打开设置不会联系旧版网关。
+      若开发者自行接入兼容接口，OAuth 换码和口令管理请求会发给该集成配置的网关。
     </p>
 
     <h2>五、你的选择与删除权利</h2>
     <ul>
       <li>
-        你可以随时在系统设置中关闭研笺的通知权限，或卸载应用以清除设备本地的全部登录令牌与本地缓存。
+        你可以在系统设置中关闭通知权限。要移除本设备上保存的 GitHub
+        令牌，请在研笺设置中选择「断开并清除本机 Token」。断开后，本机资料仍然保留。
       </li>
       <li>
         存储在你私有 GitHub 仓库中的候选与文献记录，完全由你在自己的 GitHub
         账号下查看、导出或删除，研笺不持有副本。
       </li>
-      <li>你可以随时在 GitHub 账号设置中撤销研笺 GitHub App / OAuth 授权。</li>
+      <li>
+        你可以在 GitHub 账号设置中删除个人令牌，也可以撤销原有的 GitHub App / OAuth
+        授权。
+      </li>
     </ul>
 
     <h2>六、未成年人</h2>

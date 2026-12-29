@@ -4,7 +4,7 @@
 
 > **当前线上架构**：网页是 GitHub Pages 上的 local-first 应用，Zotero 与 Obsidian 推送都由**浏览器直连外部服务**完成，不经过研笺网关转发（网关不接触你的 Zotero Key 或 vault PAT）。
 
-入口：网页底部 **「设置」** 页中的 **Zotero** 与 **Obsidian** 配置区块（`components/settings/zotero-section.tsx` 等），设置页同时提供 **Agent 接入与口令管理**。
+入口：网页底部 **「设置」** 页中的 **Zotero** 与 **Obsidian** 配置区块（`components/settings/zotero-section.tsx` 等）。Agent 可通过 [CLI 或 MCP](../agents/README.md) 独立接入。
 
 ## 数据与安全边界（当前 V2 网页）
 

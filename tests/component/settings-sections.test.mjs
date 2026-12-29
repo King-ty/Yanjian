@@ -19,7 +19,6 @@ import { GitHubSection } from '../../components/settings/github-section.tsx';
 import { ZoteroSection } from '../../components/settings/zotero-section.tsx';
 import { ObsidianSection } from '../../components/settings/obsidian-section.tsx';
 import SettingsWorkspace from '../../components/settings-workspace.tsx';
-import AgentTokensPanel from '../../components/agent-tokens-panel.tsx';
 
 const wrap = (controller, el) => React.createElement(ControllerContext.Provider, { value: controller }, el);
 const txt = () => textOf(document.body);
@@ -31,7 +30,7 @@ function inputByLabel(scope, labelText) {
   return lab.querySelector('input, select, textarea');
 }
 
-test('GitHubSection PAT save keeps success message after inner form remount; error/OAuth/disconnect/sync branches', async (t) => {
+test('GitHubSection PAT save keeps success message after inner form remount; error, disconnect and sync branches', async (t) => {
   t.after(cleanupDom);
   let setStateFn;
   const mock = createMockController({ gatewayUrl: '', githubConnected: false }, {
@@ -44,9 +43,6 @@ test('GitHubSection PAT save keeps success message after inner form remount; err
         connection: { ownerRepo: opts.ownerRepo.trim(), branch: opts.branch || 'main', expectedRepoId: 123 },
       });
     },
-    startOAuth: async (remember) => {
-      if (remember === false) throw new Error('网关地址需为 https:// 开头');
-    },
   });
   setStateFn = mock.setState;
   const { controller } = mock;
@@ -58,22 +54,8 @@ test('GitHubSection PAT save keeps success message after inner form remount; err
   await waitFor(() => txt().includes('Only select repositories'), 2500, 'collapsible content expanded');
 
   assert.equal(document.querySelectorAll('input[placeholder="https://gateway.example.com"]').length,0);
-  await clickEl(findButton('高级设置'));
-  const gwInput = inputByLabel(document.body, '兼容网关地址');
-  await typeInto(gwInput, 'https://gw.example');
-  assert.equal(controller.calls.some((c) => c.method === 'setGatewayUrl'), false);
-  await clickEl(findButton('确认地址并启用网关'));
-  await mock.setState({gatewayUrl:'https://gw.example'});
-  assert.ok(controller.calls.some((c) => c.method === 'setGatewayUrl' && c.args[0] === 'https://gw.example'));
-
-  const oauthRememberBox = inputByLabel(document.body, '在此浏览器记住令牌');
-  await clickEl(oauthRememberBox);
-  await clickEl(findButton('使用 GitHub 一键登录'));
-  await waitFor(() => txt().includes('网关地址需为 https:// 开头'), 2500, 'text present');
-
-  await clickEl(findButton('停用网关'));
-  await mock.setState({gatewayUrl:''});
-  assert.equal(controller.calls.filter(c=>c.method==='setGatewayUrl').length,2);
+  assert.doesNotMatch(txt(), /网关|一键登录|口令管理/);
+  assert.equal(controller.calls.some(c=>['listAgentTokens','setGatewayUrl','startOAuth'].includes(c.method)), false);
   const patInput = document.querySelector('input[placeholder="github_pat_…"]');
   await typeInto(patInput, 'bad');
   await clickEl(findButton('验证并保存连接'));
@@ -209,87 +191,6 @@ test('ObsidianSection repoId lookup, public repo rejection, provided repoId and 
   await clickEl(rememberBox);
 });
 
-test('AgentTokensPanel auto-load, mint, clipboard success/failure and revoke flows', async (t) => {
-  t.after(cleanupDom);
-  const revoked = [];
-  const listResult = [
-    { id: 'hash123456789', agent: 'kimi', createdAt: 1, expiresAt: 1767000000000 },
-    { id: 'hash999999999', agent: 'codex', createdAt: 2, expiresAt: null },
-  ];
-  const mock = createMockController({ githubConnected: true, gatewayUrl: 'https://gw.example' }, {
-    listAgentTokens: async () => listResult,
-    mintAgentToken: async (agent, days) => ({ token: 'minted-token-xyz', agent, expiresAt: Date.now() + days * 86400000, id: 'newhash' }),
-    revokeAgentToken: async (id) => { revoked.push(id); },
-  });
-  const { controller } = mock;
-  let clipText = '';
-  let clipFail = false;
-  Object.defineProperty(navigator, 'clipboard', {
-    configurable: true,
-    value: { writeText: async (s) => { if (clipFail) throw new Error('clipboard denied'); clipText = s; } },
-  });
-
-  const view1 = await renderInDom(wrap(controller, React.createElement(AgentTokensPanel)));
-  await settleAct(40);
-  assert.ok(controller.calls.some((c) => c.method === 'listAgentTokens'));
-  await waitFor(() => txt().includes('Agent · kimi'), 2500, 'text present');
-  await waitFor(() => txt().includes('长期有效'), 2500, 'text present');
-
-  const agentInput = view1.container.querySelector('input[placeholder="chatgpt"]');
-  await typeInto(agentInput, 'Kimi-New');
-  assert.equal(agentInput.value, 'kimi-new');
-  const daysSel = [...view1.container.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === '180'));
-  await changeSelect(daysSel, '7');
-  await clickEl(findButton('生成新口令', view1.container));
-  await waitFor(() => txt().includes('口令已生成'), 2500, 'text present');
-  const mintBox = view1.container.querySelector('[data-testid="minted-token-box"]');
-  assert.ok(mintBox);
-
-  await clickEl(findButton('复制口令', mintBox));
-  await waitFor(() => clipText === 'minted-token-xyz', 2500, 'clipboard text set');
-  await waitFor(() => txt().includes('已复制口令'), 2500, 'text present');
-
-  await clickEl(findButton('复制完整接入说明发给 AI', mintBox));
-  await waitFor(() => clipText.includes('Base URL: https://gw.example'), 2500, 'clipboard full text set');
-  await waitFor(() => txt().includes('已复制接入说明'), 2500, 'text present');
-
-  clipFail = true;
-  await clickEl([...mintBox.querySelectorAll('button')][1]);
-  await waitFor(() => txt().includes('浏览器限制了自动复制'), 2500, 'text present');
-
-  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
-  await clickEl([...mintBox.querySelectorAll('button')][0]);
-
-  const revBtns = [...view1.container.querySelectorAll('button')].filter((b) => b.textContent.includes('吊销'));
-  assert.equal(revBtns.length, 2);
-  await clickEl(revBtns[0]);
-  await waitFor(() => revoked.length === 1 && revoked[0] === 'hash123456789', 2500, 'revoke called');
-
-  await clickEl(findButton('刷新列表', view1.container));
-  const loads = controller.calls.filter((c) => c.method === 'listAgentTokens').length;
-  await waitFor(() => controller.calls.filter((c) => c.method === 'listAgentTokens').length >= 3, 2500, 'refreshed list called');
-
-  await settleAct(30);
-  await view1.unmount();
-
-  // Disconnected panel: hint shown, no auto-load; mint disabled. Also test list load failure error text.
-  const mockErr = createMockController({ githubConnected: false, gatewayUrl: '' });
-  const v2 = await renderInDom(wrap(mockErr.controller, React.createElement(AgentTokensPanel)));
-  await actFlush();
-  assert.ok(textOf(v2.container).includes('先在上方「GitHub 数据仓库连接」'));
-  assert.equal(mockErr.controller.calls.some((c) => c.method === 'listAgentTokens'), false);
-  assert.equal(findButton('生成新口令', v2.container).disabled, true);
-  assert.equal(findButton('刷新列表', v2.container).disabled, true);
-
-  // Connected panel with failing listAgentTokens on manual refresh -> error text displayed.
-  const mockFailLoad = createMockController({ githubConnected: true, gatewayUrl: 'https://gw.example' }, {
-    listAgentTokens: async () => { throw new Error('网关口令列表拉取失败'); },
-  });
-  const v3 = await renderInDom(wrap(mockFailLoad.controller, React.createElement(AgentTokensPanel)));
-  await settleAct(40); // initial auto-load timer + promise settle inside act
-  assert.ok(textOf(v3.container).includes('网关口令列表拉取失败'), 'list load error displayed');
-});
-
 test('SettingsWorkspace renders sub-sections together with controller provider', async (t) => {
   t.after(cleanupDom);
   const { controller } = createMockController({ githubConnected: true, workspaceKey:'repo:42:main', gatewayUrl: 'https://gw.example' });
@@ -299,9 +200,8 @@ test('SettingsWorkspace renders sub-sections together with controller provider',
   await actFlush();
   await waitFor(() => txt().includes('设置与连接'), 2500, 'text present');
   assert.equal(controller.calls.some(c=>c.method==='listAgentTokens'),false);
-  await clickEl(findButton('高级设置'));
-  await settleAct(40);
-  await waitFor(() => txt().includes('Agent 接入与口令管理'), 2500, 'text present');
+  assert.doesNotMatch(txt(), /高级设置|Agent 接入与口令管理|使用 GitHub 一键登录|gw\.example/);
+  assert.equal(document.querySelector('[data-testid="agent-tokens-panel"]'), null);
   await waitFor(() => txt().includes('Zotero 直连推送'), 2500, 'text present');
   await waitFor(() => txt().includes('Obsidian 仓库同步'), 2500, 'text present');
   await waitFor(() => txt().includes('同步与本地数据'), 2500, 'text present');
@@ -420,7 +320,6 @@ test('GitHubSection confirms only a fresh empty repo identity, renders retry in 
       attempts.push(input);
       if(!input.initializeEmpty) throw new EmptyRepository(1729);
     },
-    setGatewayUrl:()=>{throw new Error('网关地址需为 https:// 开头');}
  });
  await renderInDom(wrap(mock.controller,React.createElement(GitHubSection)));
  const repo=document.querySelector('input[placeholder="your-name/research-desk"]');
@@ -463,8 +362,5 @@ test('GitHubSection confirms only a fresh empty repo identity, renders retry in 
  assert.ok(txt().includes('已初始化资料结构'));
  assert.ok(txt().includes('首次同步已完成'));
  assert.ok(txt().includes('进入收件箱，稍后配置 Agent'));
- await clickEl(findButton('高级设置'));
- await typeInto(inputByLabel(document.body,'兼容网关地址'),'http://invalid.example.org');
- await clickEl(findButton('确认地址并启用网关'));
- assert.ok(txt().includes('网关地址需为 https:// 开头'));
+ assert.equal(mock.calls.some(c=>c.method==='setGatewayUrl'),false);
 });

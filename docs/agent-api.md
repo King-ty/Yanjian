@@ -2,39 +2,38 @@
 
 除了本地 MCP stdio / CLI 和直连 GitHub Token 之外，研笺提供运行在 Cloudflare Worker 上的 **Agent 专用 HTTP API**。适合云端 Agent、脚本或没有本地仓库副本的环境。
 
-当前线上架构下，这套 API 由**极简网关 Worker**（`gateway/worker.ts` 路由；本仓库线上地址为 `https://research-desk.yanjian-lab.workers.dev`）提供，网关直接用服务端 secret `GITHUB_VAULT_TOKEN` 读写你的 GitHub 私有数据仓库，网关自身不依赖 Durable Object。网页本人浏览与筛选**不走**这套 API（由浏览器直连 GitHub 同步）。旧版单体 Worker 代码已在切槽验证后从工作区退役（完整源码保留在清理前的 git 提交历史与所有者备份中）。
+此接口供已有集成和自行接入的开发者使用。网页和手机端均使用个人令牌直连 GitHub，不提供网关管理或登录入口。普通用户无需部署网关。[CLI 和 MCP](../agents/README.md) 也支持直接使用本机副本或专用 GitHub 凭据。
+
+自部署的 [`gateway/worker.ts`](../gateway/worker.ts) 只服务于配置的实例所有者及其授权的 Agent。它通过服务端密钥 `GITHUB_VAULT_TOKEN` 访问指定的私有仓库。
 
 网关投递前会核验目标仓库名、私有状态、归档状态和写入权限。建议在网关私有配置中指定 `DATA_REPO_ID`（GitHub 仓库数字 ID），防止同名仓库被替换。身份不匹配时返回 403，不上传候选内容。请勿把实际配置提交到代码仓库。
 
 ## 与人的登录凭据严格隔离
 
-| 对比项 | 人用网页登录（V2：OAuth 用户 Token 或 Fine-grained PAT） | **Agent 接入 Token**（`agt:`） |
+| 对比项 | 使用者的 GitHub 凭据（当前个人令牌或旧版授权） | **Agent 接入 Token**（`agt:`） |
 | --- | --- | --- |
 | 用途 | 你自己的浏览器网页同步与设置 | 外部 Agent / 自动化脚本 |
-| 可访问路径 | 浏览器直连 `api.github.com`（数据私库）与网关 `/auth/oauth/exchange`、`/auth/agent-tokens`（需 Owner 身份） | **仅限网关 `/api/agent/v1/*`**。网关本身不提供 `/api/v1/*`（请求它返回 **`404`**），未定义的网关路径同样 **`404`**；携带非白名单浏览器 `Origin` 头的请求一律 **`403`** |
+| 可访问路径 | 应用直连 `api.github.com`。自定义客户端可另接网关 `/auth/oauth/exchange`、`/auth/agent-tokens`（需 Owner 身份） | **仅限网关 `/api/agent/v1/*`**。网关本身不提供 `/api/v1/*`（请求它返回 **`404`**），未定义的网关路径同样 **`404`**；携带非白名单浏览器 `Origin` 头的请求一律 **`403`** |
 | 写正式库 (`records/`) | 可以（浏览器直连 GitHub 非强推 CAS 提交） | **永远不能**（网关没有给 `agt:` 提供写正式库端点） |
 | 写 `daily` / `weekly` / 已有 inbox 文件 | 不涉及（外部定时任务写不可变报告） | **永远不能**（只能新建 `inbox/YYYY/MM/DD/agent-<slug>[-<batch>].json`） |
-| 签发/吊销 Token | 本人登录网页调网关 `/auth/agent-tokens`（网关实时调 GitHub `/user` 校验数字 ID 等于 `OWNER_ID` 且对私有数据仓库有写权限），或本地 `scripts/agt-token.mjs` | **永远不能**：`agt:` 过不了 `requireOwnerGitHubAuth` 的 GitHub `/user` 校验（在白名单 `Origin` 下返回 **`401`**；无白名单 `Origin` 时先返回 **`403`**） |
+| 签发/吊销 Token | 实例所有者自行接入网关 `/auth/agent-tokens`（网关实时调 GitHub `/user` 校验数字 ID 等于 `OWNER_ID` 且对私有数据仓库有写权限），或本地 `scripts/agt-token.mjs` | **永远不能**：`agt:` 过不了 `requireOwnerGitHubAuth` 的 GitHub `/user` 校验（在白名单 `Origin` 下返回 **`401`**；无白名单 `Origin` 时先返回 **`403`**） |
 | 投递来源 `source` | 由客户端传入 | **强制绑定为签发时填写的 `agent` 标识**，防止伪造其他 Agent 来源 |
 
 > 注：早期版本曾提供人用 `api:` Bearer Token 和 `/api/v1/*` 接口；该套接口已随旧单体 Worker 从工作区退役，线上极简网关不提供 `/api/v1/*`，也不使用或接受 `api:` Token（相关接口定义见清理前 git 提交历史）。
 
-Token 使用 `Authorization: Bearer <43 位随机字符串>` 头传递（格式为 32 字节随机数的 base64url，匹配 `/^[A-Za-z0-9_-]{43}$/`）。当前 V2 网关中，**Workers KV（绑定名 `AGT_KV`）里只存哈希与元数据**：键名为 `agt:<base64url(SHA-256(token))>`，值为 JSON `{"agent":"<slug>","createdAt":<ms>,"expiresAt":<ms>}`（`expiresAt` 为 `0` 表示不过期，网页签发默认 90 天、可选 1–365 天）。**KV 中绝不保存 Token 明文，也不保存任何 GitHub Token 副本**（因此也无需 AES-GCM 加密存储）。过期在每次请求鉴权时即时检查（过期返回 `401`），吊销即删除 KV 键，边缘 KV 删除传播实测约 **1–2 秒**。明文 Token **只在签发成功的 `201` 响应里返回一次**。
+Token 使用 `Authorization: Bearer <43 位随机字符串>` 头传递（格式为 32 字节随机数的 base64url，匹配 `/^[A-Za-z0-9_-]{43}$/`）。当前 V2 网关中，**Workers KV（绑定名 `AGT_KV`）里只存哈希与元数据**：键名为 `agt:<base64url(SHA-256(token))>`，值为 JSON `{"agent":"<slug>","createdAt":<ms>,"expiresAt":<ms>}`（`expiresAt` 为 `0` 表示不过期，管理接口签发默认 90 天、可选 1–365 天）。**KV 中绝不保存 Token 明文，也不保存任何 GitHub Token 副本**（因此也无需 AES-GCM 加密存储）。过期在每次请求鉴权时即时检查（过期返回 `401`），吊销即删除 KV 键，边缘 KV 删除传播实测约 **1–2 秒**。明文 Token **只在签发成功的 `201` 响应里返回一次**。
 
 ## 获取与吊销 Agent Token
 
-**方式一：网页自助管理（推荐）**
-1. 打开 Pages 网页登录后进入 **「设置」** 页，找到 **「Agent 接入与口令管理」** 卡片（`components/agent-tokens-panel.tsx`）。
-2. 填写 Agent 标识（`agent`：1–24 位小写字母、数字或短横线，**不能以连字符开头**，例如 `kimi`、`claude-code`）和有效期天数（默认 90 天，1–365）。
-3. 点生成后**立即复制**弹出的 Token 交给受信任的 Agent（刷新后不再显示明文）。列表可查看现有 Token（`agent`、创建/到期时间）并二次点击确认吊销；卡片还支持一键「复制完整接入说明发给 AI」。
+旧版已签发的口令在有效期内仍可使用。移除设置入口不会自动吊销口令。需要管理时，可使用下列脚本或独立接入管理接口。
 
-**方式二：本地 CLI 脚本**
+### 本地 CLI 脚本
 
 在已用 Wrangler 登录本人 Cloudflare 账号的机器上运行 `node scripts/agt-token.mjs`：
 - `mint --agent <slug> [--days 90]`（生成并打印一次明文 Token）、`list`、`revoke --token <43位明文>` 或 `revoke --id <43位哈希>`。
 - 通过 `--config <含真实 AGT_KV 绑定 ID 的本地配置文件>` 指定命名空间（默认读 `wrangler.jsonc`，其中占位 KV ID 为全零，正式使用需通过 `--config` 传入填了真实 KV ID 的本地配置）；脚本内部调用 `wrangler kv key ... --remote` **默认显式操作远端 KV**（除非你显式加 `--local` 操作本地模拟）。加 `--dry-run` 只打印将执行的 `npx wrangler ...` 命令不实际执行。
 
-**底层网关管理接口**（网页卡片调用的就是这组接口）：
+### 实例所有者管理接口
 
 - 路径：`GET / POST / DELETE /auth/agent-tokens`（在网关域名下，不在 `/api/agent/v1` 下）。
 - 鉴权要求：请求必须带在网关 `ALLOWED_ORIGINS` 白名单内的浏览器 `Origin` 头，且 `Authorization: Bearer <你的 GitHub OAuth 用户 Token 或 PAT>` 能通过 `api.github.com/user` 与数据仓库权限检查。
@@ -46,7 +45,7 @@ Token 使用 `Authorization: Bearer <43 位随机字符串>` 头传递（格式�
 以下示例中 **`BASE` 是网关 Worker 的 HTTPS 源，不是 GitHub Pages 静态网页地址**（Pages 只托管静态文件，不会把 `/api/agent/v1` 代理给网关）：
 
 ```sh
-BASE="https://research-desk.yanjian-lab.workers.dev" # 自部署时换成你自己的网关 Worker 域名
+BASE="https://gateway.example.org" # 换成自己的网关地址
 curl -sS "$BASE/api/agent/v1/interests" -H "Authorization: Bearer $YANJIAN_AGENT_TOKEN"
 ```
 

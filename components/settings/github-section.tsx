@@ -9,7 +9,6 @@ import { PRIVACY_POLICY_URL } from '@/lib/app/privacy-policy.ts';
 import { Button } from '../ui/button.tsx';
 import { Input, Field } from '../ui/input.tsx';
 import { SectionCard } from '../ui/section-card.tsx';
-import AgentTokensPanel from '../agent-tokens-panel.tsx';
 import { GitHubSetupGuide } from '../github-setup-guide.tsx';
 
 export function GitHubSection() {
@@ -43,13 +42,8 @@ function GitHubForm({
   const { tr, dateLocale } = useI18n();
   const [ownerRepo, setOwnerRepo] = useState(state.connection.ownerRepo);
   const [branch, setBranch] = useState(state.connection.branch || 'main');
-  const [advanced, setAdvanced] = useState(false);
-  const [gatewayUrl, setGatewayUrl] = useState(
-    state.gatewayUrl || state.legacyGatewayUrl || '',
-  );
   const [pat, setPat] = useState('');
   const [rememberPat, setRememberPat] = useState(true);
-  const [rememberOAuth, setRememberOAuth] = useState(true);
 
   const [empty, setEmpty] = useState<number | null>(null);
   const needsRetry =
@@ -294,7 +288,7 @@ function GitHubForm({
 
         <p className="text-xs leading-5 text-yj-muted">
           {tr(
-            '登录或粘贴令牌前，请阅读隐私政策：令牌只保存在你的设备本地，除你主动发起的同步与外部集成请求外不会发送给开发者。',
+            '输入令牌前请阅读隐私政策。研笺在本设备保存令牌，直接向 GitHub 验证和同步。',
           )}{' '}
           <a
             href={PRIVACY_POLICY_URL}
@@ -306,97 +300,6 @@ function GitHubForm({
             {tr('隐私政策')}
           </a>
         </p>
-      </div>
-
-      <div className="rounded-xl border border-yj-line">
-        <button
-          type="button"
-          aria-expanded={advanced}
-          className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left text-sm font-medium text-yj-link"
-          onClick={() => setAdvanced(!advanced)}
-        >
-          {tr('高级设置 · 个人网关、OAuth 与 Agent 口令')}
-          <span aria-hidden="true">{advanced ? '−' : '+'}</span>
-        </button>
-        {advanced && (
-          <div className="space-y-3 border-t border-yj-line p-3.5">
-            <p className="text-xs leading-5 text-yj-muted">
-              {tr(
-                '仅启用你自己部署的网关。管理 Agent 口令时会将当前 GitHub 令牌发送到该地址。停用不会吊销已签发的口令。',
-              )}
-            </p>
-            <Field label={tr('兼容网关地址（OAuth 换码与 Agent 投递口）')}>
-              <Input
-                value={state.gatewayUrl || gatewayUrl}
-                readOnly={!!state.gatewayUrl}
-                autoCapitalize="off"
-                autoCorrect="off"
-                placeholder="https://gateway.example.com"
-                onChange={(e) => setGatewayUrl(e.target.value)}
-              />
-            </Field>
-            <Button
-              disabled={busy || (!state.gatewayUrl && !gatewayUrl.trim())}
-              onClick={() => {
-                setMsg(null);
-                try {
-                  controller.setGatewayUrl(state.gatewayUrl ? '' : gatewayUrl);
-                  if (state.gatewayUrl) setGatewayUrl('');
-                } catch (e) {
-                  setMsg({ ok: false, text: bridgeErrorText(e, tr) });
-                }
-              }}
-            >
-              {state.gatewayUrl ? tr('停用网关') : tr('确认地址并启用网关')}
-            </Button>
-            {state.gatewayUrl && (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      setMsg(null);
-                      try {
-                        await controller.startOAuth(rememberOAuth);
-                      } catch (e) {
-                        setMsg({ ok: false, text: bridgeErrorText(e, tr) });
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    {tr('使用 GitHub 一键登录')}
-                  </Button>
-                  <label className="flex items-center gap-1.5 text-xs text-yj-muted">
-                    <input
-                      type="checkbox"
-                      checked={rememberOAuth}
-                      onChange={(e) => setRememberOAuth(e.target.checked)}
-                    />
-                    {tr('在此浏览器记住令牌')}
-                  </label>
-                </div>
-                <AgentTokensPanel key={state.gatewayUrl} />
-              </>
-            )}
-            <p className="text-xs leading-5 text-yj-muted">
-              {tr(
-                '登录或粘贴令牌前，请阅读隐私政策：令牌只保存在你的设备本地，除你主动发起的同步与外部集成请求外不会发送给开发者。',
-              )}{' '}
-              <a
-                href={PRIVACY_POLICY_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-yj-link underline"
-                data-testid="oauth-privacy-link"
-              >
-                {tr('隐私政策')}
-              </a>
-            </p>
-          </div>
-        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-yj-line pt-3">

@@ -116,17 +116,16 @@ Compatibility bridges:
 
 ## 4. Login & credential storage
 
-Web Settings offers **both options side by side** (user's choice):
-The default path connects directly with a fine-grained PAT. Only Settings → Advanced can write the confirmed gateway URL. A legacy v1 URL is an unconfirmed suggestion. A build-time URL only affects CSP. Changing the PAT or disconnecting clears the grant. An open tab checks current storage before every management request.
+The web and mobile applications present only direct GitHub setup with a fine-grained personal access token. They do not render gateway, OAuth sign-in or agent token management controls. Opening Settings with legacy or previously approved gateway configuration does not contact a gateway. Existing GitHub credentials remain usable until they expire or are revoked. The following OAuth details document the integration API and existing callbacks.
 
-1. GitHub one-click OAuth via slim gateway (`startGitHubOAuthLogin`):
+1. Optional developer integration via the gateway (`startGitHubOAuthLogin`):
    - Frontend fetches `${gatewayUrl}/auth/config` → `clientId`; generates PKCE `code_verifier` (stored in `sessionStorage`), `code_challenge`, and random `state`.
    - Redirects to `https://github.com/login/oauth/authorize` with `redirect_uri = <Pages origin>/<repo>/auth/callback`.
    - GitHub redirects to the real static file `dist-web/auth/callback/index.html` (no hash needed, no Pages 404).
    - `callback.ts` validates `state` against `sessionStorage`, POSTs `{code, code_verifier, redirect_uri}` to `${gatewayUrl}/auth/oauth/exchange`.
    - Gateway enforces `Origin` allowlist, strict `redirect_uri` allowlist, PKCE verifier length (43–128 chars), exchanges with `GITHUB_CLIENT_SECRET`, verifies `GET /user` id equals `OWNER_ID`, and returns `{access_token, token_type, expires_in}` — **never forwards `refresh_token`** and never stores tokens on the server.
    - Callback saves token into `CredentialPort` and redirects back to the app.
-   - Note: GitHub App user access tokens expire (`expires_in`, typically 8 hours). When expired, user can click OAuth login again (one tap) or use a Fine-grained PAT. Expiry timestamp is stored on `Credential` (`expiresAt`).
+   - If an existing credential expires, the user can replace it with a fine-grained personal token in Settings.
 2. Fine-grained PAT paste (with built-in tutorial):
    - `remembered: true` → `localStorage`; `remembered: false` → `sessionStorage` + memory (token never written to `localStorage`).
    - Every save/clear rotates a `generation` revision so in-flight syncs abort safely when credentials change (`CredentialPort.isCurrent`).
@@ -221,10 +220,10 @@ You can rehearse the real GitHub OAuth round-trip on `http://127.0.0.1:<port>` w
 2. In GitHub repo `King-ty/Yanjian`: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. Optionally add repository **variable** `VITE_GATEWAY_URL` (or rely on `pages.yml` env) and `VITE_DEFAULT_REPO` (`owner/your-data-repo` or leave blank so users enter their own repo) for Pages build.
 4. Trigger **Actions → "Deploy static web app to GitHub Pages" → Run workflow** (manual dispatch only). Verify `https://king-ty.github.io/Yanjian/` loads, and `https://king-ty.github.io/Yanjian/auth/callback` returns the static callback page (not 404).
-5. In Pages Settings, configure gateway URL + repo and test with a fine-grained PAT first (read-only / test repo first, then real private data repo once confident). Old Worker remains untouched and usable as fallback.
+5. Use the private repository setup guide in Settings for normal app sync. Exercise each developer integration separately against its own test instance.
 
-### Step D. Verify OAuth one-click login on preview gateway, then cut over `research-desk` slot
-1. Test one-click OAuth against the preview gateway URL from Settings on `https://king-ty.github.io/Yanjian/` (or deploy Pages once final `VITE_GATEWAY_URL` is known so CSP `connect-src` already contains the final gateway origin). Confirm `https://king-ty.github.io/Yanjian/auth/callback` exchange succeeds and token works on `research-desk`.
+### Step D. Historical OAuth cutover procedure for operators
+1. An external integration must initiate its own OAuth flow. Verify the callback against a dedicated preview gateway before planning a cutover. The app has no OAuth button.
 2. **Final cutover of the `research-desk` Worker slot** (owner-approved):
    - Backup current deployment info: `npx wrangler deployments list --name research-desk` (record the current 100% Version ID for `wrangler rollback`).
    - Do **not** delete `DeskVault` via `deleted_classes` migrations (that deletes stored DO data). Use `gateway/cutover-entry.ts` on existing DO slots as verified below.
@@ -247,7 +246,9 @@ You can rehearse the real GitHub OAuth round-trip on `http://127.0.0.1:<port>` w
 
 ---
 
-## 7. Gap-closing update (2026-12-25, all four owner decisions applied)
+## 7. Historical implementation record (2026-12-25)
+
+The web management screen described here was removed on 2026-12-29. Section 4 describes the current setup and retained developer interfaces.
 
 Owner decisions:
 1. Agent Token management: **Web self-service** (option A).
@@ -259,8 +260,8 @@ What was completed in this pass:
 - OAuth first-sync breakpoint fixed: gateway `/auth/oauth/exchange` returns non-secret `ownerRepo` and `branch`; static `auth/callback/index.html` script stores them into `localStorage['yanjian.connection.v1']` so the app syncs immediately on landing. Verified end-to-end in `scripts/e2e-web.mjs`.
 - Owner-only web Agent Token management:
   - New gateway routes `GET/POST/DELETE /auth/agent-tokens`. Caller must send Owner's GitHub Bearer token (Authorization header); gateway verifies `GET /user` id === `OWNER_ID` and repo write/private access on every call. `agt:` tokens cannot pass GitHub `/user` and are always rejected here (401). `POST` returns `token` only once in the 201 response; KV rows store only `{agent, createdAt, expiresAt}`.
-  - Web Settings ->「Agent 接入与口令管理」(`components/agent-tokens-panel.tsx`) mints/lists/revokes tokens in browser and offers「复制完整接入说明发给 AI」(`lib/agent-prompt.ts` builds a ready-to-paste workflow prompt: read interests -> read today's multi-agent board -> read negative feedback -> dedup check -> immutable submit, plus prompt-injection and token-hygiene rules).
-  - E2E verified in Chromium: browser mint -> token reads board & submits -> browser revoke -> token immediately gets 401.
+  - The owner management API and `scripts/agt-token.mjs` remain available. Integrations can use `lib/app/gateway-admin-client.ts`. The standard UI has no management panel.
+  - Browser tests verify no background calls, then exercise minting, reading, submitting, revocation and denial through the API.
 - Obsidian safety & Zotero parity:
   - Obsidian vault push now verifies `private === true`, non-archived, exact `full_name` and numeric `repoId` before any write.
   - The Zotero mode and delivery jobs live in per-workspace device metadata. A new acceptance can enqueue a job in its local transaction. The default worker checks the acknowledged edit version and the exact base record. Manual mode never enqueues work. No credentials or job IDs are synced.

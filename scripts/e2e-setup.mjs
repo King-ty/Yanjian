@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { runA11yDomAudit } from './e2e-quality.mjs';
 import { createFakeGitHub } from '../tests/helpers/fake-github.mjs';
 
 async function scenario({ browser, siteUrl, bridgeGitHub, shotDir, width, en, empty }) {
@@ -58,10 +59,42 @@ async function scenario({ browser, siteUrl, bridgeGitHub, shotDir, width, en, em
     const guide = p.getByRole('button', {
       name: en ? /PAT.*setup guide/ : /PAT.*配置教程/,
     });
-    await guide.click();
+    const keyboard = browser.browserType().name() === 'chromium';
+    if (keyboard) {
+      await guide.focus();
+      await p.keyboard.press('Enter');
+    } else {
+      await guide.tap();
+    }
     await p.getByText(/Only select repositories/).waitFor();
     assert.equal(calls.length, 0);
-    assert.equal(await p.locator('a[href="https://github.com/new"]').count(), 1);
+    const instructions = p.getByTestId('github-setup-guide');
+    assert.equal(await instructions.locator('ol > li').count(), 4);
+    assert.deepEqual(
+      await instructions.getByRole('link').evaluateAll((links) => links.map(a => a.href)),
+      ['https://github.com/new', 'https://github.com/settings/personal-access-tokens/new'],
+    );
+    assert.match(await instructions.innerText(), /Contents.*Read and write/);
+    assert.deepEqual(await instructions.locator('dd').allTextContents(), ['your-name/research-desk','main']);
+    if (keyboard) {
+      for (const item of [
+        instructions.getByRole('link').first(),
+        instructions.getByRole('link').last(),
+        instructions.locator('summary'),
+      ]) {
+        await p.keyboard.press('Tab');
+        assert.ok(await item.evaluate(el => document.activeElement === el));
+      }
+      await p.keyboard.press('Space');
+    } else {
+      await instructions.locator('summary').tap();
+    }
+    await instructions.getByText(en ? /admin approval/ : /管理员审批/).waitFor();
+    if (keyboard) await runA11yDomAudit(p, 'github-setup-guide-' + width);
+    assert.ok(await p.evaluate(()=> document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.equal(await p.getByTestId('agent-tokens-panel').count(), 0);
+    assert.equal(await p.getByPlaceholder('https://gateway.example.com').count(), 0);
+    assert.equal(calls.length, 0);
     await guide.click();
     await p.getByPlaceholder('your-name/research-desk').fill(repo.ownerRepo);
     await p.getByPlaceholder('github_pat_…').fill('github_pat_synthetic_setup');
