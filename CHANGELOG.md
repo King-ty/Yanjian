@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Keep early test failure locations in long coverage runs without logging assertion payloads. 覆盖率检查保留前段失败用例的位置，避免输出断言原文。
+
 - Preserve the selected branch across mobile QA restarts and OAuth sign-in. 移动 QA 包重启和 OAuth 登录时保留已选测试分支。
 
 - Reject HTTP errors from the iOS simulator QA endpoint so an error cannot pass a readiness check. iOS 模拟器 QA 工具遇到 HTTP 错误时中止，防止把错误响应误判为页面就绪。

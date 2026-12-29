@@ -5,6 +5,7 @@
 // maps TSX lines via esbuild source maps, and enforces line/function thresholds.
 
 import fs from 'node:fs';
+import { failureLines } from './tap-failures.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -67,7 +68,7 @@ if (!reuseDir) {
     fs.mkdirSync(path.join(root, 'coverage'), { recursive: true });
     fs.writeFileSync(path.join(root, 'coverage/summary.json'), JSON.stringify({ tests }) + '\n');
     fs.rmSync(covDir, { recursive: true, force: true });
-    console.error(out.slice(-8000));
+    for (const line of failureLines(out, testFiles)) console.error(line);
     process.exit(r.status || 1);
   }
 }
