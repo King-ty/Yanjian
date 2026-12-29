@@ -67,6 +67,11 @@ export function checkHarmonyProject(projDir = path.join(root, 'apps/mobile/harmo
     errors.push('harmony sendData uris must all use utd field');
   }
   const hostSrc = fs.readFileSync(hostFile, 'utf8');
+  const backup = fs.readFileSync(path.join(projDir, 'entry/src/main/ets/host/BackupDocument.ets'), 'utf8');
+  if (!hostSrc.includes('await saveBackup(') || !backup.includes('new picker.DocumentViewPicker(context).save(') ||
+      !backup.includes('fs.open(uris[0],') || !backup.includes('await fs.fsync(')) {
+    errors.push('Harmony backup export must write the selected document through the system save picker');
+  }
   const idxSrc = fs.readFileSync(indexFile, 'utf8');
   const combined = hostSrc + '\n' + idxSrc;
   if (!hostSrc.includes('systemShare.getSharedData')) errors.push('MobileHost must parse sendData via systemShare.getSharedData');
