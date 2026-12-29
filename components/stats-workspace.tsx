@@ -373,7 +373,7 @@ export default function StatsWorkspace() {
                 setDays(d);
               }}
               className={
-                'min-h-11 rounded-lg px-3.5 text-sm font-medium transition-colors ' +
+                'min-h-11 rounded-lg px-3.5 text-sm font-medium ' +
                 (days === d
                   ? 'bg-yj-blue text-white'
                   : 'bg-yj-surface text-yj-muted hover:bg-yj-pale hover:text-yj-link')

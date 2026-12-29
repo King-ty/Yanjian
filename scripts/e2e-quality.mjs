@@ -327,11 +327,24 @@ export async function runA11yKeyboardFlow({ chromium, siteUrl }) {
     await page.getByTestId('stats-overview').waitFor({ timeout: 8000 });
     await runA11yDomAudit(page, 'stats-view');
     const w7 = page.getByRole('button', { name: '近 7 天' });
+    // Interpolating both colors between inverse states makes the labels
+    // unreadable for part of the transition, even when both endpoints pass.
+    const windows = page.getByRole('group', { name: '统计时间窗口' });
+    await windows.evaluate((el) => {
+      el.addEventListener('transitionrun', (event) => {
+        if (event.propertyName === 'color' || event.propertyName === 'background-color')
+          el.dataset.colorTransition = event.propertyName;
+      });
+    });
     await w7.focus();
     await page.keyboard.press('Enter');
     await w7.waitFor({ timeout: 5000 });
     await page.waitForFunction(() => document.querySelector('button[aria-pressed="true"]')?.textContent?.includes('近 7 天'), null, { timeout: 5000 });
     await runA11yDomAudit(page, 'stats-7d');
+    await windows.evaluate(() => new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+    assert.equal(await windows.getAttribute('data-color-transition'), null,
+      'stats time range should switch foreground and background together');
 
     assert.deepEqual(errors, [], 'no page errors during a11y/keyboard flow: ' + errors.join('; '));
     await context.close();

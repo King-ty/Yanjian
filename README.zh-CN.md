@@ -39,7 +39,7 @@
 - 在已授权的环境运行 `node agents/cli.mjs relations Q1` 或调用 `yanjian_relations`。用[研究 Skill](skills/yanjian-research/SKILL.md)追踪多级回复和当前决定，按需读取原文。
 - **负反馈账本**：普通候选忽略写入 `data/feedback.json`（恢复即移除）；Agent 可通过 `feedback`（CLI/MCP `yanjian_feedback`）或 `GET /api/agent/v1/feedback` 读取，避免反复推你不喜欢的内容。
 - **多 Agent 共享白板**：后来的 Agent 可读今天或跨天（`scope=all`）所有候选与实时审核状态；不可变 `inbox/*.json` 支持 `batch` 一天多次投递；`about` 可挂交叉评议、补充证据或冲突提醒。
-- **本地统计（`#stats`）。** 同篇推荐在个人审核列表只算一篇，每张卡片的同一条忽略理由只计一次。独立评议单列，各来源保留每次投递。收录率按来源计算，用已收录论文数除以已审核论文数，两者都按篇去重。待审、评议和其他类型不进入分母，无已审样本时显示暂无数据。
+- **本地统计（`#stats`）。** 切换时间范围时，按钮的文字和底色立即更新，保持清晰可读。 同篇推荐在个人审核列表只算一篇，每张卡片的同一条忽略理由只计一次。独立评议单列，各来源保留每次投递。收录率按来源计算，用已收录论文数除以已审核论文数，两者都按篇去重。待审、评议和其他类型不进入分母，无已审样本时显示暂无数据。
 - **来源趋势。** 每个窗口区分独家和多来源论文。重复率等于同一来源对同篇多投的次数除以其论文投递次数。近 7 天、14 天按本地日历按日展示，全部时间按月展示。每期按推荐日期和当前结果独立去重，同篇可在不同日期出现，整个窗口仍只计一篇。
 - **三类 Agent 接入 + 研究接力**：本地 CLI（`agents/cli.mjs`）与 MCP stdio（`agents/mcp.mjs`）、受限 HTTP `/api/agent/v1`（设置页生成 `agt:` 口令，KV 只存 SHA-256 哈希），以及跨会话研究接力 [`yanjian-research` skill](skills/yanjian-research/SKILL.md)。
 - **直连 Zotero 与 Obsidian。** 新配置默认在对应版本同步到 GitHub 后推送到 Zotero，也可选收录后立即推送或完全手动单篇、批量推送。模式按本机工作区保存，与 GitHub 自动同步开关独立。Obsidian 使用非强推提交，仅覆盖 `yanjian_id` 相同的笔记。详见[外部库集成](docs/integrations.md)。
