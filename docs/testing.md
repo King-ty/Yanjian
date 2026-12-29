@@ -1622,3 +1622,11 @@ export GRADLE_USER_HOME=/tmp/yj-gradle-home
 
 
 - **最新合并主线复跑确认（2026-12-29，代码基线 `39781f0` 含并行 PR #11–#16，外加本节文档与当前统计行更新）**：`npm run privacy:check` 通过（399 文件）、`npm run verify` 13 步全部通过、覆盖率门禁 `TOTAL: lines 99.59% (15908/15974), functions 97.33% (1460/1500)` 通过（阈值 ≥99.5% 行 / ≥96% 函数）；`npm run test:e2e` 未设 `E2E_ONLY` **20 套全量合跑全部 PASS**（含新增 `zotero-modes` 及 `i18n-dark` 本机演示零网络/隐私链接/断网本地化报错断言）。文档提交仅改动 `AGENTS.md` 与 `docs/testing.md` 统计行及本节，普通非强推推送后该提交 main CI 全绿后收尾。
+
+## Opt-in private repository round trip · 独立私库实测
+
+Run `npm run test:live:web` locally with Playwright Chromium and WebKit installed and an authenticated GitHub CLI. Use the existing QA coordinates in `scripts/qa/qa-coords.mjs`. A private, writable, disposable fixture repository distinct from the formal library is required. This is never part of the public CI.
+
+The harness creates a synthetic orphan branch. Browser inputs use a dummy credential. The local runner authorizes only scoped GitHub requests and verifies the parent of each app commit. Chromium reviews 20 out of 100 candidates, verifies no early write, syncs once, and reloads. WebKit opens an independent cold workspace. Cleanup checks the expected branch tip and leaves unfamiliar commits alone. If a write result is uncertain, inspect the branch before cleanup. The application is served from the local build via Playwright request routing. This checks real GitHub data and browser actions, not browser cross-origin policy or token storage.
+
+在本机使用既有的独立测试库配置，运行 `npm run test:live:web`。脚本核验仓库身份、私有状态和权限，使用新建的临时分支及虚构数据。测试网页只收到占位口令，GitHub 请求由本机测试进程代发。测试同时检查浏览器操作与远端提交，跨域和真实令牌保存需另测。未知提交不会被清理。结果和截图留在忽略目录 `test-results/qa-live/`。对外分享前须逐图检查，不公开本地配置、原始日志或私库信息。
