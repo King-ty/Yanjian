@@ -505,6 +505,9 @@ export function createAppFacade(deps: {
       return session.external.pushObsidian;
     },
 
+    get previewChecks() {
+      return session.previewChecks;
+    },
     ...createPlatformActions(platform, () => session.store),
     async openLocalWorkspace() {
       const seq = ++intent;

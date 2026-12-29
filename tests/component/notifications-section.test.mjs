@@ -204,3 +204,41 @@ test('checks show the latest twenty outcomes, codes, timing, count and last succ
  await h.setView({checks:[],lastSuccessAt:0});
  assert.match(textOf(section()),/尚无检查记录/);
 });
+
+test('sharing is opt-in per preview, errors keep manual export available',async t=>{
+ t.after(cleanupDom);
+ const h=setupMock();await h.mock.setState({githubConnected:true});
+ const calls=[];let fail=true;
+ h.mock.controller.previewChecks=async()=>({
+   text:'{"checks":[]}',
+   copy:async()=>{calls.push('copy')},
+   save:async()=>{calls.push('save')},
+   submit:async()=>{calls.push('submit');if(fail)throw Error('private context')}
+ });
+ const el=name=>document.querySelector('[data-testid="report-'+name+'"]');
+ await renderInDom(wrap(h.mock.controller,React.createElement(NotificationsSection)));
+ assert.equal(el('text'),null);await clickEl(el('preview'));
+ assert.equal(el('text').value,'{"checks":[]}');
+ assert.equal(el('submit').disabled,true);await clickEl(el('consent'));await clickEl(el('close'));
+ assert.deepEqual(calls,[]);await clickEl(el('preview'));assert.equal(el('consent').checked,false);
+ await clickEl(el('copy'));await clickEl(el('consent'));await clickEl(el('submit'));
+ assert.ok(txt().includes('提交未确认'));assert.ok(!txt().includes('private context'));
+ await clickEl(el('save'));fail=false;await clickEl(el('submit'));
+ assert.equal(el('submit'),null);assert.deepEqual(calls,['copy','submit','save','submit']);
+});
+
+test('copy uses a temporary selection on WebViews without a clipboard API',async t=>{
+ const {copyCheckText}=await import('../../lib/platform/check-clipboard.ts');
+ const old=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+ const oldExec=document.execCommand;
+ t.after(()=>{if(old)Object.defineProperty(navigator,'clipboard',old);else delete navigator.clipboard;document.execCommand=oldExec});
+ let copied='';
+ Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>{copied=s}}});
+ await copyCheckText('native');assert.equal(copied,'native');
+ Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error()}}});
+ document.execCommand=cmd=>{copied=document.querySelector('textarea').value;return cmd==='copy'};
+ await copyCheckText('selected');assert.equal(copied,'selected');
+ assert.equal(document.querySelector('textarea'),null);
+ document.execCommand=()=>false;
+ await assert.rejects(copyCheckText('aborted'));assert.equal(document.querySelector('textarea'),null);
+});

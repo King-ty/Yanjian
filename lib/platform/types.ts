@@ -156,6 +156,11 @@ export interface NotificationPort {
 
 export interface Platform {
   kind: 'web' | 'node' | 'mobile';
+  clientInfo?: {
+    platform: string;
+    version: string;
+    copy: (s: string) => Promise<void>;
+  };
   shallowReader?: (
     options: import('../sync/shallow-download.ts').ShallowOptions,
   ) => import('../sync/initial-download.ts').InitialReader;

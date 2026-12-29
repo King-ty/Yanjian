@@ -2,11 +2,6 @@ import { createZoteroDelivery, zoteroMode } from './zotero-delivery.ts';
 import type { LocalStore } from '../platform/types.ts';
 import type { CredentialPort } from '../platform/credentials.ts';
 import type { IntegrationsData, ObsidianConfig, RecordEntry } from '../domain/types.ts';
-import {
-  pushRecordToObsidian,
-  listZoteroCollections,
-  findExistingZoteroItem,
-} from '../external-push.ts';
 import { toErrorMessage } from '../utils/error.ts';
 import type { ExternalNotice, ZoteroCollection } from './types.ts';
 import type { createActions } from '../usecases.ts';
@@ -50,11 +45,9 @@ export function createExternalServices(deps: {
       autoPush?: boolean;
       remembered: boolean;
     }): Promise<ZoteroCollection[]> {
-      const collections = await listZoteroCollections(
-        deps.fetchImpl,
-        opts.userId.trim(),
-        opts.apiKey.trim(),
-      );
+      const collections = await (
+        await import('../external-push.ts')
+      ).listZoteroCollections(deps.fetchImpl, opts.userId.trim(), opts.apiKey.trim());
       deps.credentials.save('zotero', {
         token: opts.apiKey.trim(),
         remembered: opts.remembered,
@@ -81,7 +74,11 @@ export function createExternalServices(deps: {
       const key = deps.credentials.read('zotero').token;
       if (!zCfg?.userId || !key)
         throw new Error('请先验证并保存 Zotero 用户 ID 与 API Key');
-      return listZoteroCollections(deps.fetchImpl, zCfg.userId, key);
+      return (await import('../external-push.ts')).listZoteroCollections(
+        deps.fetchImpl,
+        zCfg.userId,
+        key,
+      );
     },
 
     async setZoteroCollectionKey(collectionKey: string): Promise<void> {
@@ -136,7 +133,7 @@ export function createExternalServices(deps: {
         zoteroMode(deps.store.getSnapshot()) === 'manual'
       )
         return null;
-      return findExistingZoteroItem(
+      return (await import('../external-push.ts')).findExistingZoteroItem(
         deps.fetchImpl,
         zCfg.userId,
         key,
@@ -164,7 +161,9 @@ export function createExternalServices(deps: {
           if (r.kind === 'question') questionTitles[r.id] = r.title;
         }
         const links = deps.store.getSnapshot().state.integrations.links || {};
-        const res = await pushRecordToObsidian({
+        const res = await (
+          await import('../external-push.ts')
+        ).pushRecordToObsidian({
           fetchImpl: deps.fetchImpl,
           config: obCfg,
           vaultToken,

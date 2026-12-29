@@ -116,6 +116,8 @@ export function createNotificationCoordinator(deps: {
   let lastFound = 0;
   let lastCheckSummary = '';
   let checks: WatchCheck[] = [];
+  let workspaceRevision = 0;
+  let boundRevision = 0;
   let lastSuccessAt = 0;
   let detail = '';
   let lastNotice = '';
@@ -217,8 +219,9 @@ export function createNotificationCoordinator(deps: {
         lastCheckAt,
         lastFound,
         lastCheckSummary,
-        lastSuccessAt,
-        checks: checks.map((row) => ({ ...row })),
+        lastSuccessAt: boundRevision === workspaceRevision ? lastSuccessAt : 0,
+        checks:
+          boundRevision !== workspaceRevision ? [] : checks.map((row) => ({ ...row })),
         detail,
         lastNotice,
         error,
@@ -329,6 +332,15 @@ export function createNotificationCoordinator(deps: {
     api,
     start() {
       const persisted = writeSettings(settings);
+      const revision = ++workspaceRevision;
+      // A preview must never carry over the prior repository's checks.
+      checks = [];
+      lastSuccessAt = 0;
+      lastCheckAt = 0;
+      lastFound = 0;
+      lastCheckSummary = '';
+      lastNotice = '';
+      detail = '';
       // The settings screen requests permission status when opened.
       if (foregroundOnly) {
         notifyListeners();
@@ -337,6 +349,8 @@ export function createNotificationCoordinator(deps: {
       return enqueue(async () => {
         try {
           const st = await pushConfigToNative(false);
+          if (revision !== workspaceRevision) return;
+          boundRevision = revision;
           applyStatus(st);
           if (persisted) error = '';
         } catch (e) {

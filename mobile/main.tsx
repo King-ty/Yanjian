@@ -9,6 +9,7 @@ import {
   BRIDGE_RESULT_EVENT,
   type BridgeCallFn,
 } from '../lib/platform/mobile/bridge.ts';
+import { copyCheckText } from '../lib/platform/check-clipboard.ts';
 import { createMobilePlatform } from '../lib/platform/mobile/platform.ts';
 import { createMobileOAuthRunner } from '../lib/platform/mobile/oauth.ts';
 import { bindQaConnection } from '../lib/platform/mobile/qa-connection.ts';
@@ -74,7 +75,7 @@ async function main() {
   });
   const bridgeCall: BridgeCallFn = (command, args, opts) =>
     client.call(command, args, opts);
-  const info = (await bridgeCall('appInfo')) as { platform?: string };
+  const info = (await bridgeCall('appInfo')) as { platform?: string; version?: string };
 
   const workspaceFor = (key: string) =>
     createDeviceWorkspace('yanjian-mobile-local-v1', window.localStorage, key);
@@ -116,6 +117,11 @@ async function main() {
     info.platform === 'ios' ||
     info.platform === 'harmonyos'
   ) {
+    platform.clientInfo = {
+      platform: info.platform,
+      version: info.version || '',
+      copy: copyCheckText,
+    };
     platform.shallowReader = (opts) =>
       createShallowReader(
         opts,
@@ -215,6 +221,13 @@ async function main() {
     getLabels: () => inboxWatchLabels(appearance.api.getAppearanceState().tr),
   });
   notifyCoord.start();
+  let watchWorkspace = facade.getState().workspaceKey;
+  facade.subscribe(() => {
+    const key = facade.getState().workspaceKey;
+    if (key === watchWorkspace) return;
+    watchWorkspace = key;
+    void notifyCoord.start();
+  });
   let lastLabelLocale = appearance.api.getAppearanceState().locale;
   appearance.api.observeAppearance(() => {
     const cur = appearance.api.getAppearanceState().locale;
