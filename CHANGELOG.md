@@ -12,6 +12,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 - Protect edited Obsidian exports on repeat pushes. 再次推送时保留已同步的 Obsidian 手写修改。
 
+- Revalidate GitHub reads in the desktop plugin so a refresh sees newly added reports. 修复桌面插件刷新后仍看不到新增报告的问题。
+
 - Deduplicate repeated Obsidian note submissions on the same day. 同日重复投递相同笔记时复用原文件。
 
 - Enable depth-one imports through the iOS bridge. iOS 初次载入支持深度为 1 的只读浅克隆。
