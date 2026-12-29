@@ -28,6 +28,8 @@ export const enCommon: Record<keyof typeof zhCommon, string> = {
   '每次前台周期检查都会查询远端。': 'Every foreground interval checks the remote.',
   '周期检查仅在本机有修改时联网。':
     'Interval checks use the network only when edits are pending.',
+  'Obsidian：笔记已修改或缺少导出校验信息，已保留原文。请先备份并核对两边的内容。':
+    'Obsidian kept the existing note because it has edits or lacks an export checksum. Back it up and compare both versions before continuing.',
   研笺: 'Yanjian',
   '研笺 · Research Inbox': 'Yanjian · Research Inbox',
   收件箱: 'Inbox',
