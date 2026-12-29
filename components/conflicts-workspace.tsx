@@ -53,6 +53,13 @@ export default function ConflictsWorkspace() {
             '多设备或外部写入同时改动同一处时，研笺不会静默覆盖。无冲突的改动已照常同步，冲突项暂保留双方版本等你裁决。',
           )}
         </p>
+        {state.githubConnected &&
+          !state.autoSyncEnabled &&
+          (state.conflicts.length > 0 || state.pendingEdits > 0) && (
+            <p className="mt-1 text-sm text-yj-muted">
+              {tr('已关闭自动同步。裁决先保存在本机，点击顶部的“待同步”即可上传。')}
+            </p>
+          )}
       </div>
 
       {state.conflicts.length === 0 ? (
@@ -98,7 +105,9 @@ export default function ConflictsWorkspace() {
                   variant="primary"
                   onClick={() => void runResolve(c.id, 'local')}
                 >
-                  {tr('采用本机版本并同步')}
+                  {state.autoSyncEnabled && state.githubConnected
+                    ? tr('采用本机版本并同步')
+                    : tr('采用本机版本')}
                 </Button>
                 <Button
                   variant="secondary"

@@ -174,9 +174,14 @@ async function runLibraryEditAndConflictFlow({ chromium, siteUrl, verifyRemoteWi
     assert.ok(overflow <= 1, `conflicts mobile overflow: ${overflow}px`);
 
     // Resolve keeping local version -> conflict list clears -> manual sync pushes resolved title to GitHub.
-    await page.getByRole('button', { name: '采用本机版本并同步' }).first().click();
+    const beforeChoice = fake.head();
+    await page.getByText(/裁决先保存在本机/).waitFor();
+    await page.getByRole('button', { name: '采用本机版本', exact: true }).first().click();
     await page.getByText('当前没有待解决的冲突').waitFor({ timeout: 8000 });
-    await page.getByRole('button', { name: '立即同步', exact: true }).click();
+    const pending = page.getByRole('button', { name: /^待同步\s*1$/ });
+    await pending.waitFor({ timeout: 8000 });
+    assert.equal(fake.head(), beforeChoice);
+    await pending.click();
     await waitUntil(
       () => (fake.readFileAtHead('records/question/Q1.md') || '').includes('本机冲突标题'),
       20000,
