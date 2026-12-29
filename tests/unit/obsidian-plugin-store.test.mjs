@@ -128,6 +128,13 @@ test('Obsidian plugin store: private repo gate, triage format compatibility, CAS
   const s2 = await store.submitNote({ title: '我的第二篇笔记', body: '正文 2', date: today });
   assert.equal(s1.status, 'created');
   assert.equal(s2.status, 'created');
+  const again = await store.submitNote({ title: '我的 Obsidian 笔记', body: '笔记正文 https://example.com/ref', url: 'https://example.com/ref', date: today });
+  assert.equal(again.path,s1.path);
+  assert.equal(again.status,'unchanged');
+  const revision=await store.submitNote({title:'我的 Obsidian 笔记',body:'附上新证据',date:today});
+  assert.notEqual(revision.path,again.path);
+  const explicit=await store.submitNote({title:'我的 Obsidian 笔记',body:'附上新证据',date:today,batch:'custom'});
+  assert.match(explicit.path,/agent-obsidian-custom[.]json$/);
   assert.notEqual(s1.path, s2.path, 'each note gets unique batch path without collision');
   const parsed = JSON.parse(fake.readFileAtHead(s1.path));
   assert.equal(parsed.source, 'obsidian');

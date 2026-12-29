@@ -11,6 +11,7 @@ import { createMemoryLocalStore } from '../../lib/platform/memory-store.ts';
 import { SyncEngine } from '../../lib/sync/engine.ts';
 import { createActions } from '../../lib/usecases.ts';
 import { projectFeed, type ProjectedFeed } from '../../lib/domain/projection.ts';
+import { sha256Hex } from '../../lib/utils/encoding.ts';
 import { buildSubmission } from '../../lib/domain/submissions.ts';
 import type { CandidateItem, RecordKind } from '../../lib/domain/types.ts';
 
@@ -38,14 +39,6 @@ export interface ObsidianStoreConfig {
 export function localDateString(now: Date = new Date()): string {
   const localMs = now.getTime() - now.getTimezoneOffset() * 60000;
   return new Date(localMs).toISOString().slice(0, 10);
-}
-
-function randomBatch(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  let s = 'b';
-  for (const b of bytes) s += chars[b % chars.length];
-  return s; // 7 chars starting with 'b' -> matches /^[a-z0-9][a-z0-9-]{0,7}$/
 }
 
 export function createObsidianStore(
@@ -252,23 +245,31 @@ export function createObsidianStore(
       const date = input.date || localDateString();
       const title = (input.title || '').trim().slice(0, 240) || 'Untitled note';
       const cleanBody = (input.body || '').trim().slice(0, 3000) || title;
+      const t = getTransport();
+      const item = {
+        title,
+        category: input.category || '研究',
+        url: input.url || '',
+        topic: (input.topic || 'Obsidian').slice(0, 80),
+        body: cleanBody,
+      };
+      // A single day can contain several revisions. Give an exact retry the
+      // same path, then let the transport check the full immutable contents.
+      const batch =
+        input.batch ||
+        'b' +
+          parseInt((await sha256Hex(JSON.stringify(item))).slice(0, 9), 16)
+            .toString(36)
+            .padStart(7, '0');
+      checkSession(t);
       const built = buildSubmission({
         date,
         task: 'agent-obsidian',
-        batch: input.batch || randomBatch(),
+        batch,
         source: 'obsidian',
-        items: [
-          {
-            title,
-            category: input.category || '研究',
-            url: input.url || '',
-            topic: (input.topic || 'Obsidian').slice(0, 80),
-            body: cleanBody,
-          },
-        ],
+        items: [item],
       });
       let location = built.path;
-      const t = getTransport();
       await verified(t, true);
       checkSession(t);
       const status = await t.createImmutableInboxFile({
