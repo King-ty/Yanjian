@@ -44,6 +44,12 @@ function base64ToBytes(b64: string): Uint8Array {
   return bytes;
 }
 
+export function isUploadPack(url: string, method: string) {
+  return (
+    method.toUpperCase() === 'POST' &&
+    /^https:\/\/github\.com\/[-\w.]+\/[-\w.]+\.git\/git-upload-pack$/.test(url)
+  );
+}
 export function createNativeFetch(deps: {
   bridgeCall: BridgeCallFn;
   getAllowedOrigins: () => string[];
@@ -74,7 +80,8 @@ export function createNativeFetch(deps: {
         }
       })
       .filter(Boolean);
-    if (!allowed.includes(u.origin.toLowerCase())) {
+    const pack = isUploadPack(url, init?.method ?? 'GET');
+    if (!pack && !allowed.includes(u.origin.toLowerCase())) {
       throw new MobileBridgeError(
         'blocked_host',
         'Host not allowed on mobile native fetch: ' + u.origin,

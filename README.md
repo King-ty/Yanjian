@@ -97,6 +97,8 @@ With automatic sync enabled, the foreground timer checks every 10 minutes by def
 
 On a new Web workspace the first download groups text objects by their Git IDs at the selected commit. Every file is verified before staging. Incomplete or truncated responses fall back to individual reads at the same commit. Rate limits suspend the transfer. A retry rechecks the branch and reuses verified files. Later syncs only fetch changes.
 
+The Android first import requests a depth-one, read-only Git pack for the exact commit returned by GitHub. Only blobs matching the verified file list can enter the workspace. Unsupported responses or oversized packs fall back to individual API reads. A resumed transfer reuses verified files without requesting the pack again. No Git checkout or credentials are saved in a remote URL.
+
 Agents can filter by kind, linked question, topic, star and date. [Search](docs/library-index.md) supports both single-file and sharded indexes. Wide queries read up to four relevant preview files at a time and preserve the result order. Fetch the full record before citing a preview.
 
 On HarmonyOS, network requests run on a worker so a slow proxy lookup leaves the screen responsive. Sync also accepts an empty `interests.md` file.

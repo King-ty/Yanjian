@@ -100,13 +100,21 @@ export function createWorkspaceSession(deps: {
     getTransport() {
       const token = githubToken();
       if (!key || !token) return null;
-      return createGitHubTransport({
+      const transport = createGitHubTransport({
         ownerRepo: connection.ownerRepo,
         token,
         batchInitial: platform.kind === 'web',
         rateWindow,
         fetchImpl: guardedFetch,
       });
+      if (platform.shallowReader)
+        transport.readInitial = platform.shallowReader({
+          ownerRepo: connection.ownerRepo,
+          token,
+          fetchImpl: guardedFetch,
+          rateWindow,
+        });
+      return transport;
     },
     lock,
     getBranch: () => connection.branch,

@@ -1,3 +1,4 @@
+import { isUploadPack } from './http.ts';
 // Hard write guard used by mobile QA builds: every non-GET request must target the
 // dedicated QA repository (path for REST, repositoryNameWithOwner for GraphQL).
 
@@ -35,6 +36,11 @@ export function assertQaWriteAllowed(
   } catch {
     throw new Error('QA 写保护：非法请求 URL');
   }
+  if (
+    isUploadPack(u.href, method) &&
+    u.pathname.toLowerCase() === '/' + allowed + '.git/git-upload-pack'
+  )
+    return;
   if (u.origin !== 'https://api.github.com')
     throw new Error('QA 写保护：禁止向非 GitHub 主机发送写请求（' + u.origin + '）');
   if (u.pathname === '/graphql') {

@@ -48,6 +48,7 @@ export async function downloadChecked(args: {
     await transport.readInitial({
       head,
       entries,
+      resuming: files.size > 0,
       async stage(texts) {
         const verified = new Map<string, DownloadRow>();
         await Promise.all(

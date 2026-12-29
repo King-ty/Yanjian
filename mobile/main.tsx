@@ -1,4 +1,5 @@
 import React from 'react';
+import { createShallowReader } from '../lib/sync/shallow-download.ts';
 import { createRoot } from 'react-dom/client';
 import '../web/style.css';
 import { createDeviceWorkspace } from '../lib/platform/device-workspace.ts';
@@ -73,7 +74,7 @@ async function main() {
   });
   const bridgeCall: BridgeCallFn = (command, args, opts) =>
     client.call(command, args, opts);
-  await bridgeCall('appInfo');
+  const info = (await bridgeCall('appInfo')) as { platform?: string };
 
   const workspaceFor = (key: string) =>
     createDeviceWorkspace('yanjian-mobile-local-v1', window.localStorage, key);
@@ -110,6 +111,17 @@ async function main() {
   });
 
   platform.workspaceFor = workspaceFor;
+  if (info.platform === 'android') {
+    platform.shallowReader = (opts) =>
+      createShallowReader(
+        opts,
+        qaRepo
+          ? (summary) => {
+              document.documentElement.dataset.qaShallow = JSON.stringify(summary);
+            }
+          : undefined,
+      );
+  }
   const baseOAuthRunner = createMobileOAuthRunner({
     bridgeCall,
     fetchImpl: platform.fetch,
