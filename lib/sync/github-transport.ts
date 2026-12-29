@@ -1,4 +1,3 @@
-import { graphReader } from './graphql-download.ts';
 import type { InitialReader } from './initial-download.ts';
 import {
   EMPTY_TREE_SHA,
@@ -165,11 +164,14 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
     ownerRepo,
     ...(opts.batchInitial
       ? {
-          readInitial: graphReader(
-            ownerRepo,
-            (body) => request(graphqlUrl, { method: 'POST', body }),
-            opts.rateWindow,
-          ),
+          async readInitial(args: Parameters<InitialReader>[0]) {
+            const { graphReader } = await import('./graphql-download.ts');
+            return graphReader(
+              ownerRepo,
+              (body) => request(graphqlUrl, { method: 'POST', body }),
+              opts.rateWindow,
+            )(args);
+          },
         }
       : {}),
 

@@ -157,7 +157,8 @@ export function createHttpClient(opts: {
               : (init.cache ?? 'no-store'),
         };
         res = await fetchImpl(url, reqInit);
-      } catch {
+      } catch (error) {
+        if (error instanceof SyncError) throw error;
         throw new SyncError('retry', '网络连接中断或超时', {
           status: 0,
           retryAt: Date.now() + 10000,
