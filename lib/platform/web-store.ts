@@ -259,12 +259,22 @@ export function createIndexedDbStore(
       snapshot = await loadFromDb();
       opened = true;
 
-      const recovery = journalDiffAgainstState(
-        deps.journal?.read() ?? null,
-        snapshot.state,
-      );
-      if (recovery) {
+      const journal = deps.journal?.read() ?? null;
+      const recovery = journalDiffAgainstState(journal, snapshot.state);
+      // Never replay an older mirror over a committed edit or explicit restore.
+      // Unversioned journals predate the guard. A restore invalidates them too.
+      const revision = snapshot.revision;
+      const stale =
+        journal?.revision !== undefined
+          ? journal.revision <= revision
+          : revision > 0 && snapshot.meta.restored;
+      if (stale) {
+        if (snapshot.meta.dirtySince === null || (recovery && snapshot.meta.restored))
+          deps.journal?.clear();
+      } else if (recovery) {
         await api.transact((tx) => {
+          // A different tab may have completed recovery or a restore first.
+          if (tx.original.revision !== revision) return;
           if (recovery.decisions) {
             for (const [cid, v] of Object.entries(recovery.decisions)) {
               if (v === null) tx.deleteDecision(cid);
@@ -418,10 +428,13 @@ export function createIndexedDbStore(
             if (nextSnapshot.meta.dirtySince === null || opts.reason === 'pre-restore')
               deps.journal.clear();
             else if (session.baseChanged)
-              deps.journal.retainUnconfirmed?.(nextSnapshot.base.state);
+              deps.journal.retainUnconfirmed?.(
+                nextSnapshot.base.state,
+                nextSnapshot.revision,
+              );
             else if (!opts.remote) {
               const delta = session.journalDelta();
-              if (delta) deps.journal.recordDelta(delta);
+              if (delta) deps.journal.recordDelta(delta, nextSnapshot.revision);
             }
           }
 

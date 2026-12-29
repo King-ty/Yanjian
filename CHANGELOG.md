@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Keep a delayed local journal write from reverting a completed restore after a force-stop. 修复恢复完成后立即强退、重启时旧的待同步副本可能覆盖恢复结果的问题。
+
 - Load up to four relevant preview parts in parallel for searches and question lookups. 搜索与问题查询按需并行读取预览文件，每批最多四个，保持原有顺序。
 
 - Give gateway index reads more time and distinguish a timed-out submission from a failed connection. 延长网关索引读取等待时间，区分投递超时和网络连接失败。
