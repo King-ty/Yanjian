@@ -18,6 +18,25 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   尚无成功记录: 'No successful checks yet',
   本机检查记录: 'Check history on this device',
   尚无检查记录: 'No checks yet',
+  预览诊断报告: 'Preview diagnostics',
+  暂时无法生成诊断报告: 'Could not prepare the report',
+  '仅包含平台、版本、时间和检查结果。以下内容可复制、保存或提交。':
+    'Only the platform, version, times and check results are included. Copy, save or submit the content below.',
+  诊断报告预览: 'Diagnostic report preview',
+  报告已复制: 'Report copied',
+  '复制失败，请选中预览内容手动复制':
+    'Copy failed. Select the preview and copy it manually.',
+  复制报告: 'Copy report',
+  已请求保存报告: 'Save requested',
+  '未保存报告，请重试或复制内容': 'Report not saved. Retry or copy the text.',
+  保存报告: 'Save report',
+  '我已核对预览，同意提交到当前私库。即使删除文件，Git 历史仍可能保留这份报告。':
+    'I reviewed the preview and agree to commit it to the current private repository. Git history can retain this report even if the file is deleted.',
+  报告已提交到私库: 'Report committed to the private repository',
+  '提交未确认。可保存到本机，或核对权限和网络后重试。':
+    'Commit unconfirmed. Save locally or check permissions and connectivity before retrying.',
+  提交到当前私库: 'Commit to current private repository',
+  关闭预览: 'Close preview',
   '前台检查间隔（分钟）': 'Foreground interval (minutes)',
   请输入正整数分钟: 'Enter a positive whole number of minutes.',
   无本地修改时也检查远端: 'Check the remote even without pending edits',

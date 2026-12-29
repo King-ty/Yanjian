@@ -10,6 +10,7 @@ import { localizeSystemMessage } from '@/lib/i18n/labels.ts';
 import { useI18n } from '@/hooks/use-i18n.ts';
 import { Button } from '../ui/button.tsx';
 import { SectionCard } from '../ui/section-card.tsx';
+import { CheckReport } from './check-report.tsx';
 import { CheckHistory } from './check-history.tsx';
 import { TimePoints } from './time-points.tsx';
 
@@ -176,6 +177,7 @@ export function NotificationsSection() {
           lastSuccessAt={view.lastSuccessAt ?? 0}
         />
       )}
+      <CheckReport key={controller.getState().workspaceKey} />
       {view.detail && (
         <p className="text-xs text-yj-muted">
           {tr('原生详情：')}

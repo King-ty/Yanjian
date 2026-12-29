@@ -195,6 +195,33 @@ export function createWorkspaceSession(deps: {
     store,
     key,
     lock,
+    async previewChecks(
+      input: Pick<import('./check-report.ts').ReportPorts, 'checks' | 'lastSuccessAt'>,
+    ) {
+      const { prepareCheckReport } = await import('./check-report.ts');
+      if (!platform.clientInfo || !active || !deps.current())
+        throw new Error('Unavailable');
+      return prepareCheckReport({
+        ...platform.clientInfo,
+        at: platform.now(),
+        checks: input.checks,
+        lastSuccessAt: input.lastSuccessAt,
+        target: { ...connection },
+        lock,
+        save: (name, text) => platform.downloadFile(name, text, 'application/json'),
+        canSubmit: !!key && !!githubToken(),
+        transport() {
+          const token = githubToken();
+          if (!token || !key || !active || !deps.current()) return null;
+          return createGitHubTransport({
+            ownerRepo: connection.ownerRepo,
+            token,
+            rateWindow,
+            fetchImpl: guardedFetch,
+          });
+        },
+      });
+    },
     credentials,
     actions,
     external,

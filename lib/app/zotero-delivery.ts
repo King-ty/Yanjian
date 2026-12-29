@@ -10,7 +10,6 @@ import type { RecordEntry } from '../domain/types.ts';
 import { editVersion, pendingEdits } from '../platform/workspace-tx.ts';
 import { canonical } from '../utils/canonical.ts';
 import { canceled, preserved, uncertain, writeJob } from '../platform/zotero-jobs.ts';
-import { pushRecordToZotero, findExistingZoteroItem } from '../external-push.ts';
 import { toErrorMessage } from '../utils/error.ts';
 import type { ExternalNotice } from './types.ts';
 
@@ -142,7 +141,9 @@ export function createZoteroDelivery(deps: {
       const expected = record;
       const s = store.getSnapshot();
       const config = s.state.integrations.zotero!;
-      const result = await pushRecordToZotero({
+      const result = await (
+        await import('../external-push.ts')
+      ).pushRecordToZotero({
         fetchImpl: async (input, init) => {
           // Recheck the actual record before the write, including changes made
           // while the API was searching for an existing entry.
@@ -275,7 +276,9 @@ export function createZoteroDelivery(deps: {
             active() &&
             key &&
             store.getSnapshot().state.integrations.zotero?.userId === failed.userId
-              ? await findExistingZoteroItem(
+              ? await (
+                  await import('../external-push.ts')
+                ).findExistingZoteroItem(
                   deps.fetchImpl,
                   failed.userId,
                   key,
