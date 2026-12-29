@@ -108,7 +108,7 @@ public class MainActivity extends android.app.Activity {
         else pending.completeExceptionally(new IllegalStateException());
     }
 
-    private boolean onBackupPage() {
+    boolean onBackupPage() {
         if (mainWebView == null) return false;
         String url = mainWebView.getUrl();
         if (url == null || !url.startsWith(VIRTUAL_ORIGIN + "/index.html#")) return false;
@@ -490,6 +490,7 @@ public class MainActivity extends android.app.Activity {
 
     @Override
     protected void onDestroy() {
+        if (bridge != null) bridge.cancelBackup();
         finishBackup(null);
         finishSave(RESULT_CANCELED, null, null);
         dismissOAuthModalInternal();

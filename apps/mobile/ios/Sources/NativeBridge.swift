@@ -20,6 +20,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
     weak var mainWebView: WKWebView?
     weak var presenter: ViewController?
 
+    // Clear any protected partial transfer on launch even if no new export is requested.
+    private let backupParts = BackupParts.shared
     private let lock = NSLock()
     private var sharedUrls: [String] = []
 
@@ -140,9 +142,35 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             NSLog("YanjianBridge share.consume memory=%d group=%d merged=%d", drained.count, groupUrls.count, merged.count)
             return ["urls": merged, "texts": [String]()]
         case "exportText":
+            if let phase = args["phase"] as? String, phase == "abort" {
+                guard let id = UUID(uuidString: args["transfer"] as? String ?? "") else {
+                    throw BridgeError(code: "invalid_args")
+                }
+                await backupParts.abort(id)
+                return ["ok": true]
+            }
+            guard await MainActor.run(body: { BackupExport.onSettings(self.mainWebView?.url) }) else {
+                throw BridgeError(code: "invalid_args")
+            }
+            if args["phase"] != nil {
+                guard let id = UUID(uuidString: args["transfer"] as? String ?? ""),
+                      let total = args["total"] as? Int else { throw BridgeError(code: "invalid_args") }
+                if args["phase"] as? String == "append",
+                   let piece = args["piece"] as? String, let offset = args["offset"] as? Int {
+                    let received = try await backupParts.append(id, piece: piece, offset: offset, length: total)
+                    return ["received": received]
+                }
+                guard args["phase"] as? String == "save",
+                      let name = args["exportName"] as? String, Self.validExportName(name) else {
+                    throw BridgeError(code: "invalid_args")
+                }
+                let source = try await backupParts.finish(id, length: total, name: name)
+                defer { try? FileManager.default.removeItem(at: source.deletingLastPathComponent()) }
+                try await BackupExport.shared.save(source)
+                return ["ok": true]
+            }
             guard let name = args["filename"] as? String,
-                  name.utf8.count <= 80,
-                  name.range(of: #"^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.json$"#, options: .regularExpression) != nil,
+                  Self.validExportName(name),
                   let content = args["content"] as? String,
                   !content.isEmpty, content.utf8.count <= 5 * 1024 * 1024 else {
                 throw BridgeError(code: "invalid_args")
@@ -164,6 +192,10 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
         }
     }
 
+    private static func validExportName(_ name: String) -> Bool {
+        name.range(of: #"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,74}\.json\z"#, options: .regularExpression) != nil
+    }
+
     private func reply(envelope: [String: Any]) {
         guard let json = try? JSONSerialization.data(withJSONObject: envelope, options: []),
               let b64 = String(data: json.base64EncodedData(), encoding: .utf8) else { return }
@@ -183,10 +215,15 @@ private final class BackupExport: NSObject, UIDocumentPickerDelegate, UIAdaptive
     private var active: UIDocumentPickerViewController?
     private var pending: CheckedContinuation<Void, Error>?
 
+    static func onSettings(_ url: URL?) -> Bool {
+        guard NativeBridge.isTrustedURL(url), let route = url?.fragment?.split(separator: "?").first else { return false }
+        return route == "settings" || route == "/settings"
+    }
+
     func save(_ source: URL) async throws {
         guard active == nil, let host = NativeBridge.shared.presenter,
               host.viewIfLoaded?.window != nil, host.presentedViewController == nil,
-              NativeBridge.isTrustedURL(host.webView.url) else {
+              Self.onSettings(host.webView.url) else {
             throw BridgeError(code: "storage_unavailable")
         }
         let picker = UIDocumentPickerViewController(forExporting: [source], asCopy: true)

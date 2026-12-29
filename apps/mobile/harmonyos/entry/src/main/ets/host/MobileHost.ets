@@ -4,6 +4,8 @@ import { webview } from '@kit.ArkWeb';
 import { readAllCreds, writeCred, removeCred, StoredCred } from './Credentials';
 import { doHttpRequest, doOAuthExchange, NativeHttpResult } from './NetBridge';
 import { saveBackup } from './BackupDocument';
+import { BackupParts } from './BackupParts';
+import { fileIo as fs } from '@kit.CoreFileKit';
 import { NotifyBridge } from './NotifyBridge';
 import type { RepoConfigArgs } from './NotifyBridge';
 import { systemShare } from '@kit.ShareKit';
@@ -39,12 +41,19 @@ export interface BridgeArgs {
   redirectUri?: string;
   filename?: string;
   content?: string;
+  phase?: string;
+  transfer?: string;
+  offset?: number;
+  total?: number;
+  piece?: string;
+  exportName?: string;
 }
 interface BridgeRequest { id: string; command: string; args: BridgeArgs; }
 interface BridgeResponse { id: string; ok: boolean; data: Object | null; code: string; message: string; }
 
 interface AppInfoData { platform: string; version: string; protocolVersion: number; }
 interface OkData { ok: boolean; }
+interface PartData { received: number; }
 interface SlotsData { slots: Record<string, StoredCred | null>; }
 interface UrlsData { urls: string[]; texts: string[]; }
 interface CallbackData { callbackUrl: string; }
@@ -71,6 +80,7 @@ export class MobileHost {
   private controller: webview.WebviewController | null = null;
   private sharedUrls: string[] = [];
   private savingBackup: boolean = false;
+  private backupParts: BackupParts = new BackupParts();
   private pendingTargetHash: string = '';
   private oauthResolve: ((data: CallbackData) => void) | null = null;
   private oauthReject: ((err: Error) => void) | null = null;
@@ -85,6 +95,7 @@ export class MobileHost {
   }
   detach(): void {
     this.controller = null;
+    this.backupParts.clear();
     this.cancelOAuth();
   }
 
@@ -186,14 +197,35 @@ export class MobileHost {
         return { urls, texts: [] } as UrlsData;
       }
       case 'exportText': {
-        if (typeof args.filename !== 'string' || typeof args.content !== 'string' ||
-          this.savingBackup) throw new Error('invalid_args');
+        if (this.savingBackup) throw new Error('invalid_args');
         this.savingBackup = true;
         try {
           const page = this.controller;
-          await saveBackup(this.context, args.filename, args.content, (): boolean =>
-            this.trusted() && this.controller === page &&
-            /^https:\/\/yanjian\.local\/index\.html#\/?settings(?:\?.*)?$/.test(page?.getUrl() ?? ''));
+          const active = (): boolean => this.trusted() && this.controller === page &&
+            /^https:\/\/yanjian\.local\/index\.html#\/?settings(?:\?.*)?$/.test(page?.getUrl() ?? '');
+          const id = args.transfer;
+          if (args.phase === 'abort' && typeof id === 'string') {
+            this.backupParts.abort(id);
+            return { ok: true } as OkData;
+          }
+          if (!active()) throw new Error('invalid_args');
+          if (args.phase === undefined && typeof args.filename === 'string' && typeof args.content === 'string') {
+            await saveBackup(this.context, args.filename, args.content, active);
+          } else if (args.phase === 'append' && typeof id === 'string' && typeof args.piece === 'string' &&
+            typeof args.total === 'number' && typeof args.offset === 'number') {
+            const received = await this.backupParts.append(this.context, id, args.total, args.offset, args.piece);
+            return { received } as PartData;
+          } else if (args.phase === 'save' && typeof id === 'string' && typeof args.total === 'number' &&
+            typeof args.exportName === 'string') {
+            const source = this.backupParts.take(id, args.total);
+            try {
+              await saveBackup(this.context, args.exportName, '', active, source, args.total);
+            } finally {
+              await fs.close(source);
+            }
+          } else {
+            throw new Error('invalid_args');
+          }
           return { ok: true } as OkData;
         } finally {
           this.savingBackup = false;

@@ -457,7 +457,7 @@ test('mobile backup waits for the native result and distinguishes cancellation f
   const ok = download('x'.repeat(5 * 1024 * 1024));
   finish.resolve({ ok: true });
   await ok;
-  await assert.rejects(download('x'.repeat(5 * 1024 * 1024 + 1)), /too large/);
+  await assert.rejects(download('x'.repeat(128 * 1024 * 1024 + 1)), /too large/);
   assert.equal(calls, 3);
 });
 
