@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Keep edits local until the next sync event, including changes made during upload. 日常操作先保存在本机，未纳入当前批次的修改留到下一次同步。
+
 - Honor GitHub rate limits across restarts and queued operations. GitHub 限流等待时间不再截短到 5 分钟，重启、手动操作和排队中的请求都遵守等待时间。
 
 - Localize sync retry messages and avoid promising an automatic retry in manual mode. 同步受限或分支频繁变化时提供中英文重试提示，手动模式下不再误报会自动重试。

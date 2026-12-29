@@ -52,7 +52,7 @@ test('ConflictsWorkspace empty state, brief formats, local/remote resolve and ma
 
   // Local & remote buttons on first conflict card.
   const lis = [...document.querySelectorAll('li')];
-  await clickEl(findButton('采用本机版本并同步', lis[0]));
+  await clickEl(findButton('采用本机版本', lis[0]));
   assert.deepEqual(resolved.at(-1), { id: 'k-rec', choice: 'local' });
   await clickEl(findButton('采用远端版本', lis[0]));
   assert.deepEqual(resolved.at(-1), { id: 'k-rec', choice: 'remote' });
@@ -116,7 +116,7 @@ test('ConflictsWorkspace empty state, brief formats, local/remote resolve and ma
 
   // Non-Error thrown value in resolveConflict -> String(err) branch in catch.
   resolveImpl = async () => { throw 'plain-string-error'; };
-  await clickEl(findButton('采用本机版本并同步', document.querySelector('li')));
+  await clickEl(findButton('采用本机版本', document.querySelector('li')));
   await waitFor(() => txt().includes('plain-string-error'), 2500, 'text present');
 });
 

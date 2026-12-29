@@ -25,12 +25,13 @@ const appLifecycle: LifecyclePort = {
     const onVisible = () => {
       if (document.visibilityState === 'visible') cb();
     };
-    window.addEventListener('online', onVisible);
-    window.addEventListener('focus', onVisible);
+    const onReturn = (event: PageTransitionEvent) => {
+      if (event.persisted) onVisible();
+    };
+    window.addEventListener('pageshow', onReturn);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      window.removeEventListener('online', onVisible);
-      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('pageshow', onReturn);
       document.removeEventListener('visibilitychange', onVisible);
     };
   },

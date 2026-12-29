@@ -309,6 +309,7 @@ export function createAppFacade(deps: {
       started = true;
       if (
         initial === session &&
+        autoSyncEnabled &&
         !session.key &&
         connection.ownerRepo &&
         githubToken()

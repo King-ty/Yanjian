@@ -119,8 +119,8 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   '只在设定的时间点去拉取私库，拉到新候选才弹通知；默认只显示数量，不频繁轮询。Android 由系统闹钟触发后台拉取（App 关闭也可执行）；鸿蒙在 App 存活时到点精确拉取，并配合系统后台任务窗口兜底，重开 App 会自动补查错过的检查。':
     'Only pulls the private repo at your chosen times and notifies only when new candidates exist; count-only by default with no frequent polling. Android uses system alarms plus one-shot background jobs (works when app closed); HarmonyOS uses in-process timers plus a system WorkScheduler fallback window and catches up missed checks on reopen.',
   同步与本地数据: 'Sync & local data',
-  '启用自动同步（点击合并后后台自动推送，回到前台时自动拉取）':
-    'Enable auto-sync (push in background after local edits, pull when returning to foreground)',
+  '启用自动同步（打开或返回时同步，离开时有修改才同步）':
+    'Enable auto-sync (on open or return, and on exit with pending changes)',
   '研究兴趣 interests.md（Agent 可参考）':
     'Research interests (interests.md, readable by agents)',
   '导出本机备份 JSON（不含 Token）': 'Export local backup JSON (no tokens)',

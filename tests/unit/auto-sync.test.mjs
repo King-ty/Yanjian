@@ -203,7 +203,7 @@ test('blocked on 401 stops automatic work until reset, manual flush can retry re
   q.dispose();
 });
 
-test('A in flight plus B, C, D starts one immediate follow-up without waiting a new debounce',async()=>{
+test('independent lifecycle signals during a transfer collapse into one debounced check',async()=>{
   const clock=fakeClock();
   const gate=Promise.withResolvers();
   const flags=[],states=[];
@@ -218,6 +218,8 @@ test('A in flight plus B, C, D starts one immediate follow-up without waiting a 
   assert.equal(states.at(-1),'running');
   assert.equal(clock.pendingCount(),0);
   gate.resolve();await tick();
+  assert.deepEqual(flags,[true]);
+  clock.advance(1000);await tick();
   assert.deepEqual(flags,[true,true]);
   assert.equal(clock.pendingCount(),0);
   assert.equal(states.at(-1),'idle');
@@ -246,7 +248,8 @@ test('turning off auto sync mid-flight keeps the follow-up manual, and failures 
   allowed=true;q.request();clock.advance(1000);await tick();
   assert.equal(calls,3);
   clock.advance(3999);await tick();assert.equal(calls,3);
-  clock.advance(1);await tick();assert.equal(calls,4);
+  clock.advance(1);await tick();assert.equal(calls,3);
+  q.request();clock.advance(1000);await tick();assert.equal(calls,4);
   q.dispose();
 });
 
@@ -282,4 +285,18 @@ test('GitHub limits gate all sync entry points through the advertised time and n
     assert.deepEqual(times,[2000,2000+wait]);
     q.dispose();
   }
+});
+
+test('a lifecycle trigger waiting behind a manual transfer cannot outlive the auto-sync switch',async()=>{
+  const gate=Promise.withResolvers(),runs=[];
+  let enabled=true;
+  const queue=new AutoSyncQueue(async auto=>{runs.push(auto); await gate.promise; return true},()=>enabled,()=>{});
+  const manual=queue.flushNow();
+  await tick();
+  const exit=queue.flushNow(true);
+  enabled=false;gate.resolve();
+  assert.equal(await manual,true);
+  assert.equal(await exit,false);
+  assert.deepEqual(runs,[false]);
+  queue.dispose();
 });

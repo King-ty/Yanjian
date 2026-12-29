@@ -104,7 +104,7 @@ async function runLibraryEditAndConflictFlow({ chromium, siteUrl, verifyRemoteWi
 
     await connectViaPat(page, siteUrl, fake);
 
-    // 1. Edit Q1 title in library -> auto-sync pushes updated Markdown.
+    // 1. Edit Q1 title in library -> sync pushes updated Markdown.
     await page.getByRole('navigation', { name: '移动端主导航' }).getByRole('link', { name: '正式库' }).click();
     await page.getByTestId('library-list').waitFor({ timeout: 10000 });
     await page.locator('[data-testid="library-list"]').getByRole('button', { name: /Q1|研究问题：多智能体协作/ }).first().click();
@@ -114,15 +114,17 @@ async function runLibraryEditAndConflictFlow({ chromium, siteUrl, verifyRemoteWi
     await page.getByRole('button', { name: '保存', exact: true }).click();
     await page.getByText('编辑正式库记录').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
 
+    await page.getByRole('button', {name: '立即同步', exact: true}).click();
     await waitUntil(
       () => (fake.readFileAtHead('records/question/Q1.md') || '').includes('研究问题：本机编辑后标题'),
       20000,
-      'edited Q1 title pushed to GitHub via auto-sync',
+      'edited Q1 title pushed to GitHub on request',
     );
     verifyRemoteWithLibraryTool(fake.filesAtHead());
 
     // Star Q1 -> remote starred true.
     await page.locator('[data-testid="library-list"] button[aria-label="加星标"]').first().click();
+    await page.getByRole('button', {name: '立即同步', exact: true}).click();
     await waitUntil(
       () => (fake.readFileAtHead('records/question/Q1.md') || '').includes('starred: true'),
       20000,
@@ -309,6 +311,8 @@ async function runExternalIntegrationsFlow({ chromium, siteUrl, verifyRemoteWith
     await page.getByTestId('candidate-list').waitFor({ timeout: 10000 });
     await page.locator('[data-action="accept"]').first().click();
 
+    await page.getByRole('button', { name: /^待同步\s/ }).waitFor();
+    await page.getByRole('button', {name: '立即同步', exact: true}).click();
     await waitUntil(
       () => zState.requests.some((r) => r.method === 'POST' && r.url.endsWith('/items')),
       20000,

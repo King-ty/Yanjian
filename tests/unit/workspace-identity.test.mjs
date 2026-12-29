@@ -191,11 +191,25 @@ test('two connection attempts finishing in reverse order keep the last requested
   assert.equal(facade.getState().connection.expectedRepoId,456);
 });
 
+test('manual mode leaves a legacy connection unverified until requested', async t=>{
+  const {A,platform,storage}=setup();
+  storage.setItem('yanjian.connection.v1',JSON.stringify({ownerRepo:A.ownerRepo,branch:'main'}));
+  platform.credentials.save('github',{token:'temp',remembered:true});
+  const facade=createAppFacade({platform,storage});
+  t.after(await facade.start());
+  assert.equal(A.requestLog.length,0);
+  assert.equal(facade.getState().workspaceKey,'');
+  await facade.syncNow();
+  assert.equal(facade.getState().workspaceKey,'repo:123:main');
+  assert.deepEqual(ids(facade),['NOTE_A']);
+});
+
 test('startup without an ID verifies identity before merging, retains offline local data and can retry',async t=>{
   const {A,platform,storage}=setup();
   storage.setItem('yanjian.connection.v1',JSON.stringify({ownerRepo:A.ownerRepo,branch:'main'}));
   platform.credentials.save('github',{token:'temp',remembered:true});
   const facade=createAppFacade({platform,storage});
+  facade.setAutoSyncEnabled(true);
   const fetch=A.fetch;
   A.fetch=async()=>{throw new Error('offline')};
   t.after(await facade.start());

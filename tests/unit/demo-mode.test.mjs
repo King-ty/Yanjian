@@ -275,6 +275,10 @@ test('demo holds automatic foreground, hide, queued edits and share intake witho
   assert.equal(controller.canAutoSync(),true);
   assert.deepEqual(await controller.consumeSharedUrls(),['https://example.org/shared']);
   assert.equal(shared,1);
+  // Leaving the demo preserves work but does not upload without a real trigger.
+  assert.equal(controller.getState().dirty,true);
+  assert.equal(remote.requestLog.length,requests);
+  foreground();
   for(let n=0;n<200&&controller.getState().dirty;n++) await new Promise(r=>setTimeout(r,20));
   assert.equal(controller.getState().dirty,false);
   assert.ok(remote.requestLog.length>requests);
