@@ -29,7 +29,7 @@ test('ConflictsWorkspace empty state, brief formats, local/remote resolve and ma
   t.after(cleanupDom);
   let resolveImpl = async () => {};
   const resolved = [];
-  const mock = createMockController({ conflicts: [], conflictsCount: 0 }, {
+  const mock = createMockController({ githubConnected: true, conflicts: [], conflictsCount: 0 }, {
     actions: {
       resolveConflict: async (id, choice) => { resolved.push({ id, choice }); return resolveImpl(id, choice); },
     },
@@ -56,6 +56,16 @@ test('ConflictsWorkspace empty state, brief formats, local/remote resolve and ma
   assert.deepEqual(resolved.at(-1), { id: 'k-rec', choice: 'local' });
   await clickEl(findButton('采用远端版本', lis[0]));
   assert.deepEqual(resolved.at(-1), { id: 'k-rec', choice: 'remote' });
+
+  await mock.setState({ autoSyncEnabled: false });
+  assert.ok(txt().includes('裁决先保存在本机'));
+  assert.ok(!txt().includes('采用本机版本并同步'));
+  await clickEl(findButton('采用本机版本', lis[0]));
+  assert.deepEqual(resolved.at(-1), { id: 'k-rec', choice: 'local' });
+  await mock.setState({ githubConnected: false, autoSyncEnabled: true });
+  assert.ok(!txt().includes('采用本机版本并同步'));
+  assert.ok(!txt().includes('裁决先保存在本机'));
+  await mock.setState({ githubConnected: true });
 
   // Manual merge on records: open -> fields prefilled -> edit -> save.
   await clickEl(findButton('手动编辑合并', lis[0]));

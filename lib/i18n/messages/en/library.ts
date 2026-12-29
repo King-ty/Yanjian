@@ -39,6 +39,9 @@ export const enLibrary: Record<keyof typeof zhLibrary, string> = {
   候选审核决策: 'Candidate decision',
   本机版本: 'Local version',
   远端版本: 'Remote version',
+  采用本机版本: 'Use local version',
+  '已关闭自动同步。裁决先保存在本机，点击顶部的“待同步”即可上传。':
+    'Auto-sync is off. Your choices stay on this device until you click the pending count at the top to sync.',
   采用本机版本并同步: 'Use local version and sync',
   采用远端版本: 'Use remote version',
   手动编辑合并: 'Edit & merge manually',
