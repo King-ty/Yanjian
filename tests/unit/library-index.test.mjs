@@ -118,6 +118,38 @@ test('both versions return stable pages and the same preview scope, including Un
     assert.equal((await index.lookup('id1')).partial, false);
   }
 });
+test('wide scans bound preview concurrency and preserve rank across out-of-order completions', async () => {
+  const view = fixture(3200);
+  const files = await buildLibraryIndex(view);
+  const paths = JSON.parse(files.get(root)).previews.map((ref) => partPath(ref.hash));
+  assert.ok(paths.length > 4);
+  const requests = [];
+  let active = 0, peak = 0;
+  const reader = await openLibraryIndex(files.get(root), async (path) => {
+    assert.ok(paths.includes(path));
+    requests.push(path);
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setTimeout(resolve, path === paths.at(-1) ? 10 : 1));
+    active--;
+    return files.get(path);
+  });
+  const result = await reader.search({ query: '料', offset: 718, limit: 15 });
+  assert.equal(result.total, 3200);
+  assert.equal(result.next, 733);
+  assert.deepEqual(result.items.map((r) => r.id),
+    Array.from({ length: 15 }, (_, i) => 'id' + (718 + i)));
+  assert.equal(peak, 4);
+  assert.equal(active, 0);
+  assert.deepEqual(requests.splice(0), [...paths].reverse());
+  const page = await reader.search({ offset: 1, limit: 1 });
+  assert.equal(page.items[0].id, 'id1');
+  assert.deepEqual(requests.splice(0), [paths.at(-1)]);
+  assert.equal((await reader.forQuestion('id0')).linked.length, 3199);
+  assert.deepEqual(requests.splice(0), [...paths].reverse());
+  files.delete(paths.at(-2));
+  await assert.rejects(reader.search({ query: '料' }), LibraryIndexError);
+});
+
 test('lookups do not load all previews, small indexes stay readable by v1, and structured filters reject malformed values', async () => {
   const small = fixture(4);
   assert.deepEqual(await buildLibraryIndex(small), new Map([[root, indexText(small)]]));

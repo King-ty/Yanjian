@@ -125,9 +125,11 @@ async function githubStore(env, fetcher) {
   const trees = new Map();
   async function tree(ref) {
     if (!trees.has(ref)) {
-      const t = await call('/git/trees/' + ref);
-      check(t.truncated === false && Array.isArray(t.tree), 'Incomplete repository listing.');
-      trees.set(ref, t.tree);
+      // Concurrent reads must share the same pinned root and directory walk.
+      trees.set(ref, call('/git/trees/' + ref).then(t => {
+        check(t.truncated === false && Array.isArray(t.tree), 'Incomplete repository listing.');
+        return t.tree;
+      }));
     }
     return trees.get(ref);
   }
