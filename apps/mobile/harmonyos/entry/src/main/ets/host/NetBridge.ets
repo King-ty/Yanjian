@@ -29,6 +29,8 @@ function mapMethod(m: string): http.RequestMethod {
 
 export async function doHttpRequest(url: string, method: string, headers: Record<string, string>, body: string, hasBody: boolean): Promise<NativeHttpResult> {
   const host = parseHost(url);
+  const uploadPack = method.toUpperCase() === 'POST' &&
+    /^https:\/\/github[.]com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+[.]git\/git-upload-pack$/.test(url);
   const h: Record<string, string> = {};
   const hKeys: string[] = headers ? Object.keys(headers) : [];
   for (const k of hKeys) {
@@ -36,13 +38,14 @@ export async function doHttpRequest(url: string, method: string, headers: Record
     if (lk === 'origin' || lk === 'host' || lk === 'content-length') continue;
     const v = headers[k];
     if (typeof v !== 'string') continue;
-    if (lk === 'authorization' && host !== 'api.github.com' && host !== 'api.zotero.org') throw new Error('invalid_args');
+    if (lk === 'authorization' && host !== 'api.github.com' && host !== 'api.zotero.org' && !uploadPack) throw new Error('invalid_args');
     h[lk] = v;
   }
   const options: http.HttpRequestOptions = {
     method: mapMethod(method),
     header: h,
-    expectDataType: http.HttpDataType.STRING,
+    expectDataType: uploadPack ? http.HttpDataType.ARRAY_BUFFER : http.HttpDataType.STRING,
+    maxLimit: 16 * 1024 * 1024,
     maxRedirects: 0,
     connectTimeout: 30000,
     readTimeout: 30000,
