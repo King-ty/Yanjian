@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Batch first Web downloads by pinned blob ID with per-file verification and REST fallback. Web 首载分批读取，按文件校验，失败项逐个补齐。
+
 - Configure foreground checks and scheduled sync independently from reminders. 前台检查可调间隔，每日同步与候选提醒共用时间表、独立开关。
 
 - Keep edits local until the next sync event, including changes made during upload. 日常操作先保存在本机，未纳入当前批次的修改留到下一次同步。

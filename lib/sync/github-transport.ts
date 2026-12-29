@@ -1,3 +1,5 @@
+import { graphReader } from './graphql-download.ts';
+import type { InitialReader } from './initial-download.ts';
 import {
   EMPTY_TREE_SHA,
   listTreeDir,
@@ -69,6 +71,7 @@ export type TreeOptions = {
 };
 
 export interface GitHubTransport {
+  readInitial?: InitialReader;
   readonly ownerRepo: string;
   getRepoMeta(): Promise<RepoMeta>;
   getBranchHead(branch: string): Promise<string>;
@@ -125,6 +128,7 @@ export function createGitHubTransport(opts: {
   concurrency?: number;
   apiBase?: string;
   graphqlUrl?: string;
+  batchInitial?: boolean;
   rateWindow?: import('./http-client.ts').RateWindow;
 }): GitHubTransport {
   if (!/^[\w.-]+\/[\w.-]+$/.test(opts.ownerRepo)) {
@@ -159,6 +163,15 @@ mutation CreateCommitOnBranch($input: CreateCommitOnBranchInput!) {
 
   return {
     ownerRepo,
+    ...(opts.batchInitial
+      ? {
+          readInitial: graphReader(
+            ownerRepo,
+            (body) => request(graphqlUrl, { method: 'POST', body }),
+            opts.rateWindow,
+          ),
+        }
+      : {}),
 
     async getRepoMeta() {
       return getJson<RepoMeta>('');

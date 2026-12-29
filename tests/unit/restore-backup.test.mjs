@@ -50,10 +50,11 @@ function setup() {
     credentials: createCredentialStore({ local: storage, session: memory() }),
     async fetch(url, init) {
       if (url.startsWith('https://api.zotero.org/')) return new Response('[]');
+      const vars = url.endsWith('/graphql') ? JSON.parse(init.body).variables : {};
+      const target =
+        vars.input?.branch?.repositoryNameWithOwner ?? vars.owner + '/' + vars.name;
       const repo = repos.find(
-        (r) =>
-          url.includes('/repos/' + r.ownerRepo) ||
-          (url.endsWith('/graphql') && init.body.includes(r.ownerRepo)),
+        (r) => url.includes('/repos/' + r.ownerRepo) || target === r.ownerRepo,
       );
       assert.ok(repo, 'unexpected request');
       return repo.fetch(url, init);

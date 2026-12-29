@@ -68,6 +68,7 @@ async function runScale(recordCount, reportCount) {
   const baseT = createGitHubTransport({
     ownerRepo: 'bench/scale',
     token: 'tok',
+    batchInitial: !process.argv.includes('--single-file'),
     fetchImpl: fake.fetch,
     concurrency: 8,
   });

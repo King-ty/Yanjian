@@ -181,6 +181,16 @@ export function createFakeGitHub({
     if (u.hostname === 'api.github.com' && u.pathname === '/graphql' && method === 'POST') {
       const body = JSON.parse(String(init.body || '{}'));
       const q = body.query || '';
+      if (body.operationName==='ReadBlobs') {
+        const v=body.variables;
+        if(v.owner+'/'+v.name!==ownerRepo)return jsonRes(200,{data:{repository:null}});
+        const repository={};
+        for(let i=0;v['oid'+i];i++){
+          const oid=v['oid'+i],data=blobs.get(oid);
+          repository['b'+i]=data?{oid,byteSize:data.length,text:data.toString('utf8'),isTruncated:false}:null;
+        }
+        return jsonRes(200,{data:{repository}});
+      }
       if (q.includes('createCommitOnBranch')) {
         const inputObj = body.variables?.input || {};
         const repoOk = inputObj.branch?.repositoryNameWithOwner === ownerRepo;

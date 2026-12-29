@@ -66,7 +66,8 @@ function setup(t, config = {}) {
     facade,
     platform,
     calls,
-    writes: () => calls.filter((c) => c.method !== 'GET'),
+    writes: () =>
+      calls.filter((c) => c.method !== 'GET' && c.body?.operationName !== 'ReadBlobs'),
   };
 }
 test('an explicit selection of a verified branchless private repository needs separate confirmation and no create-repository grant', async (t) => {

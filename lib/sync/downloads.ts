@@ -8,6 +8,7 @@ import { SyncError } from './errors.ts';
 // as a cursor because a path may be inserted before it.
 export async function downloadChecked(args: {
   cache?: DownloadStore;
+  initial?: boolean;
   scope: string;
   transport: GitHubTransport;
   head: string;
@@ -37,7 +38,34 @@ export async function downloadChecked(args: {
     }
     if (files.size) progress(files.size);
   }
-  const need = paths.filter((path) => !files.has(path));
+  const missing = () => paths.filter((path) => !files.has(path));
+  const entries = new Map(
+    args.initial && transport.readInitial
+      ? missing().map((path) => [path, shas.get(path)!] as const)
+      : [],
+  );
+  if (args.initial && transport.readInitial && entries.size) {
+    await transport.readInitial({
+      head,
+      entries,
+      async stage(texts) {
+        const verified = new Map<string, DownloadRow>();
+        await Promise.all(
+          [...texts].map(async ([path, text]) => {
+            const sha = entries.get(path);
+            if (sha && !files.has(path) && (await gitBlobSha(text)) === sha)
+              verified.set(path, { scope, sha, text });
+          }),
+        );
+        if (!verified.size) return 0;
+        if (cache) await cache.save(verified);
+        for (const [path, row] of verified) files.set(path, row.text);
+        progress(files.size);
+        return verified.size;
+      },
+    });
+  }
+  const need = missing();
   for (let i = 0; i < need.length; i += 20) {
     const part = need.slice(i, i + 20);
     const data = await transport.readFilesAt(head, part);

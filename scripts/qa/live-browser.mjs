@@ -81,7 +81,7 @@ export async function browserClient(run, opts = {}) {
     await page.locator('input[placeholder^="github_pat_"]').fill('qa-local-only');
     await page.getByRole('button', { name: '验证并保存连接', exact: true }).click();
     await expect(test('setup-status')).toContainText('首次同步已完成', {
-      timeout: 120000,
+      timeout: opts.loginTimeout ?? 120000,
     });
     await expect(test('setup-status')).toContainText(run.branch);
     await page

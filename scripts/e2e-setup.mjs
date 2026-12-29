@@ -32,7 +32,11 @@ async function scenario({ browser, siteUrl, bridgeGitHub, shotDir, width, en, em
     p.on('pageerror', (e) => errors.push(e.message));
     const intercept = async (url, init) => {
       calls.push(url);
-      if (init.method !== 'GET') writes.push(url);
+      const mutation =
+        url.endsWith('/graphql') &&
+        JSON.parse(init.body).operationName === 'CreateCommitOnBranch';
+      if (init.method !== 'GET' && (!url.endsWith('/graphql') || mutation))
+        writes.push(url);
       if (url.endsWith('/repos/' + repo.ownerRepo) && !permission) {
         const meta = await (await repo.fetch(url, init)).json();
         return respond(200, { ...meta, permissions: { push: false } });
@@ -42,7 +46,7 @@ async function scenario({ browser, siteUrl, bridgeGitHub, shotDir, width, en, em
         if (url.endsWith('/branches?per_page=1')) return respond(200, []);
         if (init.method === 'PUT') blank = false;
       }
-      if (fail && (empty ? url.endsWith('/graphql') : url.includes('/git/commits/')))
+      if (fail && (empty ? mutation : url.includes('/git/commits/')))
         return respond(empty ? 403 : 503);
       return repo.fetch(url, init);
     };
@@ -71,11 +75,19 @@ async function scenario({ browser, siteUrl, bridgeGitHub, shotDir, width, en, em
     const instructions = p.getByTestId('github-setup-guide');
     assert.equal(await instructions.locator('ol > li').count(), 4);
     assert.deepEqual(
-      await instructions.getByRole('link').evaluateAll((links) => links.map(a => a.href)),
-      ['https://github.com/new', 'https://github.com/settings/personal-access-tokens/new'],
+      await instructions
+        .getByRole('link')
+        .evaluateAll((links) => links.map((a) => a.href)),
+      [
+        'https://github.com/new',
+        'https://github.com/settings/personal-access-tokens/new',
+      ],
     );
     assert.match(await instructions.innerText(), /Contents.*Read and write/);
-    assert.deepEqual(await instructions.locator('dd').allTextContents(), ['your-name/research-desk','main']);
+    assert.deepEqual(await instructions.locator('dd').allTextContents(), [
+      'your-name/research-desk',
+      'main',
+    ]);
     if (keyboard) {
       for (const item of [
         instructions.getByRole('link').first(),
@@ -83,7 +95,7 @@ async function scenario({ browser, siteUrl, bridgeGitHub, shotDir, width, en, em
         instructions.locator('summary'),
       ]) {
         await p.keyboard.press('Tab');
-        assert.ok(await item.evaluate(el => document.activeElement === el));
+        assert.ok(await item.evaluate((el) => document.activeElement === el));
       }
       await p.keyboard.press('Space');
     } else {
@@ -91,7 +103,9 @@ async function scenario({ browser, siteUrl, bridgeGitHub, shotDir, width, en, em
     }
     await instructions.getByText(en ? /admin approval/ : /管理员审批/).waitFor();
     if (keyboard) await runA11yDomAudit(p, 'github-setup-guide-' + width);
-    assert.ok(await p.evaluate(()=> document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.ok(
+      await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+    );
     assert.equal(await p.getByTestId('agent-tokens-panel').count(), 0);
     assert.equal(await p.getByPlaceholder('https://gateway.example.com').count(), 0);
     assert.equal(calls.length, 0);
