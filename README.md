@@ -127,6 +127,8 @@ Developers maintaining an integration can still use [the gateway routes](gateway
 
 ## Data layout & sync invariants
 
+When GitHub asks the app to wait, the workspace defers both automatic and manual sync until that time. Expiration alone never starts a new request. Local changes stay pending.
+
 | Path in data repo | Purpose |
 | --- | --- |
 | `records/<kind>/<id>.md` | Record body + fixed 8-key JSON header (`id`, `kind`, `title`, `topic`, `url`, `starred`, `updatedAt`, `links`); `links` only point to `question` IDs (max 32). `id`/`kind` never change after creation. |

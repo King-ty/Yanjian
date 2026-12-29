@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Honor GitHub rate limits across restarts and queued operations. GitHub 限流等待时间不再截短到 5 分钟，重启、手动操作和排队中的请求都遵守等待时间。
+
 - Localize sync retry messages and avoid promising an automatic retry in manual mode. 同步受限或分支频繁变化时提供中英文重试提示，手动模式下不再误报会自动重试。
 
 - Let HarmonyOS sync a zero-byte `interests.md` and preserve the status of empty HTTP responses. 鸿蒙保留空响应的 HTTP 状态，避免把空的研究兴趣文件误报为网络中断。

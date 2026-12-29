@@ -300,7 +300,7 @@ function makeFakeClock() {
   };
 }
 
-test('AutoSyncQueue isBlockingError 408/429 exceptions, busy backoff, retryAt cap, default realClock, subscribe/dispose/reset', async () => {
+test('AutoSyncQueue isBlockingError 408/429 exceptions, busy backoff, full retryAt, default realClock, subscribe/dispose/reset', async () => {
   const flushMicro = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 
   // Default realClock when clock omitted (4th arg undefined, options debounceMs 5ms) -> real setTimeout/clearTimeout paths
@@ -336,7 +336,7 @@ test('AutoSyncQueue isBlockingError 408/429 exceptions, busy backoff, retryAt ca
     { debounceMs: 1000, maxDelayMs: 5000 },
   );
 
-  // 408 retry with retryAt far in future -> wait capped at 5*60*1000
+  // Long deadlines are not shortened.
   const qCapClock = makeFakeClock();
   const capPhases = [];
   const qCap = new AutoSyncQueue(
@@ -350,7 +350,7 @@ test('AutoSyncQueue isBlockingError 408/429 exceptions, busy backoff, retryAt ca
   await flushMicro();
   const capRetry = capPhases.find((p) => p.phase === 'retry');
   assert.ok(capRetry);
-  assert.ok(capRetry.at <= qCapClock.now() + 5 * 60 * 1000, 'retryAt delay capped at 5 minutes');
+  assert.equal(capRetry.at,qCapClock.now()+10*60*1000);
   qCap.dispose();
 
   q.flushNow();
@@ -362,6 +362,7 @@ test('AutoSyncQueue isBlockingError 408/429 exceptions, busy backoff, retryAt ca
   await flushMicro();
   assert.ok(phases.filter((p) => p.phase === 'retry').length >= 2, '429 not treated as blocking');
 
+  clock.advance(15000);
   q.flushNow();
   await flushMicro();
   // busy branch sets notBefore = now+2000; a subsequent request() schedules respecting notBefore backoff.

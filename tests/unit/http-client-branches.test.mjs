@@ -6,6 +6,7 @@ import {
   assertSafeRelativePath,
   encPath,
   createHttpClient,
+  createRateWindow,
   SHA40,
 } from '../../lib/sync/http-client.ts';
 import { SyncError } from '../../lib/sync/errors.ts';
@@ -156,4 +157,32 @@ test('createHttpClient maps rate limits, retries, auth, server errors and signal
     assert.equal(seen[1].init.headers.get('Content-Type'), 'application/json');
     assert.ok(seen[1].init.signal && seen[1].init.signal !== custom.signal, 'combined AbortSignal used');
   }
+});
+
+test('limits stop queued downloads and are shared with a reopened workspace, not another branch', async () => {
+  const storage = new Map();
+  const prefs={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+  const first = createRateWindow(prefs,'one');
+  let calls = 0;
+  const client = window => createHttpClient({token:'sample',concurrency:1,timeoutMs:1000,
+    rateWindow:window,fetchImpl: async()=>{
+      calls++;
+      return new Response('',{status:429,headers:{'Retry-After':'3600'}});
+    }});
+  const read=client(first);
+  const pending = await Promise.allSettled([read('https://example.org/a'), read('https://example.org/b')]);
+  assert.equal(calls,1);
+  assert.equal(pending[1].reason.retryAt,pending[0].reason.retryAt);
+  const restarted=createRateWindow(prefs,'one');
+  assert.equal(restarted.until(),first.until());
+  assert.ok(first.until()>Date.now()+3500000);
+  restarted.defer(Date.now()+10000);
+  assert.equal(first.until(),restarted.until());
+  assert.equal(createRateWindow(prefs,'two').until(),0);
+  await assert.rejects(client(restarted)('https://example.org/'),e=>e.status===429);
+  assert.equal(calls,1);
+  const throwing={getItem(){throw Error()},setItem(){throw Error()}};
+  const memory=createRateWindow(throwing,'one');
+  memory.defer(4444);
+  assert.equal(memory.until(),4444);
 });

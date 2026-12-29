@@ -127,6 +127,8 @@ Android 可通过系统文件选择器打开一个 JSON 备份。手机端导出
 
 ## 数据格式与同步约定
 
+GitHub 要求等待时，工作区暂停自动和手动同步。到期不会自行发起请求。本地改动仍保留，等待下一次同步。
+
 | 数据仓库内路径 | 作用 |
 | --- | --- |
 | `records/<kind>/<id>.md` | 正文 + 固定 8 键 JSON 头部（`id`、`kind`、`title`、`topic`、`url`、`starred`、`updatedAt`、`links`）；`links` 仅指向 `question`（最多 32 个），`id` 与 `kind` 创建后不变。 |

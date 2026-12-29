@@ -4,6 +4,7 @@ import { scheduleZotero } from './zotero-delivery.ts';
 import type { Platform, LocalStore } from '../platform/types.ts';
 import type { StorageLike, CredentialPort } from '../platform/credentials.ts';
 import { createMemoryLocalStore } from '../platform/memory-store.ts';
+import { createRateWindow } from '../sync/http-client.ts';
 import { createGitHubTransport } from '../sync/github-transport.ts';
 import { createSyncCoordinator } from './sync-coordinator.ts';
 import { createExternalServices } from './external-services.ts';
@@ -49,6 +50,7 @@ export function createWorkspaceSession(deps: {
 }) {
   const { platform, store, connection } = deps;
   const key = workspaceKey(connection);
+  const rateWindow = createRateWindow(deps.storage, key);
   let active = true;
   const aborter = new AbortController();
   const notify = () => {
@@ -100,6 +102,7 @@ export function createWorkspaceSession(deps: {
       return createGitHubTransport({
         ownerRepo: connection.ownerRepo,
         token,
+        rateWindow,
         fetchImpl: guardedFetch,
       });
     },

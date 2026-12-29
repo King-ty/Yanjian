@@ -125,6 +125,7 @@ export function createGitHubTransport(opts: {
   concurrency?: number;
   apiBase?: string;
   graphqlUrl?: string;
+  rateWindow?: import('./http-client.ts').RateWindow;
 }): GitHubTransport {
   if (!/^[\w.-]+\/[\w.-]+$/.test(opts.ownerRepo)) {
     throw new Error('Invalid owner/repo');
@@ -138,6 +139,7 @@ export function createGitHubTransport(opts: {
     fetchImpl,
     timeoutMs: opts.timeoutMs ?? 25000,
     concurrency: opts.concurrency ?? 6,
+    rateWindow: opts.rateWindow,
   });
 
   async function getJson<T>(path: string): Promise<T> {

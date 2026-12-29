@@ -44,17 +44,58 @@ export function assertSafeRelativePath(path: string): void {
   }
 }
 
+export interface RateWindow {
+  until(): number;
+  defer(at: number): void;
+}
+
+export function createRateWindow(
+  storage?: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+  },
+  scope = '',
+): RateWindow {
+  let at = 0;
+  const key = 'yanjian.rate-window.v1.' + scope;
+  return {
+    until() {
+      try {
+        const saved = Number(storage?.getItem(key));
+        if (Number.isSafeInteger(saved)) at = Math.max(at, saved);
+      } catch {
+        /* Memory remains available if storage is disabled. */
+      }
+      return at;
+    },
+    defer(next) {
+      at = Math.max(next, this.until());
+      try {
+        storage?.setItem(key, String(at));
+      } catch {
+        /* Keep the in-memory deadline. */
+      }
+    },
+  };
+}
+
 function computeRetryAt(res: Response): number {
   const now = Date.now();
   const retryAfter = res.headers.get('retry-after');
   if (retryAfter) {
     const sec = Number(retryAfter);
-    if (Number.isFinite(sec) && sec >= 0) return now + Math.max(1000, sec * 1000);
+    if (
+      Number.isFinite(sec) &&
+      sec >= 0 &&
+      Number.isSafeInteger(Math.ceil(sec * 1000) + now)
+    )
+      return now + Math.max(1000, Math.ceil(sec * 1000));
     const parsed = Date.parse(retryAfter);
     if (Number.isFinite(parsed) && parsed > now) return parsed;
   }
   const resetSec = Number(res.headers.get('x-ratelimit-reset') || 0);
-  if (resetSec > now / 1000) return resetSec * 1000;
+  if (Number.isSafeInteger(resetSec * 1000) && resetSec > now / 1000)
+    return resetSec * 1000;
   return now + 60000;
 }
 
@@ -63,6 +104,7 @@ export function createHttpClient(opts: {
   fetchImpl: typeof fetch;
   timeoutMs: number;
   concurrency: number;
+  rateWindow?: RateWindow | undefined;
 }) {
   const limiter = new AsyncLimiter(opts.concurrency);
   const fetchImpl = opts.fetchImpl;
@@ -79,6 +121,12 @@ export function createHttpClient(opts: {
     allow404 = false,
   ): Promise<Response> {
     return limiter.run(async () => {
+      const deadline = opts.rateWindow?.until();
+      if (deadline && deadline > Date.now())
+        throw new SyncError('retry', 'GitHub API 限流，请稍后重试', {
+          status: 429,
+          retryAt: deadline,
+        });
       const headers = new Headers(init.headers || {});
       headers.set('Authorization', 'Bearer ' + tokenValue());
       headers.set(
@@ -136,9 +184,11 @@ export function createHttpClient(opts: {
           }
         }
         if (limited) {
+          const retryAt = computeRetryAt(res);
+          opts.rateWindow?.defer(retryAt);
           throw new SyncError('retry', 'GitHub API 限流，请稍后重试', {
             status: res.status,
-            retryAt: computeRetryAt(res),
+            retryAt,
           });
         }
       }

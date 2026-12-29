@@ -46,6 +46,7 @@ export class AutoSyncQueue {
   private autoJobQueued = false; // single-flight guard: at most one automatic job queued/running per generation
   private firstPending = 0;
   private notBefore = 0;
+  private rateUntil = 0;
   private timer: unknown = null;
   private blocked = false;
   private disposed = false;
@@ -88,6 +89,7 @@ export class AutoSyncQueue {
     this.completed = 0;
     this.autoJobQueued = false;
     this.blocked = false;
+    this.rateUntil = 0;
     this.notBefore = 0;
     this.cancelTimer();
     this.emit({ phase: 'idle' });
@@ -154,6 +156,8 @@ export class AutoSyncQueue {
     }
     this.cancelTimer();
     const now = this.clock.now();
+    // A rate limit is a gate, never a timer that wakes the client on expiry.
+    if (this.rateUntil > now) return;
     const due = Math.max(
       this.notBefore,
       Math.min(now + this.debounceMs, this.firstPending + this.maxDelayMs),
@@ -211,6 +215,14 @@ export class AutoSyncQueue {
     const job = this.tail.then(async (): Promise<boolean> => {
       if (this.disposed || gen !== this.generation) return false;
       if (!bypassAllowed && (this.blocked || !this.allowed())) return false;
+      if (this.rateUntil > this.clock.now()) {
+        this.emit({
+          phase: 'retry',
+          at: this.rateUntil,
+          message: 'GitHub API 限流，请稍后重试',
+        });
+        return false;
+      }
       this.runningGeneration = gen;
       this.emit({ phase: 'running' });
       hooks.onStart?.();
@@ -282,7 +294,11 @@ export class AutoSyncQueue {
     }
     const wait =
       e.retryAt && e.retryAt > this.clock.now() ? e.retryAt - this.clock.now() : 15000;
-    this.notBefore = this.clock.now() + Math.min(wait, 5 * 60 * 1000);
+    this.notBefore = this.clock.now() + wait;
+    if (e.status === 429 || e.status === 403) {
+      this.cancelTimer();
+      this.rateUntil = this.notBefore;
+    }
     this.emit({
       phase: 'retry',
       at: this.notBefore,
