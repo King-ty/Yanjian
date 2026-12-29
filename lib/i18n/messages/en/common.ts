@@ -11,7 +11,7 @@ export const enCommon: Record<keyof typeof zhCommon, string> = {
   '已发出的请求会处理完，继续前不会发起新批次。':
     'Requests already sent will finish. New batches will wait until you resume.',
   同步详情: 'Sync details',
-  当前离线: 'Offline',
+  设备提示离线: 'Device reports offline',
   请求受限: 'Rate limited',
   存在冲突: 'Conflicts found',
   上次成功同步: 'Last successful sync',
@@ -21,7 +21,8 @@ export const enCommon: Record<keyof typeof zhCommon, string> = {
   等待手动同步: 'Waiting for manual sync',
   返回前台后检查: 'After returning to the app',
   文件下载进度: 'File download progress',
-  '离线修改保存在本机。': 'Offline edits stay on this device.',
+  '设备提示离线，仍可尝试同步。修改保存在本机。':
+    'Your device reports it is offline. You can still try syncing. Edits stay on this device.',
   '到期后等待下次同步，不会自动重试。':
     'After the limit expires, the next sync can proceed.',
   '自动同步已关闭。': 'Automatic sync is off.',
