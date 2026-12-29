@@ -111,7 +111,7 @@ Android and HarmonyOS reminders follow changed repository directories and count 
 
 Moving an indexed report to its dated path preserves question lookups when the date, task and contents are unchanged. The inbox reads both flat files and `inbox/YYYY/MM/DD/<task-with-batch>.json`. Identical copies count once, differing copies stop with a conflict. Updating the app does not move historical files. The [optional offline migration](docs/inbox-migration.md) supports read-only previews, verified backups, resume and rollback.
 
-On Android, choose one JSON backup with the system file picker. Mobile exports report write failures. On Android, iOS and HarmonyOS, choose where to save the file using the system dialog. Preview differences before restoring a file or local snapshot. Restore disconnects services, saves a safety copy and turns off auto sync. Inspect the local result before reconnecting the original repository. See [recovery steps](docs/backup.md).
+On Android, choose one JSON backup with the system file picker. Mobile exports report write failures. On Android, iOS and HarmonyOS, choose where to save the file using the system dialog. Preview differences before restoring a file or local snapshot. Restore disconnects services, saves a safety copy and turns off auto sync. Inspect the local result before reconnecting the original repository. See [recovery steps](docs/backup.md). On iOS, reopening the app clears temporary export copies left behind if the app closed while the file picker was open.
 
 Create, view and export local snapshots from sync settings. Changes are checked periodically after edits. Export important copies before clearing site data.
 
