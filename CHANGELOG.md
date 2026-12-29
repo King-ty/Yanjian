@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Surface mobile backup write failures and wait for completion before allowing another export. 手机备份等待写入结果，保存失败时显示提示。
+
 - Open Android’s document picker for JSON backup restores. Android 恢复备份时可通过系统文件选择器打开 JSON。
 
 - Keep early test failure locations in long coverage runs without logging assertion payloads. 覆盖率检查保留前段失败用例的位置，避免输出断言原文。

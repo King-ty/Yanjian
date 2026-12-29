@@ -158,7 +158,7 @@ export interface Platform {
   credentials: CredentialPort;
   fetch: typeof fetch;
   openExternal(url: string): void;
-  downloadFile(name: string, contents: string, type?: string): void;
+  downloadFile(name: string, contents: string, type?: string): void | Promise<void>;
   syncLock: SyncLock;
   now(): number;
   notifications?: NotificationPort;

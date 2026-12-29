@@ -434,6 +434,33 @@ test('mobile oauth runner with real startFlow, mocked bridge callbacks and edge 
   await assert.rejects(runnerBadEx({ gatewayUrl: gw, remembered: true, returnHash: '#inbox', sessionStorage: session, storage: store, applyResult: async () => {} }), /Malformed oauth.exchange response/);
 });
 
+test('mobile backup waits for the native result and distinguishes cancellation from errors', async () => {
+  let finish;
+  let calls = 0;
+  const { platform } = await createMobilePlatform({
+    workspace: createMemoryLocalStore(), storage: memStorage(),
+    async bridgeCall(cmd) {
+      if (cmd === 'credentials.readAll') return { slots: {} };
+      assert.equal(cmd, 'exportText');
+      calls++;
+      return new Promise((resolve, reject) => { finish = { resolve, reject }; });
+    },
+  });
+  const download = (contents = '{}') => platform.downloadFile('demo.json', contents);
+  const writing = download();
+  assert.ok(writing instanceof Promise);
+  finish.reject(new MobileBridgeError('storage_unavailable', 'write failed'));
+  await assert.rejects(writing, { code: 'storage_unavailable' });
+  const cancelled = download();
+  finish.reject(new MobileBridgeError('cancelled', 'cancelled'));
+  await cancelled;
+  const ok = download('x'.repeat(5 * 1024 * 1024));
+  finish.resolve({ ok: true });
+  await ok;
+  await assert.rejects(download('x'.repeat(5 * 1024 * 1024 + 1)), /too large/);
+  assert.equal(calls, 3);
+});
+
 test('createMobilePlatform: kind mobile, syncLock serialization, openExternal scheme filter, downloadFile and QA fetch integration', async () => {
   const calls = [];
   const bridgeCall = async (cmd, args) => {
@@ -467,8 +494,8 @@ test('createMobilePlatform: kind mobile, syncLock serialization, openExternal sc
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(calls.filter((c) => c.cmd === 'openExternal').length, 1);
 
-  platform.downloadFile('../../../bad name.json', '{"a":1}');
-  platform.downloadFile('', 'x');
+  await platform.downloadFile('../../../bad name.json', '{"a":1}');
+  await platform.downloadFile('', 'x');
   await new Promise((r) => setTimeout(r, 5));
   const exp = calls.filter((c) => c.cmd === 'exportText');
   assert.equal(exp.length, 2);

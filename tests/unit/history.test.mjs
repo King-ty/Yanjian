@@ -10,6 +10,23 @@ import {
   createBackupActions,
 } from '../../lib/app/backup-actions.ts';
 import { openBackup } from '../../lib/domain/backup.ts';
+test('current and historical backup exports propagate asynchronous storage errors', async (t) => {
+  const store = createMemoryLocalStore();
+  await store.open();
+  t.after(() => store.close());
+  const session = { store, key: '' };
+  const actions = createBackupActions({
+    active: () => session,
+    connection: () => ({ ownerRepo: '', branch: 'main' }),
+    platform: { now: Date.now, downloadFile: async () => { throw new Error('disk full'); } },
+  });
+  await actions.createLocalSnapshot();
+  const [row] = await actions.listLocalSnapshots();
+  await assert.rejects(actions.exportLocalBackup(), /disk full/);
+  await assert.rejects(actions.exportLocalBackup(row.id), /disk full/);
+  assert.equal((await actions.listLocalSnapshots())[0].id, row.id);
+});
+
 const row = (id) => ({
   id,
   title: 'Data ' + id,

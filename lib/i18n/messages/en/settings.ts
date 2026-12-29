@@ -212,8 +212,8 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   '已取消尚未发送的 Zotero 推送': 'Canceled the unsent Zotero push.',
   '已撤销研笺收录，正在核实 Zotero 写入结果':
     'Removed from Yanjian. Checking the outcome in Zotero.',
-  '备份失败，请检查资料格式、敏感字段和文件大小。':
-    'Backup failed. Check the data format, sensitive fields and file size.',
+  '备份失败，请检查文件大小、存储空间、保存权限和资料内容。':
+    'Backup failed. Check file size, free space, write access and the contents.',
   创建本机快照: 'Create local snapshot',
   收起历史快照: 'Hide history',
   查看历史快照: 'View snapshot history',

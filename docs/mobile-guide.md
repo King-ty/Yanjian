@@ -23,6 +23,8 @@ When using the iOS simulator QA driver, wait for a successful page readiness che
 
 **Android restore.** In Settings, select a JSON backup using the system document picker. Cancel and reopen it to retry. The main WebView only accepts a single document on the local settings page. Preview and confirm before restoring. The OAuth window has no file chooser. General file and content URL access stays disabled.
 
+**Backup errors.** The export button stays busy until native storage replies. The current mobile bridge accepts up to 5 MiB per JSON archive. Keep local snapshots until you have verified an exported copy. Explicit cancellation is safe to retry.
+
 ### Sharing into Inbox
 
 - **Sharing into Inbox (never direct formal records)**: in-app link dock accepts pasted URLs and writes `agent-share` immutable `inbox/*` candidate reports (`source: "share"`) via `createImmutableInboxFile` (never direct formal records). System share intake is implemented and simulator-verified on all three shells:
@@ -91,6 +93,8 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
 使用 iOS 模拟器 QA 驱动时，先确认页面已就绪再执行操作。遇到启动期间的 HTTP 400 等错误，`evalIos` 会抛出异常。仅自动重试只读的就绪检查。重复写入前先核实实际保存结果。
 
 **Android 恢复。** 在设置中通过系统文件选择器选取一个 JSON 备份。取消后可再次选择。仅本地设置页接受单个文件，先核对预览再确认恢复。授权窗口无文件选择入口，WebView 保持禁用通用文件和内容网址读取权限。
+
+**备份异常。** 导出期间按钮会等待系统返回结果。当前手机端支持不超过 5 MiB 的 JSON 归档，确认外部文件可用前请保留本机快照。主动取消后可以重试。
 
 ### 分享进收件箱
 
