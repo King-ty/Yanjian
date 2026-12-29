@@ -94,7 +94,7 @@ export function createBackupActions(deps: BackupDeps) {
       const active = deps.active();
       const archive = await workspaceArchive(await backupContents(deps, id));
       if (active !== deps.active()) throw Error('工作区已切换');
-      deps.platform.downloadFile(
+      await deps.platform.downloadFile(
         'yanjian-local-backup-' + Date.now() + '.json',
         JSON.stringify({ ...archive, note: '本导出不含任何 GitHub/Zotero Token' }) +
           '\n',

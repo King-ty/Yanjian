@@ -3,7 +3,7 @@ import type { SyncLock } from '../locks.ts';
 import { createConnectionConfigStore } from '../../app/connection-config.ts';
 import type { StorageLike, AppConfigDefaults } from '../../app/types.ts';
 import { createNativeFetch } from './http.ts';
-import type { BridgeCallFn } from './bridge.ts';
+import { MobileBridgeError, type BridgeCallFn } from './bridge.ts';
 import { createQaGuardedFetch } from './qa-guard.ts';
 import { createMobileNotificationPort } from './notifications.ts';
 import {
@@ -74,15 +74,20 @@ export async function createMobilePlatform(deps: {
       if (!ALLOWED_OPEN_SCHEMES.has(proto)) return;
       void deps.bridgeCall('openExternal', { url }).catch(() => undefined);
     },
-    downloadFile(name: string, contents: string, type = 'application/json') {
+    async downloadFile(name: string, contents: string, type = 'application/json') {
       const clean = name.replace(/[^\w.-]/g, '_').slice(0, 80) || 'yanjian-export.json';
-      void deps
-        .bridgeCall('exportText', {
-          filename: clean,
-          content: contents,
-          mimeType: type,
-        })
-        .catch(() => undefined);
+      // Refuse oversized payloads before they hit the native message limit.
+      if (contents.length > 5 * 1024 * 1024) throw new Error('Backup too large');
+      try {
+        await deps.bridgeCall(
+          'exportText',
+          { filename: clean, content: contents, mimeType: type },
+          { timeoutMs: 5 * 60_000 },
+        );
+      } catch (error) {
+        if (error instanceof MobileBridgeError && error.code === 'cancelled') return;
+        throw error;
+      }
     },
     syncLock: createMobileSyncLock(),
     now: () => Date.now(),

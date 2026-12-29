@@ -30,6 +30,7 @@ export function SyncSection() {
   const controller = useController();
   const state = useControllerState();
   const [failed, setFailed] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { tr } = useI18n();
   return (
     <SectionCard title={tr('同步与本地数据')}>
@@ -64,12 +65,17 @@ export function SyncSection() {
         <Button
           size="sm"
           variant="secondary"
+          disabled={exporting}
+          aria-busy={exporting}
           onClick={async () => {
+            setExporting(true);
             setFailed(false);
             try {
               await controller.exportLocalBackup();
             } catch {
               setFailed(true);
+            } finally {
+              setExporting(false);
             }
           }}
         >
@@ -77,7 +83,9 @@ export function SyncSection() {
         </Button>
       </div>
       {failed && (
-        <p role="alert">{tr('备份失败，请检查资料格式、敏感字段和文件大小。')}</p>
+        <p role="alert">
+          {tr('备份失败，请检查文件大小、存储空间、保存权限和资料内容。')}
+        </p>
       )}
       <HistorySection key={state.workspaceKey} />
     </SectionCard>

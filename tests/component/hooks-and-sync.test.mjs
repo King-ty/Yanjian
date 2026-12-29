@@ -133,8 +133,13 @@ test('SyncSection toggles autoSync, only saves dirty interests on blur, exports 
 
   await clickEl(findButton('导出本机备份', view.container));
   assert.equal(calls.export, 1);
-  controller.exportLocalBackup=async()=>{throw Error('private-field-value');};
-  await clickEl(findButton('导出本机备份', view.container));
+  let fail;
+  controller.exportLocalBackup = () => new Promise((_, reject) => { fail = reject; });
+  const button = findButton('导出本机备份', view.container);
+  await clickEl(button);
+  assert.equal(button.disabled, true);
+  await actFlush(() => fail(new Error('private-field-value')));
+  assert.equal(button.disabled, false);
   assert.match(view.container.querySelector('[role="alert"]').textContent,/备份失败/);
   assert.equal(textOf(view.container).includes('private-field-value'),false);
   assert.ok(textOf(view.container).includes('同步与本地数据'));
