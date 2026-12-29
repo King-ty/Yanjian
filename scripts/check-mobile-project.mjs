@@ -67,7 +67,16 @@ export function checkHarmonyProject(projDir = path.join(root, 'apps/mobile/harmo
     errors.push('harmony sendData uris must all use utd field');
   }
   const hostSrc = fs.readFileSync(hostFile, 'utf8');
-  const backup = fs.readFileSync(path.join(projDir, 'entry/src/main/ets/host/BackupDocument.ets'), 'utf8');
+  const hostSource = (file) => fs.readFileSync(path.join(path.dirname(hostFile), file), 'utf8');
+  const network = hostSource('NetworkTask.ets');
+  const callers = [hostSource('NetBridge.ets'), hostSource('InboxWatchRunner.ets')];
+  if (!/@Concurrent\s+async function runRequest\b/.test(network) ||
+      !network.includes('taskpool.execute(runRequest,') ||
+      !network.includes('client.destroy()') ||
+      callers.some((source) => source.includes('http.createHttp()') || !source.includes('await requestInBackground('))) {
+    errors.push('Harmony HTTP must dispatch requests to TaskPool and dispose the client there');
+  }
+  const backup = hostSource('BackupDocument.ets');
   if (!hostSrc.includes('await saveBackup(') || !backup.includes('new picker.DocumentViewPicker(context).save(') ||
       !backup.includes('fs.open(uris[0],') || !backup.includes('await fs.fsync(')) {
     errors.push('Harmony backup export must write the selected document through the system save picker');

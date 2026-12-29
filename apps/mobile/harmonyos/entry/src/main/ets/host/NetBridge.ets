@@ -1,5 +1,5 @@
 import { http } from '@kit.NetworkKit';
-import { util } from '@kit.ArkTS';
+import { requestInBackground } from './NetworkTask';
 
 export interface NativeHttpResult {
   status: number;
@@ -27,20 +27,6 @@ function mapMethod(m: string): http.RequestMethod {
   }
 }
 
-function toResult(resp: http.HttpResponse): NativeHttpResult {
-  const text = typeof resp.result === 'string' ? resp.result as string : '';
-  const bytes = new util.TextEncoder().encodeInto(text);
-  const b64 = new util.Base64Helper().encodeToStringSync(bytes);
-  const outH: Record<string, string> = {};
-  const rawH = resp.header as Record<string, Object>;
-  if (rawH) {
-    for (const k of Object.keys(rawH)) {
-      outH[k.toLowerCase()] = String(rawH[k]);
-    }
-  }
-  return { status: Number(resp.responseCode), headers: outH, bodyBase64: b64 };
-}
-
 export async function doHttpRequest(url: string, method: string, headers: Record<string, string>, body: string, hasBody: boolean): Promise<NativeHttpResult> {
   const host = parseHost(url);
   const h: Record<string, string> = {};
@@ -65,15 +51,8 @@ export async function doHttpRequest(url: string, method: string, headers: Record
   if (hasBody && method.toUpperCase() !== 'GET' && method.toUpperCase() !== 'HEAD' && body) {
     options.extraData = body;
   }
-  const client = http.createHttp();
-  try {
-    const resp = await client.request(url, options);
-    return toResult(resp);
-  } catch (_) {
-    throw new Error('network_failed');
-  } finally {
-    client.destroy();
-  }
+  const response = await requestInBackground(url, options, true);
+  return { status: response.status, headers: response.headers, bodyBase64: response.body };
 }
 
 export async function doOAuthExchange(gatewayUrl: string, code: string, codeVerifier: string, redirectUri: string): Promise<Record<string, Object>> {
@@ -99,23 +78,15 @@ export async function doOAuthExchange(gatewayUrl: string, code: string, codeVeri
     readTimeout: 20000,
     usingCache: false
   };
-  const client = http.createHttp();
+  const response = await requestInBackground(base + '/auth/oauth/exchange', options, false);
+  let parsed: Object = JSON.parse('{}') as Object;
   try {
-    const resp = await client.request(base + '/auth/oauth/exchange', options);
-    const text = typeof resp.result === 'string' ? resp.result as string : '{}';
-    let parsed: Object = JSON.parse('{}') as Object;
-    try {
-      parsed = JSON.parse(text) as Object;
-    } catch (_) {
-      parsed = JSON.parse('{"error":"Non-JSON response from gateway"}') as Object;
-    }
-    const out: Record<string, Object> = {};
-    out['status'] = Number(resp.responseCode) as Object;
-    out['body'] = parsed;
-    return out;
+    parsed = JSON.parse(response.body) as Object;
   } catch (_) {
-    throw new Error('network_failed');
-  } finally {
-    client.destroy();
+    parsed = JSON.parse('{"error":"Non-JSON response from gateway"}') as Object;
   }
+  const out: Record<string, Object> = {};
+  out['status'] = response.status as Object;
+  out['body'] = parsed;
+  return out;
 }

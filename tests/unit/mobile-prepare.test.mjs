@@ -319,6 +319,16 @@ test('check-mobile-project enforces Harmony minimal permissions, empty signingCo
   try {
     const dst = path.join(tmp, 'harmonyos');
     fs.cpSync(projSrc, dst, { recursive: true, filter: (s) => !s.includes('/build/') && !s.endsWith('/rawfile/web') && !s.includes('/rawfile/web/') });
+    const worker = path.join(dst, 'entry/src/main/ets/host/NetworkTask.ets');
+    const cleanWorker = fs.readFileSync(worker, 'utf8');
+    fs.writeFileSync(worker, cleanWorker.replace('taskpool.execute(runRequest, ', 'runRequest('));
+    assert.ok(checkHarmonyProject(dst).errors.some((e) => e.includes('TaskPool')));
+    fs.writeFileSync(worker, cleanWorker);
+    const net = path.join(dst, 'entry/src/main/ets/host/NetBridge.ets');
+    const cleanNet = fs.readFileSync(net, 'utf8');
+    fs.writeFileSync(net, cleanNet.replace('await requestInBackground(url, options, true)', 'await http.createHttp().request(url, options)'));
+    assert.ok(checkHarmonyProject(dst).errors.some((e) => e.includes('TaskPool')));
+    fs.writeFileSync(net, cleanNet);
     // Inject extra sensitive permission & signing config into temp copy.
     let mod = fs.readFileSync(path.join(dst, 'entry/src/main/module.json5'), 'utf8');
     mod = mod.replace('{ "name": "ohos.permission.INTERNET" }', '{ "name": "ohos.permission.INTERNET" }, { "name": "ohos.permission.CAMERA" }');

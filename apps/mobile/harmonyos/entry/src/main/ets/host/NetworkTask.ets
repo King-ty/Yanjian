@@ -1,0 +1,39 @@
+import { taskpool, util } from '@kit.ArkTS';
+import { http } from '@kit.NetworkKit';
+
+interface NetworkReply {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+}
+
+// Even the async request API can block while looking up the system proxy.
+// Create and dispose the HTTP client on the worker that owns the request.
+@Concurrent
+async function runRequest(url: string, options: http.HttpRequestOptions, base64: boolean): Promise<NetworkReply> {
+  const client = http.createHttp();
+  try {
+    const response = await client.request(url, options);
+    const headers: Record<string, string> = {};
+    const raw = response.header as Record<string, Object>;
+    if (raw) {
+      for (const key of Object.keys(raw)) headers[key.toLowerCase()] = String(raw[key]);
+    }
+    let body = typeof response.result === 'string' ? response.result as string : '';
+    if (base64) {
+      const bytes = new util.TextEncoder().encodeInto(body);
+      body = new util.Base64Helper().encodeToStringSync(bytes);
+    }
+    return { status: Number(response.responseCode), headers, body } as NetworkReply;
+  } finally {
+    try { client.destroy(); } catch (_) {}
+  }
+}
+
+export async function requestInBackground(url: string, options: http.HttpRequestOptions, base64: boolean): Promise<NetworkReply> {
+  try {
+    return await taskpool.execute(runRequest, url, options, base64) as NetworkReply;
+  } catch (_) {
+    throw new Error('network_failed');
+  }
+}

@@ -10,6 +10,8 @@ Native phone shells are implemented and verified on simulators for all three pla
 
 ### Native shells, credentials & OAuth
 
+On HarmonyOS the network bridge, OAuth exchange and reminder checks use TaskPool. The task owns the native HTTP client from creation through cleanup. The existing host checks, redirect limits and timeouts still apply.
+
 Each verified repository ID and branch has its own queue for sync and restore. Switching branches lets the new workspace sync while an older request finishes. A late response belongs to the original workspace.
 
 For QA bundles, set `YANJIAN_QA_REPO`, `YANJIAN_QA_REPO_ID` and optionally `YANJIAN_QA_BRANCH` before `npm run mobile:web:build`. The initial branch defaults to `main`. Within the same verified QA repository a branch selected in Settings survives restarts and OAuth. Changing the build's initial branch resets that selection. The branch setting has no effect on ordinary builds. Keep QA build artifacts private.
@@ -88,6 +90,8 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
 三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**应用商店状态（截至 2026-12-28）**：华为 AppGallery 的「正式上架（全网发布）」与「公开测试」均已提交 `0.7.4 (704)`，目前仍在审核中（商店内暂不可下载；正式版已设为「审核通过立即上架」，过审后由华为自动发布）。鸿蒙「代理提醒」服务白名单能力已于同日获批（官方约束仅限申请约定的学习类提醒场景），但当前通知架构走 `WorkScheduler` + 本地通知，不使用也不声明该能力权限。`v0.7.1` 及以前只提供 iOS 模拟器包；**`v0.7.2` 起额外提供未签名的真机 `arm64` `.ipa`** 供 SideStore/AltStore 用用户自己的免费 Apple ID 自签（不提供已签名的 App Store/TestFlight 包，也不需要付费开发者账号——见下方「免费 Apple 开发者账号下的 iOS 使用方式」）。GitHub Pages 上的手机网页版本身仍完整可用，并支持 Safari「添加到主屏幕」全屏使用。
 
 ### 原生薄壳、凭证与 OAuth
+
+鸿蒙网络桥、OAuth 交换与提醒检查在 TaskPool 中创建、使用并释放 HTTP 客户端。地址校验、重定向和超时限制保持不变。
 
 同步和恢复按已核验的仓库数字 ID 与分支排队。切换分支时，新工作区可立即同步。旧请求的回执即使晚到也只属于原工作区。
 

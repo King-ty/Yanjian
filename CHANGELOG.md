@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Move HarmonyOS network requests to TaskPool to keep system proxy lookups off the UI thread. 鸿蒙端改用后台线程发起网络请求，避免等待系统代理信息时阻塞界面。
+
 - Let a new workspace sync while the previous one awaits a response. 修复在同步中切换工作区时，新分支可能停在「尚未同步」的问题。
 
 - Save larger mobile backups as one file through the system picker. 手机端逐段校验并传输大于 5 MiB 的备份，用户只需选择一次保存位置。
