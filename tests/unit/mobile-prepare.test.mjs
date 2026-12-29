@@ -194,6 +194,7 @@ test('checkAndroidProject enforces minimal permissions, no passwords, command pa
     fs.writeFileSync(nbP, fs.readFileSync(nbP, 'utf8').replace('"exportText"', '"removedCmd"').replace('yanjian-native-result', 'wrong-event'));
     const mainP = path.join(dst, 'app/src/main/java/app/yanjian/mobile/MainActivity.java');
     fs.writeFileSync(mainP, fs.readFileSync(mainP, 'utf8').replace('"YanjianNative"', '"OtherBridge"')
+      .replace('ACTION_CREATE_DOCUMENT', 'missingSave')
       .replace('onShowFileChooser(', 'noPicker(').replace('setAllowContentAccess(false)', 'setAllowContentAccess(true)'));
 
     const bad = checkAndroidProject(dst);
@@ -205,6 +206,7 @@ test('checkAndroidProject enforces minimal permissions, no passwords, command pa
     assert.ok(bad.errors.some((e) => e.includes('event name mismatch')));
     assert.ok(bad.errors.some((e) => e.includes('proxy name mismatch')));
     assert.ok(bad.errors.some((e) => e.includes('backup picker')));
+    assert.ok(bad.errors.some((e) => e.includes('system save picker')));
     assert.ok(bad.errors.some((e) => e.includes('content URL access')));
 
     const nbClean = fs.readFileSync(path.join(projSrc, 'app/src/main/java/app/yanjian/mobile/NativeBridge.java'), 'utf8');

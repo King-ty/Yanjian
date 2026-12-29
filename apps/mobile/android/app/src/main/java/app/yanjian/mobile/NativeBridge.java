@@ -1,5 +1,6 @@
 package app.yanjian.mobile;
 
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
@@ -8,6 +9,8 @@ import android.webkit.WebView;
 
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -162,14 +165,36 @@ public final class NativeBridge {
                 return new JSONObject().put("urls", arr).put("texts", new org.json.JSONArray());
             }
             case "exportText": {
-                String name = args.optString("filename", "export.json").replaceAll("[^A-Za-z0-9._-]", "_");
+                String name = args.optString("filename", "");
                 String content = args.optString("content", "");
-                if (content.length() > 5 * 1024 * 1024) throw new Exception("invalid_args");
-                java.io.File dir = activity.getFilesDir();
-                java.io.File f = new java.io.File(dir, name.isEmpty() ? "export.json" : name);
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
-                try { fos.write(content.getBytes(StandardCharsets.UTF_8)); fos.getFD().sync(); } finally { fos.close(); }
-                return new JSONObject().put("path", f.getAbsolutePath());
+                if (!name.matches("[A-Za-z0-9_-][A-Za-z0-9._-]{0,74}\\.json") || content.length() > 5 * 1024 * 1024) {
+                    throw new Exception("invalid_args");
+                }
+                CompletableFuture<Uri> choice = new CompletableFuture<>();
+                main.post(() -> activity.chooseBackupDestination(name, choice));
+                Uri uri;
+                try {
+                    uri = choice.get(270, TimeUnit.SECONDS);
+                } catch (TimeoutException te) {
+                    choice.cancel(false);
+                    throw new Exception("timeout");
+                } catch (InterruptedException ie) {
+                    choice.cancel(false);
+                    Thread.currentThread().interrupt();
+                    throw new Exception("cancelled");
+                } catch (java.util.concurrent.ExecutionException ee) {
+                    throw new Exception("storage_unavailable");
+                }
+                if (uri == null) throw new Exception("cancelled");
+                // The system grants this one document. Never pass its URI back into page scripts.
+                try (OutputStream stream = activity.getContentResolver().openOutputStream(uri, "wt")) {
+                    if (stream == null) throw new IOException();
+                    stream.write(content.getBytes(StandardCharsets.UTF_8));
+                    stream.flush();
+                } catch (IOException | RuntimeException e) {
+                    throw new Exception("storage_unavailable");
+                }
+                return new JSONObject().put("ok", true);
             }
             default:
                 throw new Exception("unknown_command");

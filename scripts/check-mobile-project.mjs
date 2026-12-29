@@ -144,6 +144,10 @@ export function checkAndroidProject(projDir = path.join(root, 'apps/mobile/andro
       !mainSrc.includes('DocumentsContract.isDocumentUri(') || !mainSrc.includes('onActivityResult(')) {
     errors.push('Android backup picker must open a single document in the local WebView');
   }
+  if (!mainSrc.includes('Intent.ACTION_CREATE_DOCUMENT') || !mainSrc.includes('Intent.FLAG_GRANT_WRITE_URI_PERMISSION') ||
+      !nbSrc.includes('openOutputStream(')) {
+    errors.push('Android backup export must use the system save picker and its write grant');
+  }
   if (!mainSrc.includes('setAllowFileAccess(false)') || !mainSrc.includes('setAllowContentAccess(false)') ||
       /setAllow(?:Content|File)Access\s*\(\s*true\s*\)/.test(mainSrc)) {
     errors.push('Android WebView must keep file and content URL access disabled');
