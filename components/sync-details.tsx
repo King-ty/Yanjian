@@ -82,7 +82,7 @@ export function SyncDetails() {
         aria-label={tr('同步详情') + ' · ' + text}
         title={tr('同步详情')}
         className={
-          'inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full text-xs hover:bg-yj-pale sm:px-2 ' +
+          'inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full text-xs hover:bg-yj-pale max-sm:h-[44px] max-sm:min-w-[44px] sm:px-2 ' +
           (warn ? 'text-yj-amber' : connected ? 'text-yj-success' : 'text-yj-muted')
         }
       >

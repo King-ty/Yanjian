@@ -63,7 +63,7 @@ export function ReviewUndoDock({
           <Button
             size="sm"
             variant="ghost"
-            className="shrink-0 bg-yj-pale max-[390px]:w-11 max-[390px]:px-0 sm:bg-transparent"
+            className="shrink-0 bg-yj-pale max-sm:min-h-[44px] max-[390px]:w-[44px] max-[390px]:px-0 sm:bg-transparent"
             disabled={busy}
             onClick={() => void act()}
           >

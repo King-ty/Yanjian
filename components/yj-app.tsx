@@ -197,7 +197,7 @@ function Shell({
                 <button
                   type="button"
                   onClick={() => void controller.syncNow()}
-                  className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber max-[390px]:px-1"
+                  className="min-h-9 rounded-full bg-yj-amber-bg px-2.5 text-xs font-medium text-yj-amber max-sm:min-h-[44px] max-[390px]:px-1"
                   title={tr('本机有尚未上传到 GitHub 的改动，点击立即同步')}
                 >
                   {tr('待同步')} {state.pendingEdits}
@@ -213,7 +213,7 @@ function Shell({
                 }
                 onClick={() => void controller.syncNow()}
                 disabled={!state.githubConnected || state.syncing}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-yj-muted hover:bg-yj-pale hover:text-yj-link"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-yj-muted hover:bg-yj-pale hover:text-yj-link max-sm:h-[44px] max-sm:w-[44px]"
               >
                 <RefreshCw
                   className={'h-5 w-5 ' + (state.syncing ? 'animate-spin' : '')}
