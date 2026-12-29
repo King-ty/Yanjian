@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Enable depth-one imports through the iOS bridge. iOS 初次载入支持深度为 1 的只读浅克隆。
+
 - Verify a depth-one pack on Android first import. Android 首次导入支持深度为 1 的只读浅克隆，保留逐个文件恢复。
 
 - Batch first Web downloads by pinned blob ID with per-file verification and REST fallback. Web 首载分批读取，按文件校验，失败项逐个补齐。

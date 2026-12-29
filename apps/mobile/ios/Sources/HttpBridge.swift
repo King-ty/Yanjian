@@ -42,11 +42,16 @@ enum HttpBridge {
 
         if let headers = args["headers"] as? [String: Any] {
             let hostLower = url.host?.lowercased() ?? ""
+            // The only authenticated github.com request is the read-only pack endpoint.
+            let uploadPack = method == "POST" && urlStr.range(
+                of: #"^https://github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+[.]git/git-upload-pack$"#,
+                options: .regularExpression
+            ) != nil
             for (k, v) in headers {
                 let lk = k.lowercased()
                 if lk == "origin" || lk == "host" || lk == "content-length" { continue }
                 guard let val = v as? String else { continue }
-                if lk == "authorization" && hostLower != "api.github.com" && hostLower != "api.zotero.org" {
+                if lk == "authorization" && hostLower != "api.github.com" && hostLower != "api.zotero.org" && !uploadPack {
                     throw BridgeError(code: "invalid_args")
                 }
                 req.setValue(val, forHTTPHeaderField: k)
