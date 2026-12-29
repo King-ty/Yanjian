@@ -256,14 +256,21 @@ test('IndexedDB store journal recovery (null/non-null values for decisions/recor
   await sWriter.open();
   await sWriter.transact((tx) => tx.putRecord(mkRec('EXTERNAL_WRITE')));
   assert.equal(s2.getSnapshot().state.records.EXTERNAL_WRITE, undefined, 'not loaded until event reload');
-  externalListener();
-  await new Promise((r) => setTimeout(r, 30));
+  const reloaded = Promise.withResolvers();
+  const unsubscribe = s2.subscribe(() => reloaded.resolve());
+  try {
+    externalListener();
+    await reloaded.promise;
+  } finally {
+    unsubscribe();
+  }
   assert.ok(s2.getSnapshot().state.records.EXTERNAL_WRITE, 'event subscription triggers reload updating snapshot');
 
   // events listener when reload rejects -> catch swallows without unhandled rejection
-  s2.reload = async () => { throw new Error('simulated reload failure'); };
+  const failed = Promise.withResolvers();
+  s2.reload = async () => { failed.resolve(); throw new Error('simulated reload failure'); };
   assert.doesNotThrow(() => externalListener());
-  await new Promise((r) => setTimeout(r, 20));
+  await failed.promise;
 
   // transact mutator throws -> no state change; non-cloneable IDB value -> aborts transaction, snapshot unchanged, store still usable after
   const revBefore = s2.getSnapshot().revision;

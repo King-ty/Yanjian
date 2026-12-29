@@ -76,6 +76,8 @@ CI 按系统、架构和锁文件缓存 Playwright 浏览器。系统库安装�
 - **Playwright E2E 只守关键用户旅程与浏览器原生能力**：真实打包产物、严格 CSP meta、IndexedDB、localStorage 跨标签共享、BroadcastChannel、Web Locks、Service Worker、真实浏览器 fetch/CORS 预检。
 - **大库性能硬门禁放结构约束**：树 API 非递归分页次数、`readFilesAt` 批量大小上限（≤20）、稳态增量忽略的推送文件数（=2）与额外 blob 下载数（=0）、DOM 窗口渲染行数（首屏 50 行）——这些在任何机器负载下都是确定的，不 flaky。
 
+跨标签页重载的测试应先订阅目标存储，再触发外部变更，等订阅通知到达后检查新快照并取消订阅。机器负载和事务排队时间会影响 IndexedDB 回调，固定等待几毫秒可能在读取完成前就断言。
+
 ### 共享测试辅助（`tests/helpers/`）
 
 - `fake-github.mjs`：统一 GitHub 模拟器，内存中维护真实 `blob/tree/commit/ref` 对象图与 SHA-1，支持 **GraphQL `createCommitOnBranch`（CAS `expectedHeadOid`）** 和 REST 写入（非强推快进检查、sha 校验），带 `hooks.beforeCommitMutation` / `dropResponseAfterCommit` / `onRequest` 故障注入点。任何 `recursive=1` 请求会直接抛错。需要特殊局部时序注入时可在单个测试文件内写局部包装 `fetch`（如内层 `abort()` 抛错、worker 严格 `this` 检查等）。
