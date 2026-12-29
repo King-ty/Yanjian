@@ -21,6 +21,7 @@ import type { LifecyclePort } from '../lib/app/types.ts';
 import YanjianApp from '../components/yj-app.tsx';
 
 const appLifecycle: LifecyclePort = {
+  isForeground: () => document.visibilityState === 'visible',
   onForeground(cb) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') cb();

@@ -178,13 +178,13 @@ test('NotificationsSection interactive flows: permission, time points edit/add/r
   await waitFor(() => txt().includes('协调器错误提示'), 2000, 'view error rendered');
 });
 
-test('NotificationsSection iOS unsupported mode disables controls and shows honest note', async (t) => {
+test('NotificationsSection iOS keeps foreground sync times editable without background reminders', async (t) => {
   t.after(cleanupDom);
   const h = setupMock({ reminderMode: 'unsupported-background-check' });
   await renderInDom(wrap(h.mock.controller, React.createElement(NotificationsSection)));
   await waitFor(() => txt().includes('iOS 系统限制普通 App 在后台定时联网拉取'), 2000, 'ios note');
   assert.equal(document.querySelector('input[aria-label="定时拉取新候选"]').disabled, true);
-  assert.equal(document.querySelector('input[aria-label="推送时间点1"]').disabled, true);
+  assert.equal(document.querySelector('input[aria-label="推送时间点1"]').disabled, false);
   assert.equal(findButton('立即拉取一次').disabled, true);
   assert.ok(txt().includes('当前平台不支持'));
 });

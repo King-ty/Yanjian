@@ -93,6 +93,8 @@ The verified GitHub repository ID and branch select a local workspace. A differe
 
 The header shows the number of pending edits. Click it to sync manually. Edits stay local until a sync event. With automatic sync enabled, opening the workspace or returning to it checks GitHub. Leaving with pending changes attempts to sync them. Changes made during a transfer stay pending until the next event if they were outside that batch. With auto-sync off, syncing stays manual after a reload. If GitHub limits requests, wait for the limit to clear and retry manually. If a reply is lost, the next sync checks the accepted commit before merging later edits. Competing changes to the same field still require review. In manual mode, click the pending count to upload your decision.
 
+With automatic sync enabled, the foreground timer checks every 10 minutes by default. If there are no local changes, it skips the network unless you opt into checking the remote. You can set the interval in whole minutes. Daily two-way sync follows local time (09:00 and 20:00 initially) and shares a timetable with the independent candidate reminders on mobile. Background reminders can only read candidates. Reopening covers missed syncs in one check. Disable automatic sync and reminders to stop both.
+
 Agents can filter by kind, linked question, topic, star and date. [Search](docs/library-index.md) supports both single-file and sharded indexes. Wide queries read up to four relevant preview files at a time and preserve the result order. Fetch the full record before citing a preview.
 
 On HarmonyOS, network requests run on a worker so a slow proxy lookup leaves the screen responsive. Sync also accepts an empty `interests.md` file.

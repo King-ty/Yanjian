@@ -1,3 +1,4 @@
+import { scheduleActions } from './sync-schedule.ts';
 import { createRestoreActions } from './restore-actions.ts';
 import { createBackupActions } from './backup-actions.ts';
 import { zoteroMode } from './zotero-delivery.ts';
@@ -114,7 +115,7 @@ export function createAppFacade(deps: {
       store,
       connection: c,
       current: () => current(c),
-      allowed: () => !demoActive && autoSyncEnabled,
+      allowed: () => !demoActive && autoSyncEnabled && configStore.getAutoSyncEnabled(),
       held: () => demoActive,
       ...(deps.lifecycle ? { lifecycle: deps.lifecycle } : {}),
       onChange: rebuild,
@@ -346,8 +347,7 @@ export function createAppFacade(deps: {
 
     canAutoSync,
 
-    // Pause future automatic work only. Do not persist this temporary state
-    // or cancel an already-submitted operation whose receipt is still pending.
+    // Pause future automatic work without interrupting submitted transfers.
     setDemoActive(active: boolean) {
       if (active === demoActive) return;
       demoActive = active;
@@ -359,6 +359,7 @@ export function createAppFacade(deps: {
       rebuild();
     },
 
+    ...scheduleActions(storage, () => session.syncCoord.resetSchedule(), rebuild),
     setAutoSyncEnabled(enabled: boolean) {
       autoSyncEnabled = enabled;
       configStore.setAutoSyncEnabled(enabled);

@@ -96,6 +96,7 @@ export function createWorkspaceSession(deps: {
   const lock = (key && platform.syncLock.forWorkspace?.(key)) || platform.syncLock;
   const syncCoord = createSyncCoordinator({
     store,
+    storage: deps.storage,
     getTransport() {
       const token = githubToken();
       if (!key || !token) return null;

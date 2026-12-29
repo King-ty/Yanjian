@@ -9,6 +9,7 @@ import { createBrowserAppearance } from '../lib/platform/browser-appearance.ts';
 import YanjianApp from '../components/yj-app.tsx';
 
 const browserLifecycle: LifecyclePort = {
+  isForeground: () => document.visibilityState === 'visible',
   onForeground(cb) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') cb();
