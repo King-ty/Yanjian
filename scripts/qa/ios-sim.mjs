@@ -38,6 +38,12 @@ export async function evalIos(udid, innerBody, timeoutMs = 35000) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch('http://127.0.0.1:48217/__qa_eval__', { method: 'POST', headers: { 'X-Yanjian-Qa-Expr': b64 }, signal: ctrl.signal });
+    // The loopback server can listen before the page evaluator is ready.
+    // An error object must never satisfy a truthy readiness check.
+    if (!r.ok) {
+      await r.body?.cancel().catch(() => {});
+      throw new Error('iOS QA endpoint returned HTTP ' + r.status);
+    }
     const parsed = JSON.parse(await r.text());
     if (parsed && typeof parsed === 'object' && '__qaError' in parsed) {
       throw new Error('iOS JS eval failed: ' + JSON.stringify(parsed.__qaError));

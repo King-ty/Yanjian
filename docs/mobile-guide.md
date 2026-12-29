@@ -19,6 +19,8 @@ For QA bundles, set `YANJIAN_QA_REPO`, `YANJIAN_QA_REPO_ID` and optionally `YANJ
 - **Local-first & credentials**: first render uses `void facade.start()` so cached IndexedDB inbox renders immediately while sync runs in background. Synchronous `CredentialPort` wraps native storage via preload-to-memory + serial write-through queue (`remembered: false` stays in memory only and clears the native slot). Tokens never land in WebView `localStorage`.
 - **OAuth with zero gateway changes**: native full-screen modal WebView loads GitHub OAuth and intercepts the existing Pages callback URL (`https://king-ty.github.io/Yanjian/auth/callback`) without loading Pages, then native HTTP calls `/auth/oauth/exchange` with fixed `Origin: https://king-ty.github.io` (`oauth.exchange` narrow command). Shares pure `exchangeOAuthCode` with the web callback page; PKCE/state validation stays strict. Requires the OAuth GitHub App to be installed on your private data repository for `ghu_` OAuth tokens to access that repo (GitHub App installation scope rule — or connect via PAT).
 
+When using the iOS simulator QA driver, wait for a successful page readiness check before sending actions. `evalIos` rejects HTTP errors, including a 400 response during startup. Only retry a read-only readiness check. Verify the saved state before repeating a write.
+
 ### Sharing into Inbox
 
 - **Sharing into Inbox (never direct formal records)**: in-app link dock accepts pasted URLs and writes `agent-share` immutable `inbox/*` candidate reports (`source: "share"`) via `createImmutableInboxFile` (never direct formal records). System share intake is implemented and simulator-verified on all three shells:
@@ -83,6 +85,8 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
   - **iOS**（`apps/mobile/ios/`）：Swift WKWebView 壳（已提交标准工程 `YanjianMobile.xcodeproj`，`SceneDelegate` 场景生命周期），由 App 内本地静态服务在 **BSD socket 内核层绑定 `127.0.0.1`** 的固定端口提供包内资源（`http://127.0.0.1:48217` 属安全上下文且 origin 固定，IndexedDB 跨重启稳定；已实测局域网 IP 访问被拒）；Token 存 **iOS Keychain**；内嵌原生分享扩展 target `YanjianShare`（`app.yanjian.mobile.ShareExtension`）。
 - **本机优先与凭证安全**：首屏采用 `void facade.start()` 立即渲染 IndexedDB 缓存收件箱、后台执行同步。同步 `CredentialPort` 通过「启动预读内存 + 串行写穿透队列」包装原生安全存储（`remembered: false` 只存内存，重启后需重登并清除原生槽位）。任何 Token 都不写入 WebView `localStorage`。
 - **OAuth 登录（网关与 GitHub App 零改动）**：全屏原生模态 WebView 加载 GitHub 授权，原生拦截现有 Pages 回调 URL（`https://king-ty.github.io/Yanjian/auth/callback`）而不加载 Pages，再由原生 HTTP 携带固定 `Origin: https://king-ty.github.io` 请求 `/auth/oauth/exchange`（窄命令 `oauth.exchange`）。与网页回调页共用纯函数 `exchangeOAuthCode`（PKCE/state 严格校验保留）。要让 `ghu_` OAuth 令牌能访问你的私有数据仓库，需把该 OAuth GitHub App 安装到对应私有仓库（GitHub App 按仓库安装的平台规则；也可改用粘贴 PAT 连接）。
+
+使用 iOS 模拟器 QA 驱动时，先确认页面已就绪再执行操作。遇到启动期间的 HTTP 400 等错误，`evalIos` 会抛出异常。仅自动重试只读的就绪检查。重复写入前先核实实际保存结果。
 
 ### 分享进收件箱
 
