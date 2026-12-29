@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import http from 'node:http';
+import { createGatewayAdminClient } from '../lib/app/gateway-admin-client.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,7 @@ import { runUploadBatches } from './e2e-upload-batches.mjs';
 import { runWorkspaceSwitch } from './e2e-workspace.mjs';
 import { runQualityE2E } from './e2e-quality.mjs';
 
+const mockOwnerToken = 'test-only-gateway-owner';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist-web');
 const shotDir = path.join(root,'test-results/screenshots');
@@ -156,12 +158,13 @@ async function runBrowser(browserType, name) {
     const legacy = 'https://research-desk.yanjian-lab.workers.dev';
     await page.route(legacy + '/**', route => { gatewayRequests.push(route.request().method()); return route.abort(); });
     await page.goto(siteUrl + '#settings', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', {name:/高级设置/}).click();
-    assert.equal(await page.getByPlaceholder('https://gateway.example.com').inputValue(), '');
+    await page.getByPlaceholder('your-name/research-desk').waitFor();
+    assert.equal(await page.getByPlaceholder('https://gateway.example.com').count(), 0);
+    assert.equal(await page.getByRole('button', {name:/高级设置|一键登录/}).count(), 0);
     await page.evaluate(gw => localStorage.setItem('yanjian.gateway.url.v1', gw), legacy);
     await page.reload({ waitUntil:'domcontentloaded' });
     await page.getByPlaceholder('your-name/research-desk').fill(fake.ownerRepo);
-    await page.getByPlaceholder('github_pat_…').fill('github_pat_fake_e2e_token_1234567890');
+    await page.getByPlaceholder('github_pat_…').fill(mockOwnerToken);
     await page.getByRole('button', { name: /验证并保存连接/ }).click();
 
     await page.getByText('已验证仓库权限并连接成功！').waitFor({ timeout: 20000 });
@@ -170,9 +173,8 @@ async function runBrowser(browserType, name) {
     await page.reload({ waitUntil:'domcontentloaded' });
     await page.getByText('已配置 Token',{exact:true}).waitFor();
     assert.equal(await page.getByTestId('agent-tokens-panel').count(),0);
-    await page.getByRole('button', {name:/高级设置/}).click();
-    assert.equal(await page.getByPlaceholder('https://gateway.example.com').inputValue(),legacy);
-    assert.equal(await page.getByTestId('agent-tokens-panel').count(),0);
+    assert.equal(await page.getByPlaceholder('https://gateway.example.com').count(),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('yanjian.gateway.url.v1')),legacy);
     assert.deepEqual(gatewayRequests, []);
     // Navigate via mobile bottom tab bar to inbox.
     await page.getByRole('navigation', { name: '移动端主导航' }).getByRole('link', { name: '收件箱' }).click();
@@ -432,7 +434,7 @@ async function runOAuthCallbackFlow(browserType) {
 
 
 async function runAgentTokenWebFlow(browserType) {
-  console.log('\n=== E2E Web Agent Token self-service [Chromium] ===');
+  console.log('\n=== E2E gateway API compatibility [Chromium] ===');
   const fake = await seedFake();
   const kvStore = new Map();
   const kv = {
@@ -472,7 +474,7 @@ async function runAgentTokenWebFlow(browserType) {
       const headers = init.headers || {};
       const auth = typeof headers.get === 'function' ? headers.get('authorization') : (headers.Authorization || headers.authorization);
       if (u === 'https://api.github.com/user') {
-        if (auth === 'Bearer github_pat_fake_e2e_token_1234567890') {
+        if (auth === 'Bearer ' + mockOwnerToken) {
           return new Response(JSON.stringify({ id: 11111 }), { status: 200 });
         }
         return new Response(JSON.stringify({ message: 'Bad credentials' }), { status: 401 });
@@ -490,7 +492,9 @@ async function runAgentTokenWebFlow(browserType) {
       AGT_KV: kv,
     };
 
+    let gatewayVisits = 0;
     await page.route(gwUrl + '/**', async (route) => {
+      gatewayVisits++;
       const req = route.request();
       const method = req.method();
       const cors = {
@@ -516,17 +520,40 @@ async function runAgentTokenWebFlow(browserType) {
 
     await page.goto(siteUrl + '#settings', { waitUntil: 'domcontentloaded' });
     await page.getByPlaceholder('your-name/research-desk').fill(fake.ownerRepo);
-    await page.getByPlaceholder('github_pat_…').fill('github_pat_fake_e2e_token_1234567890');
+    await page.getByPlaceholder('github_pat_…').fill(mockOwnerToken);
     await page.getByRole('button', { name: /验证并保存连接/ }).click();
     await page.getByText('已验证仓库权限并连接成功！').waitFor({ timeout: 20000 });
 
-    await page.getByRole('button', {name:/高级设置/}).click();
-    await page.getByPlaceholder('https://gateway.example.com').fill(gwUrl);
-    await page.getByRole('button', {name:'确认地址并启用网关'}).click();
-    await page.getByPlaceholder('chatgpt').fill('kimi');
-    await page.getByRole('button', { name: /生成新口令/ }).click();
-    await page.getByTestId('minted-token-box').waitFor({ timeout: 10000 });
-    const mintedToken = await page.getByTestId('minted-token-box').locator('input[readonly]').inputValue();
+    // Upgrading from a previously enabled gateway keeps GitHub working but
+    // must not implicitly forward a user's token to an invisible panel.
+    await page.evaluate(gw => localStorage.setItem('yanjian.gateway.approved.v2', gw), gwUrl);
+    await page.reload();
+    await page.getByText('已配置 Token', { exact: true }).waitFor();
+    assert.equal(await page.getByTestId('agent-tokens-panel').count(), 0);
+    assert.equal(await page.getByRole('button', {name:/一键登录|口令|网关/}).count(), 0);
+    assert.equal(gatewayVisits, 0);
+
+    // A separately integrated client can still call the owner API from
+    // an allowed origin. There is no management entry point in the app.
+    const admin = createGatewayAdminClient({
+      getGatewayUrl: () => gwUrl,
+      getOwnerToken: () => mockOwnerToken,
+      fetchImpl: async (url, init) => {
+        const result = await page.evaluate(async ({url, init})=>{
+          const res = await fetch(url, init);
+          return { status:res.status, body:await res.text() };
+        },{url,init});
+        return new Response(result.body, {status:result.status});
+      }
+    });
+    assert.deepEqual(await admin.listAgentTokens(), []);
+    const minted = await admin.mintAgentToken('kimi', 30);
+    const mintedToken = minted.token;
+    const rows = await admin.listAgentTokens();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].id, minted.id);
+    assert.equal(rows[0].agent, 'kimi');
+    assert.equal('token' in rows[0], false);
     assert.match(mintedToken, /^[A-Za-z0-9_-]{43}$/);
 
     // Use token directly against gateway: read today inbox and submit candidate.
@@ -550,23 +577,30 @@ async function runAgentTokenWebFlow(browserType) {
     );
     assert.equal(subRes.status, 201);
 
-    // Revoke in web UI -> row disappears and token returns 401.
-    const panel = page.getByTestId('agent-tokens-panel');
-    await panel.getByText('Agent · kimi').waitFor({ timeout: 10000 });
-    await panel.getByRole('button', { name: /吊销/ }).first().click();
-    await page.waitForFunction(() => !document.body.innerText.includes('Agent · kimi'), null, { timeout: 10000 });
+    await admin.revokeAgentToken(minted.id);
+    assert.deepEqual(await admin.listAgentTokens(), []);
     const afterRevoke = await handleGateway(
       new Request(gwUrl + '/api/agent/v1/inbox', { headers: { Authorization: 'Bearer ' + mintedToken } }),
       gwEnv,
       gwFetch,
     );
     assert.equal(afterRevoke.status, 401);
-    await page.getByRole('button', {name:'停用网关'}).click();
     assert.equal(await page.getByTestId('agent-tokens-panel').count(),0);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('yanjian.gateway.approved.v2')),null);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('yanjian.gateway.approved.v2')),gwUrl);
+    const visitsBeforeReconnect = gatewayVisits;
+    await page.getByPlaceholder('github_pat_…').fill(mockOwnerToken);
+    await page.getByRole('button', { name: /验证并保存连接/ }).click();
+    await page.getByText('已验证仓库权限并连接成功！').waitFor({ timeout: 20000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('yanjian.gateway.approved.v2')), null);
+    assert.equal(gatewayVisits, visitsBeforeReconnect);
+    await page.getByRole('button', { name: /断开并清除本机/ }).click();
+    await page.reload();
+    await page.getByRole('link', { name: '继续仅在本机使用' }).waitFor();
+    assert.equal(await page.getByTestId('agent-tokens-panel').count(), 0);
+    assert.equal(gatewayVisits, visitsBeforeReconnect);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log('E2E Web Agent Token self-service PASSED (browser mint -> token reads board & submits -> browser revoke -> 401)');
+    console.log('E2E gateway API compatibility PASSED (no management UI, API mint -> read & submit -> revoke -> 401)');
   } finally {
     await browser.close();
   }

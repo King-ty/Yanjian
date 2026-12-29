@@ -55,7 +55,8 @@ export function bridgeErrorText(err: unknown, tr: TrFn, fallback?: string): stri
     }
     return offlineText;
   }
-  if (!code && networkLikeMessage) return offlineText;
+  if (!code && (networkLikeMessage || message === '网络连接中断或超时'))
+    return offlineText;
 
   if (CANCEL_CODES.has(code)) return tr('已取消授权登录');
   if (code === 'invalid_args') return tr('填写内容格式有误，请检查后重试');

@@ -8,7 +8,9 @@
 
 Native phone shells are implemented and verified on simulators for all three platforms (source in repo). Since `v0.6.0`, GitHub Releases attach a **self-signed Android release APK** (installable directly on Android phones after allowing unknown-sources installs; future updates must be signed with the same keystore) and an **unsigned HarmonyOS HAP** (sign locally before installing — see signing notes below). **App store status (as of 2026-12-28)**: Huawei AppGallery formal release (full rollout) and public testing tracks were submitted for `0.7.4 (704)` and are still under review (not yet downloadable from the store; the formal release is configured to publish automatically upon approval). Huawei's agent-reminder service capability whitelist was approved on 2026-12-28 (restricted by the review decision to the agreed study-reminder use case), but current notifications use `WorkScheduler` plus local notifications and neither use nor declare that permission. iOS releases up to `v0.7.1` shipped simulator-only `.app` builds; **`v0.7.2` adds an unsigned device-only `arm64` `.ipa`** for SideStore/AltStore re-signing (no signed App Store/TestFlight binary is shipped, and no paid developer account is required — see the free iOS section below). The GitHub Pages mobile web app remains fully functional on its own and supports Safari Add to Home Screen.
 
-### Native shells, credentials & OAuth
+### Native shells and credentials
+
+The three native apps use the GitHub setup guide in Settings for new connections. There is no gateway address, OAuth button or agent token panel. Existing credentials remain usable. If they expire, create a new personal token. The OAuth bridge described below is retained for custom integrations.
 
 On HarmonyOS the network bridge, OAuth exchange and reminder checks use TaskPool. The task owns the native HTTP client from creation through cleanup. The existing host checks, redirect limits and timeouts still apply.
 
@@ -21,7 +23,7 @@ For QA bundles, set `YANJIAN_QA_REPO`, `YANJIAN_QA_REPO_ID` and optionally `YANJ
   - **Android** (`apps/mobile/android/`): pure Java WebView shell (`app.yanjian.mobile`, minSdk 26, targetSdk 36, declares `INTERNET`, `ACCESS_NETWORK_STATE` (required by JobScheduler network constraint), `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` permissions, cleartext disabled) loading `https://yanjian.local` via `shouldInterceptRequest` from app assets; tokens encrypted with **Android Keystore (AES/GCM)**; supports real `ACTION_SEND` share intents.
   - **iOS** (`apps/mobile/ios/`): Swift WKWebView shell (Xcode project `YanjianMobile.xcodeproj` committed; `SceneDelegate` scene lifecycle) served by an in-app static HTTP server on a BSD socket bound to **`127.0.0.1`** (`http://127.0.0.1:48217`, secure loopback context with stable origin for IndexedDB; kernel-verified unreachable from LAN IPs). Tokens in **iOS Keychain**. Embeds native Share Extension target `YanjianShare` (`app.yanjian.mobile.ShareExtension`).
 - **Local-first & credentials**: first render uses `void facade.start()` so cached IndexedDB inbox renders immediately while sync runs in background. Synchronous `CredentialPort` wraps native storage via preload-to-memory + serial write-through queue (`remembered: false` stays in memory only and clears the native slot). Tokens never land in WebView `localStorage`.
-- **OAuth with zero gateway changes**: native full-screen modal WebView loads GitHub OAuth and intercepts the existing Pages callback URL (`https://king-ty.github.io/Yanjian/auth/callback`) without loading Pages, then native HTTP calls `/auth/oauth/exchange` with fixed `Origin: https://king-ty.github.io` (`oauth.exchange` narrow command). Shares pure `exchangeOAuthCode` with the web callback page; PKCE/state validation stays strict. Requires the OAuth GitHub App to be installed on your private data repository for `ghu_` OAuth tokens to access that repo (GitHub App installation scope rule — or connect via PAT).
+- **OAuth integration API**: native full-screen modal WebView loads GitHub OAuth and intercepts the existing Pages callback URL (`https://king-ty.github.io/Yanjian/auth/callback`) without loading Pages, then native HTTP calls `/auth/oauth/exchange` with fixed `Origin: https://king-ty.github.io` (`oauth.exchange` narrow command). Shares pure `exchangeOAuthCode` with the web callback page; PKCE/state validation stays strict. Requires the OAuth GitHub App to be installed on your private data repository for `ghu_` OAuth tokens to access that repo (GitHub App installation scope rule — or connect via PAT).
 
 When using the iOS simulator QA driver, wait for a successful page readiness check before sending actions. `evalIos` rejects HTTP errors, including a 400 response during startup. Only retry a read-only readiness check. Verify the saved state before repeating a write.
 
@@ -89,7 +91,9 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
 
 三端原生薄壳均已实现并在各自模拟器完成初步实测（源码已在本仓库中）。自 `v0.6.0` 起，GitHub Release 附带**自签名的 Android release APK**（手机开启「允许安装未知来源应用」后可直接安装；后续升级必须用同一把 keystore 签名）和**未签名的鸿蒙 HAP**（需自行签名后安装，见下方签名说明）。**应用商店状态（截至 2026-12-28）**：华为 AppGallery 的「正式上架（全网发布）」与「公开测试」均已提交 `0.7.4 (704)`，目前仍在审核中（商店内暂不可下载；正式版已设为「审核通过立即上架」，过审后由华为自动发布）。鸿蒙「代理提醒」服务白名单能力已于同日获批（官方约束仅限申请约定的学习类提醒场景），但当前通知架构走 `WorkScheduler` + 本地通知，不使用也不声明该能力权限。`v0.7.1` 及以前只提供 iOS 模拟器包；**`v0.7.2` 起额外提供未签名的真机 `arm64` `.ipa`** 供 SideStore/AltStore 用用户自己的免费 Apple ID 自签（不提供已签名的 App Store/TestFlight 包，也不需要付费开发者账号——见下方「免费 Apple 开发者账号下的 iOS 使用方式」）。GitHub Pages 上的手机网页版本身仍完整可用，并支持 Safari「添加到主屏幕」全屏使用。
 
-### 原生薄壳、凭证与 OAuth
+### 原生薄壳与凭证
+
+三端新建连接时均使用「设置」中的 GitHub 令牌配置教程。网关地址、OAuth 登录按钮和 Agent 口令管理面板已从界面移除。已有连接继续使用，凭据到期后可换用新的个人令牌。下文的 OAuth 桥接能力保留给自行接入的开发者。
 
 鸿蒙网络桥、OAuth 交换与提醒检查在 TaskPool 中创建、使用并释放 HTTP 客户端。地址校验、重定向和超时限制保持不变。
 

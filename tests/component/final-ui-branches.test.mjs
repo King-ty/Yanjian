@@ -16,7 +16,6 @@ import {
 } from '../helpers/react-env.mjs';
 import { createMockController } from '../helpers/mock-controller.mjs';
 import { ControllerContext } from '../../hooks/controller-context.tsx';
-import AgentTokensPanel from '../../components/agent-tokens-panel.tsx';
 import InboxWorkspace from '../../components/inbox-workspace.tsx';
 import LibraryWorkspace from '../../components/library-workspace.tsx';
 import { GitHubSection } from '../../components/settings/github-section.tsx';
@@ -31,36 +30,6 @@ function inputByLabel(scope, labelText) {
   assert.ok(lab, 'label not found: ' + labelText);
   return lab.querySelector('input, select, textarea');
 }
-
-test('AgentTokensPanel mint failure, revoke failure and minted token onFocus select callbacks', async (t) => {
-  t.after(cleanupDom);
-  let mintFail = true;
-  const { controller } = createMockController(
-    { githubConnected: true, gatewayUrl: 'https://gw.example' },
-    {
-      listAgentTokens: async () => [{ id: 'rowid1234567890', agent: 'kimi', createdAt: 1, expiresAt: 0 }],
-      mintAgentToken: async () => {
-        if (mintFail) throw new Error('签发接口报错XYZ');
-        return { token: 'a'.repeat(43), id: 'h'.repeat(43), agent: 'kimi', expiresAt: 0 };
-      },
-      revokeAgentToken: async () => { throw new Error('吊销接口报错XYZ'); },
-    },
-  );
-  await renderInDom(wrap(controller, React.createElement(AgentTokensPanel)));
-  await waitFor(() => textOf(document.body).includes('Agent · kimi'), 2500, 'initial token list loaded');
-
-  await clickEl(findButton('生成新口令'));
-  await waitFor(() => textOf(document.body).includes('签发接口报错XYZ'), 2500, 'mint error message shown');
-
-  mintFail = false;
-  await clickEl(findButton('生成新口令'));
-  await waitFor(() => Boolean(document.querySelector('input[readonly], input[value*="aaaaaaaa"]')), 2500, 'minted token input appears');
-  const tokenInput = document.querySelector('input[readonly]') || [...document.querySelectorAll('input')].find((i) => i.value === 'a'.repeat(43));
-  assert.ok(tokenInput, 'token input exists');
-  await actFlush(() => { tokenInput.focus(); });
-  await clickEl(findButton('吊销'));
-  await waitFor(() => textOf(document.body).includes('吊销接口报错XYZ'), 2500, 'revoke error message shown');
-});
 
 test('InboxWorkspace detail dialog onAccepted closes dialog and shows undo', async (t) => {
   t.after(cleanupDom);

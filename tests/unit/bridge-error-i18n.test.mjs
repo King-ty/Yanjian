@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { SyncError } from '../../lib/sync/errors.ts';
 import assert from 'node:assert/strict';
 import { createI18n } from '../../lib/i18n/index.ts';
 import { bridgeErrorText } from '../../lib/i18n/errors.ts';
@@ -6,6 +7,12 @@ import { MobileBridgeError } from '../../lib/platform/mobile/bridge.ts';
 
 const zh = createI18n('zh-CN').tr;
 const en = createI18n('en').tr;
+
+test('direct GitHub setup and native errors give the same localized offline guidance',()=>{
+  const direct = new SyncError('retry', '网络连接中断或超时', {status:0});
+  const native = new MobileBridgeError('network_failed', 'Native operation failed');
+  for(const tr of [zh,en]) assert.equal(bridgeErrorText(direct,tr),bridgeErrorText(native,tr));
+});
 
 test('bridgeErrorText localizes network_failed bridge errors with Native operation failed in zh and en', () => {
   const err = new MobileBridgeError('network_failed', 'Native operation failed');

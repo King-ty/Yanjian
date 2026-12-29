@@ -2,6 +2,12 @@
 
 本文是仓库测试的单一参考入口。`AGENTS.md` 保存给编码 Agent 的硬性规则，`CONTRIBUTING.md` 保存 PR 提交要求，具体分层职责、写法模板、覆盖率算法口径、真环境实测记录与已知未覆盖清单以本文为准。
 
+## GitHub 直连与旧版兼容
+
+网页和手机端都从个人令牌教程开始。新安装、已保存旧地址及曾经确认网关的配置，均需核对设置中没有网关、OAuth 登录或口令管理控件。保留并复测用户已保存的 GitHub 连接，打开设置和同步时对网关请求数应为零。中英文教程需覆盖 GitHub 链接、单库授权、读写权限、表单示例与常见错误，展开教程不应请求外部页面。
+
+Chromium 用键盘展开教程，检查两个链接和排错入口的焦点顺序、控件名称及文字对比度。WebKit 验证触摸入口。重新保存个人令牌清除本机旧网关授权，断开后重启应继续保持离线。OAuth 回调和网关管理使用独立兼容测试。下文历史实测中涉及设置页旧入口的步骤仅适用于对应旧版本。
+
 ## 鸿蒙网络请求
 
 在独立的鸿蒙模拟器上，首次同步大库时同时观察界面交互与下载进度。系统可能在创建请求时同步查询代理信息。发生应用冻结时，检查主线程堆栈是否停在网络桥的请求入口，并核对重新启动后暂存文件能否继续复用。项目检查会拒绝网络桥直接创建客户端，以及绕过 TaskPool 调用请求函数的改动。静态检查不能代替原生构建和模拟器回归。
@@ -156,7 +162,7 @@ E2E_ONLY=a11y-keyboard,visual-layout npm run test:e2e
 | `workspace` | 两个模拟私库、双标签页、断开后 A → B → A、刷新及远端文件核对。配合 `node --test tests/unit/workspace-identity.test.mjs` 检查切分支、重命名、并发连接及旧缓存恢复 | Chromium |
 | `chromium` / `webkit` | 手机 390×844 收件箱筛选/忽略/撤销标签/收录/库内删除恢复/about 跳转/页面无溢出/CLI verify | Chromium / WebKit |
 | `oauth` | 静态回调页 → PKCE 换码 → 保存令牌与仓库 → 自动首次同步渲染候选（refresh_token 不外传） | Chromium |
-| `agent-token` | 网页自助签发口令 → 口令读白板并投递候选 → 网页吊销 → 再访问 401 | Chromium |
+| `agent-token` | 已授权的旧版配置不产生后台请求，独立管理客户端签发口令，读白板、投递、吊销后再访问返回 401 | Chromium |
 | `edit-conflict` | 库内编辑标题/加星自动同步落库 → 关闭自动同步造本机脏改动 + 外部同字段远端提交 → 手动同步触发冲突横幅 → 冲突页对比与选边 → 同步后私库通过 `library.mjs verify` | Chromium |
 | `external-push` | Zotero 验证保存出收藏夹下拉、选收藏夹、开 autoPush 收录自动推送且带 `Zotero-API-Key`；Obsidian 私库自动补 repoId、GraphQL 写入带 `yanjian_id` 笔记、深链提示；Zotero 401 报错不回滚已存记录 | Chromium |
 | `deeplink` | 55 条正式库分页窗口（50 → 加载更多 55）、`#library?record=Q1` 深链打开并关闭弹窗回 `#library`、**320px 宽度五页签（含 `#stats`）零横向溢出** | Chromium |

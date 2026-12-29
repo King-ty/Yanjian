@@ -273,15 +273,11 @@ export async function runI18nDarkFlow({ chromium, siteUrl }) {
     await patLink.waitFor({ state: 'visible', timeout: 10000 });
     assert.ok((await patLink.getAttribute('href')).includes('/Yanjian/privacy.html'));
 
-    await dp.getByRole('button', { name: /高级设置/ }).click();
-    const oauthLink = dp.locator('[data-testid="oauth-privacy-link"]');
-    await oauthLink.waitFor({ state: 'visible', timeout: 10000 });
-    assert.ok((await oauthLink.getAttribute('href')).includes('/Yanjian/privacy.html'));
-
-    await dp.getByPlaceholder('https://gateway.example.com').fill('https://gateway-offline.example.com');
-    await dp.getByRole('button', { name: '确认地址并启用网关', exact: true }).click();
-    await dp.getByRole('button', { name: '使用 GitHub 一键登录', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
-    await dp.getByRole('button', { name: '使用 GitHub 一键登录', exact: true }).click();
+    assert.equal(await dp.locator('[data-testid="oauth-privacy-link"]').count(), 0);
+    assert.equal(await dp.getByPlaceholder('https://gateway.example.com').count(), 0);
+    await dp.getByPlaceholder('your-name/research-desk').fill('example-owner/reading');
+    await dp.getByPlaceholder('github_pat_…').fill('github_pat_offline_synthetic');
+    await dp.getByRole('button', { name: '验证并保存连接', exact: true }).click();
     await dp.waitForFunction(
       () => document.body.innerText.includes('离线时本机数据与演示功能仍可正常使用') && !document.body.innerText.includes('Native operation failed'),
       null,
@@ -291,7 +287,7 @@ export async function runI18nDarkFlow({ chromium, siteUrl }) {
     await demoCtx.close();
 
     assert.deepEqual(errors, [], 'no uncaught page errors during dark/i18n flows');
-    console.log('E2E dark mode & Chinese/English i18n PASSED (system follow, persistence, Chinese stored tag values, WCAG contrast in dark-en, 320px no overflow, local demo zero-network triage, privacy links, offline login localized error)');
+    console.log('E2E dark mode & Chinese/English i18n PASSED (system follow, persistence, Chinese stored tag values, WCAG contrast in dark-en, 320px no overflow, local demo zero-network triage, privacy link, localized offline token verification error)');
   } finally {
     await browser.close();
   }
