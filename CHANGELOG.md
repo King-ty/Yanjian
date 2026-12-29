@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Preserve binary pack responses on HarmonyOS. 鸿蒙首次同步通过二进制通道接收浅克隆数据。
+
 - Enable depth-one imports through the iOS bridge. iOS 初次载入支持深度为 1 的只读浅克隆。
 
 - Verify a depth-one pack on Android first import. Android 首次导入支持深度为 1 的只读浅克隆，保留逐个文件恢复。
