@@ -6,6 +6,7 @@ export class LockBusyError extends Error {
 }
 
 export interface SyncLock {
+  forWorkspace?(key: string): SyncLock;
   run<T>(work: () => Promise<T>): Promise<T>;
 }
 
@@ -22,6 +23,7 @@ export function createNavigatorLock(
   manager?: LockManagerLike | null,
 ): SyncLock {
   return {
+    forWorkspace: (key) => createNavigatorLock(name + ':' + key, manager),
     async run<T>(work: () => Promise<T>): Promise<T> {
       const mgr =
         manager !== undefined
@@ -48,10 +50,11 @@ const chains = new Map<string, Promise<unknown>>();
 
 function memoryFallback<T>(name: string, work: () => Promise<T>): Promise<T> {
   const prev = chains.get(name) || Promise.resolve();
-  const next = prev.catch(() => {}).then(work);
-  chains.set(
-    name,
-    next.catch(() => {}),
-  );
+  const next = prev.then(work);
+  function release() {
+    if (chains.get(name) === tail) chains.delete(name);
+  }
+  const tail = next.then(release, release);
+  chains.set(name, tail);
   return next;
 }

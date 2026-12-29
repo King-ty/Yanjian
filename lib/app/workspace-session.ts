@@ -90,6 +90,8 @@ export function createWorkspaceSession(deps: {
       if (active && this.read(slot).token) platform.credentials.clear(slot);
     },
   };
+  // Sync and restore share one lock per verified workspace, even across tabs.
+  const lock = (key && platform.syncLock.forWorkspace?.(key)) || platform.syncLock;
   const syncCoord = createSyncCoordinator({
     store,
     getTransport() {
@@ -101,7 +103,7 @@ export function createWorkspaceSession(deps: {
         fetchImpl: guardedFetch,
       });
     },
-    lock: platform.syncLock,
+    lock,
     getBranch: () => connection.branch,
     getExpectedRepoId: () => connection.expectedRepoId,
     canAutoSync: () => active && !!key && !!githubToken() && deps.allowed(),
@@ -173,6 +175,7 @@ export function createWorkspaceSession(deps: {
   return {
     store,
     key,
+    lock,
     credentials,
     actions,
     external,

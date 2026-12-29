@@ -1,5 +1,5 @@
 import type { LocalStore, Platform } from '../types.ts';
-import type { SyncLock } from '../locks.ts';
+import { createNavigatorLock } from '../locks.ts';
 import { createConnectionConfigStore } from '../../app/connection-config.ts';
 import type { StorageLike, AppConfigDefaults } from '../../app/types.ts';
 import { createNativeFetch } from './http.ts';
@@ -13,20 +13,6 @@ import {
 } from './credentials.ts';
 
 const ALLOWED_OPEN_SCHEMES = new Set(['https:', 'zotero:', 'obsidian:']);
-
-function createMobileSyncLock(): SyncLock {
-  let chain: Promise<unknown> = Promise.resolve();
-  return {
-    run<T>(work: () => Promise<T>): Promise<T> {
-      const next = chain.then(() => work());
-      chain = next.then(
-        () => undefined,
-        () => undefined,
-      );
-      return next;
-    },
-  };
-}
 
 export async function createMobilePlatform(deps: {
   workspace: LocalStore;
@@ -79,7 +65,7 @@ export async function createMobilePlatform(deps: {
       const clean = name.replace(/[^\w.-]/g, '_').slice(0, 80) || 'yanjian-export.json';
       await exportMobileBackup(deps.bridgeCall, clean, contents, type, deps.randomUUID);
     },
-    syncLock: createMobileSyncLock(),
+    syncLock: createNavigatorLock('yanjian-mobile-sync', null),
     now: () => Date.now(),
     notifications: createMobileNotificationPort(deps.bridgeCall),
   };

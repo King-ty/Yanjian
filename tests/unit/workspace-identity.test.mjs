@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createNavigatorLock, LockBusyError} from '../../lib/platform/locks.ts';
 import assert from 'node:assert/strict';
 import { createAppFacade } from '../../lib/app/app-facade.ts';
 import { createCredentialStore } from '../../lib/platform/credentials.ts';
@@ -96,6 +97,83 @@ test('late remote results cannot change a switched workspace or redirect to the 
   assert.equal(B.readFileAtHead('records/note/SLOW_A.md'),null);
   await connect(facade,A);
   assert.ok(A.readFileAtHead('records/note/SLOW_A.md'));
+});
+
+function testLockManager() {
+  const active = new Set();
+  return {
+    async request(name, options, callback) {
+      assert.equal(options.ifAvailable, true);
+      if (active.has(name)) return callback(null);
+      active.add(name);
+      try { return await callback({ name }); }
+      finally { active.delete(name); }
+    },
+  };
+}
+
+test('first sync of another branch can complete before a late commit receipt', async (t) => {
+  const { A, facade, platform } = setup();
+  A.branches.set('draft', A.head());
+  platform.syncLock = createNavigatorLock('branch-qa', testLockManager());
+  t.after(await facade.start());
+  await connect(facade, A);
+  await facade.actions.saveRecord(note('FIRST'));
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  A.hooks.beforeCommitMutation = async () => { entered.resolve(); await release.promise; };
+  const pending = facade.syncNow();
+  try {
+    await entered.promise;
+    await connect(facade, A, 'draft');
+    assert.ok(facade.getState().lastSyncedAt, 'first sync must have completed');
+    assert.deepEqual(ids(facade), ['NOTE_A']);
+  } finally {
+    release.resolve();
+    await pending;
+  }
+  assert.deepEqual(ids(facade), ['NOTE_A']);
+  assert.equal(facade.getState().lastError, null);
+  await connect(facade, A);
+  assert.deepEqual(ids(facade), ['FIRST','NOTE_A']);
+});
+
+test('restore and sync in one verified workspace share the same cross-tab lock', async (t) => {
+  const { A, facade, platform } = setup();
+  const manager = testLockManager();
+  platform.syncLock = createNavigatorLock('restore-qa', manager);
+  t.after(await facade.start());
+  await connect(facade, A);
+  await facade.createLocalSnapshot();
+  const [point] = await facade.listLocalSnapshots();
+  await facade.actions.saveRecord(note('KEEP'));
+  const p = await facade.previewRestore({snapshot: point.id}, 'replace');
+  const other = createNavigatorLock('restore-qa', manager).forWorkspace(facade.getState().workspaceKey);
+  await other.run(async () => {
+    await assert.rejects(facade.confirmRestore(p.id), LockBusyError);
+    const before = A.requestLog.length;
+    await facade.syncNow();
+    assert.equal(A.requestLog.length, before);
+  });
+  assert.deepEqual(ids(facade), ['KEEP', 'NOTE_A']);
+  await facade.syncNow();
+  assert.ok(A.readFileAtHead('records/note/KEEP.md'));
+});
+
+test('in-page fallback serializes one workspace through a rejection and lets other branches proceed', async () => {
+  const root = createNavigatorLock('phone-qa', null);
+  const alpha = root.forWorkspace('alpha');
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  const order = [];
+  const pending = alpha.run(async () => { order.push(1); entered.resolve(); await release.promise; throw Error('discard'); });
+  await entered.promise;
+  const same = root.forWorkspace('alpha').run(async () => order.push(3));
+  const other = root.forWorkspace('beta').run(async () => order.push(2));
+  await other;
+  assert.deepEqual(order, [1,2]);
+  release.resolve();
+  await assert.rejects(pending, /discard/);
+  await same;
+  assert.deepEqual(order, [1,2,3]);
 });
 
 test('two connection attempts finishing in reverse order keep the last requested repo', async t=>{
