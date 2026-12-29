@@ -202,6 +202,7 @@ async function main() {
   if (!rootEl) throw new Error('Missing #root');
   const notifyCoord = createNotificationCoordinator({
     port: platform.notifications!,
+    backgroundChecks: info.platform !== 'ios',
     storage: window.localStorage,
     getRepoConfig: () => {
       const c = connectionStore.getConnection();

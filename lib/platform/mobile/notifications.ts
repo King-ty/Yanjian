@@ -104,7 +104,11 @@ export function createMobileNotificationPort(
 ): NotificationPort {
   return {
     async status() {
-      const raw = await bridgeCall('notifications.status', {}, { timeoutMs: 15_000 });
+      const raw = await bridgeCall(
+        'notifications.status',
+        { summaryOnly: true },
+        { timeoutMs: 15_000 },
+      );
       return statusFromRaw(raw);
     },
     async requestPermission() {
