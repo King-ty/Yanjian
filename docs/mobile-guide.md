@@ -25,7 +25,7 @@ When using the iOS simulator QA driver, wait for a successful page readiness che
 
 **HarmonyOS export.** Choose the destination in the system document picker. The host writes the single selected file. It keeps the location private and requests no general file access.
 
-**Backup errors.** The export button stays busy until native storage replies. The current mobile bridge accepts up to 5 MiB per JSON archive. Keep local snapshots until you have verified an exported copy. Explicit cancellation is safe to retry.
+**Backup errors.** The export button stays busy until native storage replies. Archives over 5 MiB cross the native bridge in ordered parts. The app checks each byte count and opens the system picker once for the completed JSON file. The limits are 50,000 files, 64 MiB of source data and 128 MiB of archive data. Allow space for a temporary copy and the destination. Keep local snapshots until you have verified an exported copy. Explicit cancellation is safe to retry.
 
 **iOS export.** Choose a folder in Files for a backup or a history snapshot. The system copies the JSON file to your chosen destination. The app removes its temporary copy on completion or cancellation. To verify a backup, select it again in Settings and preview the differences.
 
@@ -102,7 +102,7 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
 
 **鸿蒙导出。** 在系统文档选择器中指定保存位置。原生端只写入选定的单个文档，文件地址不会传给页面，无需申请通用文件访问权限。
 
-**备份异常。** 导出期间按钮会等待系统返回结果。当前手机端支持不超过 5 MiB 的 JSON 归档，确认外部文件可用前请保留本机快照。主动取消后可以重试。
+**备份异常。** 导出期间按钮会等待系统返回结果。超过 5 MiB 的归档会分段传给系统，逐段核对字节数。全部到齐后只打开一次保存窗口，得到一个 JSON 文件。备份最多包含 50,000 个文件，原始内容上限 64 MiB，归档上限 128 MiB。请为临时副本和保存位置预留空间，确认外部文件可用前保留本机快照。主动取消后可以重试。
 
 **iOS 导出。** 导出当前资料或历史快照时，在“文件”中选择目标文件夹。系统将 JSON 复制到所选位置，完成或取消后应用会清理临时副本。可以回到设置选取刚刚保存的文件，预览差异来核对备份。
 

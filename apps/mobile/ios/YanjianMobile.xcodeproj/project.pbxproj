@@ -11,6 +11,7 @@
 		230291F30752160A4C3E0BE8 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949F310BC3BEB0856A1AA3E5 /* AppDelegate.swift */; };
 		6069CCC3920DC96AD3BA2C16 /* LoopbackServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35FD9693FF9B85E96C922238 /* LoopbackServer.swift */; };
 		7EA6913808C1F7DBC4A42BA0 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951B8A4E6DBA895CB505EE19 /* KeychainStore.swift */; };
+		52F0A7D327DE896AE012CA34 /* BackupParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BAC2D6B006E92245F72A8D1 /* BackupParts.swift */; };
 		8B5E312F7FFA6566619E8D3D /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C56AF1120249870E6985B8 /* NativeBridge.swift */; };
 		9CDE3382E5356F8E6FA44C9B /* HttpBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 289D56C394CF13EEC4597418 /* HttpBridge.swift */; };
 		B9927BCEC80A1C3832AFC114 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 274D758B22428704AA729B6C /* ViewController.swift */; };
@@ -45,6 +46,7 @@
 		951B8A4E6DBA895CB505EE19 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		A1C70A3FB96B29BBAC5D91A2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A345281A94EB8796E042650D /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = Resources/web; sourceTree = SOURCE_ROOT; };
+		6BAC2D6B006E92245F72A8D1 /* BackupParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupParts.swift; sourceTree = "<group>"; };
 		E5C56AF1120249870E6985B8 /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
 		B7E10C3A92F44D8E9A1B2C30 /* NotificationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationBridge.swift; sourceTree = "<group>"; };
 		1A00000000000000000000A1 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
@@ -65,6 +67,7 @@
 				951B8A4E6DBA895CB505EE19 /* KeychainStore.swift */,
 				35FD9693FF9B85E96C922238 /* LoopbackServer.swift */,
 				0F4F9220CC566417C78E2E7F /* main.swift */,
+				6BAC2D6B006E92245F72A8D1 /* BackupParts.swift */,
 				E5C56AF1120249870E6985B8 /* NativeBridge.swift */,
 				B7E10C3A92F44D8E9A1B2C30 /* NotificationBridge.swift */,
 				1A00000000000000000000A2 /* ShareQueueStore.swift */,
@@ -213,6 +216,7 @@
 				9CDE3382E5356F8E6FA44C9B /* HttpBridge.swift in Sources */,
 				7EA6913808C1F7DBC4A42BA0 /* KeychainStore.swift in Sources */,
 				6069CCC3920DC96AD3BA2C16 /* LoopbackServer.swift in Sources */,
+				52F0A7D327DE896AE012CA34 /* BackupParts.swift in Sources */,
 				8B5E312F7FFA6566619E8D3D /* NativeBridge.swift in Sources */,
 				C6D29A417B3E4F5A8C9D0E21 /* NotificationBridge.swift in Sources */,
 				1A00000000000000000000B3 /* ShareQueueStore.swift in Sources */,

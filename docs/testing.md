@@ -2,6 +2,14 @@
 
 本文是仓库测试的单一参考入口。`AGENTS.md` 保存给编码 Agent 的硬性规则，`CONTRIBUTING.md` 保存 PR 提交要求，具体分层职责、写法模板、覆盖率算法口径、真环境实测记录与已知未覆盖清单以本文为准。
 
+## 手机端备份传输
+
+运行 `node --test tests/unit/mobile-backup-transfer.test.mjs tests/unit/mobile-bridge.test.mjs` 验证单次导出、跨 Unicode 字符边界分段、错误回执、旧壳拒绝、取消和超限。大归档沿用 `exportText`。每段的 `transfer`、`total` 和 UTF-8 字节偏移必须匹配，单段不超过 1 MiB。缺段、重复和次序错误都不能打开系统保存窗口。原生端只将完整归档交给系统，放弃传输时清理临时副本。
+
+运行 `node --test tests/unit/harmony-backup-document.test.mjs` 检查鸿蒙文档写入。该测试以替身模拟系统文件和选择器，检查分段保存跳过空占位符编码、最后一段按实际长度写入，并拒绝短写或提前读完的文件。
+
+在三个专用模拟器上分别导出一份超过 5 MiB 的合成资料。先取消，再重试保存。要求每次只打开一个系统窗口，命令行校验通过，重新导入后核对文件数量、正文和报告。用错误偏移和未完成的归档请求保存，核对拒绝结果。证据只记录数量、错误类别和校验结果，不附文件路径或归档正文。
+
 ## 快速回归和版本对照
 
 审核性能使用 `npm run bench:triage`，快速核对可加 `-- --quick`。在 Node 内存、Chromium 和 WebKit 临时 IndexedDB 中分别投递 41、800、1,600、8,000 条虚构推荐，每档三次冷启动、每次连续忽略三条。要求冷启动每条只计算一次编号，热操作不重复计算且每次只发布一份新列表。测量从应用动作调用到订阅者看到新状态，未计布局和绘制。原始结果保存于 `test-results/triage/<提交号>.json`。如需与旧代码比较，可将两个 benchmark-triage 脚本复制到可信的旧版本，在相同依赖和硬件上使用 `node scripts/benchmark-triage-runner.mjs --baseline` 记录旧数据。该选项只供采集基线。

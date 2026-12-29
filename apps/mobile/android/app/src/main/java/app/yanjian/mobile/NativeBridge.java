@@ -11,6 +11,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -43,6 +44,7 @@ public final class NativeBridge {
     private final MainActivity activity;
     private final WebView mainWebView;
     private final SecureStore store;
+    private final BackupParts backupParts;
     private final ExecutorService pool = Executors.newFixedThreadPool(8);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<String> sharedUrls = new ArrayList<>();
@@ -52,6 +54,7 @@ public final class NativeBridge {
         this.activity = activity;
         this.mainWebView = mainWebView;
         this.store = new SecureStore(activity);
+        this.backupParts = new BackupParts(activity.getCacheDir(), main);
     }
 
     public void updateMainUrl(String url) {
@@ -165,40 +168,68 @@ public final class NativeBridge {
                 return new JSONObject().put("urls", arr).put("texts", new org.json.JSONArray());
             }
             case "exportText": {
-                String name = args.optString("filename", "");
-                String content = args.optString("content", "");
-                if (!name.matches("[A-Za-z0-9_-][A-Za-z0-9._-]{0,74}\\.json") || content.length() > 5 * 1024 * 1024) {
-                    throw new Exception("invalid_args");
+                boolean staged = args.has("phase");
+                if (staged && !"save".equals(args.optString("phase"))) {
+                    if (!"abort".equals(args.optString("phase"))) {
+                        CompletableFuture<Boolean> allowed = new CompletableFuture<>();
+                        main.post(() -> allowed.complete(activity.onBackupPage()));
+                        if (!allowed.get(10, TimeUnit.SECONDS)) throw new Exception("invalid_args");
+                    }
+                    return backupParts.part(args);
                 }
-                CompletableFuture<Uri> choice = new CompletableFuture<>();
-                main.post(() -> activity.chooseBackupDestination(name, choice));
-                Uri uri;
-                try {
-                    uri = choice.get(270, TimeUnit.SECONDS);
-                } catch (TimeoutException te) {
-                    choice.cancel(false);
-                    throw new Exception("timeout");
-                } catch (InterruptedException ie) {
-                    choice.cancel(false);
-                    Thread.currentThread().interrupt();
-                    throw new Exception("cancelled");
-                } catch (java.util.concurrent.ExecutionException ee) {
-                    throw new Exception("storage_unavailable");
+                String name = args.optString(staged ? "exportName" : "filename");
+                if (!name.matches("[A-Za-z0-9_-][A-Za-z0-9._-]{0,74}\\.json")) throw new Exception("invalid_args");
+                if (!staged) {
+                    if (!(args.opt("content") instanceof String)) throw new Exception("invalid_args");
+                    byte[] bytes = args.getString("content").getBytes(StandardCharsets.UTF_8);
+                    if (bytes.length == 0 || bytes.length > 5 * 1024 * 1024) throw new Exception("invalid_args");
+                    return saveBackup(name, bytes, null);
                 }
-                if (uri == null) throw new Exception("cancelled");
-                // The system grants this one document. Never pass its URI back into page scripts.
-                try (OutputStream stream = activity.getContentResolver().openOutputStream(uri, "wt")) {
-                    if (stream == null) throw new IOException();
-                    stream.write(content.getBytes(StandardCharsets.UTF_8));
-                    stream.flush();
-                } catch (IOException | RuntimeException e) {
-                    throw new Exception("storage_unavailable");
+                try (RandomAccessFile source = backupParts.take(args)) {
+                    return saveBackup(name, null, source);
                 }
-                return new JSONObject().put("ok", true);
             }
             default:
                 throw new Exception("unknown_command");
         }
+    }
+
+    void cancelBackup() {
+        backupParts.clear();
+    }
+
+    private JSONObject saveBackup(String name, byte[] bytes, RandomAccessFile source) throws Exception {
+        CompletableFuture<Uri> choice = new CompletableFuture<>();
+        main.post(() -> activity.chooseBackupDestination(name, choice));
+        Uri uri;
+        try {
+            uri = choice.get(270, TimeUnit.SECONDS);
+        } catch (TimeoutException te) {
+            choice.cancel(false);
+            throw new Exception("timeout");
+        } catch (InterruptedException ie) {
+            choice.cancel(false);
+            Thread.currentThread().interrupt();
+            throw new Exception("cancelled");
+        } catch (java.util.concurrent.ExecutionException ee) {
+            throw new Exception("storage_unavailable");
+        }
+        if (uri == null) throw new Exception("cancelled");
+        // The system grants this one document. Never pass its URI back into page scripts.
+        try (OutputStream stream = activity.getContentResolver().openOutputStream(uri, "wt")) {
+            if (stream == null) throw new IOException();
+            if (source == null) {
+                stream.write(bytes);
+            } else {
+                byte[] buffer = new byte[64 * 1024];
+                int n;
+                while ((n = source.read(buffer)) != -1) stream.write(buffer, 0, n);
+            }
+            stream.flush();
+        } catch (IOException | RuntimeException e) {
+            throw new Exception("storage_unavailable");
+        }
+        return new JSONObject().put("ok", true);
     }
 
     private void reply(String id, boolean ok, Object data, String code, String message) {
