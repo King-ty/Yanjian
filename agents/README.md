@@ -17,6 +17,12 @@ MCP 的 `yanjian_relations` 接受相同的 `id`、`offset`、`limit` 与可选 
 
 查询为只读。新路径和旧路径都能查询，尚未进入索引的补投也会计入。GitHub 读取锁定一次调用的版本。本地目录遵循不可变报告的约定。相同日期和完整任务名的报告在平铺路径和日期目录之间移动时，沿用原有索引，读取入选原文时核对内容。新增内容需用新的报告名。请勿在查询期间手改原件。在没有索引的旧资料库或补投过多时，先由所有者同步，或在已备份的本地副本按[重建说明](../docs/library-index.md)执行维护。详见[网关参数](../docs/agent-api.md)与[研究 Skill](../skills/yanjian-research/SKILL.md)。
 
+## 只读排查收件箱提醒
+
+用户主动分享后，按[排查 Skill](../skills/yanjian-diagnostics/SKILL.md)查询最新脱敏报告。使用本地副本或直连私库，网关不提供此入口。运行 `node agents/cli.mjs diagnostics --platform=android`。按需换成 `ios` 或 `harmonyos`，省略参数则取所有平台中最新的一份。
+
+结果为 `available`、`missing` 或 `stale`（生成超过 7 天）。权限不足、时间超前超过 5 分钟、格式错误或超过 16 KiB 时返回错误。只接受平台和时间与文件名一致的白名单字段，每份最多 20 条检查。普通研究查询不会返回这些报告。该命令无法读取设备本地的检查历史，也不会发起上传。
+
 ## 30 秒试用
 
 在代码库根目录运行以下命令。第一组不需要网络或任何账户。
@@ -65,6 +71,7 @@ YANJIAN_ALLOW_SUBMIT=1 node agents/cli.mjs submit < agents/example.json
 
 | MCP 工具 | 参数 | 结果 |
 |---|---|---|
+| `yanjian_diagnostics` | `{"platform":"android"}` 或 `{}` | 已主动分享的最近一份提醒检查报告，只读 |
 | `yanjian_interests` | `{}` | 私库阅读方向 Markdown |
 | `yanjian_list` | `{"offset":0,"limit":10}` | 正式记录摘要（含 `starred` 正向兴趣信号）及是否有未展示的正文 |
 | `yanjian_search` | `{"query":"阅读","limit":10}` | 命中记录的摘要（含 `starred`） |
