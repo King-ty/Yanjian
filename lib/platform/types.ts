@@ -154,6 +154,9 @@ export interface NotificationPort {
 
 export interface Platform {
   kind: 'web' | 'node' | 'mobile';
+  shallowReader?: (
+    options: import('../sync/shallow-download.ts').ShallowOptions,
+  ) => import('../sync/initial-download.ts').InitialReader;
   workspace: LocalStore;
   workspaceFor?: (key: string) => LocalStore;
   credentials: CredentialPort;

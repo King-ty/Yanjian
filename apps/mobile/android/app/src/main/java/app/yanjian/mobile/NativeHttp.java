@@ -60,6 +60,7 @@ public final class NativeHttp {
 
             if (headers != null) {
                 String host = URI.create(url).getHost().toLowerCase(Locale.ROOT);
+                boolean uploadPack = m.equals("POST") && url.matches("https://github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+[.]git/git-upload-pack");
                 java.util.Iterator<String> it = headers.keys();
                 while (it.hasNext()) {
                     String k = it.next();
@@ -68,7 +69,7 @@ public final class NativeHttp {
                     Object vo = headers.opt(k);
                     if (!(vo instanceof String)) continue;
                     String v = (String) vo;
-                    if (lk.equals("authorization") && !host.equals("api.github.com") && !host.equals("api.zotero.org")) throw new Exception("invalid_args");
+                    if (lk.equals("authorization") && !host.equals("api.github.com") && !host.equals("api.zotero.org") && !uploadPack) throw new Exception("invalid_args");
                     conn.setRequestProperty(k, v);
                 }
             }

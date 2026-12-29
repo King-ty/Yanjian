@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Verify a depth-one pack on Android first import. Android 首次导入支持深度为 1 的只读浅克隆，保留逐个文件恢复。
+
 - Batch first Web downloads by pinned blob ID with per-file verification and REST fallback. Web 首载分批读取，按文件校验，失败项逐个补齐。
 
 - Configure foreground checks and scheduled sync independently from reminders. 前台检查可调间隔，每日同步与候选提醒共用时间表、独立开关。
