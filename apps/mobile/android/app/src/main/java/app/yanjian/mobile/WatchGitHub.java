@@ -15,9 +15,14 @@ final class WatchGitHub implements InboxTree.Source {
     final String scope;
 
     private String get(String suffix, boolean raw) throws Exception {
-        JSONObject r = InboxWatchRunner.httpGet(base + suffix, token,
-            raw ? "application/vnd.github.raw" : "application/vnd.github+json");
-        if (r.getInt("status") != 200) throw new Exception("watch request failed");
+        JSONObject r;
+        try {
+            r = InboxWatchRunner.httpGet(base + suffix, token,
+                raw ? "application/vnd.github.raw" : "application/vnd.github+json");
+        } catch (Exception unavailable) {
+            throw new WatchChecks.Failure(0, false);
+        }
+        if (r.getInt("status") != 200) throw new WatchChecks.Failure(r.getInt("status"),r.optBoolean("limited"));
         return r.getString("text");
     }
 

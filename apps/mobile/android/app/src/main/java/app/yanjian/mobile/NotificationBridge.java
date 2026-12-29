@@ -183,6 +183,7 @@ public final class NotificationBridge {
             o.put("reminderMode", "alarm-pull");
             o.put("nextTriggerAt", nextMs);
             o.put("scheduledCount", scheduledCount);
+            WatchChecks.addTo(p,o);
             o.put("lastCheckAt", p.getLong("lastCheckAt", 0L));
             o.put("lastFound", p.getInt("lastFound", 0));
             o.put("lastCheckSummary", p.getString("lastCheckSummary", "never"));
@@ -247,6 +248,7 @@ public final class NotificationBridge {
         if (!ownerRepo.equalsIgnoreCase(previous.getString("repoOwner","")) ||
             !branch.equals(previous.getString("repoBranch","main")) ||
             (previous.getLong("repoExpectedId",-1L)>0 && previous.getLong("repoExpectedId",-1L)!=expectedRepoId)) {
+            WatchChecks.reset(editor);
             editor.remove("knownInboxNames").remove("watchScope").remove("knownInboxTreeV1")
                 .remove("lastFound").remove("lastCheckAt").remove("lastCheckSummary").remove("watchDetail");
         }

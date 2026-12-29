@@ -36,12 +36,9 @@ public final class InboxWatchRunner {
     private InboxWatchRunner() {}
 
     private static void putStatus(SharedPreferences p, long checkAt, String summary, int found, String detail) {
-        p.edit()
-            .putLong("lastCheckAt", checkAt)
-            .putString("lastCheckSummary", summary)
-            .putInt("lastFound", found)
-            .putString("watchDetail", detail == null ? "" : detail)
-            .commit();
+        int status = summary.equals("disabled") || summary.equals("credential-unavailable") ||
+            summary.equals("not-configured") ? 0 : 200;
+        WatchChecks.append(p, checkAt, summary, found, status, detail);
     }
 
     private static List<String> readKnown(SharedPreferences p) {
@@ -96,6 +93,8 @@ public final class InboxWatchRunner {
         byte[] bytes = Base64.decode(raw.getString("bodyBase64"), Base64.NO_WRAP);
         String text = new String(bytes, StandardCharsets.UTF_8);
         JSONObject out = new JSONObject();
+        JSONObject h = raw.optJSONObject("headers");
+        out.put("limited", h != null && ("0".equals(h.optString("x-ratelimit-remaining")) || h.has("retry-after")));
         out.put("status", status);
         out.put("text", text);
         return out;
@@ -141,8 +140,11 @@ public final class InboxWatchRunner {
             known = saved == null ? null : new LinkedHashSet<>(saved);
             scan.scan(git.root, known == null ? new ArrayList<>() : cached(p), known, git);
         } catch (Exception e) {
-            if (current(p,ownerRepo,branch,expected,forceRun))
-                putStatus(p,now,scan.found > 0 ? "incomplete" : "fetch-failed",scan.found,"");
+            if (current(p,ownerRepo,branch,expected,forceRun)) {
+                WatchChecks.Failure failure = e instanceof WatchChecks.Failure ? (WatchChecks.Failure)e : null;
+                String result = failure != null ? failure.outcome : "incomplete";
+                WatchChecks.append(p,now,result,scan.found,failure != null ? failure.status : 200,"");
+            }
             return NotificationBridge.status(app);
         }
         // A settings change during network awaits must not leak the previous

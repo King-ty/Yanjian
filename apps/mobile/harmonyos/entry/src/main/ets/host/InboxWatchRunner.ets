@@ -8,7 +8,14 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { readAllCreds } from './Credentials';
 
-interface HttpText { status: number; text: string; }
+interface HttpText { status: number; text: string; limited: boolean; }
+export interface WatchCheck {
+  at: number;
+  ms: number;
+  result: string;
+  found: number;
+  status: number;
+}
 
 export interface InboxWatchLabelSet {
   title: string;
@@ -31,6 +38,8 @@ export interface WatchSharedState {
   appForegroundAt: number;
   baselineDone: boolean;
   knownInboxNames: string[];
+  checks: WatchCheck[];
+  lastSuccessAt: number;
   lastCheckAt: number;
   lastFound: number;
   lastCheckSummary: string;
@@ -61,6 +70,8 @@ function defaultState(): WatchSharedState {
     appForegroundAt: 0,
     baselineDone: false,
     knownInboxNames: [],
+    checks: [],
+    lastSuccessAt: 0,
     lastCheckAt: 0,
     lastFound: 0,
     lastCheckSummary: 'never',
@@ -105,6 +116,8 @@ export function readWatchState(context: common.Context): WatchSharedState {
       appForegroundAt: typeof o.appForegroundAt === 'number' ? o.appForegroundAt : 0,
       baselineDone: o.baselineDone === true && Array.isArray(o.knownInboxNames) && o.knownInboxNames.every((x: string) => typeof x === 'string'),
       knownInboxNames: Array.isArray(o.knownInboxNames) ? o.knownInboxNames.filter((x: string) => typeof x === 'string') : [],
+      checks: Array.isArray(o.checks) ? o.checks.slice(0,20) : [],
+      lastSuccessAt: typeof o.lastSuccessAt === 'number' ? o.lastSuccessAt : 0,
       lastCheckAt: typeof o.lastCheckAt === 'number' ? o.lastCheckAt : 0,
       lastFound: typeof o.lastFound === 'number' && Number.isInteger(o.lastFound) ? o.lastFound : 0,
       lastCheckSummary: typeof o.lastCheckSummary === 'string' ? o.lastCheckSummary : 'never',
@@ -144,6 +157,8 @@ export function updateWatchConfigState(context: common.Context, enabled: boolean
     st.baselineDone = false;
     st.watchScope = '';
     st.lastFound = 0;
+    st.checks = [];
+    st.lastSuccessAt = 0;
     st.lastCheckAt = 0;
     st.lastCheckSummary = 'never';
     st.watchDetail = '';
@@ -176,9 +191,17 @@ export function updateWatchForegroundState(context: common.Context, value: boole
   writeWatchState(context, st);
 }
 
-function patchStatus(context: common.Context, summary: string, found: number, detail: string): void {
+function patchStatus(context: common.Context, started: number, summary: string, found: number, detail: string, status: number = 0): void {
   const s = readWatchState(context);
   s.lastCheckAt = Date.now();
+  const ok = summary === 'baseline' || summary === 'no-new' || summary === 'notified' || summary === 'foreground-no-notify';
+  if (ok) s.lastSuccessAt = s.lastCheckAt;
+  const check: WatchCheck = {
+    at: s.lastCheckAt, ms: Math.min(86400000, Math.max(0, s.lastCheckAt - started)),
+    result: summary, found, status: ok || summary === 'notify-blocked' ? 200 : status
+  };
+  s.checks.unshift(check);
+  s.checks = s.checks.slice(0,20);
   s.lastCheckSummary = summary;
   s.lastFound = found;
   s.watchDetail = detail;
@@ -198,7 +221,8 @@ async function httpsGetText(url: string, token: string, accept: string): Promise
     connectTimeout: 20000,
     readTimeout: 20000
   }, false);
-  return { status: response.status, text: response.body } as HttpText;
+  const limited = response.headers['x-ratelimit-remaining'] === '0' || !!response.headers['retry-after'];
+  return { status: response.status, text: response.body, limited } as HttpText;
 }
 
 async function publishWatchNotify(context: common.Context, title: string, body: string): Promise<boolean> {
@@ -236,9 +260,10 @@ export function runInboxWatchOnce(context: common.Context, forceRun: boolean): P
 }
 
 async function executeInboxWatch(context: common.Context, forceRun: boolean): Promise<void> {
+  const started = Date.now();
   const st0 = readWatchState(context);
   if (!forceRun && !st0.watchEnabled) {
-    patchStatus(context, 'disabled', 0, '');
+    patchStatus(context, started, 'disabled', 0, '');
     return;
   }
 
@@ -248,21 +273,31 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
     const gh = creds['github'];
     token = gh ? gh.token : '';
   } catch (err) {
-    patchStatus(context, 'credential-unavailable', 0, 'asset store unavailable');
+    patchStatus(context, started, 'credential-unavailable', 0, 'asset store unavailable');
     return;
   }
 
   const ownerRepo = st0.repoOwner;
   const branch = st0.repoBranch ? st0.repoBranch : 'main';
   if (!token || !/^[^/\s]+\/[^/\s]+$/.test(ownerRepo)) {
-    patchStatus(context, 'not-configured', 0, '');
+    patchStatus(context, started, 'not-configured', 0, '');
     return;
   }
 
   const baseUrl = 'https://api.github.com/repos/' + ownerRepo;
+  let outcome = 'incomplete';
+  let code = 0;
   const git = new WatchGitHub(async (path: string, raw: boolean): Promise<string> => {
+    outcome = 'fetch-failed';
+    code = 0;
     const res = await httpsGetText(baseUrl + path, token, raw ? 'application/vnd.github.raw' : 'application/vnd.github+json');
-    if (res.status !== 200) throw new Error('watch request failed');
+    code = res.status;
+    if (code !== 200) {
+      if (res.limited || code === 429) outcome = 'limited';
+      else if (code === 401 || code === 403 || code === 404) outcome = 'unauthorized';
+      throw new Error('watch request failed');
+    }
+    outcome = 'incomplete';
     return res.text;
   });
   const scan = new InboxTree();
@@ -275,7 +310,7 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
     baseline = st0.baselineDone && (!st0.watchScope || st0.watchScope === git.scope);
     await scan.scan(root, baseline ? st0.knownInboxTree : [], baseline ? new Set<string>(st0.knownInboxNames) : null, git);
   } catch (err) {
-    if (current(readWatchState(context))) patchStatus(context,scan.found > 0 ? 'incomplete' : 'fetch-failed',scan.found,'');
+    if (current(readWatchState(context))) patchStatus(context, started,outcome,scan.found,'',code);
     return;
   }
   const save = (s: WatchSharedState): void => {
@@ -289,7 +324,7 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
   if (!current(st2)) return;
   if (!baseline) {
     save(st2);
-    patchStatus(context,'baseline',0,'');
+    patchStatus(context, started,'baseline',0,'');
     return;
   }
   // A second process can finish while we are fetching earlier days.
@@ -306,14 +341,14 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
   }
   if (totalNewItems === 0) {
     save(st2);
-    patchStatus(context,'no-new',0,'');
+    patchStatus(context, started,'no-new',0,'');
     return;
   }
   const fgAt = st2.appForegroundAt;
   const isFg = st2.appForeground && Number.isFinite(fgAt) && Date.now() - fgAt < 3 * 60 * 1000;
   if (isFg) {
     save(st2);
-    patchStatus(context, 'foreground-no-notify', totalNewItems, '');
+    patchStatus(context, started, 'foreground-no-notify', totalNewItems, '');
     return;
   }
 
@@ -325,9 +360,9 @@ async function executeInboxWatch(context: common.Context, forceRun: boolean): Pr
     if (!current(after)) return;
     after.lastNotifyAt = Date.now();
     save(after);
-    patchStatus(context, 'notified', totalNewItems, '');
+    patchStatus(context, started, 'notified', totalNewItems, '');
   } else {
-    patchStatus(context, 'notify-blocked', totalNewItems, '通知权限未开启或系统拒绝发布');
+    patchStatus(context, started, 'notify-blocked', totalNewItems, '通知权限未开启或系统拒绝发布');
   }
   hilog.info(0, 'YanjianWatch', 'inbox watch done found=%{public}s posted=%{public}s', String(totalNewItems), String(posted));
 }

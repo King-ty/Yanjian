@@ -1,6 +1,23 @@
 import type { zhSettings } from '../zh/settings.ts';
 
 export const enSettings: Record<keyof typeof zhSettings, string> = {
+  已建立检查基线: 'Baseline recorded',
+  没有新增候选: 'No new candidates',
+  前台已检查: 'Checked in foreground',
+  已发送提醒: 'Notification sent',
+  通知权限受限: 'Notifications blocked',
+  读取不完整: 'Incomplete read',
+  检查网络或服务状态: 'Network or service error',
+  检查受到限流: 'Check rate limited',
+  仓库不存在或无权读取: 'Repository missing or access denied',
+  检查已关闭: 'Checks disabled',
+  未配置检查仓库: 'No repository configured',
+  无法读取授权: 'Credential unavailable',
+  '候选数 {{count}}': 'Candidates {{count}}',
+  上次成功检查: 'Last successful check',
+  尚无成功记录: 'No successful checks yet',
+  本机检查记录: 'Check history on this device',
+  尚无检查记录: 'No checks yet',
   '前台检查间隔（分钟）': 'Foreground interval (minutes)',
   请输入正整数分钟: 'Enter a positive whole number of minutes.',
   无本地修改时也检查远端: 'Check the remote even without pending edits',

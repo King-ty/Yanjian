@@ -122,6 +122,8 @@ export interface InboxWatchLabels {
 }
 
 export interface NotificationStatusData {
+  checks?: import('../domain/check-history.ts').WatchCheck[];
+  lastSuccessAt?: number;
   permissionEnabled: boolean;
   watchScheduled: boolean;
   reminderMode: string;

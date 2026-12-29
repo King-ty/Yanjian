@@ -1,3 +1,4 @@
+import type { WatchCheck } from '../domain/check-history.ts';
 import type { AppFacade } from './app-facade.ts';
 import type { AppearanceApi } from './appearance-coordinator.ts';
 import type { InboxWatchLabels } from '../platform/types.ts';
@@ -28,6 +29,8 @@ export interface NotificationViewState {
   lastCheckAt: number;
   lastFound: number;
   lastCheckSummary: string;
+  checks: WatchCheck[];
+  lastSuccessAt: number;
   detail: string;
   lastNotice: string;
   error: string;
@@ -112,6 +115,8 @@ export function createNotificationCoordinator(deps: {
   let lastCheckAt = 0;
   let lastFound = 0;
   let lastCheckSummary = '';
+  let checks: WatchCheck[] = [];
+  let lastSuccessAt = 0;
   let detail = '';
   let lastNotice = '';
   let error = '';
@@ -150,6 +155,8 @@ export function createNotificationCoordinator(deps: {
     lastCheckAt = s.lastCheckAt;
     lastFound = s.lastFound;
     lastCheckSummary = s.lastCheckSummary;
+    checks = s.checks || [];
+    lastSuccessAt = s.lastSuccessAt || 0;
     detail = s.detail || '';
   };
 
@@ -176,6 +183,10 @@ export function createNotificationCoordinator(deps: {
         return '暂时无法读取凭据（设备可能处于锁屏状态），下次检查重试';
       case 'incomplete':
         return '读取未完成，至少发现 ' + found + ' 条新候选，保留原进度，下次重试';
+      case 'unauthorized':
+        return '仓库不存在或无权读取';
+      case 'limited':
+        return '检查受到限流';
       case 'fetch-failed':
         return '拉取远端候选列表失败，下次检查重试';
       default:
@@ -206,6 +217,8 @@ export function createNotificationCoordinator(deps: {
         lastCheckAt,
         lastFound,
         lastCheckSummary,
+        lastSuccessAt,
+        checks: checks.map((row) => ({ ...row })),
         detail,
         lastNotice,
         error,
@@ -360,6 +373,8 @@ export function withNoopNotificationApi(
     lastCheckAt: 0,
     lastFound: 0,
     lastCheckSummary: '',
+    lastSuccessAt: 0,
+    checks: [],
     detail: '',
     lastNotice: '',
     error: '',
