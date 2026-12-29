@@ -73,6 +73,41 @@ public class MainActivity extends android.app.Activity {
     private static final int OPEN_BACKUP = 5101;
     private ValueCallback<Uri[]> pendingBackup;
 
+    private static final int SAVE_BACKUP = 5102;
+    private CompletableFuture<Uri> pendingSave;
+
+    void chooseBackupDestination(String filename, CompletableFuture<Uri> result) {
+        if (!onBackupPage() || pendingBackup != null || pendingSave != null) {
+            result.completeExceptionally(new IllegalStateException());
+            return;
+        }
+        pendingSave = result;
+        Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json")
+                .putExtra(Intent.EXTRA_TITLE, filename);
+        try {
+            startActivityForResult(create, SAVE_BACKUP);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            pendingSave = null;
+            result.completeExceptionally(e);
+        }
+    }
+
+    private boolean isGrantedDocument(Intent data, Uri uri, int grant) {
+        return uri != null && onBackupPage() && "content".equals(uri.getScheme())
+                && DocumentsContract.isDocumentUri(this, uri) && (data.getFlags() & grant) != 0;
+    }
+
+    private void finishSave(int code, Intent data, Uri uri) {
+        CompletableFuture<Uri> pending = pendingSave;
+        pendingSave = null;
+        if (pending == null) return;
+        if (code == RESULT_CANCELED) pending.complete(null);
+        else if (isGrantedDocument(data, uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)) pending.complete(uri);
+        else pending.completeExceptionally(new IllegalStateException());
+    }
+
     private boolean onBackupPage() {
         if (mainWebView == null) return false;
         String url = mainWebView.getUrl();
@@ -89,7 +124,7 @@ public class MainActivity extends android.app.Activity {
                 if ("application/json".equalsIgnoreCase(type) || ".json".equalsIgnoreCase(type)) json = true;
             }
             if (view != mainWebView || !onBackupPage() || !json || params.isCaptureEnabled()
-                    || params.getMode() != FileChooserParams.MODE_OPEN || pendingBackup != null) {
+                    || params.getMode() != FileChooserParams.MODE_OPEN || pendingBackup != null || pendingSave != null) {
                 return false;
             }
             pendingBackup = reply;
@@ -114,16 +149,13 @@ public class MainActivity extends android.app.Activity {
     @Override
     protected void onActivityResult(int request, int code, Intent data) {
         super.onActivityResult(request, code, data);
-        if (request != OPEN_BACKUP || pendingBackup == null) return;
+        if (request != OPEN_BACKUP && request != SAVE_BACKUP) return;
         Uri uri = code == RESULT_OK && data != null && data.getClipData() == null ? data.getData() : null;
-        // Accept only the single document granted by the system picker for this page.
-        if (uri == null || !onBackupPage() || !"content".equals(uri.getScheme())
-                || !DocumentsContract.isDocumentUri(this, uri)
-                || (data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
-            finishBackup(null);
-            return;
+        if (request == SAVE_BACKUP) {
+            finishSave(code, data, uri);
+        } else {
+            finishBackup(isGrantedDocument(data, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) ? uri : null);
         }
-        finishBackup(uri);
     }
 
     private void applyInsets(View v) {
@@ -459,6 +491,7 @@ public class MainActivity extends android.app.Activity {
     @Override
     protected void onDestroy() {
         finishBackup(null);
+        finishSave(RESULT_CANCELED, null, null);
         dismissOAuthModalInternal();
         cleanupOAuthWebView();
         if (mainWebView != null) {
