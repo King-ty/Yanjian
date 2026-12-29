@@ -20,7 +20,9 @@ async function runRequest(url: string, options: http.HttpRequestOptions, base64:
       for (const key of Object.keys(raw)) headers[key.toLowerCase()] = String(raw[key]);
     }
     let body = typeof response.result === 'string' ? response.result as string : '';
-    if (base64) {
+    // Empty bytes already have the correct base64 representation. Harmony's
+    // encoder can return no array for '', which would hide a valid HTTP status.
+    if (base64 && body.length > 0) {
       const bytes = new util.TextEncoder().encodeInto(body);
       body = new util.Base64Helper().encodeToStringSync(bytes);
     }

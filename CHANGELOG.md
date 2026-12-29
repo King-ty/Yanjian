@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Let HarmonyOS sync a zero-byte `interests.md` and preserve the status of empty HTTP responses. 鸿蒙保留空响应的 HTTP 状态，避免把空的研究兴趣文件误报为网络中断。
+
 - Keep the restore controls and bottom navigation in view when a backup filename is long. 选取长文件名备份后，窄屏仍可完整显示恢复操作和底部导航。
 
 - Guide GitHub setup on the web and all three mobile platforms. The gateway, OAuth and agent management APIs remain available to integrations. 四端改用 GitHub 私库分步教程，移除网关、OAuth 登录及 Agent 口令管理界面，保留接口和既有连接。

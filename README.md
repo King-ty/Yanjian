@@ -95,7 +95,7 @@ The header shows the number of pending edits. Click it to sync manually. With au
 
 Agents can filter by kind, linked question, topic, star and date. [Search](docs/library-index.md) supports both single-file and sharded indexes. Wide queries read up to four relevant preview files at a time and preserve the result order. Fetch the full record before citing a preview.
 
-On HarmonyOS, network requests run on a worker so a slow system proxy lookup can finish without blocking the app screen.
+On HarmonyOS, network requests run on a worker so a slow proxy lookup leaves the screen responsive. Sync also accepts an empty `interests.md` file.
 
 Android and HarmonyOS reminders follow changed repository directories and count all new items across days. Path moves do not trigger duplicate alerts. Incomplete checks retain the last successful checkpoint. Full developer tests require JDK 17 or newer.
 
