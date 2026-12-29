@@ -135,6 +135,7 @@ export function createRestoreActions(deps: RestoreDeps) {
               restored: 'offline',
               autoBlocked: null,
               unverifiedOps: [],
+              pendingCommit: undefined,
               notBefore: 0,
               zoteroJobs: {},
               zoteroMode: 'manual',

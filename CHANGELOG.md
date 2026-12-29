@@ -6,6 +6,8 @@ Releases are listed newest first. Technical notes from release time are preserve
 
 ## Unreleased / 尚未发布
 
+- Verify the previous commit after a lost reply so later edits can sync without conflicting with your own upload. 丢失提交回执后核对已写入的版本，避免后续编辑与自己的上次提交冲突。
+
 - Choose an Android backup destination with the system save picker. Android 导出备份时通过系统保存对话框选择文件位置。
 
 - Surface mobile backup write failures and wait for completion before allowing another export. 手机备份等待写入结果，保存失败时显示提示。
