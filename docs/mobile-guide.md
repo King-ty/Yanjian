@@ -12,7 +12,7 @@ Native phone shells are implemented and verified on simulators for all three pla
 
 The three native apps use the GitHub setup guide in Settings for new connections. There is no gateway address, OAuth button or agent token panel. Existing credentials remain usable. If they expire, create a new personal token. The OAuth bridge described below is retained for custom integrations.
 
-On HarmonyOS the network bridge, OAuth exchange and reminder checks use TaskPool. The task owns the native HTTP client from creation through cleanup. The existing host checks, redirect limits and timeouts still apply.
+On HarmonyOS the network bridge, OAuth exchange and reminder checks use TaskPool. The task owns the native HTTP client from creation through cleanup. The existing host checks, redirect limits and timeouts still apply. An empty response body passes through without encoding, preserving its HTTP status and headers. A zero-byte `interests.md` is valid.
 
 Each verified repository ID and branch has its own queue for sync and restore. Switching branches lets the new workspace sync while an older request finishes. A late response belongs to the original workspace.
 
@@ -97,7 +97,7 @@ Two zero-cost ways to use Yanjian on iPhone (no $99 Apple Developer Program memb
 
 三端新建连接时均使用「设置」中的 GitHub 令牌配置教程。网关地址、OAuth 登录按钮和 Agent 口令管理面板已从界面移除。已有连接继续使用，凭据到期后可换用新的个人令牌。下文的 OAuth 桥接能力保留给自行接入的开发者。
 
-鸿蒙网络桥、OAuth 交换与提醒检查在 TaskPool 中创建、使用并释放 HTTP 客户端。地址校验、重定向和超时限制保持不变。
+鸿蒙网络桥、OAuth 交换与提醒检查在 TaskPool 中创建、使用并释放 HTTP 客户端。地址校验、重定向和超时限制保持不变。响应正文为空时直接保留 HTTP 状态和响应头，跳过编码。`interests.md` 可以是空文件。
 
 同步和恢复按已核验的仓库数字 ID 与分支排队。切换分支时，新工作区可立即同步。旧请求的回执即使晚到也只属于原工作区。
 
