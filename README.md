@@ -105,7 +105,7 @@ On Android, choose one JSON backup with the system file picker. Mobile exports r
 
 Create, view and export local snapshots from sync settings. Changes are checked periodically after edits. Export important copies before clearing site data.
 
-Mobile exports over 5 MiB still produce a single JSON file. Use the CLI to verify, preview or restore an app backup to a new directory. Existing CLI archives and older app snapshots are readable. Reopening the app after a restore keeps the restored data even if you quit immediately. Keep backups private. [Offline recovery](docs/backup.md)
+Mobile exports over 5 MiB still produce a single JSON file. On narrow screens, a long filename may appear shortened. Check the restore preview before confirming. Use the CLI to verify, preview or restore an app backup to a new directory. Existing CLI archives and older app snapshots are readable. Reopening the app after a restore keeps the restored data even if you quit immediately. Keep backups private. [Offline recovery](docs/backup.md)
 
 If the initial sync stops, retry to check the current remote versions and reuse verified local downloads. The previous library stays available until the download completes. Clearing site data removes progress.
 
