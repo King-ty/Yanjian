@@ -256,3 +256,25 @@ test('Obsidian accepts a verified rename, revokes stale cards after credential c
   await assert.rejects(plugin.triage('restore',fresh.items[0]),/工作区/);
   assert.equal((await plugin.refresh()).items[0].status,'dismissed');
 });
+
+test('mutable GitHub reads are revalidated across an Obsidian transport cache', async () => {
+  const fake = createFakeGitHub({ ownerRepo: 'o/data', initialFiles: fixtureFiles() });
+  const request = bridgeRequestFn(fake);
+  const cached = new Map();
+  const store = createObsidianStore({ownerRepo:'o/data', token:'test', branch:'main'}, async req => {
+    if (req.method !== 'GET') return request(req);
+    if (cached.has(req.url) && !/no-cache/.test(req.headers['cache-control'] || '')) return cached.get(req.url);
+    const fresh = await request(req);
+    cached.set(req.url, fresh);
+    return fresh;
+  });
+  await store.verifyConnection();
+  const first = await store.refresh();
+  const report = {date: '2026-12-26', task: 'agent-test', source: 'test', items: [
+    {title:'Late arrival', body:'Synthetic evidence', topic:'Review', category:'论文', url:'https://example.org/late'}
+  ]};
+  await fake.externalCommit({'inbox/2026/12/26/agent-test.json':JSON.stringify(report)});
+  const second = await store.refresh();
+  assert.equal(second.items.length, first.items.length + 1);
+  assert.ok(second.items.some(x=>x.title==='Late arrival'));
+});

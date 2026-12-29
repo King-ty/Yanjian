@@ -115,6 +115,12 @@ export function createObsidianStore(
             headers[k] = v;
           });
         }
+        // requestUrl has no RequestInit.cache option. Without revalidation,
+        // Electron can return the old branch tip even after a successful push.
+        if ((init?.method || 'GET') === 'GET' && init?.cache === 'no-store') {
+          headers['cache-control'] = 'no-cache, no-store';
+          headers.pragma = 'no-cache';
+        }
         const body =
           typeof init?.body === 'string'
             ? init.body
