@@ -104,7 +104,7 @@ test('MCP handles initialization, discovery, calls and read-only errors over std
     const res=out.stdout.trim().split('\n').map(v=>JSON.parse(v));
     assert.equal(res.length,6);
     assert.equal(res[0].result.protocolVersion,'2025-06-18');
-    assert.equal(res[1].result.tools.length,allow?10:9);
+    assert.equal(res[1].result.tools.length,allow?11:10);
     assert.ok(res[1].result.tools.find(t=>t.name==='yanjian_relations')?.annotations.readOnlyHint);
     assert.equal(JSON.parse(res[2].result.content[0].text).items[0].id,'n1');
     if (allow) assert.equal(JSON.parse(res[3].result.content[0].text).verified,true);

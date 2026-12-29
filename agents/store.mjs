@@ -192,6 +192,17 @@ export async function openStore(env, fetcher) {
         /^records\/(paper|question|note|idea)\/[\w-]{1,64}\.md$/.test(path), 'Unexpected read path.');
       return store.read(path, max);
     },
+    async latestCheck(platform) {
+      const rows = (await store.list('diagnostics')).filter(row=>{
+        const match = /^diagnostics\/([1-9]\d{12,15})-(android|ios|harmonyos)\.json$/.exec(row.path);
+        return match && (!platform || platform===match[2]);
+      });
+      rows.sort((a,b)=>Number(b.path.split('/')[1].split('-')[0])-Number(a.path.split('/')[1].split('-')[0]));
+      if(!rows.length)return null;
+      const {path,size}=rows[0];
+      regular(size,16384);
+      return {path,text:await store.read(path,16384)};
+    },
     async discussionFiles(catalog) {
       const paths=new Map(), unchanged=new Set();
       async function visit(dir){

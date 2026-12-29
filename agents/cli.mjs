@@ -26,6 +26,11 @@ async function parse(){
     if(data && Array.isArray(data.urls) && !data.items) return {items:data.urls.map(url=>({url}))};
     return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
   }
+  if(cmd==='diagnostics'){
+    if(!args.length)return {};
+    check(args.length===1&&/^--platform=(android|ios|harmonyos)$/.test(args[0]),'Use --platform=android, ios or harmonyos.');
+    return {platform:args[0].slice(11)};
+  }
   if(cmd==='get'&&args.length===1)return {id:args[0]};
   if(cmd==='interests'&&!args.length)return {};
   if(cmd==='relations'){
@@ -76,6 +81,7 @@ if (['-h','--help','help'].includes(cmd)) {
     '  inbox [--date=YYYY-MM-DD] [--status=pending|accepted|dismissed|all] [--task=daily] [--source=slug] [--query=words] [--limit=20] [--cursor=...]',
     '  feedback [--limit=30] [--query=words] | check < items.json (or {urls:[...]})',
     '  get <record-id> | interests',
+    '  diagnostics [--platform=android|ios|harmonyos] (local or direct access only)',
     '  relations <question-id> [--offset=0] [--limit=8] [--candidate=reply-id]',
     '  validate < candidate.json | submit < candidate.json',
     '  submit supports optional batch, source on report and about on each item',
