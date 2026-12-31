@@ -8,7 +8,7 @@
 
 Yanjian is a fast-triage inbox: external agents (ChatGPT scheduled tasks, Claude Code, Codex, Kimi, scripts) gather candidates and write rationales; you skim and decide on phone or desktop. Accepted items live as Markdown in your own **private GitHub repository** and flow into **Obsidian** and **Zotero** for deep work. Supports Chinese and English, plus light/dark themes.
 
-**Open the [web app](https://king-ty.github.io/Yanjian/) to try it now, or download packages from [Releases](https://github.com/King-ty/Yanjian/releases/latest) (currently `v0.8.1`).** Android APKs are self-signed and install directly; HarmonyOS HAPs are unsigned and iOS IPAs (`yanjian-ios-0.8.1-unsigned.ipa`) are unsigned device builds for SideStore/AltStore self-signing (see [signing & platform notes](docs/mobile-guide.md)). Your data repository must be a **private** repository that you own.
+**Open the [web app](https://king-ty.github.io/Yanjian/) to try it now, or download packages from [Releases](https://github.com/King-ty/Yanjian/releases/latest) (currently `v0.9.0`).** Android APKs are self-signed and install directly; HarmonyOS HAPs are unsigned and iOS IPAs (`yanjian-ios-0.9.0-unsigned.ipa`) are unsigned device builds for SideStore/AltStore self-signing (see [signing & platform notes](docs/mobile-guide.md)). Your data repository must be a **private** repository that you own.
 
 [中文说明](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Agent guide](agents/README.md) · [Agent HTTP API](docs/agent-api.md) · [Integrations](docs/integrations.md) · [Mobile build & signing](docs/mobile-guide.md) · [Architecture](docs/architecture-v2.md) · [Testing](docs/testing.md) · [Backup](docs/backup.md) · [Contributing](CONTRIBUTING.md)
 

@@ -8,7 +8,7 @@
 
 外部 Agent（ChatGPT 定时任务、Claude Code、Codex、Kimi、自建脚本等）负责找资料、写推荐理由并投递候选；你在手机上快速过目或在电脑上整理。审过的内容以 Markdown 保存在你自己的 **Private GitHub 数据仓库**，直接进入 **Obsidian、Zotero** 等主力科研平台深加工。支持中/英双语与浅色/深色界面。
 
-**可直接打开[网页版](https://king-ty.github.io/Yanjian/)试用，或从 [Releases](https://github.com/King-ty/Yanjian/releases/latest) 下载安装包（当前 `v0.8.1`）。** Android APK 已自签可直接安装；鸿蒙 HAP 为未签名包、iOS IPA（`yanjian-ios-0.8.1-unsigned.ipa`）为供 SideStore/AltStore 自签的未签名真机包（自签方法见[构建与签名指南](docs/mobile-guide.md)）。数据仓库必须是**你自己的私有仓库**。
+**可直接打开[网页版](https://king-ty.github.io/Yanjian/)试用，或从 [Releases](https://github.com/King-ty/Yanjian/releases/latest) 下载安装包（当前 `v0.9.0`）。** Android APK 已自签可直接安装；鸿蒙 HAP 为未签名包、iOS IPA（`yanjian-ios-0.9.0-unsigned.ipa`）为供 SideStore/AltStore 自签的未签名真机包（自签方法见[构建与签名指南](docs/mobile-guide.md)）。数据仓库必须是**你自己的私有仓库**。
 
 [English README](README.md) · [变更记录](CHANGELOG.md) · [Agent 接入指南](agents/README.md) · [Agent HTTP API](docs/agent-api.md) · [外部库集成说明](docs/integrations.md) · [手机构建与签名](docs/mobile-guide.md) · [架构与部署手册](docs/architecture-v2.md) · [测试指南](docs/testing.md) · [备份与恢复](docs/backup.md) · [维护约定](AGENTS.md)
 

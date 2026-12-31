@@ -4,115 +4,109 @@
 
 Releases are listed newest first. Technical notes from release time are preserved verbatim (English + Chinese) for reference; for current product overview and installation steps see the READMEs.
 
-## Unreleased / 尚未发布
+## [v0.9.0](https://github.com/King-ty/Yanjian/releases/tag/v0.9.0) — 2026-12-31
 
-- Clean up interrupted iOS exports on launch. iOS 启动时清理中断导出的临时副本。
+升级前请先同步待上传的编辑，或导出本机备份。新投递按日期存放，旧报告仍可读取，无需迁移。
 
-- Allow manual sync when a WebView incorrectly reports an offline connection. WebView 误报离线时，同步详情仍支持手动同步。
+Before upgrading, sync pending edits or export a local backup. New submissions use dated folders. Existing reports remain readable without migration.
 
-- Inspect sync status and verified staging progress in the header. 顶部可展开同步详情，查看进度、待同步事项及限流时间。
+### Inbox and research questions / 收件箱与研究问题
 
-- Preserve binary pack responses on HarmonyOS. 鸿蒙首次同步通过二进制通道接收浅克隆数据。
-
-- Protect edited Obsidian exports on repeat pushes. 再次推送时保留已同步的 Obsidian 手写修改。
-
-- Revalidate GitHub reads in the desktop plugin so a refresh sees newly added reports. 修复桌面插件刷新后仍看不到新增报告的问题。
-
-- Deduplicate repeated Obsidian note submissions on the same day. 同日重复投递相同笔记时复用原文件。
-
-- Enable depth-one imports through the iOS bridge. iOS 初次载入支持深度为 1 的只读浅克隆。
-
-- Verify a depth-one pack on Android first import. Android 首次导入支持深度为 1 的只读浅克隆，保留逐个文件恢复。
-
-- Batch first Web downloads by pinned blob ID with per-file verification and REST fallback. Web 首载分批读取，按文件校验，失败项逐个补齐。
-
-- Configure foreground checks and scheduled sync independently from reminders. 前台检查可调间隔，每日同步与候选提醒共用时间表、独立开关。
-
-- Keep edits local until the next sync event, including changes made during upload. 日常操作先保存在本机，未纳入当前批次的修改留到下一次同步。
-
-- Honor GitHub rate limits across restarts and queued operations. GitHub 限流等待时间不再截短到 5 分钟，重启、手动操作和排队中的请求都遵守等待时间。
-
-- Localize sync retry messages and avoid promising an automatic retry in manual mode. 同步受限或分支频繁变化时提供中英文重试提示，手动模式下不再误报会自动重试。
-
-- Let HarmonyOS sync a zero-byte `interests.md` and preserve the status of empty HTTP responses. 鸿蒙保留空响应的 HTTP 状态，避免把空的研究兴趣文件误报为网络中断。
-
-- Keep the restore controls and bottom navigation in view when a backup filename is long. 选取长文件名备份后，窄屏仍可完整显示恢复操作和底部导航。
-
-- Guide GitHub setup on the web and all three mobile platforms. The gateway, OAuth and agent management APIs remain available to integrations. 四端改用 GitHub 私库分步教程，移除网关、OAuth 登录及 Agent 口令管理界面，保留接口和既有连接。
-
-- Move HarmonyOS network requests to TaskPool to keep system proxy lookups off the UI thread. 鸿蒙端改用后台线程发起网络请求，避免等待系统代理信息时阻塞界面。
-
-- Let a new workspace sync while the previous one awaits a response. 修复在同步中切换工作区时，新分支可能停在「尚未同步」的问题。
-
-- Save larger mobile backups as one file through the system picker. 手机端逐段校验并传输大于 5 MiB 的备份，用户只需选择一次保存位置。
-
-- Keep a delayed local journal write from reverting a completed restore after a force-stop. 修复恢复完成后立即强退、重启时旧的待同步副本可能覆盖恢复结果的问题。
-
-- Load up to four relevant preview parts in parallel for searches and question lookups. 搜索与问题查询按需并行读取预览文件，每批最多四个，保持原有顺序。
-
-- Give gateway index reads more time and distinguish a timed-out submission from a failed connection. 延长网关索引读取等待时间，区分投递超时和网络连接失败。
-
-- Choose a backup destination with the HarmonyOS system picker. 鸿蒙可用系统文档选择器保存当前资料与历史快照。
-
-- Keep questions and replies searchable across bulk moves between flat and dated inbox paths. 批量整理或回退历史报告后，仍可查询问题关联和回复。
-
-- Keep statistics labels readable while switching time ranges. 切换统计时间范围时，按钮文字不再短暂变淡。
-
-- Initialize a branch whose latest commit has no files without misreporting an access error. 首次同步可以初始化最新提交中没有文件的分支，避免误报权限错误。
-
-- Let iOS users choose a backup destination in Files. iOS 导出备份时可在“文件”里选择保存位置。
-
-- Clarify how to upload a conflict resolution when auto-sync is off. 手动模式的冲突裁决按钮和提示明确说明何时上传。
-
-- Verify the previous commit after a lost reply so later edits can sync without conflicting with your own upload. 丢失提交回执后核对已写入的版本，避免后续编辑与自己的上次提交冲突。
-
-- Choose an Android backup destination with the system save picker. Android 导出备份时通过系统保存对话框选择文件位置。
-
-- Surface mobile backup write failures and wait for completion before allowing another export. 手机备份等待写入结果，保存失败时显示提示。
-
-- Open Android’s document picker for JSON backup restores. Android 恢复备份时可通过系统文件选择器打开 JSON。
-
-- Keep early test failure locations in long coverage runs without logging assertion payloads. 覆盖率检查保留前段失败用例的位置，避免输出断言原文。
-
-- Preserve the selected branch across mobile QA restarts and OAuth sign-in. 移动 QA 包重启和 OAuth 登录时保留已选测试分支。
-
-- Reject HTTP errors from the iOS simulator QA endpoint so an error cannot pass a readiness check. iOS 模拟器 QA 工具遇到 HTTP 错误时中止，防止把错误响应误判为页面就绪。
-- Record per-step verification results and screenshot checksums for the tested commit. Capture all three simulators locally with `npm run qa:screens`. Isolate CI uploads and flag incomplete benchmark pairs. Verify resumed sync and index publication in browser tests. 支持本机三端模拟器截图，按提交记录各步验证结果和截图校验值，隔离 CI 归档目录，标记不完整的性能对照。全量浏览器测试现会复核断点续传与索引发布。
-- Reset the isolated offline demo and explore shared recommendations, ten-step undo, research questions and source trends. 离线演示可一键重置，可体验同篇合并、十步撤销、研究问题和来源趋势。
-- Query an explicit question thread from CLI, MCP, gateway or the research skill. CLI、MCP、网关与研究 Skill 可按问题检索，按需核对原文、审核状态与忽略原因。
-- Reconcile removed, moved or corrected remote reports without dropping independent local copies. 远端投递移除、移位或更正后刷新已核实的缓存，保留独立本机资料。
-- Publish checked reply references from immutable reports during human sync. 同步时从原始报告生成可重建的讨论索引，保留独立的别名和审核规则。
-- Show linked records, explicit review threads and dismissal reasons inside saved questions. 研究问题中可反查正式资料与多级回复，离线阅读正文并核对忽略原因。
-- Guide private repository setup, confirm empty defaults and retry first sync separately. 新增自建私库引导，空库需确认后才初始化，首次同步可独立重试。
-- Count each human review once and compare deliveries, distinct paper rates and daily or monthly trends by source. 个人审核去重，来源保留投递量，分开查看独家、重合、重复投递和按期收录率。
+- Review repeated recommendations as one paper across dates and Agents, keeping each perspective and separate replies. 同篇推荐跨日期和 Agent 统一审核，保留各自观点与独立评议。
+- Undo the last ten inbox edits per workspace after reload. Preserve subsequent edits and restore whole review groups together. 每个工作区可在刷新后撤销最近十步审核，保护后续修改，同篇推荐一并恢复。
 - Group the inbox by local calendar days, filter by delivery range and page through periods independently. 收件箱按本地日期分组，可按推荐日期筛选和分组翻页，跨日同篇只显示一次。
 - Keep common review actions on compact cards and move mobile undo into the header. 手机审核卡片常用操作直接可用，自定义理由按需展开，撤销移入顶栏。
-- Add an optional offline inbox migration with verified local backup, resumable steps and targeted rollback. 新增独立的离线历史收件箱整理工具，支持预览、校验备份、续跑与逐项回退。
-- Write and repair byte-bounded indexes on record changes and in portable backups. 大库保存和备份按字节分块，复用未变化的分块，支持离线校验与重建。
+- Protect existing annotations, stars and links when accepting a candidate again. Add an explicit, attributed append action. / 重复收录保留笔记、星标和关联，支持手动追加带来源和日期的观点。
+- Show linked records, explicit review threads and dismissal reasons inside saved questions. 研究问题中可反查正式资料与多级回复，离线阅读正文并核对忽略原因。
+- Count each human review once and compare deliveries, distinct paper rates and daily or monthly trends by source. 个人审核去重，来源保留投递量，分开查看独家、重合、重复投递和按期收录率。
+- Keep statistics labels readable while switching time ranges. 切换统计时间范围时，按钮文字不再短暂变淡。
+- Reset the isolated offline demo and explore shared recommendations, ten-step undo, research questions and source trends. 离线演示可一键重置，可体验同篇合并、十步撤销、研究问题和来源趋势。
+- Reuse stable recommendation IDs across local edits, refresh the inbox once per edit, and retain the last complete list on projection failure. 复用未变推荐的编号，单次审核只刷新一次列表，刷新失败时保留上次完整结果。
+- Use revision-pinned review decisions in day and cross-day queries and dedup checks. Write empty months when restoring the last item. / 各端按同一版本读取审核决定，修复当月最后一条恢复后在新设备上仍被忽略的问题。
+
+### GitHub setup and sync / 连接与同步
+
+- Guide GitHub setup on the web and all three mobile platforms. The gateway, OAuth and agent management APIs remain available to integrations. 四端改用 GitHub 私库分步教程，移除网关、OAuth 登录及 Agent 口令管理界面，保留接口和既有连接。
+- Use a fine-grained personal access token for a direct GitHub connection. 默认使用细粒度个人访问令牌直连 GitHub。
+- Guide private repository setup, confirm empty defaults and retry first sync separately. 新增自建私库引导，空库需确认后才初始化，首次同步可独立重试。
+- Initialize a branch whose latest commit has no files without misreporting an access error. 首次同步可以初始化最新提交中没有文件的分支，避免误报权限错误。
+- Isolate device storage, sync and external tasks by repository ID and branch. 按仓库数字 ID 和分支隔离本机数据、同步和外部任务，保留未绑定的旧资料。
+- Let a new workspace sync while the previous one awaits a response. 修复在同步中切换工作区时，新分支可能停在「尚未同步」的问题。
+- Keep edits local until the next sync event, including changes made during upload. 日常操作先保存在本机，未纳入当前批次的修改留到下一次同步。
+- With automatic sync on, the foreground timer defaults to ten minutes and only contacts GitHub for pending edits. Daily sync and reminders have independent switches. 自动同步开启时，前台默认每 10 分钟检查一次，仅有本机改动时才联网。每日定时同步与候选提醒可分别开关。
+- Open sync details to check progress, pause after the current request, resume verified downloads or resolve conflicts. 展开同步详情查看进度，在当前请求完成后暂停，继续已校验的下载或处理冲突。
+- Count only edits included in a confirmed commit. Later edits stay pending until the next sync. 只确认实际上传的编辑，传输期间新增的改动留到下次同步。
+- Verify the previous commit after a lost reply so later edits can sync without conflicting with your own upload. 丢失提交回执后核对已写入的版本，避免后续编辑与自己的上次提交冲突。
+- Clarify how to upload a conflict resolution when auto-sync is off. 手动模式的冲突裁决按钮和提示明确说明何时上传。
+- Allow manual sync when a WebView incorrectly reports an offline connection. WebView 误报离线时，同步详情仍支持手动同步。
+- Honor GitHub rate limits across restarts and queued operations. GitHub 限流等待时间不再截短到 5 分钟，重启、手动操作和排队中的请求都遵守等待时间。
+- Localize sync retry messages and avoid promising an automatic retry in manual mode. 同步受限或分支频繁变化时提供中英文重试提示，手动模式下不再误报会自动重试。
+- Reconcile removed, moved or corrected remote reports without dropping independent local copies. 远端投递移除、移位或更正后刷新已核实的缓存，保留独立本机资料。
 - Stage large updates through Git trees and publish one branch update, preserving the old snapshot until every batch is ready. 大批同步完成全部准备后才一次更新分支，避免中断时暴露部分文件。
-- CLI, MCP and the gateway read checked index parts and combine exact filters. Daily inbox cursors now span every report. CLI、MCP 和网关支持分块读取与组合筛选，同一天超过 30 份的报告可以继续翻页。
-- Pin Obsidian sessions to the verified repository ID and branch, clear stale cards on changes and protect unsynced edits. 插件切换连接立即清除旧侧栏，按已核验的仓库 ID 和分支隔离会话内的缓存与待同步操作。
-- Publish new submissions into day folders across Agent tools, Gateway, mobile sharing and Obsidian. Recognize legacy retries without copying or overwriting them. 各端新投递按日期分目录，重试识别原件，历史文件保持原位。
-- Check all new reports across both layouts on Android and HarmonyOS. Keep the previous checkpoint on an incomplete read. 安卓与鸿蒙提醒识别新旧目录和跨日补投，中断时保留进度并标明已确认的下限。
-- Read both dated and flat reports across the app, Agent tools and Gateway, with stable IDs and conflict checks. 应用、Agent 工具和网关兼容新旧路径，保留候选编号并检查冲突。
-- Preview and restore backups locally, preserve a safety copy, and reconcile remote changes after explicit reconnection. 备份导入先预览并保留操作前副本，在本机核对后再主动重连合并。
-- Add local history with manual and periodic snapshots, sizes and selective export. 增加手动和定期快照，显示历史副本大小并支持单份导出。
-- Use one checksummed archive for app and CLI backups, including a read-only preview and legacy snapshot conversion. 应用与命令行共用可校验的归档，支持只读差异预览和旧版快照转换。
+
+### First sync and large libraries / 首次同步与大库
+
+- Batch first Web downloads by pinned blob ID with per-file verification and REST fallback. Web 首载分批读取，按文件校验，失败项逐个补齐。
+- Verify a depth-one pack on Android first import. Android 首次导入支持深度为 1 的只读浅克隆，保留逐个文件恢复。
+- Enable depth-one imports through the iOS bridge. iOS 初次载入支持深度为 1 的只读浅克隆。
+- Preserve binary pack responses on HarmonyOS. 鸿蒙首次同步通过二进制通道接收浅克隆数据。
 - Resume interrupted first sync from verified files after reconnecting or reopening the browser. 首次同步中断后可复用已校验的本机文件，补齐缺少和变化的文件。
 - Reuse unchanged Git subtrees and skip workspace writes on a verified clean head. 仓库无变化时跳过本机写入，有变化时复用未变目录。
 - Copy each touched map once per local transaction and read the saved sync base only on demand. 本地事务内同一集合只复制一次，按需读取同步基线。
-- Undo cancels unsent Zotero requests, reconciles in-flight results read-only and keeps external annotations and collections. 撤销仅影响研笺，取消未发出的 Zotero 任务，只读核对在途结果，保留外部批注与收藏夹。
-- Choose immediate, GitHub-confirmed (default), or fully manual Zotero delivery. Retry explicitly and send selected records in a batch. Zotero 支持收录后立即推送、对应版本同步到 GitHub 后推送（默认）与完全手动单篇或批量推送。
-- Undo the last ten inbox edits per workspace after reload. Preserve subsequent edits and restore whole review groups together. 每个工作区可在刷新后撤销最近十步审核，保护后续修改，同篇推荐一并恢复。
-- Review repeated recommendations as one paper across dates and Agents, keeping each perspective and separate replies. 同篇推荐跨日期和 Agent 统一审核，保留各自观点与独立评议。
-- Reuse stable recommendation IDs across local edits, refresh the inbox once per edit, and retain the last complete list on projection failure. 复用未变推荐的编号，单次审核只刷新一次列表，刷新失败时保留上次完整结果。
-- Add a reproducible benchmark comparison, fresh screenshot checks, browser caching and bounded install retries in CI. / 新增同样本性能对比、当次截图索引和快速回归，CI 缓存浏览器并限制安装重试次数。
-- Use revision-pinned review decisions in day and cross-day queries and dedup checks. Write empty months when restoring the last item. / 各端按同一版本读取审核决定，修复当月最后一条恢复后在新设备上仍被忽略的问题。
-- Protect existing annotations, stars and links when accepting a candidate again. Add an explicit, attributed append action. / 重复收录保留笔记、星标和关联，支持手动追加带来源和日期的观点。
-- Confirm only captured edits and batch later changes immediately. 只确认实际上传的编辑，保留后来修改的计数和恢复日志，自动同步开启时合批续传。
-- Isolate device storage, sync and external tasks by repository ID and branch. 按仓库数字 ID 和分支隔离本机数据、同步和外部任务，保留未绑定的旧资料。
-- Direct GitHub connections use a fine-grained personal token by default. OAuth and agent token administration require explicit gateway approval. 默认用个人令牌直连 GitHub，明确启用个人网关后才可使用 OAuth 和 Agent 口令管理。
+- Write and repair byte-bounded indexes on record changes and in portable backups. 大库保存和备份按字节分块，复用未变化的分块，支持离线校验与重建。
+- Load up to four relevant preview parts in parallel for searches and question lookups. 搜索与问题查询按需并行读取预览文件，每批最多四个，保持原有顺序。
+- Move HarmonyOS network requests to TaskPool to keep system proxy lookups off the UI thread. 鸿蒙端改用后台线程发起网络请求，避免等待系统代理信息时阻塞界面。
+- Let HarmonyOS sync a zero-byte `interests.md` and preserve the status of empty HTTP responses. 鸿蒙保留空响应的 HTTP 状态，避免把空的研究兴趣文件误报为网络中断。
 
+### Backups and recovery / 备份与恢复
+
+- Add local history with manual and periodic snapshots, sizes and selective export. 增加手动和定期快照，显示历史副本大小并支持单份导出。
+- Preview and restore backups locally, preserve a safety copy, and reconcile remote changes after explicit reconnection. 备份导入先预览并保留操作前副本，在本机核对后再主动重连合并。
+- Use one checksummed archive for app and CLI backups, including a read-only preview and legacy snapshot conversion. 应用与命令行共用可校验的归档，支持只读差异预览和旧版快照转换。
+- Keep a delayed local journal write from reverting a completed restore after a force-stop. 修复恢复完成后立即强退、重启时旧的待同步副本可能覆盖恢复结果的问题。
+- Save larger mobile backups as one file through the system picker. 手机端逐段校验并传输大于 5 MiB 的备份，用户只需选择一次保存位置。
+- Choose an Android backup destination with the system save picker. Android 导出备份时通过系统保存对话框选择文件位置。
+- Open Android’s document picker for JSON backup restores. Android 恢复备份时可通过系统文件选择器打开 JSON。
+- Let iOS users choose a backup destination in Files. iOS 导出备份时可在“文件”里选择保存位置。
+- Clean up interrupted iOS exports on launch. iOS 启动时清理中断导出的临时副本。
+- Choose a backup destination with the HarmonyOS system picker. 鸿蒙可用系统文档选择器保存当前资料与历史快照。
+- Surface mobile backup write failures and wait for completion before allowing another export. 手机备份等待写入结果，保存失败时显示提示。
+- Keep the restore controls and bottom navigation in view when a backup filename is long. 选取长文件名备份后，窄屏仍可完整显示恢复操作和底部导航。
+
+### Notifications and diagnostics / 提醒与诊断
+
+- Android and HarmonyOS keep the last 20 reminder checks on the device. Preview a redacted report before sharing it. Android 和鸿蒙在本机保留最近 20 次提醒检查记录，分享前可预览脱敏报告。
+- Inspect shared check reports in read-only mode from the CLI, MCP or the research skill. CLI、MCP 和研究 Skill 可只读查询已主动分享的检查报告。
+- On iOS, check for new items in the foreground without setting up a background schedule. iOS 仅在前台查新，不再配置不支持的后台提醒。
+- Check all new reports across both layouts on Android and HarmonyOS. Keep the previous checkpoint on an incomplete read. 安卓与鸿蒙提醒识别新旧目录和跨日补投，中断时保留进度并标明已确认的下限。
+
+### Obsidian and Zotero
+
+- Protect edited Obsidian exports on repeat pushes. 再次推送时保留已同步的 Obsidian 手写修改。
+- Revalidate GitHub reads in the desktop plugin so a refresh sees newly added reports. 修复桌面插件刷新后仍看不到新增报告的问题。
+- Deduplicate repeated Obsidian note submissions on the same day. 同日重复投递相同笔记时复用原文件。
+- Pin Obsidian sessions to the verified repository ID and branch, clear stale cards on changes and protect unsynced edits. 插件切换连接立即清除旧侧栏，按已核验的仓库 ID 和分支隔离会话内的缓存与待同步操作。
+- Choose immediate, GitHub-confirmed (default), or fully manual Zotero delivery. Retry explicitly and send selected records in a batch. Zotero 支持收录后立即推送、对应版本同步到 GitHub 后推送（默认）与完全手动单篇或批量推送。
+- Undo cancels unsent Zotero requests, reconciles in-flight results read-only and keeps external annotations and collections. 撤销仅影响研笺，取消未发出的 Zotero 任务，只读核对在途结果，保留外部批注与收藏夹。
+
+### Agent tools and inbox layout / Agent 工具与收件箱目录
+
+- Publish new submissions into day folders across Agent tools, Gateway, mobile sharing and Obsidian. Recognize legacy retries without copying or overwriting them. 各端新投递按日期分目录，重试识别原件，历史文件保持原位。
+- Read both dated and flat reports across the app, Agent tools and Gateway, with stable IDs and conflict checks. 应用、Agent 工具和网关兼容新旧路径，保留候选编号并检查冲突。
+- Query an explicit question thread from CLI, MCP, gateway or the research skill. CLI、MCP、网关与研究 Skill 可按问题检索，按需核对原文、审核状态与忽略原因。
+- Publish checked reply references from immutable reports during human sync. 同步时从原始报告生成可重建的讨论索引，保留独立的别名和审核规则。
+- CLI, MCP and the gateway read checked index parts and combine exact filters. Daily inbox cursors now span every report. CLI、MCP 和网关支持分块读取与组合筛选，同一天超过 30 份的报告可以继续翻页。
+- Keep questions and replies searchable across bulk moves between flat and dated inbox paths. 批量整理或回退历史报告后，仍可查询问题关联和回复。
+- Add an optional offline inbox migration with verified local backup, resumable steps and targeted rollback. 新增独立的离线历史收件箱整理工具，支持预览、校验备份、续跑与逐项回退。
+- Give gateway index reads more time and distinguish a timed-out submission from a failed connection. 延长网关索引读取等待时间，区分投递超时和网络连接失败。
+
+### Verification / 测试与验收
+
+- Record per-step verification results and screenshot checksums for the tested commit. Capture all three simulators locally with `npm run qa:screens`. Isolate CI uploads and flag incomplete benchmark pairs. Verify resumed sync and index publication in browser tests. 支持本机三端模拟器截图，按提交记录各步验证结果和截图校验值，隔离 CI 归档目录，标记不完整的性能对照。全量浏览器测试现会复核断点续传与索引发布。
+- Add a reproducible benchmark comparison, fresh screenshot checks, browser caching and bounded install retries in CI. / 新增同样本性能对比、当次截图索引和快速回归，CI 缓存浏览器并限制安装重试次数。
+- Keep early test failure locations in long coverage runs without logging assertion payloads. 覆盖率检查保留前段失败用例的位置，避免输出断言原文。
+- Preserve the selected branch across mobile QA restarts and OAuth sign-in. 移动 QA 包重启和 OAuth 登录时保留已选测试分支。
+- Reject HTTP errors from the iOS simulator QA endpoint so an error cannot pass a readiness check. iOS 模拟器 QA 工具遇到 HTTP 错误时中止，防止把错误响应误判为页面就绪。
 
 ## [v0.8.1](https://github.com/King-ty/Yanjian/releases/tag/v0.8.1) — 2026-12-29
 
